@@ -1,0 +1,1756 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────
+   Шрифты — внутри сборки, без обращения к интернету.
+   Раньше здесь стоял @import с fonts.googleapis.com: на машине
+   без сети запрос молча отваливался и программа рисовалась
+   системным шрифтом (другие пропорции, поехавшие подписи).
+   Файлы переменные (вес 300–700), подмножества latin + кириллица.
+   ───────────────────────────────────────────────────────────── */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fonts/inter-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fonts/inter-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/jbmono-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/jbmono-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/jbmono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/jbmono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* ── Фирменный зелёный ───────────────────────────────────────
+     Тон 163° — тот же, что был у emerald: цвет программы не
+     меняется. Изменена только светлота рабочих ступеней: на
+     прежнем зелёном белый текст давал контраст 3.77 при норме
+     4.5 (на 500 — вовсе 2.54), то есть надписи на кнопках были
+     нечитаемы. Ступени 500–800 теперь проходят норму под белый
+     текст, а яркая нота осталась в 300–400 — их используем там,
+     где поверх цвета нет текста (индикаторы, линии связей).   */
+  --color-emerald-50:  oklch(97.5% 0.016 163);
+  --color-emerald-100: oklch(95.0% 0.030 163);
+  --color-emerald-200: oklch(90.5% 0.055 163);
+  --color-emerald-300: oklch(84.5% 0.090 163);
+  --color-emerald-400: oklch(77.0% 0.120 163);
+  --color-emerald-500: oklch(55.0% 0.120 163); /* белый текст: 4.54 */
+  --color-emerald-600: oklch(54.0% 0.115 163); /* белый текст: 4.77 — основной акцент */
+  --color-emerald-700: oklch(50.0% 0.112 163); /* белый текст: 5.66 — наведение */
+  --color-emerald-800: oklch(46.0% 0.105 163); /* белый текст: 6.66 — нажатие */
+  --color-emerald-900: oklch(40.0% 0.090 163);
+  --color-emerald-950: oklch(28.0% 0.060 163);
+
+  /* ── Нейтральные ────────────────────────────────────────────
+     Приведены к тону акцента (163°). Раньше светлая тема была
+     построена на синеватом slate (тон 248), а тёмная — на зелёных
+     поверхностях: при переключении темы менялась не яркость, а
+     ощущение продукта. Ступень 400 углублена: ею набрано ~600
+     второстепенных подписей, и на белом она давала контраст 2.56. */
+  --color-slate-50:  oklch(97.8% 0.004 163);
+  --color-slate-100: oklch(95.5% 0.005 163);
+  --color-slate-200: oklch(91.2% 0.006 163);
+  --color-slate-300: oklch(85.5% 0.008 163);
+  --color-slate-400: oklch(56.5% 0.012 163); /* на белом: 4.54 */
+  --color-slate-500: oklch(53.0% 0.012 163);
+  --color-slate-600: oklch(45.0% 0.013 163);
+  --color-slate-700: oklch(37.0% 0.014 163);
+  --color-slate-800: oklch(28.5% 0.014 163);
+  --color-slate-900: oklch(22.0% 0.012 163);
+  --color-slate-950: oklch(16.0% 0.009 163);
+
+  /* Поверхности тёмной темы — тот же тон 163° */
+  --color-dark-bg: oklch(16.0% 0.009 163);
+  --color-dark-surface: oklch(21.0% 0.011 163);
+  --color-dark-panel: oklch(25.2% 0.013 163);
+  --color-dark-border: oklch(28.5% 0.016 163);
+  --color-dark-text-main: oklch(92.9% 0.007 163);
+  --color-dark-text-muted: oklch(70.5% 0.020 163);
+
+  /* Нижняя ступень размера текста. В разметке встречались
+     произвольные 9, 10 и 11 пикселей — теперь есть одна законная
+     мелкая ступень, ниже которой опускаться нельзя. Остальные ступени
+     пересмотрены по методологии — ниже. */
+  /* Была 11 px и стала основным текстом половины экранов (Переводчик,
+     Календарь, Помощник — до 97 % текста мельче 12). По методологии мельче
+     12 текста нет; 11 px оставлены только счётчикам в fx-badge */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Ступени кегля и веса — по docs/methodology/01-design.md, раздел 2.
+     Основной текст программы — 13 px: на 14 рабочие таблицы не влезали и
+     экраны уходили на 11–12, а там читать тяжело. Ступени переопределены
+     здесь, а не в разметке, чтобы все 200 с лишним экранов сдвинулись разом.
+     Жирный 700 отменён: им было набрано до 61 % текста экрана, и выделение
+     перестало что-либо выделять. `font-bold` теперь значит 600 — тот же
+     полужирный, что и заголовки; где полужирный лишний, экраны переводятся
+     на 400/500 по этапам (см. храповик в scripts/test-architecture.ts). */
+  --text-xs: 0.75rem;         /* 12 — подписи, шапки таблиц, пояснения */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;       /* 13 — основной текст */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;     /* 15 — заголовок раздела */
+  --text-base--line-height: 1.25rem;
+  --font-weight-bold: 600;
+  --font-weight-semibold: 550;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+
+  /* Разрядка ЗАГЛАВНЫХ ушла вместе с ними: подписи набираются обычным
+     регистром, и разредить там нечего */
+  --tracking-wide: 0em;
+  --tracking-wider: 0em;
+  --tracking-widest: 0em;
+
+  /* Скругления: 4 — бейдж, 6 — кнопка и поле, 8 — меню и всплывающее,
+     12 — окно и диалог. 16 и 24 не используются: при таких углах рабочий
+     экран превращается в набор «карточек-леденцов» */
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.75rem;
+
+  /* Тени — только у того, что лежит поверх (меню, диалог, окно). У
+     содержимого их нет: разделяет линия. Мелкие тени обнулены, крупные
+     смягчены до двух ступеней «всплывающее» и «диалог» */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-lg: 0 4px 16px oklch(16% 0.009 163 / 0.12);
+  --shadow-xl: 0 8px 28px oklch(16% 0.009 163 / 0.16);
+  --shadow-2xl: 0 16px 48px oklch(16% 0.009 163 / 0.22);
+  --shadow-inner: 0 0 #0000;
+
+  /* Нестандартные оттенки, встречающиеся в разметке: без явного
+     определения Tailwind молча не выдаёт цвет. Ссылаются на
+     ближайшую обычную ступень, поэтому подхватывают палитру выше. */
+  --color-amber-205: var(--color-amber-200);
+  --color-amber-450: var(--color-amber-400);
+  --color-amber-650: var(--color-amber-600);
+  --color-amber-955: var(--color-amber-950);
+  --color-emerald-105: var(--color-emerald-100);
+  --color-emerald-150: var(--color-emerald-100);
+  --color-emerald-250: var(--color-emerald-200);
+  --color-emerald-350: var(--color-emerald-300);
+  --color-emerald-405: var(--color-emerald-400);
+  --color-emerald-450: var(--color-emerald-400);
+  --color-emerald-455: var(--color-emerald-500);
+  --color-emerald-550: var(--color-emerald-500);
+  --color-emerald-555: var(--color-emerald-600);
+  --color-emerald-650: var(--color-emerald-600);
+  --color-emerald-750: var(--color-emerald-700);
+  --color-emerald-850: var(--color-emerald-800);
+  --color-emerald-955: var(--color-emerald-950);
+  --color-emerald-995: var(--color-emerald-950);
+  --color-emerald-205: var(--color-emerald-200);
+  --color-emerald-505: var(--color-emerald-500);
+  --color-emerald-855: var(--color-emerald-900);
+  --color-purple-750: var(--color-purple-700);
+  --color-rose-250: var(--color-rose-200);
+  --color-rose-350: var(--color-rose-300);
+  --color-rose-450: var(--color-rose-400);
+  --color-rose-550: var(--color-rose-500);
+  --color-rose-605: var(--color-rose-600);
+  --color-rose-650: var(--color-rose-600);
+  --color-rose-905: var(--color-rose-900);
+  --color-sky-450: var(--color-sky-400);
+  --color-sky-850: var(--color-sky-800);
+  --color-slate-105: var(--color-slate-100);
+  --color-slate-150: var(--color-slate-100);
+  --color-slate-202: var(--color-slate-200);
+  --color-slate-205: var(--color-slate-200);
+  --color-slate-250: var(--color-slate-200);
+  --color-slate-255: var(--color-slate-300);
+  --color-slate-350: var(--color-slate-300);
+  --color-slate-405: var(--color-slate-400);
+  --color-slate-410: var(--color-slate-400);
+  --color-slate-450: var(--color-slate-400);
+  --color-slate-455: var(--color-slate-500);
+  --color-slate-503: var(--color-slate-500);
+  --color-slate-550: var(--color-slate-500);
+  --color-slate-555: var(--color-slate-600);
+  --color-slate-605: var(--color-slate-600);
+  --color-slate-650: var(--color-slate-600);
+  --color-slate-655: var(--color-slate-700);
+  --color-slate-705: var(--color-slate-700);
+  --color-slate-707: var(--color-slate-700);
+  --color-slate-750: var(--color-slate-700);
+  --color-slate-755: var(--color-slate-800);
+  --color-slate-805: var(--color-slate-800);
+  --color-slate-850: var(--color-slate-800);
+  --color-slate-855: var(--color-slate-900);
+  --color-slate-905: var(--color-slate-900);
+  --color-slate-955: var(--color-slate-950);
+  --color-slate-990: var(--color-slate-950);
+}
+
+@variant dark (&:where(.dark, .dark *));
+
+/* ─────────────────────────────────────────────────────────────
+   Смысловые переменные. Разметка постепенно переезжает на них:
+   название говорит о роли («поверхность», «линия»), а не о
+   номере оттенка, поэтому тема перестаёт зависеть от того,
+   помнил ли автор экрана про тёмный вариант.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --flux-bg: var(--color-slate-50);
+  --flux-surface: #ffffff;
+  --flux-panel: var(--color-slate-100);
+  --flux-line: var(--color-slate-200);
+  --flux-text: var(--color-slate-800);
+  --flux-text-muted: var(--color-slate-400);
+  --flux-accent: var(--color-emerald-600);
+  --flux-accent-hover: var(--color-emerald-700);
+  --flux-accent-press: var(--color-emerald-800);
+  --flux-accent-soft: var(--color-emerald-100);
+  --flux-accent-on: #ffffff;
+  --flux-focus: var(--color-emerald-600);
+  /* Роли для общих элементов fx-* (docs/methodology/01-design.md, раздел 3) */
+  --flux-line-strong: var(--color-slate-300);  /* рамка поля и обычной кнопки */
+  --flux-hover: var(--color-slate-100);        /* наведение на строку */
+  --flux-sel: var(--color-slate-200);          /* выбранная строка и пункт */
+  --flux-text-faint: oklch(66% 0.010 163);     /* прочерк, выключенное */
+  --flux-accent-text: var(--color-emerald-700);/* ссылка, значок выбранного */
+  --flux-ok: oklch(62% 0.13 163);
+  --flux-warn: oklch(72% 0.15 75);
+  --flux-bad: oklch(60% 0.19 18);
+  --flux-bad-soft: oklch(96% 0.025 18);
+  --flux-bad-text: oklch(50% 0.17 18);
+  --flux-info: oklch(62% 0.13 235);
+
+  /* Движение. Отклик / появление / окно; уход всегда короче прихода.
+     Дольше 240 мс в интерфейсе ничего не идёт: анимация показывает, откуда
+     взялось и куда делось, а не заставляет ждать. Те же числа — в
+     src/lib/motion.ts для анимаций из кода. */
+  --flux-dur-fast: 120ms;
+  --flux-dur-base: 160ms;
+  --flux-dur-slow: 220ms;
+  --flux-dur-exit: 100ms;
+  /* Приход — быстрый старт и мягкая посадка; уход — разгон без торможения */
+  --flux-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --flux-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Перемещение с места на место (развернуть, прилипнуть, индикатор вкладки) */
+  --flux-ease-move: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Радиусы: три ступени вместо шести */
+  --flux-radius-xs: 4px;
+  --flux-radius-sm: 6px;
+  --flux-radius-md: 8px;
+  --flux-radius-lg: 12px;
+
+  /* Тени привязаны к слою, а не выбираются на глаз */
+  --flux-shadow-card: 0 1px 2px oklch(16% 0.009 163 / 0.06);
+  --flux-shadow-pop: 0 4px 16px oklch(16% 0.009 163 / 0.12);
+  --flux-shadow-modal: 0 16px 48px oklch(16% 0.009 163 / 0.22);
+
+  /* ── Окно: активное и фоновое ──────────────────────────────
+     Активное окно видно с первого взгляда, даже когда рядом три таких же
+     белых: шапка темнее и с жирным названием, ободок 1 px тёмного тона,
+     тень большая. Фоновое — серая шапка, бледные название и значок, тень
+     слабая, рамка светлее. Содержимое фонового окна не гасится — только
+     лёгкий тон поверх (--flux-win-shade), чтобы читалось, а не меркло. */
+  --flux-win-head: var(--color-slate-300);
+  --flux-win-head-idle: var(--color-slate-50);
+  --flux-win-text: var(--color-slate-900);
+  --flux-win-text-idle: var(--color-slate-400);
+  --flux-win-line: var(--color-slate-500);
+  --flux-win-line-idle: var(--color-slate-200);
+  --flux-win-shade: oklch(22% 0.012 163 / 0.045);
+  --flux-shadow-win: 0 0 0 1px oklch(16% 0.009 163 / 0.10), 0 24px 56px -10px oklch(16% 0.009 163 / 0.34), 0 8px 18px oklch(16% 0.009 163 / 0.14);
+  --flux-shadow-win-idle: 0 1px 3px oklch(16% 0.009 163 / 0.10), 0 6px 14px -4px oklch(16% 0.009 163 / 0.08);
+  --flux-shadow-win-drag: 0 30px 70px -12px oklch(16% 0.009 163 / 0.45), 0 0 0 1px oklch(16% 0.009 163 / 0.10);
+
+  /* ── Стекло (src/lib/glass.ts, класс .fx-glass) ─────────────
+     Уровень 0..1 ставит настройка «Прозрачность» на <html>; класс
+     `flux-glass` на <html> — включено. Прозрачность фона и размытие
+     считаются от уровня, поэтому ползунок двигает оба разом. «Мягкое» стекло
+     (шапки окон, диалоги) прозрачно вдвое меньше: под ним читаемый текст. */
+  --flux-glass-level: 0.5;
+  --flux-glass-alpha: calc(1 - var(--flux-glass-level) * 0.5);
+  --flux-glass-alpha-soft: calc(1 - var(--flux-glass-level) * 0.25);
+  --flux-glass-blur: calc(8px + var(--flux-glass-level) * 24px);
+  --flux-glass-sat: 1.5;
+
+  /* Ширина правого рельса. Рельс был зеркалом левого меню; ни того, ни
+     другого больше нет — оболочка одна, с панелью задач. Ноль оставлен
+     значением, а не выброшен: от него отступают раздвижные панели и журнал
+     действий, и выбрасывать его значило бы править их разметку ради нуля. */
+  --flux-rail-w: 0px;
+
+  /* Слои. В разметке было двенадцать значений от z-10 до z-[999]. */
+  --flux-z-content: 1;
+  --flux-z-sticky: 10;
+  --flux-z-popover: 30;
+  --flux-z-panel: 50;
+  --flux-z-modal: 80;
+  --flux-z-toast: 100;
+}
+
+/* Нативные контролы (скроллбары, календарь у input[type=date],
+   чекбоксы) должны рисоваться в тёмной гамме при тёмной теме */
+.dark {
+  color-scheme: dark;
+
+  --flux-bg: var(--color-dark-bg);
+  --flux-surface: var(--color-dark-surface);
+  --flux-panel: var(--color-dark-panel);
+  --flux-line: var(--color-dark-border);
+  --flux-text: var(--color-dark-text-main);
+  --flux-text-muted: var(--color-dark-text-muted);
+  /* На тёмном фоне заливка берётся светлее, а текст на ней —
+     тёмный: белым по зелёному в темноте читается хуже. */
+  --flux-accent: oklch(76% 0.130 163);
+  --flux-accent-hover: oklch(80% 0.130 163);
+  --flux-accent-press: oklch(72% 0.130 163);
+  --flux-accent-soft: oklch(24% 0.030 163);
+  --flux-accent-on: var(--color-dark-bg);
+  --flux-focus: oklch(76% 0.130 163);
+  --flux-line-strong: oklch(34% 0.012 163);
+  --flux-hover: var(--color-dark-panel);
+  --flux-sel: oklch(30% 0.014 163);
+  --flux-text-faint: oklch(56% 0.012 163);
+  --flux-accent-text: oklch(78% 0.120 163);
+  --flux-ok: oklch(72% 0.13 163);
+  --flux-warn: oklch(78% 0.14 75);
+  --flux-bad: oklch(70% 0.17 18);
+  --flux-bad-soft: oklch(26% 0.05 18);
+  --flux-bad-text: oklch(80% 0.12 18);
+  --flux-info: oklch(72% 0.12 235);
+
+  --flux-shadow-card: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --flux-shadow-pop: 0 4px 16px oklch(0% 0 0 / 0.5);
+  --flux-shadow-modal: 0 16px 48px oklch(0% 0 0 / 0.6);
+
+  /* Окно в тёмной теме: активное светлее фонового (на тёмном выделяет
+     светлота, не тёмный тон), ободок — светлая линия, тень чёрная и глубже */
+  --flux-win-head: oklch(33% 0.014 163);
+  --flux-win-head-idle: var(--color-dark-surface);
+  --flux-win-text: var(--color-dark-text-main);
+  --flux-win-text-idle: oklch(56% 0.012 163);
+  --flux-win-line: oklch(55% 0.014 163);
+  --flux-win-line-idle: var(--color-dark-border);
+  --flux-win-shade: oklch(0% 0 0 / 0.2);
+  --flux-shadow-win: 0 0 0 1px oklch(0% 0 0 / 0.5), 0 26px 60px -10px oklch(0% 0 0 / 0.75), 0 8px 20px oklch(0% 0 0 / 0.45);
+  --flux-shadow-win-idle: 0 1px 3px oklch(0% 0 0 / 0.4), 0 6px 14px -4px oklch(0% 0 0 / 0.3);
+  --flux-shadow-win-drag: 0 32px 72px -12px oklch(0% 0 0 / 0.85), 0 0 0 1px oklch(0% 0 0 / 0.5);
+}
+
+/* Тёмная тема: пока часть разметки обращается к серой шкале
+   напрямую, держим её переопределение — но значения теперь из
+   того же тона 163°, что и вся палитра. Разметка переезжает на
+   смысловые переменные выше по мере переработки экранов. */
+.dark {
+  --color-slate-950: var(--color-dark-bg);
+  --color-slate-900: var(--color-dark-surface);
+  --color-slate-850: var(--color-dark-panel);
+  --color-slate-800: var(--color-dark-border);
+  --color-slate-705: var(--color-dark-border);
+  --color-slate-700: var(--color-dark-border);
+  --color-slate-600: oklch(32% 0.016 163);
+  --color-slate-500: var(--color-dark-text-muted);
+  --color-slate-400: var(--color-dark-text-muted);
+  --color-slate-350: var(--color-dark-text-muted);
+  --color-slate-300: var(--color-dark-text-main);
+  --color-slate-200: var(--color-dark-border);
+  --color-slate-100: var(--color-dark-text-main);
+  --color-slate-50: var(--color-dark-bg);
+  /* Приглушённый, но читаемый текст: недоступные кнопки, разделители и
+     прочерк «нет значения». Отдельная ступень нужна потому, что 600–800 в
+     тёмной теме отданы линиям и подложкам — текст этими значениями сливается
+     с фоном (прочерк в Проводнике давал 1.36 к 1).
+     Значение подобрано замером: на подложке строки таблицы выходит 4.6 к 1 — читается,
+     но заметно тише обычного текста, как slate-400 на белом в светлой теме. */
+  --color-slate-455: oklch(58.0% 0.014 163);
+}
+
+/* Браузер сам набирает <b>, <strong> и <th> весом 700 — в обход ступеней
+   выше. Шапка таблицы по методологии 500, выделение в тексте — 600 */
+b, strong { font-weight: 600; }
+th { font-weight: 500; }
+
+html, body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.011em;
+}
+html, body, #root { background-color: var(--color-slate-50); }
+html.dark, html.dark body, html.dark #root { background-color: var(--color-dark-bg); }
+.dark .flux-app-window { background-color: var(--color-dark-bg) !important; }
+
+/* Frameless Electron окна всё равно должны читаться как отдельное окно.
+   Полноэкранное покрытие убирает контур, чтобы не открывать щель к фону. */
+html[data-flux-electron-window="true"][data-flux-window-maximized="false"][data-flux-all-monitors="false"] .flux-app-window {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #cbd5e1, 0 8px 28px rgb(15 23 42 / 16%);
+}
+html.dark[data-flux-electron-window="true"][data-flux-window-maximized="false"][data-flux-all-monitors="false"] .flux-app-window {
+  background-color: var(--color-dark-bg);
+  box-shadow: inset 0 0 0 1px #334155, 0 8px 28px rgb(0 0 0 / 35%);
+}
+
+/* Выделение текста. Раньше оно было запрещено на всём документе, а
+   исключения перечислялись вручную — и в программе, где половина работы
+   это сверить код тега или скопировать номер документа в письмо, ничего
+   не копировалось. Теперь наоборот: выделять можно везде, кроме
+   управляющих элементов, где выделение мешает перетаскиванию и двойному
+   клику. */
+button, [role="button"], [role="tab"], [role="option"], label,
+nav, aside, .u-nosel, .u-nosel * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+input, textarea, [contenteditable="true"], [contenteditable=""],
+.u-sel, .u-sel * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Фокус. Раньше кольцо появлялось и от мыши тоже и оставалось
+   висеть после клика — поэтому его отовсюду убирали, и с
+   клавиатуры работать было нельзя. Теперь: с мышью кольца нет,
+   с клавиатуры — есть всегда и одинаковое.
+   ───────────────────────────────────────────────────────────── */
+:where(button, a, [role="button"], [role="option"], [role="tab"], summary, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+:where(button, a, [role="button"], [role="option"], [role="tab"], summary, [tabindex], input, textarea, select, [contenteditable]):focus-visible {
+  outline: 2px solid var(--flux-focus);
+  outline-offset: 2px;
+  border-radius: var(--flux-radius-sm);
+}
+/* Поле, у которого фокус показывает не оно само, а оболочка вокруг него.
+   Иначе на главном экране рисуются два кольца сразу: у строки поиска и у
+   поля внутри неё — и поиск выглядит обведённым дважды. */
+:where(input, textarea).flux-focus-outer:focus-visible {
+  outline: none;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Плотность рабочего места. Класс ставится на <html> из настроек.
+   Таблицы и списки берут высоту строки и внутренние отступы отсюда,
+   поэтому «просторно / стандарт / компактно» меняет всю программу
+   разом, а не по одному экрану.
+   ───────────────────────────────────────────────────────────── */
+:root, .density-standard {
+  --flux-row-h: 32px;
+  --flux-cell-py: 6px;
+  --flux-cell-px: 10px;
+  --flux-control-h: 28px;
+}
+.density-compact {
+  --flux-row-h: 28px;
+  --flux-cell-py: 4px;
+  --flux-cell-px: 8px;
+  --flux-control-h: 26px;
+}
+.density-comfortable {
+  --flux-row-h: 36px;
+  --flux-cell-py: 8px;
+  --flux-cell-px: 12px;
+  --flux-control-h: 32px;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Поверхности главного экрана.
+
+   За плитками идёт живое небо, и сплошные белые карточки с чёткой
+   рамкой смотрелись на нём приклеенными: одинаково резкий контур
+   по всему периметру, а фон под ними полностью перекрыт. Здесь
+   поверхность почти сплошная (95–97 %): размытие фона дорого на слабых машинах, а различия почти не давало — она
+   лежит в сцене, а не поверх неё. Контур мягкий, объём даёт тень,
+   а не линия.
+   ───────────────────────────────────────────────────────────── */
+/* Слой components — чтобы утилиты Tailwind (наведение, фокус) могли
+   перебить эти правила: у неслоёных стилей приоритет выше любых утилит. */
+@layer components {
+  .flux-surface {
+    background: color-mix(in oklab, white 96%, transparent);
+    border: 1px solid color-mix(in oklab, black 7%, transparent);
+    box-shadow: 0 1px 2px color-mix(in oklab, black 4%, transparent),
+                0 10px 28px -18px color-mix(in oklab, black 40%, transparent);
+   
+  }
+  .dark .flux-surface {
+    background: color-mix(in oklab, var(--color-dark-surface) 96%, transparent);
+    border-color: color-mix(in oklab, white 9%, transparent);
+    box-shadow: 0 1px 2px color-mix(in oklab, black 30%, transparent),
+                0 12px 30px -20px color-mix(in oklab, black 70%, transparent);
+  }
+
+  /* Плитка раздела: то же стекло, но реагирует на курсор подъёмом,
+     а не сменой цвета рамки на насыщенный зелёный. */
+  .flux-tile {
+    background: color-mix(in oklab, white 95%, transparent);
+    border: 1px solid color-mix(in oklab, black 6%, transparent);
+  }
+  .flux-tile:hover {
+    background: color-mix(in oklab, white 92%, transparent);
+    border-color: color-mix(in oklab, var(--color-emerald-600) 35%, transparent);
+    box-shadow: 0 8px 20px -12px color-mix(in oklab, black 45%, transparent);
+    transform: translateY(-1px);
+  }
+  .dark .flux-tile {
+    background: color-mix(in oklab, var(--color-dark-surface) 95%, transparent);
+    border-color: color-mix(in oklab, white 8%, transparent);
+  }
+  .dark .flux-tile:hover {
+    background: color-mix(in oklab, var(--color-dark-panel) 88%, transparent);
+    border-color: color-mix(in oklab, var(--color-emerald-400) 40%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flux-tile:hover { transform: none; }
+  }
+}
+
+/* Табличная строка и ячейка: единая геометрия для всех разделов */
+.flux-row { height: var(--flux-row-h); }
+.flux-cell { padding: var(--flux-cell-py) var(--flux-cell-px); }
+
+/* Переходы интерфейса: цвет, тень, прозрачность и трансформация.
+   Геометрия (ширина, отступы) намеренно не анимируется — именно она
+   и делала интерфейс вязким: было 138 мест с transition-all. */
+.transition-ui {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity, transform, filter;
+  transition-timing-function: var(--flux-ease);
+  transition-duration: var(--flux-dur-fast);
+}
+
+/* Длинные списки (журнал, переписка): браузер пропускает отрисовку того,
+   что за пределами экрана, и запоминает фактическую высоту, чтобы полоса
+   прокрутки не прыгала. Для строк таблиц не годится — там виртуализация. */
+.flux-lazy-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* Цифры в колонках должны стоять друг под другом */
+.nums, table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Уважаем системную настройку «меньше движения» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Подсветка цели при переходе по «поделиться-ссылке» */
+@keyframes sharePulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  20% { box-shadow: 0 0 0 4px color-mix(in oklch, var(--flux-accent) 55%, transparent); }
+  60% { box-shadow: 0 0 0 4px color-mix(in oklch, var(--flux-accent) 30%, transparent); }
+}
+.share-pulse {
+  animation: sharePulse 1.1s ease-in-out 0s 3;
+  border-radius: var(--flux-radius-sm);
+  outline: 2px solid var(--flux-accent);
+  outline-offset: 2px;
+  scroll-margin: 90px;
+}
+
+/* Подсветка после захвата с экрана. Три состояния различаются цветом,
+   потому что один захват даёт их все сразу: создано, дополнено, дубль.
+   Волна пускается с задержкой 60 мс на строку — тогда читается «вот эти
+   появились», а не «экран мигнул». */
+@keyframes capturePulseFill {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
+  20% { box-shadow: 0 0 0 4px rgba(245,158,11,0.55); }
+  60% { box-shadow: 0 0 0 4px rgba(245,158,11,0.30); }
+}
+.capture-pulse-new {
+  animation: sharePulse 1.1s ease-in-out 0s 3;
+  border-radius: 0.5rem;
+  outline: 2px solid rgba(16,185,129,0.9);
+  outline-offset: 2px;
+  scroll-margin: 90px;
+}
+.capture-pulse-fill {
+  animation: capturePulseFill 1.1s ease-in-out 0s 3;
+  border-radius: 0.5rem;
+  outline: 2px solid rgba(245,158,11,0.9);
+  outline-offset: 2px;
+  scroll-margin: 90px;
+}
+/* Дубль не пульсирует, а стоит пунктиром: он не достижение, а то,
+   что инженеру предстоит развести */
+.capture-pulse-dup {
+  border-radius: 0.5rem;
+  outline: 2px dashed rgba(244,63,94,0.9);
+  outline-offset: 2px;
+  scroll-margin: 90px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-pulse, .capture-pulse-new, .capture-pulse-fill { animation: none; }
+}
+
+/* Custom scrollbar utility classes */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--color-slate-300);
+  border-radius: 9999px;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: oklch(32% 0.016 163);
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-slate-400);
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: oklch(38% 0.018 163);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Живой фон главного экрана: время года, время суток, день рождения.
+   Двигаем только transform и opacity — эти свойства браузер считает на
+   видеокарте и не пересобирает раскладку страницы. Частицы лежат в потоке
+   отдельным слоем позади плиток и не перехватывают мышь.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.flux-snow, .flux-rain, .flux-petal, .flux-leaf,
+.flux-firefly, .flux-spark, .flux-star,
+.flux-confetti, .flux-balloon {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ── Снег: падает и покачивается ── */
+@keyframes flux-fall-snow {
+  0%   { transform: translate3d(0, -12vh, 0) rotate(0deg); }
+  100% { transform: translate3d(2.5vw, 112vh, 0) rotate(220deg); }
+}
+.flux-snow {
+  top: 0;
+  border-radius: 9999px;
+  background: white;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+  animation: flux-fall-snow linear infinite;
+}
+.dark .flux-snow { box-shadow: 0 0 5px oklch(0.9 0.03 230 / 0.6); }
+
+/* ── Дождь: короткие косые штрихи ── */
+@keyframes flux-fall-rain {
+  0%   { transform: translate3d(0, -14vh, 0); }
+  100% { transform: translate3d(3vw, 110vh, 0); }
+}
+.flux-rain {
+  top: 0;
+  width: 1px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, transparent, oklch(0.55 0.05 235));
+  animation: flux-fall-rain linear infinite;
+}
+.dark .flux-rain { background: linear-gradient(to bottom, transparent, oklch(0.78 0.05 230)); }
+
+/* ── Лепестки: планируют вбок ── */
+@keyframes flux-fall-petal {
+  0%   { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  50%  { transform: translate3d(6vw, 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(-2vw, 110vh, 0) rotate(360deg); }
+}
+.flux-petal {
+  top: 0;
+  border-radius: 60% 40% 55% 45%;
+  background: oklch(0.88 0.07 350);
+  animation: flux-fall-petal linear infinite;
+}
+.dark .flux-petal { background: oklch(0.72 0.08 345); }
+
+/* ── Листья: падают с переворотом ── */
+@keyframes flux-fall-leaf {
+  0%   { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  35%  { transform: translate3d(-4vw, 35vh, 0) rotate(140deg); }
+  70%  { transform: translate3d(5vw, 72vh, 0) rotate(280deg); }
+  100% { transform: translate3d(0, 110vh, 0) rotate(400deg); }
+}
+.flux-leaf {
+  top: 0;
+  border-radius: 0 70% 0 70%;
+  background: linear-gradient(135deg, oklch(0.72 0.15 60), oklch(0.62 0.16 40));
+  animation: flux-fall-leaf linear infinite;
+}
+
+/* ── Светлячки: медленный дрейф с пульсацией ── */
+@keyframes flux-drift {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0.15; }
+  25%  { opacity: 0.75; }
+  50%  { transform: translate3d(4vw, -3vh, 0); opacity: 0.3; }
+  75%  { opacity: 0.7; }
+  100% { transform: translate3d(0, 0, 0); opacity: 0.15; }
+}
+.flux-firefly {
+  border-radius: 9999px;
+  background: oklch(0.92 0.15 110);
+  box-shadow: 0 0 8px oklch(0.9 0.16 110 / 0.9);
+  animation: flux-drift ease-in-out infinite;
+}
+.flux-spark {
+  border-radius: 9999px;
+  background: oklch(0.95 0.09 95);
+  box-shadow: 0 0 10px oklch(0.93 0.12 95 / 0.6);
+  animation: flux-drift ease-in-out infinite;
+}
+
+/* ── Звёзды ── */
+@keyframes flux-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50%      { opacity: 0.9;  transform: scale(1.15); }
+}
+.flux-star {
+  height: 2px;
+  border-radius: 9999px;
+  background: white;
+  animation: flux-twinkle ease-in-out infinite;
+}
+
+/* ── Небесные тела ── */
+@keyframes flux-breathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.04); }
+}
+.flux-sun  { animation: flux-breathe 9s ease-in-out infinite; }
+.flux-moon { animation: flux-breathe 12s ease-in-out infinite; }
+
+/* ── День рождения ── */
+@keyframes flux-rise {
+  0%   { transform: translate3d(0, 115vh, 0) rotate(-6deg); }
+  50%  { transform: translate3d(3vw, 55vh, 0) rotate(6deg); }
+  100% { transform: translate3d(-1vw, -25vh, 0) rotate(-4deg); }
+}
+.flux-balloon {
+  bottom: 0;
+  width: 34px;
+  height: 42px;
+  border-radius: 50% 50% 46% 46%;
+  background: oklch(0.78 0.16 calc(var(--flux-hue) * 1deg));
+  box-shadow: inset -6px -4px 10px oklch(0.45 0.12 calc(var(--flux-hue) * 1deg) / 0.35);
+  animation: flux-rise linear infinite;
+}
+/* Ниточка шарика */
+.flux-balloon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 26px;
+  background: oklch(0.65 0.02 250 / 0.5);
+}
+@keyframes flux-confetti-fall {
+  0%   { transform: translate3d(0, -12vh, 0) rotate(0deg); }
+  100% { transform: translate3d(4vw, 112vh, 0) rotate(540deg); }
+}
+.flux-confetti {
+  top: 0;
+  border-radius: 2px;
+  background: oklch(0.80 0.18 calc(var(--flux-hue) * 1deg));
+  animation: flux-confetti-fall linear infinite;
+}
+
+/* Уважение к «уменьшить движение»: небо остаётся, движение — нет */
+@media (prefers-reduced-motion: reduce) {
+  .flux-snow, .flux-rain, .flux-petal, .flux-leaf, .flux-firefly,
+  .flux-spark, .flux-star, .flux-confetti, .flux-balloon,
+  .flux-sun, .flux-moon {
+    animation: none !important;
+  }
+}
+
+/* ═══ Робот-помощник ═══════════════════════════════════════════════════════
+   Живой, но ненавязчивый: покачивается на месте, антенна мигает, во сне
+   выпускает «z». Всё движение — transform и opacity, чтобы робот не стоил
+   программе ни кадра при прокрутке. */
+@keyframes flux-robot-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-5px) rotate(-1.5deg); }
+}
+.flux-robot-float { animation: flux-robot-float 4s ease-in-out infinite; }
+.flux-robot-dragging { transform: scale(1.08) rotate(4deg); transition: transform 120ms ease-out; }
+
+@keyframes flux-robot-antenna {
+  0%, 100% { opacity: 0.55; r: 3.2; }
+  50%      { opacity: 1;    r: 4.2; }
+}
+.flux-robot-antenna { animation: flux-robot-antenna 2.4s ease-in-out infinite; }
+
+@keyframes flux-robot-wave {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-22deg); }
+  75%      { transform: rotate(18deg); }
+}
+.flux-robot-wave { animation: flux-robot-wave 0.7s ease-in-out 3; }
+
+@keyframes flux-robot-z {
+  0%   { opacity: 0; transform: translate(0, 4px); }
+  40%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(5px, -10px); }
+}
+.flux-robot-z  { animation: flux-robot-z 3s ease-out infinite; }
+.flux-robot-z2 { animation: flux-robot-z 3s ease-out 1.2s infinite; }
+
+/* ─── Флакси 2.0: мелкая жизнь, которую не считает проигрыватель ───────────
+   Всё, что вечно повторяется и не зависит от сценки, отдано CSS: лампочка
+   антенны, пар над кружкой, мерцание телевизора, хвост кота. Так кадровый
+   цикл нужен только на время сценки, а в покое робот не стоит ни кадра. */
+@keyframes flux-flx-bulb {
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
+}
+.flux-flx-bulb { animation: flux-flx-bulb 2.4s ease-in-out infinite; }
+
+@keyframes flux-flx-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40%           { opacity: 1;    transform: translateY(-1px); }
+}
+.flux-flx-dot1 { animation: flux-flx-dot 1.2s ease-in-out infinite; }
+.flux-flx-dot2 { animation: flux-flx-dot 1.2s ease-in-out 0.15s infinite; }
+.flux-flx-dot3 { animation: flux-flx-dot 1.2s ease-in-out 0.3s infinite; }
+
+@keyframes flux-flx-sweat {
+  0%   { opacity: 0; transform: translateY(-2px); }
+  30%  { opacity: 1; }
+  100% { opacity: 0; transform: translateY(6px); }
+}
+.flux-flx-sweat { animation: flux-flx-sweat 1.8s ease-in infinite; }
+
+@keyframes flux-flx-spark {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50%      { opacity: 1; transform: scale(1) rotate(35deg); }
+}
+.flux-flx-spark1 { animation: flux-flx-spark 1.5s ease-in-out infinite; }
+.flux-flx-spark2 { animation: flux-flx-spark 1.5s ease-in-out 0.45s infinite; }
+
+@keyframes flux-flx-pop {
+  0%   { opacity: 0; transform: translateY(4px) scale(0.6); }
+  25%  { opacity: 1; transform: translateY(0) scale(1.1); }
+  70%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-3px) scale(0.9); }
+}
+.flux-flx-pop { animation: flux-flx-pop 1.6s ease-out infinite; }
+
+@keyframes flux-flx-orbit {
+  0%   { transform: rotate(0deg) translateX(4px) rotate(0deg); opacity: 0.9; }
+  100% { transform: rotate(360deg) translateX(4px) rotate(-360deg); opacity: 0.9; }
+}
+.flux-flx-orbit1 { animation: flux-flx-orbit 1.4s linear infinite; transform-origin: -16px -74px; }
+.flux-flx-orbit2 { animation: flux-flx-orbit 1.4s linear 0.7s infinite; transform-origin: 16px -74px; }
+
+@keyframes flux-flx-heart {
+  0%   { opacity: 0; transform: translateY(2px) scale(0.7); }
+  30%  { opacity: 1; transform: translateY(-1px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.9); }
+}
+.flux-flx-heart { animation: flux-flx-heart 2s ease-out infinite; }
+
+@keyframes flux-flx-steam {
+  0%   { opacity: 0; transform: translateY(2px); }
+  40%  { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+.flux-flx-steam1 { animation: flux-flx-steam 2.2s ease-out infinite; }
+.flux-flx-steam2 { animation: flux-flx-steam 2.2s ease-out 0.8s infinite; }
+
+@keyframes flux-flx-tv {
+  0%, 100% { fill: oklch(0.62 0.09 210); }
+  30%      { fill: oklch(0.72 0.10 90); }
+  55%      { fill: oklch(0.58 0.10 320); }
+  80%      { fill: oklch(0.68 0.09 160); }
+}
+.flux-flx-tv { animation: flux-flx-tv 2.6s steps(1, end) infinite; }
+
+@keyframes flux-flx-bloom {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.15); }
+}
+.flux-flx-bloom { animation: flux-flx-bloom 3s ease-in-out infinite; transform-origin: 0 -20.5px; }
+
+@keyframes flux-flx-tail {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-12deg); }
+}
+.flux-flx-tail { animation: flux-flx-tail 1.8s ease-in-out infinite; transform-origin: 7px -6px; }
+
+@keyframes flux-flx-drops {
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 0.9; }
+}
+.flux-flx-drops { animation: flux-flx-drops 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-flx-bulb, .flux-flx-dot1, .flux-flx-dot2, .flux-flx-dot3,
+  .flux-flx-sweat, .flux-flx-spark1, .flux-flx-spark2, .flux-flx-pop,
+  .flux-flx-orbit1, .flux-flx-orbit2, .flux-flx-heart,
+  .flux-flx-steam1, .flux-flx-steam2, .flux-flx-tv,
+  .flux-flx-bloom, .flux-flx-tail, .flux-flx-drops { animation: none !important; }
+}
+
+@keyframes flux-bubble-in {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.9); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.flux-robot-bubble { animation: flux-bubble-in 180ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-robot-float, .flux-robot-antenna, .flux-robot-wave,
+  .flux-robot-z, .flux-robot-z2, .flux-robot-bubble { animation: none !important; }
+}
+
+/* Облака: очень медленный проход через экран, размытые края */
+@keyframes flux-cloud-drift {
+  0%   { transform: translate3d(-30vw, 0, 0); }
+  100% { transform: translate3d(115vw, 0, 0); }
+}
+.flux-cloud {
+  position: absolute;
+  left: 0;
+  border-radius: 9999px;
+  background: white;
+  opacity: 0.65;
+  filter: blur(14px);
+  animation: flux-cloud-drift linear infinite;
+  pointer-events: none;
+}
+.dark .flux-cloud { background: oklch(0.72 0.02 230); opacity: 0.22; }
+@media (prefers-reduced-motion: reduce) { .flux-cloud { animation: none !important; } }
+
+/* Занятия робота: думает (пузырьки) и работает (крутит ключ) */
+@keyframes flux-robot-think {
+  0%   { opacity: 0; transform: translateY(4px) scale(0.6); }
+  40%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-8px) scale(1.1); }
+}
+.flux-robot-think1 { animation: flux-robot-think 2.2s ease-out infinite; }
+.flux-robot-think2 { animation: flux-robot-think 2.2s ease-out 0.5s infinite; }
+
+@keyframes flux-robot-tool {
+  0%, 100% { transform: rotate(-14deg); }
+  50%      { transform: rotate(16deg); }
+}
+.flux-robot-tool { animation: flux-robot-tool 1.1s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-robot-think1, .flux-robot-think2, .flux-robot-tool { animation: none !important; }
+}
+
+/* Туман: широкая мягкая полоса, очень медленно ползёт вбок */
+@keyframes flux-fog-drift {
+  0%   { transform: translate3d(-15%, 0, 0); opacity: 0.35; }
+  50%  { opacity: 0.6; }
+  100% { transform: translate3d(15%, 0, 0); opacity: 0.35; }
+}
+.flux-fog {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 42%;
+  height: 26%;
+  background: linear-gradient(to bottom, transparent, white 45%, transparent);
+  filter: blur(22px);
+  pointer-events: none;
+  animation: flux-fog-drift ease-in-out infinite alternate;
+}
+.dark .flux-fog { background: linear-gradient(to bottom, transparent, oklch(0.62 0.02 220) 45%, transparent); opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) { .flux-fog { animation: none !important; } }
+
+/* ═════════════════════════════════════════════════════════════
+   ЛИСТ. Язык оформления взят из того, с чем инженер работает
+   каждый день, — из чертёжного листа: рамка, зоны, разлиновка,
+   штамп, графы. До этого экраны были набором плавающих карточек
+   со скруглениями и тенями на сером поле — вид, одинаковый для
+   любой программы и ничего не говорящий о работе отдела.
+
+   Правила короткие:
+     • разделяет линия, а не отступ с тенью;
+     • тень только у всплывающего (меню, окно, подсказка);
+     • зоны примыкают к рамке, а не плавают в ней;
+     • цвет — маркировка (что выбрано, что требует внимания),
+       а не украшение.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Лист: рабочая поверхность раздела. Занимает всю панель. */
+/* Лист задаёт только поверхность и рамку. Направление раскладки остаётся
+   за разметкой: класс объявлен после утилит Tailwind и, задавая
+   flex-direction, молча переворачивал ряд зон в столбец. */
+.sheet {
+  background: var(--flux-surface);
+  border: 1px solid var(--flux-line);
+  min-height: 0;
+}
+
+/* Зона листа: примыкает к соседней, разделена волосяной линией */
+.zone      { min-width: 0; min-height: 0; }
+.zone + .zone           { border-left: 1px solid var(--flux-line); }
+.zone-stack > * + *     { border-top: 1px solid var(--flux-line); }
+
+/* Штамп раздела: слева — что это, справа — по какому проекту.
+   Одна полоса вместо разномастных шапок с иконкой в квадратике. */
+.stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  height: 44px;
+  border-bottom: 1px solid var(--flux-line);
+  background: var(--flux-surface);
+  flex: none;
+}
+.stamp-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--flux-text);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.stamp-sub {
+  font-size: 13px;
+  color: var(--flux-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stamp-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* Подпись графы. Была мелко, вразрядку и прописными — как в штампе
+   чертежа; но это интерфейс, а не штамп: подпись набрана обычным регистром
+   и читается как слово, а не как прямоугольник (01-design.md, раздел 2) */
+.graf {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--flux-text-muted);
+  font-weight: 500;
+}
+
+/* Данные: номера, количества, даты — табличными цифрами, чтобы столбцы
+   совпадали по разрядам. Моноширинным набираются только коды, которые
+   сверяют по символу (класс .code): даты и логины моноширинным читались
+   как код и спорили с настоящими кодами тегов рядом */
+.data { font-variant-numeric: tabular-nums; }
+.code { font-family: var(--font-mono); font-size: 0.92em; letter-spacing: 0; }
+
+/* Волосяные линии */
+.rule-t { border-top: 1px solid var(--flux-line); }
+.rule-b { border-bottom: 1px solid var(--flux-line); }
+.rule-l { border-left: 1px solid var(--flux-line); }
+.rule-r { border-right: 1px solid var(--flux-line); }
+
+/* Полоса счётчиков: вместо ряда «плиток с большой цифрой».
+   Счётчики стоят в одну строку, как графы ведомости. */
+.tally { display: flex; align-items: stretch; overflow-x: auto; border-bottom: 1px solid var(--flux-line); }
+.tally-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 16px;
+  border-right: 1px solid var(--flux-line);
+  /* Счётчики делят ширину поровну и не уже 104 px. Раньше ширина считалась
+     по содержимому, и полоса обрывалась на середине ведомости пустым хвостом
+     справа — ряд читался как незаконченный. */
+  flex: 1 1 0;
+  min-width: 104px;
+  text-align: left;
+  transition: background var(--flux-dur-fast) var(--flux-ease);
+}
+.tally-item:hover { background: var(--flux-panel); }
+.tally-item[aria-pressed="true"] {
+  background: var(--flux-accent-soft);
+  box-shadow: inset 2px 0 0 var(--flux-accent);
+}
+.tally-num { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; color: var(--flux-text); line-height: 1.1; }
+.tally-lab { font-size: 12px; color: var(--flux-text-muted); }
+
+/* Пустая зона — приглашение к действию, а не серая надпись
+   посреди пустоты. Заголовок, одна поясняющая строка, кнопка. */
+/* Ширина «не больше 460, но и не больше места»: одного max-width: 460px не
+   хватало — в узкой панели приглашение вылезало за свою зону на 51 px. */
+.blank { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 20px; max-width: min(460px, 100%); }
+.blank-title { font-size: 13px; font-weight: 600; color: var(--flux-text); }
+.blank-text  { font-size: 12px; line-height: 1.5; color: var(--flux-text-muted); }
+
+/* Основание экрана входа: миллиметровка. Это первое, что видит инженер,
+   и оно должно говорить, куда он вошёл. Раньше здесь было пустое серое
+   поле с белой карточкой посередине — вид, общий для любой программы. */
+.login-ground {
+  background-color: var(--color-slate-50);
+  background-image:
+    linear-gradient(to right, oklch(0% 0 0 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0% 0 0 / 0.035) 1px, transparent 1px),
+    linear-gradient(to right, oklch(0% 0 0 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0% 0 0 / 0.055) 1px, transparent 1px);
+  background-size: 8px 8px, 8px 8px, 40px 40px, 40px 40px;
+}
+.dark .login-ground {
+  background-color: var(--color-dark-bg);
+  background-image:
+    linear-gradient(to right, oklch(100% 0 0 / 0.030) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(100% 0 0 / 0.030) 1px, transparent 1px),
+    linear-gradient(to right, oklch(100% 0 0 / 0.050) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(100% 0 0 / 0.050) 1px, transparent 1px);
+}
+.shadow-modal { box-shadow: var(--flux-shadow-modal); }
+
+/* ─────────────────────────────────────────────────────────────
+   Полка картин в шапке помощника (src/art/paintings.tsx).
+
+   Держим движение здесь, а не в компоненте: правила общие для
+   шести сцен, а отключение при «уменьшенном движении» — одно на
+   весь набор. Тот же порядок, что у живого фона по временам года.
+
+   Всё движение медленное и без рывков: полка стоит рядом с
+   перепиской и не должна тянуть взгляд на себя.
+   ───────────────────────────────────────────────────────────── */
+@keyframes flux-art-swirl   { to { transform: rotate(360deg); } }
+@keyframes flux-art-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes flux-art-pulse   { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes flux-art-flicker { 0%, 100% { opacity: 0.9; } 40% { opacity: 0.35; } 60% { opacity: 1; } }
+@keyframes flux-art-drift   { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-8px); } }
+@keyframes flux-art-sway    { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+@keyframes flux-art-wave    { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(6px, -3px, 0); } }
+@keyframes flux-art-foam    { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.09); opacity: 1; } }
+@keyframes flux-art-bob     { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-2px) rotate(1deg); } }
+@keyframes flux-art-shimmer { 0%, 100% { transform: translateX(0); opacity: 0.45; } 50% { transform: translateX(5px); opacity: 0.95; } }
+@keyframes flux-art-sun     { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes flux-art-crow    { 0% { transform: translateX(-30px); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translateX(410px); opacity: 0; } }
+@keyframes flux-art-flap    { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }
+@keyframes flux-art-rays    { to { transform: rotate(360deg); } }
+@keyframes flux-art-swell   { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes flux-art-wheat   { 0%, 100% { transform: skewX(-1.4deg); } 50% { transform: skewX(1.4deg); } }
+@keyframes flux-art-draw    { from { stroke-dashoffset: var(--dash, 400); } to { stroke-dashoffset: 0; } }
+@keyframes flux-art-pose-a  { 0%, 44% { opacity: 1; } 56%, 100% { opacity: 0.12; } }
+@keyframes flux-art-pose-b  { 0%, 44% { opacity: 0.12; } 56%, 100% { opacity: 1; } }
+
+.flux-art-swirl      { animation: flux-art-swirl 46s linear infinite; }
+.flux-art-swirl-back { animation: flux-art-swirl 38s linear infinite reverse; }
+.flux-art-twinkle    { animation: flux-art-twinkle 3.4s ease-in-out infinite; }
+.flux-art-pulse      { animation: flux-art-pulse 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-flicker    { animation: flux-art-flicker 5s ease-in-out infinite; }
+.flux-art-drift      { animation: flux-art-drift 24s ease-in-out infinite; }
+.flux-art-drift-slow { animation: flux-art-drift 34s ease-in-out infinite; }
+.flux-art-sway       { animation: flux-art-sway 9s ease-in-out infinite; }
+.flux-art-wave       { animation: flux-art-wave 7s ease-in-out infinite; }
+.flux-art-wave-far   { animation: flux-art-wave 11s ease-in-out infinite reverse; }
+.flux-art-foam       { animation: flux-art-foam 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-bob        { animation: flux-art-bob 4.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-bob-slow   { animation: flux-art-bob 6.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-shimmer    { animation: flux-art-shimmer 4.8s ease-in-out infinite; transform-box: fill-box; }
+.flux-art-sun        { animation: flux-art-sun 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-crow       { animation: flux-art-crow 13s linear infinite; }
+.flux-art-flap       { animation: flux-art-flap 0.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-rays       { animation: flux-art-rays 90s linear infinite; }
+.flux-art-swell      { animation: flux-art-swell 6.5s ease-in-out infinite; }
+.flux-art-swell-late { animation: flux-art-swell 8.5s ease-in-out infinite reverse; }
+.flux-art-wheat      { animation: flux-art-wheat 7.5s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
+.flux-art-draw       { animation: flux-art-draw 2.6s ease-out both; }
+.flux-art-draw-late  { animation: flux-art-draw 2.6s ease-out 0.5s both; }
+.flux-art-pose-a     { animation: flux-art-pose-a 8s ease-in-out infinite; }
+.flux-art-pose-b     { animation: flux-art-pose-b 8s ease-in-out infinite; }
+
+/* Человеку, который просил не двигать картинку, её не двигают. Картина
+   остаётся — замирает только движение, и композиция от этого не рушится:
+   каждая сцена собрана так, чтобы быть целой и неподвижной. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='flux-art-'] { animation: none !important; }
+  .flux-art-pose-b { opacity: 0.12; }
+}
+
+/* Появление картины при смене: короткое и почти незаметное — это смена
+   экспоната на полке, а не переход между экранами. */
+@keyframes flux-art-enter { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+.flux-art-enter { animation: flux-art-enter 420ms ease-out both; }
+
+/* Обстановка вокруг картины: люди, свет, кисть, перо. Всё медленное — полка
+   стоит вплотную к переписке и не должна тянуть взгляд. */
+@keyframes flux-art-visitor { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-0.8px) rotate(0.7deg); } }
+@keyframes flux-art-lamp    { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+@keyframes flux-art-hang    { 0%, 100% { transform: rotate(-0.25deg); } 50% { transform: rotate(0.25deg); } }
+@keyframes flux-art-brush   { 0%, 100% { transform: translate(0, 0) rotate(0); } 35% { transform: translate(-4px, 3px) rotate(-4deg); } 70% { transform: translate(-2px, -3px) rotate(3deg); } }
+@keyframes flux-art-pen     { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(-6px, 4px) rotate(-3deg); } }
+@keyframes flux-art-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012); } }
+@keyframes flux-art-scream  { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-0.6px) scaleY(1.015); } }
+@keyframes flux-art-bloom   { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.05) rotate(3deg); } }
+@keyframes flux-art-spark   { 0%, 100% { opacity: 0.75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.14); } }
+
+.flux-art-visitor { animation: flux-art-visitor 5.5s ease-in-out infinite; }
+.flux-art-lamp    { animation: flux-art-lamp 7s ease-in-out infinite; }
+.flux-art-hang    { animation: flux-art-hang 12s ease-in-out infinite; }
+.flux-art-brush   { animation: flux-art-brush 4.2s ease-in-out infinite; }
+.flux-art-pen     { animation: flux-art-pen 5.4s ease-in-out infinite; }
+.flux-art-breathe { animation: flux-art-breathe 12s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-breathe-slow { animation: flux-art-breathe 18s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-scream  { animation: flux-art-scream 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-bloom   { animation: flux-art-bloom 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.flux-art-spark   { animation: flux-art-spark 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+
+/* ── Пейзаж на полке: небо, осадки, деревья ──────────────────────────────────
+   Всё медленное и мелкоамплитудное по той же причине, что и обстановка вокруг
+   картины: полка стоит вплотную к переписке. Исключение — дождь: капля,
+   падающая медленно, читается не как дождь, а как поломка. */
+@keyframes flux-sky-drift  { from { transform: translateX(-58px); } to { transform: translateX(438px); } }
+@keyframes flux-sky-rain   { from { transform: translate(0, -14px); opacity: 0; }
+                             12% { opacity: 1; }
+                             to  { transform: translate(-8px, 30px); opacity: 0; } }
+@keyframes flux-sky-snow   { from { transform: translate(0, -18px); opacity: 0; }
+                             10% { opacity: 1; }
+                             50% { transform: translate(7px, 22px); }
+                             90% { opacity: 1; }
+                             to  { transform: translate(-4px, 56px); opacity: 0; } }
+@keyframes flux-sky-leaf   { from { transform: translate(0, -10px) rotate(0); opacity: 0; }
+                             15% { opacity: 1; }
+                             to  { transform: translate(-26px, 44px) rotate(320deg); opacity: 0; } }
+@keyframes flux-sky-star   { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes flux-sky-glow   { 0%, 100% { opacity: 1; } 50% { opacity: 0.88; } }
+@keyframes flux-sky-sway   { 0%, 100% { transform: rotate(-0.9deg); } 50% { transform: rotate(0.9deg); } }
+@keyframes flux-sky-ripple { 0%, 100% { transform: scaleX(1); opacity: 0.5; } 50% { transform: scaleX(1.06); opacity: 0.72; } }
+
+.flux-sky-drift  { animation: flux-sky-drift 180s linear infinite; }
+.flux-sky-rain   { animation: flux-sky-rain 0.9s linear infinite; }
+.flux-sky-snow   { animation: flux-sky-snow 7s linear infinite; transform-box: fill-box; }
+.flux-sky-leaf   { animation: flux-sky-leaf 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+.flux-sky-star   { animation: flux-sky-star 3.4s ease-in-out infinite; }
+.flux-sky-glow   { animation: flux-sky-glow 9s ease-in-out infinite; }
+.flux-sky-sway   { animation: flux-sky-sway 7s ease-in-out infinite; }
+.flux-sky-ripple { animation: flux-sky-ripple 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+
+/* Просили не двигать — не двигаем. Пейзаж остаётся целым и без движения:
+   дождь и снег нарисованы в промежуточном положении, а не в исходном. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='flux-sky-'] { animation: none !important; }
+}
+
+/* Место в руководстве, на которое привёл помощник. Подсветка гаснет сама:
+   постоянная выделяла бы кусок статьи навсегда, а нужна она ровно на то
+   мгновение, пока глаз ищет, куда его перенесло. */
+@keyframes flux-hb-flash {
+  0%   { background: oklch(84% 0.09 163 / 0.55); }
+  70%  { background: oklch(84% 0.09 163 / 0.35); }
+  100% { background: transparent; }
+}
+.flux-hb-flash { animation: flux-hb-flash 2s ease-out both; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .flux-hb-flash { animation: none !important; } }
+
+/* Своё сообщение в чате залито цветом Flux, и всё, что живёт внутри текста —
+   теги и ссылки, — на этой заливке пропадало: светло-зелёный чип на зелёном
+   фоне не виден вовсе. Внутри своего пузыря чипы становятся белыми на
+   полупрозрачной подложке. Правило точечное: перекрашиваем только то, что
+   лежит внутри пузыря, и только у своих сообщений. */
+.flux-own-msg button {
+  background: rgb(255 255 255 / 0.18) !important;
+  border-color: rgb(255 255 255 / 0.35) !important;
+  color: #fff !important;
+}
+.flux-own-msg button:hover { background: rgb(255 255 255 / 0.3) !important; }
+
+/* Репродукция в раме: очень медленное приближение. У снимка нет отдельных
+   звёзд и мазков, которые можно оживить по одному, а совсем неподвижная
+   картина посреди живой сцены — с посетителями, светом и кистью художника —
+   выглядит подставленной. Полминуты на цикл и полтора процента размаха:
+   заметить можно, только специально приглядываясь. */
+@keyframes flux-art-drift {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.015); }
+}
+.flux-art-drift {
+  animation: flux-art-drift 34s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) { .flux-art-drift { animation: none !important; } }
+/* Панель связей выезжает справа. Движение короткое (180 мс): панель зовут
+   десятки раз за день, и длинная анимация начинает раздражать раньше, чем
+   успевает понравиться. */
+@keyframes insight-in {
+  from { transform: translateX(16px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   Общие элементы интерфейса — fx-*
+   Словарь и правила: docs/methodology/01-design.md, раздел 5.
+   Классы, а не только React-компоненты: экраны в несколько тысяч
+   строк переводятся заменой класса на месте, без перестройки
+   разметки. Слой components — чтобы утилита в разметке могла
+   точечно перебить (ширину, отступ), не споря с каскадом.
+   ═══════════════════════════════════════════════════════════ */
+@layer components {
+  /* ── Кнопки: главная одна на панель, остальные нейтральные ── */
+  .fx-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: var(--flux-control-h); padding: 0 10px; border-radius: var(--flux-radius-sm);
+    border: 1px solid var(--flux-line-strong); background: var(--flux-surface); color: var(--flux-text);
+    font-size: 13px; line-height: 20px; font-weight: 500; white-space: nowrap; cursor: pointer;
+    transition: background-color var(--flux-dur-fast) var(--flux-ease), border-color var(--flux-dur-fast) var(--flux-ease), color var(--flux-dur-fast) var(--flux-ease);
+  }
+  .fx-btn:hover { background: var(--flux-hover); }
+  .fx-btn:active { background: var(--flux-sel); transform: scale(.97); transition-duration: 80ms; }
+  .fx-btn:disabled, .fx-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .fx-btn > svg { width: 16px; height: 16px; flex: none; }
+  .fx-btn-lg { height: 32px; }
+  .fx-btn-sm { height: 24px; padding: 0 8px; font-size: 12px; }
+  .fx-btn-primary { background: var(--flux-accent); border-color: var(--flux-accent); color: var(--flux-accent-on); }
+  .fx-btn-primary:hover { background: var(--flux-accent-hover); border-color: var(--flux-accent-hover); }
+  .fx-btn-primary:active { background: var(--flux-accent-press); }
+  .fx-btn-quiet { border-color: transparent; background: transparent; color: var(--flux-text-muted); }
+  .fx-btn-quiet:hover { background: var(--flux-hover); color: var(--flux-text); }
+  .fx-btn-danger { color: var(--flux-bad-text); }
+  .fx-btn-danger:hover { background: var(--flux-bad-soft); }
+  .fx-btn-danger-fill { background: var(--flux-bad); border-color: var(--flux-bad); color: #fff; }
+  .fx-btn-icon { width: var(--flux-control-h); padding: 0; }
+  /* Кнопка-значок в строке таблицы: 24 px, видна при наведении на строку */
+  .fx-ibtn {
+    display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--flux-radius-sm);
+    color: var(--flux-text-muted); cursor: pointer; background: transparent; border: 0;
+  }
+  .fx-ibtn { transition: background-color var(--flux-dur-fast) var(--flux-ease), color var(--flux-dur-fast) var(--flux-ease), transform 80ms var(--flux-ease); }
+  .fx-ibtn:hover { background: var(--flux-sel); color: var(--flux-text); }
+  .fx-ibtn:active { transform: scale(.97); }
+  .fx-ibtn > svg { width: 14px; height: 14px; }
+
+  /* ── Шапка раздела 44 и панель инструментов 40 ── */
+  .fx-head {
+    display: flex; align-items: center; gap: 12px; height: 44px; flex: none; padding: 0 16px;
+    border-bottom: 1px solid var(--flux-line); background: var(--flux-surface); min-width: 0;
+  }
+  .fx-head-title { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--flux-text); white-space: nowrap; letter-spacing: -0.012em; }
+  .fx-head-count { font-size: 13px; color: var(--flux-text-muted); white-space: nowrap; }
+  .fx-head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  @container (max-width: 1100px) {
+    .equipment-page > .fx-head { height: auto; min-height: 44px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+    .equipment-page > .fx-head > .fx-head-acts { flex: 1 1 100%; min-width: 0; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }
+  }
+  .fx-tools {
+    display: flex; align-items: center; gap: 8px; min-height: 40px; flex: none; padding: 6px 16px;
+    border-bottom: 1px solid var(--flux-line); background: var(--flux-surface); min-width: 0; flex-wrap: wrap;
+  }
+  /* Страница раздела без внешнего отступа: шапка и панель инструментов стоят
+     на месте, прокручивается только тело (раздел в SECTIONS с pad: false) */
+  .fx-page { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--flux-surface); color: var(--flux-text); font-size: 13px; line-height: 20px; }
+  .fx-page-body { flex: 1; min-height: 0; overflow: auto; }
+  /* крайние ячейки таблицы — по линии шапки и панели инструментов (16 px) */
+  .fx-page-body > .fx-table :is(th, td):first-child { padding-left: 16px; }
+  .fx-page-body > .fx-table :is(th, td):last-child { padding-right: 16px; }
+  .fx-vsep { width: 1px; height: 20px; background: var(--flux-line); flex: none; }
+
+  /* Вкладки раздела: выбранная — линия 2 px снизу, а не зелёная заливка */
+  .fx-tabs { display: flex; align-items: stretch; align-self: stretch; gap: 2px; min-width: 0; }
+  .fx-tab {
+    display: flex; align-items: center; gap: 6px; padding: 0 10px; position: relative; white-space: nowrap;
+    font-size: 13px; color: var(--flux-text-muted); cursor: pointer; background: none; border: 0;
+  }
+  .fx-tab { transition: color var(--flux-dur-fast) var(--flux-ease); }
+  .fx-tab:hover { color: var(--flux-text); }
+  .fx-tab[aria-selected="true"], .fx-tab.is-on { color: var(--flux-text); font-weight: 500; }
+  /* Индикатор вкладки всегда в разметке и растёт из центра transform'ом: выбор читается движением, а не миганием */
+  .fx-tab::after {
+    content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--flux-accent);
+    transform: scaleX(0); opacity: 0; transition: transform var(--flux-dur-base) var(--flux-ease-move), opacity var(--flux-dur-fast) var(--flux-ease);
+  }
+  .fx-tab[aria-selected="true"]::after, .fx-tab.is-on::after { transform: scaleX(1); opacity: 1; }
+  .fx-tab > svg { width: 14px; height: 14px; }
+
+  /* Фильтр со счётчиками — он же сводка вместо плиток «всего 112» */
+  .fx-seg { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+  .fx-seg > button, .fx-seg > a {
+    height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--flux-radius-sm);
+    font-size: 13px; color: var(--flux-text-muted); white-space: nowrap; cursor: pointer; background: none; border: 0;
+  }
+  .fx-seg > *:hover { background: var(--flux-hover); color: var(--flux-text); }
+  .fx-seg > [aria-pressed="true"], .fx-seg > .is-on { background: var(--flux-sel); color: var(--flux-text); font-weight: 500; }
+  .fx-seg .fx-n { color: var(--flux-text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+  /* Переключатель вариантов (тема, вид): утопленная дорожка, выбранное — белое */
+  .fx-segctl { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--flux-radius-sm); background: var(--flux-sel); }
+  .fx-segctl > button {
+    height: 24px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px;
+    font-size: 13px; color: var(--flux-text-muted); white-space: nowrap; cursor: pointer; background: none; border: 0;
+  }
+  .fx-segctl > button:hover { color: var(--flux-text); }
+  .fx-segctl > button[aria-pressed="true"], .fx-segctl > button.is-on {
+    background: var(--flux-surface); color: var(--flux-text); font-weight: 500; box-shadow: 0 0 0 1px var(--flux-line);
+  }
+
+  /* ── Поля ── */
+  .fx-input {
+    height: var(--flux-control-h); width: 100%; min-width: 0; padding: 0 10px; border-radius: var(--flux-radius-sm);
+    border: 1px solid var(--flux-line-strong); background: var(--flux-surface); color: var(--flux-text);
+    font-size: 13px; outline: none;
+  }
+  textarea.fx-input { height: auto; padding: 6px 10px; line-height: 20px; }
+  .fx-input::placeholder { color: var(--flux-text-faint); }
+  .fx-input:focus { border-color: var(--flux-accent); }
+  .fx-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .fx-label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--flux-text-muted); }
+  .fx-hint { font-size: 12px; line-height: 16px; color: var(--flux-text-muted); }
+  .fx-error { font-size: 12px; line-height: 16px; color: var(--flux-bad-text); }
+  /* ── Отказ с перечнем «было → стало» (components/ui/ConflictNotice): красная полоса слева, фон — мягкий красный токен ── */
+  .fx-conflict { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 10px; font-size: 12px; line-height: 16px; color: var(--flux-text); background: var(--flux-bad-soft); border: 1px solid var(--flux-line); border-left: 2px solid var(--flux-bad); border-radius: var(--flux-radius-sm); }
+  .fx-conflict-message { margin: 0; color: var(--flux-bad-text); overflow-wrap: anywhere; }
+  .fx-conflict-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .fx-conflict-list li { display: flex; flex-wrap: wrap; gap: 0 4px; overflow-wrap: anywhere; }
+  .fx-conflict-field { color: var(--flux-text-muted); }
+  .fx-conflict-was { color: var(--flux-text-muted); text-decoration: line-through; }
+  .fx-conflict-arrow { color: var(--flux-text-faint); }
+  .fx-conflict-now { font-weight: 500; }
+  .fx-conflict-group { margin: 0; font-size: 12px; font-weight: 500; color: var(--flux-text); }
+
+  /* ── Таблица: шапка 28, строка — плотность из настроек ── */
+  .fx-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .fx-table th {
+    position: sticky; top: 0; z-index: 1; height: 28px; padding: 0 var(--flux-cell-px); text-align: left; white-space: nowrap;
+    font-size: 12px; font-weight: 500; color: var(--flux-text-muted); background: var(--flux-bg); border-bottom: 1px solid var(--flux-line);
+  }
+  .fx-table td { height: var(--flux-row-h); padding: 0 var(--flux-cell-px); border-bottom: 1px solid var(--flux-line); color: var(--flux-text); }
+  .fx-table tbody tr:hover td { background: var(--flux-hover); }
+  .fx-table tbody tr[aria-selected="true"] td, .fx-table tbody tr.is-sel td { background: var(--flux-sel); }
+  .fx-table .fx-row-acts { display: flex; gap: 2px; justify-content: flex-end; visibility: hidden; }
+  .fx-table tr:hover .fx-row-acts, .fx-table tr.is-sel .fx-row-acts, .fx-table tr[aria-selected="true"] .fx-row-acts, .fx-table tr:focus-within .fx-row-acts { visibility: visible; }
+
+  /* ── Список и дерево: пункт 32, одна строка ── */
+  .fx-li {
+    display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--flux-radius-sm);
+    font-size: 13px; color: var(--flux-text); white-space: nowrap; cursor: pointer; min-width: 0; width: 100%; text-align: left;
+    background: none; border: 0;
+  }
+  .fx-li:hover { background: var(--flux-hover); }
+  .fx-li[aria-current="true"], .fx-li[aria-selected="true"], .fx-li.is-on { background: var(--flux-sel); font-weight: 500; }
+  .fx-li > svg { width: 16px; height: 16px; flex: none; color: var(--flux-text-muted); }
+  .fx-li[aria-current="true"] > svg, .fx-li[aria-selected="true"] > svg, .fx-li.is-on > svg { color: var(--flux-accent-text); }
+  /* Куда упадёт переносимое подразделение: тот же цвет выбора и линия акцента, без рамки-карточки */
+  .fx-li.is-drop { background: var(--flux-sel); box-shadow: inset 0 0 0 1px var(--flux-accent); }
+  .fx-li .fx-n { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--flux-text-muted); font-variant-numeric: tabular-nums; }
+  .fx-gh { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; font-size: 12px; font-weight: 500; color: var(--flux-text-muted); }
+  .fx-side { background: var(--flux-bg); border-right: 1px solid var(--flux-line); }
+
+  /* ── Группа и строка настройки: заголовок и линии, а не карточки ── */
+  /* Группа строк настроек: заголовок группы и строки под ним, без рамки-карточки */
+  .fx-set-group { margin-top: 20px; }
+  .fx-set-group > .fx-set-row:last-child { border-bottom: 0; }
+  /* Замечание в ходе настроек: строка второстепенным текстом, у предупреждения — цвет предупреждения, без плашки */
+  .fx-note { font-size: 12px; line-height: 16px; color: var(--flux-text-muted); padding: 6px 0; }
+  .fx-note-warn { color: var(--flux-warn-text, #b45309); }
+  .dark .fx-note-warn { color: #fcd34d; }
+  .fx-group-title { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--flux-text); padding-bottom: 8px; border-bottom: 1px solid var(--flux-line); }
+  .fx-set-row { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--flux-line); }
+  .fx-set-row > .fx-set-text { flex: 1; min-width: 0; font-size: 13px; color: var(--flux-text); }
+  .fx-set-row .fx-set-desc { font-size: 12px; line-height: 16px; color: var(--flux-text-muted); }
+  .fx-switch {
+    position: relative; width: 32px; height: 18px; flex: none; border-radius: 9px; background: var(--flux-line-strong);
+    border: 0; cursor: pointer; transition: background-color var(--flux-dur-fast) var(--flux-ease);
+  }
+  .fx-switch::after {
+    content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px oklch(0% 0 0 / .2); transition: transform var(--flux-dur-fast) var(--flux-ease);
+  }
+  .fx-switch[aria-checked="true"] { background: var(--flux-accent); }
+  .fx-switch[aria-checked="true"]::after { transform: translateX(14px); }
+  .fx-switch:disabled { opacity: .45; cursor: not-allowed; }
+  /* Ползунок уровня: дорожка 4 px нейтральная, бегунок 14 px акцентом (значение выбрано) */
+  .fx-range { -webkit-appearance: none; appearance: none; width: 160px; height: 18px; background: transparent; cursor: pointer; flex: none; }
+  .fx-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--flux-line-strong); }
+  .fx-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--flux-line-strong); }
+  .fx-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--flux-accent); border: 2px solid var(--flux-surface); box-shadow: 0 0 0 1px var(--flux-line-strong); }
+  .fx-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--flux-accent); border: 2px solid var(--flux-surface); box-shadow: 0 0 0 1px var(--flux-line-strong); }
+  .fx-range:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ── Статус — точка и слово; бейдж — только счётчик или «требует действия» ── */
+  .fx-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .fx-st::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--flux-text-faint); }
+  .fx-st-ok::before { background: var(--flux-ok); }
+  .fx-st-warn::before { background: var(--flux-warn); }
+  .fx-st-bad::before { background: var(--flux-bad); }
+  .fx-st-info::before { background: var(--flux-info); }
+  .fx-badge {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--flux-radius-xs);
+    font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap; background: var(--flux-sel); color: var(--flux-text-muted);
+  }
+  .fx-badge-bad { background: var(--flux-bad-soft); color: var(--flux-bad-text); }
+  .fx-badge-accent { background: var(--flux-accent); color: var(--flux-accent-on); }
+
+  /* ── Аватар: нейтральный круг с инициалами ── */
+  .fx-av {
+    position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%;
+    background: var(--flux-sel); color: var(--flux-text-muted); font-size: 10px; font-weight: 500;
+  }
+  .fx-av-online::after {
+    content: ''; position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--flux-ok); border: 1.5px solid var(--flux-surface);
+  }
+
+  /* ── Пустое состояние: слева сверху, заголовок, строка, кнопка ── */
+  .fx-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; max-width: min(480px, 100%); }
+  .fx-empty-title { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--flux-text); }
+  .fx-empty-text { font-size: 12px; line-height: 16px; color: var(--flux-text-muted); margin-bottom: 8px; }
+
+  /* ── Всплывающее: меню, список выбора, подсказка ── */
+  .fx-pop {
+    background: var(--flux-surface); border: 1px solid var(--flux-line); border-radius: var(--flux-radius-md);
+    box-shadow: var(--flux-shadow-pop); padding: 4px;
+    /* Появление — только прозрачностью: transform на меню делает его опорой
+       для вложенных position:fixed (подменю, подсказки), и на время анимации
+       они вставали не на своё место. Уход мгновенный (снимается из дерева) */
+    animation: fx-pop-in var(--flux-dur-fast) var(--flux-ease) backwards;
+  }
+  .fx-menu-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border-radius: 4px;
+    font-size: 13px; color: var(--flux-text); text-align: left; white-space: nowrap; cursor: pointer; background: none; border: 0;
+  }
+  .fx-menu-item:hover, .fx-menu-item[data-active="true"] { background: var(--flux-sel); }
+  /* Меню, открытое с клавиатуры (Ctrl+Shift+N в Проводнике): без метки не видно, на каком пункте стоим */
+  .fx-menu-item:focus-visible { background: var(--flux-sel); outline: none; }
+  .fx-menu-item > svg { width: 16px; height: 16px; flex: none; color: var(--flux-text-muted); }
+  .fx-menu-item.is-danger { color: var(--flux-bad-text); }
+  .fx-menu-item.is-danger > svg { color: currentColor; }
+  .fx-menu-item:disabled { opacity: .45; cursor: not-allowed; }
+  .fx-menu-sep { height: 1px; margin: 4px 0; background: var(--flux-line); }
+
+  /* ── Единые состояния строки и пункта вне fx-li / fx-table / fx-menu-item ──
+     Наведение — --flux-hover, выбран — --flux-sel и вес 500; цвета акцента
+     нет (01-design.md, раздел 3). Класс вешается на строку, карточку-пункт,
+     кнопку списка; рамки и радиус задаёт сама разметка. */
+  .fx-hov { transition: background-color var(--flux-dur-fast) var(--flux-ease); }
+  .fx-hov:hover { background: var(--flux-hover); }
+  .fx-sel { background: var(--flux-sel); color: var(--flux-text); font-weight: 500; }
+  /* Папка, на которую сейчас отпустят черновик из панели «Черновики» (DraftsLayer ставит атрибут на время перетаскивания) */
+  [data-draft-drop="true"] { outline: 2px solid var(--flux-accent); outline-offset: -2px; background: var(--flux-sel); }
+
+  /* ── Диалог ── */
+  /* Диалог — дочернее окно и всегда «активное»: ободок и тень те же, что у
+     активного окна, иначе он сливается с родителем, лежащим под ним */
+  .fx-dialog {
+    background: var(--flux-surface); border: 1px solid var(--flux-win-line); border-radius: var(--flux-radius-lg);
+    box-shadow: var(--flux-shadow-win); color: var(--flux-text);
+  }
+  .fx-dialog-head { display: flex; align-items: center; gap: 8px; padding: 16px 16px 4px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .fx-dialog-body { padding: 4px 16px 16px; font-size: 13px; line-height: 20px; color: var(--flux-text-muted); }
+  .fx-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--flux-line); }
+  .fx-backdrop { background: oklch(16% 0.009 163 / 0.35); }
+  /* Диалог-окно: короткое появление и «сначала я» при нажатии на заблокированного родителя */
+  .fx-dialog-in { animation: fx-dialog-in var(--flux-dur-fast) var(--flux-ease); }
+
+  /* ── Окно программы (WindowsLayer): активное и фоновое ──
+     Состояние — атрибут data-active на раме; значения — переменные
+     --flux-win-* (index.css, раздел «Окно»), правила — docs/methodology/01-design.md, 4. */
+  .fx-win {
+    background: var(--flux-surface); border: 1px solid var(--flux-win-line-idle); border-radius: var(--flux-radius-lg);
+    box-shadow: var(--flux-shadow-win-idle);
+    transition: box-shadow var(--flux-dur-base) var(--flux-ease), border-color var(--flux-dur-base) var(--flux-ease);
+  }
+  .fx-win[data-active="true"] { border-color: var(--flux-win-line); box-shadow: var(--flux-shadow-win); }
+  .fx-win[data-dragging] { box-shadow: var(--flux-shadow-win-drag); }
+  .fx-win-head {
+    --fx-glass-tint: var(--flux-win-head-idle);
+    height: 34px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; user-select: none;
+    border-bottom: 1px solid var(--flux-win-line-idle); color: var(--flux-win-text-idle);
+  }
+  .fx-win[data-active="true"] .fx-win-head { --fx-glass-tint: var(--flux-win-head); border-bottom-color: var(--flux-win-line); color: var(--flux-win-text); }
+  .fx-win-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+  .fx-win[data-active="true"] .fx-win-title { font-weight: 600; }
+  /* Значок фонового окна бледнее: цветной значок рядом с тёмным названием — главная примета активного */
+  .fx-win:not([data-active="true"]) .fx-win-head > svg, .fx-win:not([data-active="true"]) .fx-win-head > img { opacity: .55; }
+  .fx-win-cap { color: var(--flux-win-text-idle); }
+  .fx-win[data-active="true"] .fx-win-cap { color: var(--flux-text-muted); }
+  /* Полоса, которую раздел занял сам (вкладки Проводника): в фоне тише */
+  .fx-win:not([data-active="true"]) [data-title-host] { opacity: .72; }
+  /* Лёгкий тон на содержимом фонового окна: читается, но не спорит с активным.
+     Не затемнение: 4,5 % в светлой теме и 20 % чёрного в тёмной */
+  .fx-win-shade { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: var(--flux-win-shade); transition: opacity var(--flux-dur-base) var(--flux-ease); }
+  .fx-win[data-active="true"] > [data-window-body] > .fx-win-shade { opacity: 0; }
+
+  /* ── Стекло: полупрозрачный фон и размытие того, что под ним ──
+     Контракт оболочки (панели задач, Пуска, правых панелей, шапок окон,
+     всплывающих и диалогов). Класс берёт цвет из --fx-glass-tint (по умолчанию
+     --flux-surface), сам фон и размытие не задаёт ничего другого. Размытие — только на
+     крупных поверхностях оболочки, не на строках и не на содержимом таблиц.
+     Выключено или prefers-reduced-transparency — сплошной фон того же цвета.
+     .fx-glass-soft — вдвое меньше прозрачности: шапки окон, диалоги. */
+  .fx-glass, .fx-glass-soft, .fx-pop, .fx-dialog { background: var(--fx-glass-tint, var(--flux-surface)); }
+  :root.flux-glass .fx-glass, :root.flux-glass .fx-pop {
+    background: color-mix(in srgb, var(--fx-glass-tint, var(--flux-surface)) calc(var(--flux-glass-alpha) * 100%), transparent);
+    -webkit-backdrop-filter: blur(var(--flux-glass-blur)) saturate(var(--flux-glass-sat));
+    backdrop-filter: blur(var(--flux-glass-blur)) saturate(var(--flux-glass-sat));
+  }
+  :root.flux-glass .fx-glass-soft, :root.flux-glass .fx-dialog, :root.flux-glass .fx-win-head {
+    background: color-mix(in srgb, var(--fx-glass-tint, var(--flux-surface)) calc(var(--flux-glass-alpha-soft) * 100%), transparent);
+    -webkit-backdrop-filter: blur(var(--flux-glass-blur)) saturate(var(--flux-glass-sat));
+    backdrop-filter: blur(var(--flux-glass-blur)) saturate(var(--flux-glass-sat));
+  }
+  .fx-win-head { background: var(--fx-glass-tint); }
+  @media (prefers-reduced-transparency: reduce) {
+    :root.flux-glass .fx-glass, :root.flux-glass .fx-glass-soft, :root.flux-glass .fx-pop,
+    :root.flux-glass .fx-dialog, :root.flux-glass .fx-win-head {
+      background: var(--fx-glass-tint, var(--flux-surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+  }
+  .fx-dialog-flash-a { animation: fx-dialog-flash-a 360ms var(--flux-ease); }
+  .fx-dialog-flash-b { animation: fx-dialog-flash-b 360ms var(--flux-ease); }
+}
+
+/* Появление содержимого: раздел, вкладка, раскрытая карточка */
+.fx-fade-in { animation: fx-fade-in var(--flux-dur-base) var(--flux-ease) backwards; }
+/* Смена содержимого вкладки: только прозрачность, без сдвига */
+.fx-crossfade { animation: fx-crossfade var(--flux-dur-fast) var(--flux-ease) backwards; }
+/* Боковые панели: въезд справа 16 px; уход короче прихода */
+.fx-panel-in { animation: fx-panel-in var(--flux-dur-base) var(--flux-ease) backwards; }
+.fx-panel-out { animation: fx-panel-out var(--flux-dur-exit) var(--flux-ease-exit) both; }
+/* Пуск: подъём 12 px */
+.fx-rise-in { animation: fx-rise-in var(--flux-dur-base) var(--flux-ease) backwards; }
+.fx-rise-out { animation: fx-rise-out var(--flux-dur-exit) var(--flux-ease-exit) both; }
+@keyframes fx-pop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fx-crossfade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-panel-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes fx-panel-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(16px); } }
+@keyframes fx-rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fx-rise-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-pop, .fx-fade-in, .fx-crossfade, .fx-panel-in, .fx-panel-out, .fx-rise-in, .fx-rise-out { animation: none; }
+  .fx-btn:active, .fx-ibtn:active { transform: none; }
+}
+@keyframes fx-dialog-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes fx-dialog-flash-a { 0%, 100% { box-shadow: var(--flux-shadow-win); } 30%, 70% { box-shadow: var(--flux-shadow-win), 0 0 0 3px oklch(62% 0.13 163 / .45); } }
+@keyframes fx-dialog-flash-b { 0%, 100% { box-shadow: var(--flux-shadow-win); } 30%, 70% { box-shadow: var(--flux-shadow-win), 0 0 0 3px oklch(62% 0.13 163 / .45); } }
+
+/* ═══════════════════════════════════════════════════════════
+   Каталог (docs/methodology/03-programs/catalog.md)
+   Карточки моделей в сетке — независимые объекты, поэтому им карточка
+   положена (01-design.md, раздел 4). Без тени и без сдвига при наведении.
+   ═══════════════════════════════════════════════════════════ */
+@keyframes cat-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cat-page-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@layer components {
+  .cat-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); align-content: start; }
+  /* Ступенчатое появление: --i задаёт порядок, после двенадцатой карточки задержки нет */
+  .cat-in { animation: cat-in var(--flux-dur-base) var(--flux-ease) both; animation-delay: calc(min(var(--i, 0), 12) * 20ms); }
+  .cat-page { animation: cat-page-in var(--flux-dur-slow) var(--flux-ease) both; }
+  .cat-card {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; text-align: left; cursor: pointer;
+    background: var(--flux-surface); border: 1px solid var(--flux-line); border-radius: var(--flux-radius-md);
+    color: var(--flux-text); font-size: 13px; line-height: 20px;
+    transition: border-color var(--flux-dur-fast) var(--flux-ease), background-color var(--flux-dur-fast) var(--flux-ease);
+  }
+  .cat-card:hover { border-color: var(--flux-line-strong); background: var(--flux-hover); }
+  .cat-card[data-picked="true"] { border-color: var(--flux-accent); }
+  .cat-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 12px; line-height: 16px; margin: 0; }
+  .cat-facts dt { color: var(--flux-text-muted); white-space: nowrap; }
+  .cat-facts dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--flux-text); }
+  /* Раскрытие подтипов и фильтров: единственное место, где анимируется высота — 180 мс */
+  .cat-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--flux-dur-base) var(--flux-ease); }
+  .cat-collapse[data-open="true"] { grid-template-rows: 1fr; }
+  .cat-collapse > div { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear var(--flux-dur-base); }
+  .cat-collapse[data-open="true"] > div { visibility: visible; transition-delay: 0s; }
+  /* В широком окне фильтры стоят колонкой всегда, раскрывать нечего */
+  @container (min-width: 880px) {
+    .cat-collapse.cat-side { display: block; height: 100%; }
+    .cat-collapse.cat-side > div { visibility: visible; }
+  }
+  .cat-chip {
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--flux-line); border-radius: var(--flux-radius-sm); background: var(--flux-surface); color: var(--flux-text);
+  }
+  .cat-chip:hover { background: var(--flux-hover); }
+  .cat-chip > svg { width: 14px; height: 14px; color: var(--flux-text-muted); }
+  .cat-def { display: grid; grid-template-columns: minmax(120px, 0.45fr) minmax(0, 1fr); gap: 0 16px; margin: 0; }
+  .cat-def > dt, .cat-def > dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--flux-line); font-size: 13px; line-height: 20px; min-width: 0; overflow-wrap: anywhere; }
+  .cat-def > dt { color: var(--flux-text-muted); font-size: 12px; line-height: 20px; }
+  .cat-def-compact { grid-template-columns: minmax(96px, auto) minmax(0, 1fr); }
+  .cat-def-compact > dt, .cat-def-compact > dd { padding: 4px 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .cat-in, .cat-page { animation: none; }
+    .cat-collapse { transition: none; }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Панель задач: карточки окон и правые панели
+   (docs/methodology/03-programs/shell.md, «Трей и правые панели»)
+   ═══════════════════════════════════════════════════════════ */
+/* Карточки окон над кнопкой: поднимаются на 6 px и проявляются. Анимация висит
+   на самой карточке только при первом появлении; переезд на соседнюю кнопку
+   идёт без неё, чтобы ряд карточек не мигал */
+.fx-peek { box-shadow: var(--flux-shadow-pop); }
+.fx-peek-in { animation: fx-peek-in var(--flux-dur-fast) var(--flux-ease) backwards; }
+@keyframes fx-peek-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Правые панели: въезд справа на 24 px, уход короче прихода. Конечное
+   состояние у въезда не фиксируется (backwards): transform на предке сломал бы
+   вложенным position:fixed (меню, подсказки) их опору */
+.fx-dock-in { animation: fx-dock-in var(--flux-dur-base) var(--flux-ease) backwards; }
+.fx-dock-out { animation: fx-dock-out var(--flux-dur-exit) var(--flux-ease-exit) both; pointer-events: none; }
+@keyframes fx-dock-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes fx-dock-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-peek-in, .fx-dock-in, .fx-dock-out { animation: none; }
+}
+/* Заголовок Guide в узкой карточке остаётся в одну строку: ужиматься должен
+   выбор проекта, а не название */
+[data-dock-assistant] .fx-head > span { white-space: nowrap; }

@@ -1,0 +1,377 @@
+import type { Express, Request, Response } from 'express';
+import { getPrisma, sendError } from '../context.js';
+import { intParam } from '../queryParams.js';
+import { isPrivilegedUser } from '../accessPolicy.js';
+import { isAdminActor } from '../projectAccess.js';
+import { canSeeProject, hiddenProjectsOf } from './members.js';
+import { sanitizeGuideReplies } from '../services/guideReplies.js';
+import { SERVICE_USER_ID } from '../services/guideF.js';
+import { actorId, canReadChatMessage, isChatParticipant, isGroupMember, sanitizeProjectReferences } from '../services/chatAccess.js';
+import { FEED_ONLY, canSeeMessageTopic, decorateMessages, hiddenTopicIds, outsideTopics } from '../services/chatState.js';
+import { decorateIndex } from '../services/chatIndex.js';
+
+const directPeerId = (row: any, me: string): string | null => row.senderId === SERVICE_USER_ID
+  ? row.replyTo?.senderId === me ? row.replyTo.receiverId : row.replyTo?.receiverId === me ? row.replyTo.senderId : null
+  : row.senderId === me ? row.receiverId : row.receiverId === me ? row.senderId : null;
+
+/**
+ * Группы человека, как их видит лента (`isGroupMember`): по составу и только из
+ * видимых проектов. Состав проектной группы пересчитывается не сразу после
+ * отзыва доступа, и в этом окне индекс и поиск отдавали название группы и
+ * отрывки переписки (C12). Группа без проекта — по одному составу.
+ */
+async function visibleGroupWhere(req: Request, me: string): Promise<any> {
+  const hidden = await hiddenProjectsOf(me, isPrivilegedUser((req as any).authUser));
+  return {
+    AND: [
+      { OR: [{ ownerId: me }, { members: { some: { id: me } } }] },
+      hidden.length ? { OR: [{ projectId: null }, { projectId: { notIn: hidden } }] } : {},
+    ],
+  };
+}
+
+async function discoverDirectPeerIds(prisma: any, me: string): Promise<string[]> {
+  const [directPairs, guidePairs] = await Promise.all([
+    prisma.chatMessage.findMany({
+      where: { chatGroupId: null, OR: [{ senderId: me }, { receiverId: me }] },
+      distinct: ['senderId', 'receiverId'],
+      select: { senderId: true, receiverId: true },
+      take: 500,
+    }),
+    prisma.chatMessage.findMany({
+      where: {
+        senderId: SERVICE_USER_ID,
+        chatGroupId: null,
+        replyTo: { is: { guideRequest: true, OR: [{ senderId: me }, { receiverId: me }] } },
+      },
+      distinct: ['replyToId'],
+      select: { senderId: true, receiverId: true, replyTo: { select: { senderId: true, receiverId: true } } },
+      take: 500,
+    }),
+  ]);
+  return [...new Set(
+    [...(directPairs as any[]), ...(guidePairs as any[])]
+      .map((row) => directPeerId(row, me))
+      .filter((id): id is string => !!id && id !== me && id !== SERVICE_USER_ID && id !== 'flux-guide-service'),
+  )];
+}
+
+export function registerChatHistoryRoutes(app: Express): void {
+  /** Индекс разговоров строится из постоянной истории, а непрочитанное —
+   * из серверных уведомлений; локальный список людей не является историей чатов. */
+  app.get('/api/chat/index', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    const me = actorId(req);
+    if (!me) return res.status(401).json({ error: 'Нужен вход' });
+    try {
+      const [groups, peerIds, unreadRows] = await Promise.all([
+        prisma.chatGroup.findMany({
+          where: await visibleGroupWhere(req, me),
+          select: { id: true, name: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+        discoverDirectPeerIds(prisma, me),
+        prisma.notification.groupBy({
+          by: ['targetRoute'],
+          where: { userId: me, category: 'ЧАТ', isRead: false },
+          _count: { _all: true },
+        }),
+      ]);
+      const visibleGroups = groups as any[];
+      const unreadFor = (needle: string): number => (unreadRows as any[]).reduce(
+        (sum, row) => (String(row.targetRoute || '').includes(needle) ? sum + (row._count?._all || 0) : sum),
+        0,
+      );
+      const peers = peerIds.length
+        ? await prisma.user.findMany({ where: { id: { in: peerIds }, role: { not: 'SERVICE' } }, select: { id: true, name: true, symbol: true } })
+        : [];
+      // Отрывок последнего сообщения — не из темы, которая человеку не видна (M2)
+      const outside = outsideTopics(await hiddenTopicIds(me, visibleGroups.map((g) => g.id)));
+      const groupsResult = await Promise.all(visibleGroups.map(async (group) => {
+        const latest = await prisma.chatMessage.findFirst({ where: { AND: [{ chatGroupId: group.id }, FEED_ONLY, ...(outside ? [outside] : [])] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { guideReply: { select: { projectId: true, kind: true } } } });
+        const guideSafe = latest ? (await sanitizeGuideReplies([latest as any], me, isAdminActor((req as any).authUser)))[0] : null;
+        const safe = guideSafe ? (await sanitizeProjectReferences([guideSafe], me, (req as any).authUser))[0] : null;
+        const unread = unreadFor(`group=${group.id}`);
+        return { id: `group=${group.id}`, type: 'GROUP', title: group.name, groupId: group.id, lastMessage: safe?.content || '', lastMessageAt: safe?.createdAt || null, unreadCount: unread };
+      }));
+      const directsResult = await Promise.all((peers as any[]).map(async (peer) => {
+        const latest = await prisma.chatMessage.findFirst({
+          where: { AND: [FEED_ONLY], OR: [
+            { chatGroupId: null, OR: [{ senderId: me, receiverId: peer.id }, { senderId: peer.id, receiverId: me }] },
+            { senderId: SERVICE_USER_ID, receiverId: peer.id, chatGroupId: null, replyTo: { is: { guideRequest: true, senderId: me, receiverId: peer.id } } },
+            { senderId: SERVICE_USER_ID, receiverId: me, chatGroupId: null, replyTo: { is: { guideRequest: true, senderId: peer.id, receiverId: me } } },
+          ] },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { guideReply: { select: { projectId: true, kind: true } } },
+        });
+        const guideSafe = latest ? (await sanitizeGuideReplies([latest as any], me, isAdminActor((req as any).authUser)))[0] : null;
+        const safe = guideSafe ? (await sanitizeProjectReferences([guideSafe], me, (req as any).authUser))[0] : null;
+        const unread = unreadFor(`from=${peer.id}`);
+        return { id: `from=${peer.id}`, type: 'DIRECT', title: peer.name, peerId: peer.id, lastMessage: safe?.content || '', lastMessageAt: safe?.createdAt || null, unreadCount: unread };
+      }));
+      const chats = [...groupsResult, ...directsResult].sort((a, b) => new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime());
+      // M1: прочтения по отметкам, «@», черновики, закрепы, «без звука», архив, «Избранное», папки
+      res.json(await decorateIndex(me, chats as any[], visibleGroups));
+    } catch (err: any) { sendError(res, err); }
+  });
+
+  /** Полнотекстовый для человека поиск идёт по всей доступной истории; сначала
+   * проверяем ACL и только затем строим сниппеты, чтобы закрытый ответ не стал
+   * подсказкой даже по самому совпавшему слову. */
+  app.get('/api/chat/search', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    const me = actorId(req);
+    const q = String(req.query.q || '').trim().toLocaleLowerCase('ru-RU');
+    if (!me) return res.status(401).json({ error: 'Нужен вход' });
+    if (!q || q.length > 200) return res.status(400).json({ error: 'Укажите запрос длиной до 200 символов' });
+    try {
+      const [groups, peerIds] = await Promise.all([
+        prisma.chatGroup.findMany({ where: await visibleGroupWhere(req, me), select: { id: true } }),
+        discoverDirectPeerIds(prisma, me),
+      ]);
+      const groupIds: string[] = (groups as any[]).map((group) => group.id);
+      const chatId = String(req.query.chatId || '');
+      const scopedGroupIds = chatId.startsWith('group=') ? groupIds.filter((id) => id === chatId.slice(6)) : chatId ? [] : groupIds;
+      // «Избранное» (разговор с собой) ищется вместе с остальными (M1)
+      const allPeers = [...peerIds, me];
+      const scopedPeerIds = chatId.startsWith('from=') ? allPeers.filter((id) => id === chatId.slice(5)) : chatId ? [] : allPeers;
+      if (chatId && !scopedGroupIds.length && !scopedPeerIds.length) return res.status(404).json({ results: [], total: 0, truncated: false });
+      if (!scopedGroupIds.length && !scopedPeerIds.length) return res.json({ results: [], total: 0, truncated: false });
+      const variants = [...new Set([q, q.toLocaleLowerCase('ru-RU'), q.toLocaleUpperCase('ru-RU'), q.charAt(0).toLocaleUpperCase('ru-RU') + q.slice(1)])];
+      const where: any = { OR: [
+        ...(scopedGroupIds.length ? [{ chatGroupId: { in: scopedGroupIds } }] : []),
+        ...(scopedPeerIds.length ? [
+          { chatGroupId: null, senderId: me, receiverId: { in: scopedPeerIds } },
+          { chatGroupId: null, senderId: { in: scopedPeerIds }, receiverId: me },
+          { senderId: SERVICE_USER_ID, receiverId: { in: scopedPeerIds }, chatGroupId: null, replyTo: { is: { guideRequest: true, senderId: me, receiverId: { in: scopedPeerIds } } } },
+          { senderId: SERVICE_USER_ID, receiverId: me, chatGroupId: null, replyTo: { is: { guideRequest: true, senderId: { in: scopedPeerIds }, receiverId: me } } },
+        ] : []),
+      ] };
+      const SEARCH_CAP = 500;
+      // M1: отбор по автору и периоду; удалённые и скрытые «у меня» не ищутся
+      const author = String(req.query.senderId || '');
+      const since = req.query.since ? new Date(String(req.query.since)) : null;
+      const extra: any[] = [{ deletedAt: null }];
+      if (author) extra.push({ senderId: author });
+      if (since && !Number.isNaN(since.getTime())) extra.push({ createdAt: { gte: since } });
+      const hiddenIds = (await prisma.chatHidden.findMany({ where: { userId: me }, select: { messageId: true }, take: 5000 }) as any[]).map((h) => h.messageId);
+      if (hiddenIds.length) extra.push({ id: { notIn: hiddenIds } });
+      // Сообщения тем, которые человеку не видны, не ищутся (M2)
+      const outside = outsideTopics(await hiddenTopicIds(me, scopedGroupIds));
+      if (outside) extra.push(outside);
+      const rows = await prisma.chatMessage.findMany({
+        where: { AND: [where, ...extra, { OR: variants.map((value) => ({ content: { contains: value } })) }] },
+        include: { sender: { select: { id: true, name: true, symbol: true } }, guideReply: { select: { projectId: true, kind: true } }, replyTo: { select: { id: true, content: true, deletedAt: true, senderId: true, receiverId: true, chatGroupId: true, guideReply: { select: { projectId: true, kind: true } } } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: SEARCH_CAP,
+      });
+      const guideSafe = await sanitizeGuideReplies(rows as any[], me, isAdminActor((req as any).authUser));
+      const safe = await sanitizeProjectReferences(guideSafe as any[], me, (req as any).authUser);
+      const matching = safe.filter((row: any) => String(row.content || '').toLocaleLowerCase('ru-RU').includes(q));
+      const matchingGroups = [...new Set(matching.map((row: any) => row.chatGroupId).filter(Boolean))];
+      const names = matchingGroups.length
+        ? await prisma.chatGroup.findMany({ where: { id: { in: matchingGroups } }, select: { id: true, name: true } })
+        : [];
+      const groupNames = new Map((names as any[]).map((g) => [g.id, g.name]));
+      const peerNames = new Map<string, string>(peerIds.map((id) => [id, '']));
+      peerNames.set(me, 'Избранное');
+      const users = peerIds.length
+        ? await prisma.user.findMany({ where: { id: { in: peerIds } }, select: { id: true, name: true } })
+        : [];
+      for (const user of users as any[]) if (user.id !== me) peerNames.set(user.id, user.name);
+      const total = matching.length;
+      const offset = Math.max(0, Math.min(5000, Number(req.query.offset) || 0));
+      const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+      const results = matching.slice(offset, offset + limit).map((row: any) => {
+        const groupId = row.chatGroupId || null;
+        const peerId = groupId ? null : directPeerId(row, me);
+        const content = String(row.content || '');
+        const hit = content.toLocaleLowerCase('ru-RU').indexOf(q);
+        const start = Math.max(0, hit - 60);
+        const snippet = `${start ? '…' : ''}${content.slice(start, Math.min(content.length, hit + q.length + 100))}${hit + q.length + 100 < content.length ? '…' : ''}`;
+        return { chatId: groupId ? `group=${groupId}` : `from=${peerId}`, messageId: row.id, snippet, createdAt: row.createdAt, type: groupId ? 'GROUP' : 'DIRECT', title: groupId ? groupNames.get(groupId) || '' : peerNames.get(peerId) || '', groupId, peerId };
+      });
+      res.json({ results, total, truncated: offset + limit < total || rows.length === SEARCH_CAP });
+    } catch (err: any) { sendError(res, err); }
+  });
+
+  // 1. Get messages between two users
+  app.get('/api/chat/messages', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    try {
+      const { senderId, receiverId } = req.query;
+      if (!senderId || !receiverId) {
+        return res.status(400).json({ error: 'senderId and receiverId are required' });
+      }
+      // Читать переписку может только её участник
+      const me = actorId(req);
+      if (me !== String(senderId) && me !== String(receiverId)) {
+        return res.status(403).json({ error: 'Это чужая переписка' });
+      }
+
+      // Отдаём хвост переписки, а не всю целиком: клиент перечитывает её при
+      // каждом событии сокета и раз в 12 секунд страховочным опросом, и на
+      // многолетней переписке это заметная нагрузка на сервер, сеть и отрисовку.
+      // Берём последние N в обратном порядке и переворачиваем — так работает
+      // индекс по дате, в отличие от смещения от начала
+      const limit = intParam(req.query.limit, 300, 1, 2000);
+      const before = req.query.before ? new Date(String(req.query.before)) : null;
+      const beforeId = String(req.query.beforeId || '');
+      if (before && Number.isNaN(before.getTime())) return res.status(400).json({ error: 'Некорректный курсор истории' });
+      const cursor = before ? { OR: [{ createdAt: { lt: before } }, ...(beforeId ? [{ createdAt: before, id: { lt: beforeId } }] : [])] } : null;
+      const tail = await prisma.chatMessage.findMany({
+        where: { AND: [
+          { OR: [
+            { chatGroupId: null, senderId: String(senderId), receiverId: String(receiverId) },
+            { chatGroupId: null, senderId: String(receiverId), receiverId: String(senderId) },
+            { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: String(receiverId), replyTo: { is: { guideRequest: true, senderId: String(senderId), receiverId: String(receiverId) } } },
+            { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: String(senderId), replyTo: { is: { guideRequest: true, senderId: String(receiverId), receiverId: String(senderId) } } },
+          ] },
+          FEED_ONLY,
+          ...(cursor ? [cursor] : []),
+        ] },
+        include: {
+          attachments: true,
+          sender: { select: { id: true, name: true, symbol: true, role: true } },
+          receiver: { select: { id: true, name: true, symbol: true, role: true } },
+          guideReply: { select: { projectId: true, kind: true } },
+          linkedElement: true,
+          replyTo: { select: { id: true, content: true, deletedAt: true, senderId: true, receiverId: true, chatGroupId: true, guideReply: { select: { projectId: true, kind: true } }, sender: { select: { id: true, name: true } } } }
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+      });
+
+      const guideSafe = await sanitizeGuideReplies(tail as any[], actorId(req), isAdminActor((req as any).authUser));
+      const safe = await sanitizeProjectReferences(guideSafe as any[], actorId(req), (req as any).authUser);
+      const peerId = me === String(senderId) ? String(receiverId) : String(senderId);
+      res.json((await decorateMessages(safe as any[], me, { peerId })).slice().reverse());
+    } catch (err: any) {
+      sendError(res, err);
+    }
+  });
+
+  // Точечная загрузка результата поиска за пределами открытого фрагмента истории.
+  app.get('/api/chat/messages/:id', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    try {
+      const message = await prisma.chatMessage.findUnique({
+        where: { id: String(req.params.id) },
+        include: { attachments: true, sender: { select: { id: true, name: true, symbol: true, role: true } }, receiver: { select: { id: true, name: true, symbol: true, role: true } }, guideReply: { select: { projectId: true, kind: true } }, linkedElement: true, replyTo: { select: { id: true, content: true, deletedAt: true, senderId: true, receiverId: true, chatGroupId: true, guideReply: { select: { projectId: true, kind: true } }, sender: { select: { id: true, name: true } } } } },
+      });
+      if (!message || !(await isChatParticipant(actorId(req), message)) || !(await canSeeMessageTopic(actorId(req), message))) return res.status(404).json({ error: 'Сообщение не найдено' });
+      const [guideSafe] = await sanitizeGuideReplies([message as any], actorId(req), isAdminActor((req as any).authUser));
+      const [safe] = await sanitizeProjectReferences([guideSafe], actorId(req), (req as any).authUser);
+      const me = actorId(req);
+      const [decorated] = await decorateMessages([safe], me, { groupId: safe.chatGroupId, peerId: safe.chatGroupId ? null : (safe.senderId === me ? safe.receiverId : safe.senderId) });
+      if (!decorated) return res.status(404).json({ error: 'Сообщение не найдено' });
+      res.json(decorated);
+    } catch (err: any) { sendError(res, err); }
+  });
+
+  /** Вложения из всей серверной истории, а не только текущей страницы сообщений. */
+  app.get('/api/chat/attachments', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    const me = actorId(req);
+    const type = String(req.query.type || '');
+    const conversationId = String(req.query.conversationId || '');
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Math.min(10000, Number(req.query.offset) || 0));
+    if (!me) return res.status(401).json({ error: 'Нужен вход' });
+    if (!conversationId || !['DIRECT', 'GROUP'].includes(type)) return res.status(400).json({ error: 'Укажите тип и разговор' });
+    try {
+      let where: any;
+      if (type === 'GROUP') {
+        if (!(await isGroupMember(me, conversationId))) return res.status(404).json({ error: 'Разговор не найден' });
+        const outside = outsideTopics(await hiddenTopicIds(me, [conversationId]));
+        where = { message: outside ? { AND: [{ chatGroupId: conversationId }, outside] } : { chatGroupId: conversationId } };
+      } else {
+        // Свой разговор — «Избранное» (M1)
+        if (conversationId === 'flux-guide-service') return res.status(404).json({ error: 'Разговор не найден' });
+        const peer = await prisma.user.findUnique({ where: { id: conversationId }, select: { id: true, role: true } });
+        if (!peer || peer.role === 'SERVICE') return res.status(404).json({ error: 'Разговор не найден' });
+        where = { message: { chatGroupId: null, OR: [{ senderId: me, receiverId: conversationId }, { senderId: conversationId, receiverId: me }] } };
+      }
+      if (type === 'DIRECT') where = { OR: [
+        where,
+        { message: { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: conversationId, replyTo: { is: { guideRequest: true, senderId: me, receiverId: conversationId } } } },
+        { message: { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: me, replyTo: { is: { guideRequest: true, senderId: conversationId, receiverId: me } } } },
+      ] };
+      // Скрытые «только у меня» во вкладке «Файлы» не показываются (M2)
+      const hiddenIds = (await prisma.chatHidden.findMany({ where: { userId: me }, select: { messageId: true }, take: 5000 }) as any[]).map((h) => h.messageId);
+      if (hiddenIds.length) where = { AND: [where, { messageId: { notIn: hiddenIds } }] };
+      const rows = await prisma.chatAttachment.findMany({
+        where,
+        include: { message: { select: { id: true, createdAt: true, senderId: true, receiverId: true, chatGroupId: true, linkedProjectId: true, linkedElementId: true, replyToId: true, guideReply: { select: { projectId: true } } } } },
+        orderBy: [{ message: { createdAt: 'desc' } }, { id: 'desc' }],
+        take: 1000,
+      });
+      const accessible = [] as any[];
+      for (const row of rows as any[]) if (await canReadChatMessage(me, (req as any).authUser, row.message)) accessible.push(row);
+      const items = accessible.slice(offset, offset + limit).map((row) => ({ id: row.id, fileName: row.fileName, fileSize: row.fileSize, filePath: row.filePath, messageId: row.message.id, createdAt: row.message.createdAt }));
+      res.json({ items, total: accessible.length, truncated: offset + limit < accessible.length || rows.length === 1000 });
+    } catch (err: any) { sendError(res, err); }
+  });
+
+  /** Точные теги, упомянутые во всей доступной истории разговора. */
+  app.get('/api/chat/tags', async (req: Request, res: Response) => {
+    const prisma = getPrisma();
+    const me = actorId(req);
+    const type = String(req.query.type || '');
+    const conversationId = String(req.query.conversationId || '');
+    if (!me) return res.status(401).json({ error: 'Нужен вход' });
+    if (!conversationId || !['DIRECT', 'GROUP'].includes(type)) return res.status(400).json({ error: 'Укажите тип и разговор' });
+    try {
+      let where: any;
+      const projectIds = new Set<string>();
+      if (type === 'GROUP') {
+        if (!(await isGroupMember(me, conversationId))) return res.status(404).json({ error: 'Разговор не найден' });
+        const group = await prisma.chatGroup.findUnique({ where: { id: conversationId }, select: { projectId: true } });
+        if (group?.projectId) projectIds.add(group.projectId);
+        const outside = outsideTopics(await hiddenTopicIds(me, [conversationId]));
+        where = outside ? { AND: [{ chatGroupId: conversationId }, outside] } : { chatGroupId: conversationId };
+      } else {
+        if (conversationId === me || conversationId === 'flux-guide-service') return res.status(404).json({ error: 'Разговор не найден' });
+        const peer = await prisma.user.findUnique({ where: { id: conversationId }, select: { id: true, role: true } });
+        if (!peer || peer.role === 'SERVICE') return res.status(404).json({ error: 'Разговор не найден' });
+        where = { OR: [
+          { chatGroupId: null, senderId: me, receiverId: conversationId },
+          { chatGroupId: null, senderId: conversationId, receiverId: me },
+          { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: conversationId, replyTo: { is: { guideRequest: true, senderId: me, receiverId: conversationId } } },
+          { chatGroupId: null, senderId: SERVICE_USER_ID, receiverId: me, replyTo: { is: { guideRequest: true, senderId: conversationId, receiverId: me } } },
+        ] };
+      }
+      const rows = await prisma.chatMessage.findMany({
+        where,
+        include: { guideReply: { select: { projectId: true, kind: true } }, linkedElement: { include: { tags: { select: { identifier: true, projectId: true } } } } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 10000,
+      });
+      const guideSafe = await sanitizeGuideReplies(rows as any[], me, isAdminActor((req as any).authUser));
+      const safe = await sanitizeProjectReferences(guideSafe as any[], me, (req as any).authUser);
+      const visibleProjects = await prisma.project.findMany({ where: { system: false }, select: { id: true } });
+      for (const project of visibleProjects as any[]) if (await canSeeProject(me, project.id, isAdminActor((req as any).authUser))) projectIds.add(project.id);
+      for (const row of safe as any[]) {
+        if (row.linkedProjectId) projectIds.add(row.linkedProjectId);
+        if (row.guideReply?.projectId) projectIds.add(row.guideReply.projectId);
+        for (const tag of row.linkedElement?.tags || []) if (tag.projectId) projectIds.add(tag.projectId);
+      }
+      const tagRows = projectIds.size ? await prisma.tag.findMany({ where: { projectId: { in: [...projectIds] } }, select: { identifier: true, projectId: true } }) : [];
+      const found = new Map<string, { identifier: string; projectId: string; messageIds: Set<string>; createdAt: Date }>();
+      for (const row of safe as any[]) {
+        const content = String(row.content || '').toLocaleLowerCase('ru-RU');
+        const add = (identifier: string, projectId: string) => {
+          const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${identifier.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&').replace(/-/g, '\\-')}(?=$|[^\\p{L}\\p{N}])`, 'iu');
+          if (!pattern.test(String(row.content || ''))) return;
+          const key = `${projectId}\\u0000${identifier}`;
+          const hit = found.get(key) || { identifier, projectId, messageIds: new Set<string>(), createdAt: row.createdAt };
+          hit.messageIds.add(row.id);
+          found.set(key, hit);
+        };
+        for (const tag of tagRows as any[]) if (content && content.includes(String(tag.identifier).toLocaleLowerCase('ru-RU'))) add(tag.identifier, tag.projectId);
+        for (const tag of row.linkedElement?.tags || []) add(tag.identifier, tag.projectId || '');
+      }
+      const all = [...found.values()].sort((a, b) => a.identifier.localeCompare(b.identifier, 'ru-RU'));
+      const items = all.slice(0, 1000).map((tag) => ({ identifier: tag.identifier, projectId: tag.projectId, messageIds: [...tag.messageIds], createdAt: tag.createdAt }));
+      res.json({ items, total: all.length, truncated: all.length > items.length || rows.length === 10000 });
+    } catch (err: any) { sendError(res, err); }
+  });
+
+}

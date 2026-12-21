@@ -1,0 +1,37 @@
+name: Проверка архива
+
+# Что проверяется: репозиторий, скачанный как ZIP (без .git), собирается и запускается.
+# Секреты не нужны.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux — scripts/check-archive.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: scripts/check-archive.sh
+
+  windows:
+    name: Windows — local\lk.ps1 build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Сборка так же, как при первом запуске из ZIP (без запуска серверов)
+        shell: powershell
+        env:
+          LK_LOCAL_ROOT: ${{ runner.temp }}\LK_Cache
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,4686 @@
+{
+  "version": 1,
+  "group": "engineering",
+  "programs": [
+    {
+      "id": "registry",
+      "label": "Теги",
+      "routes": [
+        "/registry"
+      ],
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx",
+        "src/lib/tagTree.ts",
+        "src/lib/tagLayout.ts",
+        "src/lib/tagExchange.ts",
+        "server/equipmentTags.ts"
+      ]
+    },
+    {
+      "id": "equipment",
+      "label": "Оборудование",
+      "routes": [
+        "/equipment"
+      ],
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx",
+        "src/components/equipment/CatalogSourcePanel.tsx",
+        "src/components/EquipmentImportPreview.tsx",
+        "src/lib/equipmentExchange.ts",
+        "equipment/composition.ts",
+        "equipment/notes.ts",
+        "src/components/equipment/EquipmentXmlSourcePanel.tsx",
+        "src/lib/equipmentSourcesLocal.ts",
+        "equipment/sourceXml.ts",
+        "equipment/sourceValueComparison.ts",
+        "server/equipmentSourceReview.ts",
+        "server/equipmentXmlUndo.ts",
+        "server/routes/equipmentXmlSources.ts",
+        "server/routes/equipmentUndo.ts",
+        "server/equipmentParser.ts"
+      ]
+    },
+    {
+      "id": "catalog",
+      "label": "Каталог",
+      "routes": [
+        "/catalog"
+      ],
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx",
+        "src/components/catalog/CatalogReader.tsx",
+        "src/components/catalog/CatalogStudio.tsx",
+        "src/components/catalog/CatalogDialogs.tsx",
+        "src/components/catalog/reader/readerModel.ts",
+        "src/components/catalog/reader/CatalogNav.tsx",
+        "src/components/catalog/reader/CatalogGrid.tsx",
+        "src/components/catalog/reader/ModelPage.tsx",
+        "src/components/catalog/reader/ModelTabs.tsx",
+        "src/components/catalog/reader/ModelParts.tsx",
+        "src/components/catalog/reader/ModelMarking.tsx",
+        "src/components/catalog/reader/CompareAndPreview.tsx",
+        "server/routes/catalogUsage.ts",
+        "src/components/catalog/CatalogPublications.tsx",
+        "src/components/catalog/CatalogAccess.tsx",
+        "src/components/catalog/CatalogSpreadsheetPanel.tsx",
+        "catalog/model.ts",
+        "catalog/query.ts",
+        "catalog/publication.ts",
+        "catalog/sheetImport.ts",
+        "src/components/catalog/ProjectCatalog.tsx",
+        "src/components/catalog/ProjectFamilyEditor.tsx"
+      ]
+    },
+    {
+      "id": "e3flux",
+      "label": "E3Flux",
+      "routes": [
+        "/e3flux"
+      ],
+      "sources": [
+        "src/screens/E3FluxScreen.tsx",
+        "src/components/e3flux/E3ProjectTable.tsx",
+        "src/components/e3flux/E3SolutionsTab.tsx",
+        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "src/components/e3flux/E3SolutionDialog.tsx",
+        "src/components/e3flux/E3SolutionsImport.tsx",
+        "src/components/e3flux/E3FeaturesPanel.tsx",
+        "src/components/e3flux/E3RulesPanel.tsx",
+        "src/components/e3flux/E3DictionaryPanel.tsx",
+        "src/components/e3flux/E3SelectionPanel.tsx",
+        "src/components/e3flux/E3SelectionDialog.tsx",
+        "src/components/e3flux/E3ProfileForm.tsx",
+        "src/components/e3flux/useSolutionBook.ts",
+        "src/components/e3flux/e3SolutionText.ts",
+        "src/components/e3flux/E3SchemeTab.tsx",
+        "src/components/e3flux/E3SchemeList.tsx",
+        "src/components/e3flux/E3SchemeCanvas.tsx",
+        "src/components/e3flux/E3SchemeCard.tsx",
+        "src/components/e3flux/E3ClassMapPanel.tsx",
+        "src/components/e3flux/useSchemeData.ts",
+        "src/components/e3flux/useSchemeState.ts",
+        "src/components/e3flux/E3PlanQuestions.tsx",
+        "src/components/equipment/E3SchemeLine.tsx",
+        "server/e3Impact.ts",
+        "src/components/e3flux/E3ExportDialog.tsx",
+        "src/components/e3flux/E3ExportBar.tsx",
+        "src/components/e3flux/useE3Export.ts",
+        "e3/exportPlan.ts",
+        "e3/exportCompare.ts",
+        "e3/exportRun.ts",
+        "e3/exportTypes.ts",
+        "e3/fakeBridge.ts",
+        "src/services/e3ExportService.ts",
+        "server/routes/e3Exports.ts",
+        "server/e3ExportStore.ts",
+        "e3/layout.ts",
+        "e3/nodeState.ts",
+        "e3/bridgeTypes.ts",
+        "e3/sheetFormats.ts",
+        "src/components/catalog/E3AttributesPanel.tsx",
+        "src/components/catalog/E3AttributeDialog.tsx",
+        "src/components/catalog/E3AttributesImport.tsx",
+        "e3/attributes.ts",
+        "e3/attributeWorkbook.ts",
+        "e3/solutions.ts",
+        "e3/solutionSelect.ts",
+        "e3/solutionWorkbook.ts",
+        "e3/solutionTypes.ts",
+        "src/lib/e3Table.ts",
+        "src/lib/e3Positions.ts",
+        "src/services/e3SolutionsService.ts",
+        "server/routes/e3Attributes.ts",
+        "server/routes/e3Solutions.ts"
+      ]
+    },
+    {
+      "id": "builder",
+      "label": "Конструктор оборудования",
+      "routes": [
+        "/builder"
+      ],
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts",
+        "src/components/builder/ImportWizard.tsx",
+        "src/components/builder/ItemPanel.tsx",
+        "src/components/builder/IssuePanel.tsx",
+        "src/components/builder/TagLinksPanel.tsx",
+        "src/components/builder/BlankDesigner.tsx"
+      ]
+    },
+    {
+      "id": "directory",
+      "label": "Справочник",
+      "routes": [
+        "/directory"
+      ],
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ]
+    },
+    {
+      "id": "management",
+      "label": "Менеджмент",
+      "routes": [
+        "/management"
+      ],
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts",
+        "src/lib/procurementStages.ts"
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "eng-registry-tag-policy",
+      "path": "scripts/test-tag-policy.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-registry-tree",
+      "path": "scripts/test-tag-tree.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-model",
+      "path": "scripts/test-equipment-model.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-hierarchy",
+      "path": "scripts/test-equipment-hierarchy.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-undo",
+      "path": "scripts/test-equipment-undo.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-attribute-upload",
+      "path": "scripts/test-e3-attribute-upload.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-identity",
+      "path": "scripts/test-equipment-identity.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-export-builder",
+      "path": "scripts/test-export-builder.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-export-grid",
+      "path": "scripts/test-export-grid.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-catalog-core",
+      "path": "scripts/test-catalog-core.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-catalog-import",
+      "path": "scripts/test-catalog-import.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-attributes",
+      "path": "scripts/test-e3-attributes.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-attributes-http",
+      "path": "scripts/test-e3-attributes-http.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-solutions",
+      "path": "scripts/test-e3-solutions.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-solutions-http",
+      "path": "scripts/test-e3-solutions-http.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-layout",
+      "path": "scripts/test-e3-layout.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-export",
+      "path": "scripts/test-e3-export.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-export-http",
+      "path": "scripts/test-e3-export-http.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-export-cases",
+      "path": "scripts/test-e3-export-cases.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-e3-impact",
+      "path": "scripts/test-e3-impact.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-catalog-query",
+      "path": "scripts/test-catalog-query.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-catalog-publication",
+      "path": "scripts/test-catalog-review.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-catalog-sources",
+      "path": "scripts/test-catalog-sources.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-builder-permissions",
+      "path": "scripts/test-builder-perms.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-tag-sequence",
+      "path": "scripts/test-tag-sequence.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 90000
+    },
+    {
+      "id": "eng-engineering-regressions",
+      "path": "scripts/test-verification-engineering.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-catalog-sources",
+      "path": "scripts/test-equipment-catalog-sources.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-catalog-ui",
+      "path": "scripts/test-equipment-catalog-ui.mjs",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-catalog-revision-guard",
+      "path": "scripts/test-equipment-catalog-revision-guard.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-builder-blank-formulas",
+      "path": "scripts/test-catalog-blank.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-remaining-engineering-api-live",
+      "path": "scripts/test-remaining-engineering-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 900000,
+      "external": true
+    },
+    {
+      "id": "eng-remaining-registry-delete-ui",
+      "path": "scripts/test-remaining-engineering-registry-ui.ts",
+      "layer": "component",
+      "platform": "any",
+      "resources": [
+        "vite-port:dynamic",
+        "browser:chromium"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-composition-live",
+      "path": "scripts/test-equip-composition-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-equipment-multi-import-live",
+      "path": "scripts/test-import-many-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-builder-live-regressions",
+      "path": "scripts/test-builder-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "catalog:fixture"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-equipment-position-add-live",
+      "path": "scripts/test-position-add-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "database:fixture"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_DB_FIXTURE_URL"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-equipment-calc-wizard-live",
+      "path": "scripts/test-equip-calc-live.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "browser:chromium",
+        "browser:global"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-registry-tag-link-live",
+      "path": "scripts/test-tag-link-live.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "browser:chromium",
+        "browser:global"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-registry-tag-tree-live",
+      "path": "scripts/test-tag-tree-live.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "browser:chromium",
+        "browser:global"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-registry-tag-canvas-live",
+      "path": "scripts/test-tag-canvas-live.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "flux-test-api",
+        "api:fixture",
+        "browser:chromium",
+        "browser:global"
+      ],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_TEST_FIXTURE",
+          "value": "1"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_API"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_USER"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_PASS"
+        }
+      ],
+      "timeoutMs": 360000,
+      "external": true
+    },
+    {
+      "id": "eng-equipment-xml-routes-sqlite",
+      "path": "scripts/test-equipment-xml-routes-sqlite.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-xml-undo-structure",
+      "path": "scripts/test-equipment-xml-undo-structure.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-source-targets",
+      "path": "scripts/test-equipment-source-targets.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-source-import",
+      "path": "scripts/test-equipment-source-import.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-document-import-source",
+      "path": "scripts/test-equipment-document-import-source.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-param-access",
+      "path": "scripts/test-equipment-param-access.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-version-client",
+      "path": "scripts/test-equipment-version-client.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "eng-refusal-texts",
+      "path": "scripts/test-refusal-texts.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "eng-open-records",
+      "path": "scripts/test-open-records.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-equipment-version-ui",
+      "path": "scripts/test-equipment-version-ui.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture",
+        "playwright"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 300000
+    },
+    {
+      "id": "eng-project-entity-ids",
+      "path": "scripts/test-entity-ids.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-dynamic-field-identity",
+      "path": "scripts/test-dynamic-field-rename-sqlite.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "catalog-project",
+      "path": "scripts/test-catalog-project.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "catalog-global-boundary",
+      "path": "scripts/test-catalog-global-boundary.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "catalog-project-ui",
+      "path": "scripts/test-catalog-project-ui.ts",
+      "layer": "component",
+      "platform": "any",
+      "resources": [
+        "chromium",
+        "vite"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "eng-e3-unitr",
+      "path": "scripts/test-e3-solutions.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000,
+      "script": "scripts/test-e3-unitr.ts"
+    },
+    {
+      "id": "eng-veza-xml-parts",
+      "path": "scripts/test-e3-solutions.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000,
+      "script": "scripts/test-veza-xml-parts.ts"
+    }
+  ],
+  "actions": [
+    {
+      "id": "registry.create-tag",
+      "program": "registry",
+      "label": "Создать тег с кодом, маркой, наименованием и актуальностью",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "header button",
+        "form submit"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Новая запись появляется в выбранном проекте с точными полями; повторный одинаковый код получает понятный отказ."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tag-policy",
+          "layer": "unit",
+          "claims": [
+            "Валидатор тега принимает допустимый ASCII-код и отдельно сообщает о запрещённой кириллической букве."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Создать тег с кодом, маркой, наименованием и актуальностью» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.create-advanced-fields",
+      "program": "registry",
+      "label": "Развернуть дополнительные поля и сохранить спецификационные сведения",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx",
+        "src/components/registry/TagCardModal.tsx",
+        "server/routes/dictionaries.ts"
+      ],
+      "triggers": [
+        "form toggle",
+        "form submit"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Сохранённые дополнительные свойства привязаны к новому тегу и читаются повторно.",
+        "Переименование поля сохраняет значение по постоянному ID категории; выгрузка показывает актуальную подпись."
+      ],
+      "checks": [
+        {
+          "suite": "eng-dynamic-field-identity",
+          "layer": "api-db",
+          "claims": [
+            "Переименование категории переносит прежнее значение по ID без потери более нового значения и сохраняет остальные поля metadata."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Развернуть дополнительные поля и сохранить спецификационные сведения» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.search-filter-sort",
+      "program": "registry",
+      "label": "Искать, фильтровать и сортировать теги на полотне",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "search field",
+        "filter control",
+        "column/menu sort"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Видимые узлы соответствуют поиску/фильтрам; сортировка меняет порядок отображения, не данные."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Искать, фильтровать и сортировать теги на полотне» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.select-canvas",
+      "program": "registry",
+      "label": "Выбрать тег или несколько тегов на полотне",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "row/canvas click",
+        "modifier click",
+        "keyboard"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Состав выделения точно совпадает с выбранными узлами; Esc/снять выделение очищает его."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать тег или несколько тегов на полотне» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.fit-selection",
+      "program": "registry",
+      "label": "Показать выделенные теги на полотне",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "selection toolbar button"
+      ],
+      "risk": "cosmetic",
+      "expected": [
+        "Масштаб и положение подбираются под выделение; состав и координаты данных не меняются."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Показать выделенные теги на полотне» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.share-selection-chat",
+      "program": "registry",
+      "label": "Передать выбранные теги в чат",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "selection toolbar button",
+        "context menu"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Открывается чат с теми же идентификаторами тегов и выбранным проектом."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Передать выделенные теги в тестовый чат и сверить состав карточки/ссылки.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.link-child-canvas",
+      "program": "registry",
+      "label": "Связать родителя с дочерним тегом на полотне",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "row action then target click",
+        "cancel/Esc"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Создаётся ровно одна направленная связь parent→child; отмена не создаёт связь, цикл отклоняется."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tree",
+          "layer": "unit",
+          "claims": [
+            "Чистый контракт родства отклоняет цикл, записывает parent→child и обновляет обе стороны связи."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Связать родителя с дочерним тегом на полотне» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.link-child-tree",
+      "program": "registry",
+      "label": "Связать с дочерним тегом в древовидном виде",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "row action then child row click",
+        "cancel/Esc"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Связь появляется у обоих участников дерева с правильным направлением; повтор не дублирует её."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tree",
+          "layer": "unit",
+          "claims": [
+            "Чистый контракт родства отклоняет цикл, записывает parent→child и обновляет обе стороны связи."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Связать с дочерним тегом в древовидном виде» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.remove-child-link",
+      "program": "registry",
+      "label": "Разорвать связь родителя/потомка",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "chip remove button",
+        "row action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Удаляется только выбранная связь, сами теги и прочие связи сохраняются."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tree",
+          "layer": "unit",
+          "claims": [
+            "Удаление связи оставляет оба узла, но снимает отношение у родителя и потомка."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Разорвать связь родителя/потомка» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.expand-collapse",
+      "program": "registry",
+      "label": "Развернуть/свернуть узел и комментарии дерева",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "expand button",
+        "comments button"
+      ],
+      "risk": "cosmetic",
+      "expected": [
+        "Меняется видимость дочерних узлов/комментариев, данные дерева не записываются."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Развернуть/свернуть узел и комментарии дерева» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.add-edit-delete-comment",
+      "program": "registry",
+      "label": "Добавить, изменить или удалить комментарий тега",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "inline form",
+        "row action",
+        "confirm dialog"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Изменяется только выбранный комментарий; отмена удаления сохраняет его."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Добавить, изменить и удалить комментарий синтетического тега; проверить повторным чтением API и вторым открытием.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.edit-tag-properties",
+      "program": "registry",
+      "label": "Открыть карточку и изменить связи/свойства тега",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "row action",
+        "double click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Сохранены введённые поля, связи и метаданные; закрытие без сохранения сохраняет прежнее состояние."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть карточку и изменить связи/свойства тега» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.delete-tag",
+      "program": "registry",
+      "label": "Удалить тег с полотна или дерева",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "row action",
+        "context menu",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Удаляется только выбранный тег и обрабатываются зависимые связи по контракту; отмена не меняет проект."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "API удаляет выбранный тег из тестового проекта и сохраняет соседние теги."
+          ]
+        },
+        {
+          "suite": "eng-remaining-registry-delete-ui",
+          "layer": "component",
+          "claims": [
+            "Диалог удаления не меняет список при отмене; подтверждение удаляет выбранную запись и сохраняет соседнюю."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Удалить тег с полотна или дерева» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.bulk-clear-selection",
+      "program": "registry",
+      "label": "Снять множественное выделение",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "toolbar button",
+        "Esc"
+      ],
+      "risk": "cosmetic",
+      "expected": [
+        "Выделение очищено без изменений тегов."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Снять множественное выделение» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.switch-canvas-tree",
+      "program": "registry",
+      "label": "Переключить полотно и дерево",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/components/registry/RegistryHeader.tsx"
+      ],
+      "triggers": [
+        "view tab/button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Оба представления показывают один и тот же набор тегов и отношений."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Переключить полотно и дерево» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.open-deep-link-centered",
+      "program": "registry",
+      "label": "Открыть тег по ссылке и показать его по центру",
+      "sources": [
+        "src/screens/Registry.tsx"
+      ],
+      "triggers": [
+        "tag deep link (?tag=)",
+        "window maximize"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Карточка тега остаётся в центре полотна после разворачивания окна."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tag-link-live",
+          "layer": "browser-live",
+          "claims": [
+            "Две карточки, открытые по глубокой ссылке, центрируются после разворота окна."
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "registry.repair-imported-tag-tree",
+      "program": "registry",
+      "label": "Показать импортированную иерархию тегов",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "server/equipmentTags.ts"
+      ],
+      "triggers": [
+        "open tree view with existing parent links"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Импортированная связь родитель→дочерний тег сохраняется в базе, ручной выбор родителя из карточки недоступен."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tag-tree-live",
+          "layer": "browser-live",
+          "claims": [
+            "Живой экран восстанавливает родителя клапана и привода в базе и скрывает устаревшее поле выбора родителя."
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "registry.layout-tag-canvas",
+      "program": "registry",
+      "label": "Расставить теги на полотне и изменить масштаб",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/lib/tagLayout.ts"
+      ],
+      "triggers": [
+        "layout menu action",
+        "mouse wheel"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Раскладка не накладывает карточки; масштабирование удерживает точку под курсором и сохраняется после возврата на вкладку."
+      ],
+      "checks": [
+        {
+          "suite": "eng-registry-tag-canvas-live",
+          "layer": "browser-live",
+          "claims": [
+            "Живое полотно раскладывает три тестовые установки без перекрытия одним пакетным запросом, удерживает точку масштаба и не создаёт ошибок страницы."
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "equipment.change-category",
+      "program": "equipment",
+      "label": "Выбрать категорию оборудования",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "category button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Список содержит только позиции категории; выбранный блок и агрегатный режим сброшены по контракту."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать категорию оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.open-block",
+      "program": "equipment",
+      "label": "Открыть блок/установку и выбрать элемент",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "block card click",
+        "row click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Карточка и состав соответствуют выбранному блоку и текущему проекту."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть блок/установку и выбрать элемент» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.open-operations",
+      "program": "equipment",
+      "label": "Открыть центр фоновых операций",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Показываются реальные состояния импорта/экспорта; повторное чтение совпадает с серверной операцией."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Запустить разрешённый тестовый импорт и сверить статус операции через API после завершения.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.open-export",
+      "program": "equipment",
+      "label": "Открыть выгрузку текущей категории или установки",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "В адрес переданы текущий projectId и область выбранного блока/категории."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть выгрузку текущей категории или установки» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.document-import",
+      "program": "equipment",
+      "label": "Импортировать бланк/ведомость/каталог из файла",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "header button",
+        "file picker"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предпросмотр объясняет распознанные строки и пропуски; подтверждение меняет только выбранный проект, отмена не пишет."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-model",
+          "layer": "unit",
+          "claims": [
+            "Разбор синтетического состава сохраняет раздельные установки и не переносит тег второй установки в первую."
+          ]
+        },
+        {
+          "suite": "eng-equipment-composition-live",
+          "layer": "api-db",
+          "claims": [
+            "План и запись импорта сохраняют синтетический состав оборудования, примечания и вложенные теги."
+          ]
+        },
+        {
+          "suite": "eng-equipment-multi-import-live",
+          "layer": "api-db",
+          "claims": [
+            "Несколько расчётов загружаются одной партией, сохраняя имя исходного файла для каждой установки."
+          ]
+        },
+        {
+          "suite": "eng-equipment-calc-wizard-live",
+          "layer": "browser-live",
+          "claims": [
+            "Синтетический XML расчёта распознаётся в мастере выбора файла и доходит до предпросмотра импорта."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Импортировать синтетическую ведомость с двумя тегами, неверным количеством и ручным override; прочитать строки проекта повторно.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.undo-import",
+      "program": "equipment",
+      "label": "Отменить последний импорт",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "undo banner button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предыдущие значения восстановлены один раз; повторная отмена безопасно отклоняется/не меняет данные."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-undo",
+          "layer": "unit",
+          "claims": [
+            "План отмены возвращает старое значение, но пропускает запись, изменённую после импорта."
+          ]
+        },
+        {
+          "suite": "eng-equipment-multi-import-live",
+          "layer": "api-db",
+          "claims": [
+            "Одна отмена удаляет всё оборудование, созданное партией из нескольких файлов."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Отменить последний импорт» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.dismiss-undo",
+      "program": "equipment",
+      "label": "Скрыть предложение отмены импорта",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "banner icon button"
+      ],
+      "risk": "cosmetic",
+      "expected": [
+        "Скрывается только подсказка для текущего проекта; импорт остаётся сохранённым."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Скрыть предложение отмены импорта» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.settings-conflict-mode",
+      "program": "equipment",
+      "label": "Выбрать способ разрешения ревизионного конфликта",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "settings dialog segment buttons"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Режим конфликта сохраняется и применяется к следующему редактированию."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать способ разрешения ревизионного конфликта» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.settings-category",
+      "program": "equipment",
+      "label": "Добавить или удалить пользовательскую категорию оборудования",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "settings dialog button",
+        "confirm dialog"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Новая категория доступна после повторного открытия; защищённые системные категории удалить нельзя."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Добавить или удалить пользовательскую категорию оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.show-history",
+      "program": "equipment",
+      "label": "Открыть историю ревизий установки/блока",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "card action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "История относится к текущему блоку и упорядочена по версии/дате; данные не мутируют."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть историю ревизий установки/блока» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.add-edit-delete-item",
+      "program": "equipment",
+      "label": "Добавить, изменить или удалить позицию оборудования",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "toolbar/form button",
+        "card context menu"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сохраняются только заданные поля позиции; отмена формы не меняет БД; удаление затрагивает выбранный ID."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-composition-live",
+          "layer": "api-db",
+          "claims": [
+            "Добавленная вручную позиция сохраняется внутри выбранной позиции и переживает повторный импорт."
+          ]
+        },
+        {
+          "suite": "eng-equipment-position-add-live",
+          "layer": "api-db",
+          "claims": [
+            "MariaDB хранит выбранный двигатель как parentElementId ручной позиции и null для верхнего уровня моноблока; без родительского тега экранная иерархия оставляет его корневым."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Добавить, изменить или удалить позицию оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.add-notes",
+      "program": "equipment",
+      "label": "Изменить примечания состава оборудования",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "inline/form action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Примечание прикреплено к правильному элементу и сохраняется после перезагрузки."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Изменить примечания состава оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.change-quantity-composition",
+      "program": "equipment",
+      "label": "Изменить количество/состав установки",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "numeric input",
+        "composition action"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Количество компонентов и расчётные итоги соответствуют отдельно заданным значениям; ноль и неверный ввод обрабатываются явно."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Изменить количество/состав установки» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.connect-tags",
+      "program": "equipment",
+      "label": "Привязать или отвязать тег оборудования",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "tag picker",
+        "chip remove"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Связь видна с обеих сторон и не меняет чужие теги."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-composition-live",
+          "layer": "api-db",
+          "claims": [
+            "Импорт и ручное добавление позиции устанавливают родство между тегами оборудования."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Привязать или отвязать тег оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.apply-catalog-source",
+      "program": "equipment",
+      "label": "Выбрать источник/версию каталога для позиции",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "catalog source panel",
+        "select"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Используется выбранная версия и производитель; после смены источника старое обозначение не выдаётся за новую ревизию."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-catalog-sources",
+          "layer": "unit",
+          "claims": [
+            "Разрешение источника берёт значение из выбранного режима и сохраняет отдельно фактический исходный параметр."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать источник/версию каталога для позиции» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.refresh-catalog-source",
+      "program": "equipment",
+      "label": "Обновить данные из связанного каталога",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "source panel button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предпросмотр показывает разницу; применение обновляет только не исправленные вручную поля по контракту.",
+        "Публикация новой версии обновляет статус и поиск, сохраняя выбранный вариант, предпросмотр и неизменённый снимок проекта до явного применения."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-catalog-sources",
+          "layer": "unit",
+          "claims": [
+            "Смена источника не подменяет характеристику, заданную входным XML."
+          ]
+        },
+        {
+          "suite": "eng-equipment-catalog-ui",
+          "layer": "unit",
+          "claims": [
+            "Событие публикации показывает доступную ревизию и помечает старый выбор, не меняя снимок проекта, выбранный вариант или предпросмотр."
+          ]
+        },
+        {
+          "suite": "eng-equipment-catalog-revision-guard",
+          "layer": "api-db",
+          "claims": [
+            "Сохранение каталожного предпросмотра принимает только ту опубликованную ревизию, которую проверял пользователь; конфликт сохраняет ручные значения, а XML-режим остаётся доступным."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Обновить данные из связанного каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.export-copy-office",
+      "program": "equipment",
+      "label": "Копировать/отправить оборудование в другую программу",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/BlockCard.tsx"
+      ],
+      "triggers": [
+        "export action",
+        "copy button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Экспорт содержит ожидаемые строки, единицы, идентификаторы тегов и контекст проекта."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-model",
+          "layer": "unit",
+          "claims": [
+            "Обменная таблица сохраняет отдельные строки тегов и нормализует значения совместимых единиц."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Копировать/отправить оборудование в другую программу» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.import-attributes",
+      "program": "e3flux",
+      "label": "Загрузить справочник атрибутов E3 из Excel",
+      "sources": [
+        "src/components/catalog/E3AttributesImport.tsx",
+        "server/routes/e3Attributes.ts",
+        "e3/attributes.ts"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "План показывает новые, изменённые и отсутствующие атрибуты до записи; запись и отмена загрузки целиком."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-attributes",
+          "layer": "unit",
+          "claims": [
+            "Разбор листа владельца, план и применение загрузки сохраняют правленое в каталоге."
+          ]
+        },
+        {
+          "suite": "eng-e3-attributes-http",
+          "layer": "unit",
+          "claims": [
+            "Запись справочника проверяет версию и права и снимает состояние до записи."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В E3Flux загрузить «Список атрибутов» из Excel, проверить план, записать и отменить загрузку.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.edit-attribute",
+      "program": "e3flux",
+      "label": "Настроить источник значения атрибута",
+      "sources": [
+        "src/components/catalog/E3AttributeDialog.tsx",
+        "server/routes/e3Attributes.ts"
+      ],
+      "triggers": [
+        "row click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Источник, типы Flux и правило спора сохраняются у одного атрибута; чужая правка даёт сообщение о версии."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-attributes-http",
+          "layer": "unit",
+          "claims": [
+            "Правка одного атрибута отклоняется при устаревшей версии."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть атрибут, сменить источник значения, сохранить и открыть снова.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.download-project-attributes",
+      "program": "e3flux",
+      "label": "Скачать атрибуты проекта в Excel",
+      "sources": [
+        "src/components/e3flux/E3ProjectTable.tsx",
+        "e3/attributeWorkbook.ts",
+        "src/lib/e3Table.ts"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Строка 1 — имена E3, строка 2 — описания; атрибуты с «Да» заполнены из проекта, остальные пустые."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-attributes",
+          "layer": "unit",
+          "claims": [
+            "Книга атрибутов проекта строит листы по типам с именами E3 и описаниями."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В E3Flux на проекте с оборудованием скачать Excel и открыть книгу.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.import-solutions",
+      "program": "e3flux",
+      "label": "Загрузить классификатор типовых решений из Excel",
+      "sources": [
+        "src/components/e3flux/E3SolutionsImport.tsx",
+        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "server/routes/e3Solutions.ts",
+        "e3/solutions.ts"
+      ],
+      "triggers": [
+        "header button",
+        "file picker"
+      ],
+      "risk": "normal",
+      "expected": [
+        "План показывает новые, изменённые, правленые вручную и отсутствующие решения до записи; запись и отмена загрузки целиком."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions",
+          "layer": "unit",
+          "claims": [
+            "Разбор листов владельца, план и применение загрузки сохраняют правленое в каталоге."
+          ]
+        },
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Запись каталога проверяет версию и права, снимает состояние до записи и откатывает его."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В E3Flux на вкладке «Типовые решения» загрузить классификатор из Excel, проверить план, записать и отменить загрузку.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.edit-solution",
+      "program": "e3flux",
+      "label": "Править или добавить типовое решение",
+      "sources": [
+        "src/components/e3flux/E3SolutionDialog.tsx",
+        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "server/routes/e3Solutions.ts"
+      ],
+      "triggers": [
+        "row click",
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Поля, ответы на признаки и «подтверждено» сохраняются у одного решения; правка полей файла закрывает решение от перезаписи загрузкой."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Правка одного решения отклоняется при устаревшей версии и при отсутствии права."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть решение, сменить ответ на признак, сохранить, открыть снова; добавить решение вручную.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.download-solutions",
+      "program": "e3flux",
+      "label": "Скачать каталог типовых решений в Excel",
+      "sources": [
+        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "e3/solutionWorkbook.ts"
+      ],
+      "triggers": [
+        "header button",
+        "download"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Книга того же вида, что файл классификатора, плюс столбец на каждый признак и лист «Обозначения»; загруженная обратно, даёт те же решения."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions",
+          "layer": "unit",
+          "claims": [
+            "Круг «выгрузил → загрузил»: решения, ответы на признаки и словарь сохраняются."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В E3Flux скачать каталог и загрузить скачанный файл обратно: план должен показать «без изменений».",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.edit-features",
+      "program": "e3flux",
+      "label": "Править признаки, правила и обозначения каталога",
+      "sources": [
+        "src/components/e3flux/E3FeaturesPanel.tsx",
+        "src/components/e3flux/E3RulesPanel.tsx",
+        "src/components/e3flux/E3DictionaryPanel.tsx",
+        "server/routes/e3Solutions.ts"
+      ],
+      "triggers": [
+        "row click",
+        "header button",
+        "confirm dialog"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Признак, правило или обозначение сохраняются отдельной записью по версии каталога; удаление признака убирает его правила."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions",
+          "layer": "unit",
+          "claims": [
+            "Проверка входных данных признаков, правил и словаря отсекает негодное."
+          ]
+        },
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Запись признака, правила и словаря идёт по версии каталога."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Изменить варианты ответа признака, добавить правило и обозначение, удалить правило.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.select-by-project",
+      "program": "e3flux",
+      "label": "Подобрать типовые решения по позициям проекта",
+      "sources": [
+        "src/components/e3flux/E3SelectionPanel.tsx",
+        "src/components/e3flux/E3SelectionDialog.tsx",
+        "e3/solutionSelect.ts",
+        "src/lib/e3Positions.ts"
+      ],
+      "triggers": [
+        "filter control",
+        "row click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Каждой позиции показано подобранное решение, «нужен ответ» или «решения нет»; карточка называет признак, на который нет ответа."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions",
+          "layer": "unit",
+          "claims": [
+            "Подбор по ответам ОВ, профилю и раскладке: одно решение, несколько кандидатов, ближайшие при отсутствии."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть «Подбор по проекту» на проекте с оборудованием, найти позицию со статусом «нужен ответ» и открыть её карточку.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.edit-profile",
+      "program": "e3flux",
+      "label": "Задать профиль автоматизации проекта",
+      "sources": [
+        "src/components/e3flux/E3ProfileForm.tsx",
+        "src/components/e3flux/E3SelectionPanel.tsx",
+        "server/routes/e3Solutions.ts"
+      ],
+      "triggers": [
+        "save button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Ответы профиля сразу пересчитывают подбор и записываются по версии профиля, отдельной от версии каталога."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Профиль проекта доступен только участнику проекта и пишется по своей версии."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Выбрать способ пуска в профиле, убедиться, что статусы позиций поменялись, сохранить и открыть заново.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.scheme-layout",
+      "program": "e3flux",
+      "label": "Разложить узлы установки на листе по ходу воздуха",
+      "sources": [
+        "src/components/e3flux/E3SchemeTab.tsx",
+        "src/components/e3flux/E3SchemeCanvas.tsx",
+        "e3/layout.ts",
+        "e3/sheetFormats.ts"
+      ],
+      "triggers": [
+        "toolbar button",
+        "row action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Узлы встают слева направо по порядку состава, вытяжка идёт обратно, общие узлы стоят между линиями; блоки, поставленные руками, остаются на месте; координаты на сетке."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-layout",
+          "layer": "unit",
+          "claims": [
+            "Порядок, начало и конец, две линии, общие узлы, шаг по габаритам, неподвижные блоки, сетка и переполнение."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В E3Flux на вкладке «Схема» нажать «Разложить», перетащить блок и нажать «Разложить» ещё раз: перетащенный блок не двигается.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.scheme-list",
+      "program": "e3flux",
+      "label": "Выбрать узлы схемы и посмотреть их состояние",
+      "sources": [
+        "src/components/e3flux/E3SchemeList.tsx",
+        "src/components/e3flux/E3SchemeCard.tsx",
+        "e3/nodeState.ts"
+      ],
+      "triggers": [
+        "search field",
+        "row click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "У каждого узла виден знак состояния и подобранное решение; флажок снимает узел с раскладки; карточка называет решение, признаки с источником и атрибуты с «Да»."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-layout",
+          "layer": "unit",
+          "claims": [
+            "Состояние узла: не в схеме, нужен ответ, нельзя выгрузить, в схеме, изменился, снят, правлен в E3."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Найти узел по тегу, снять флажок, открыть карточку узла.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.scheme-export-disabled",
+      "program": "e3flux",
+      "label": "Выгрузка в E3 и демонстрация закрыты без настольной версии",
+      "sources": [
+        "src/components/e3flux/E3SchemeTab.tsx",
+        "e3/bridgeTypes.ts"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "В браузере и пока нет моста кнопки «Демонстрация» и «Выгрузить в E3.series» неактивны, а шапка объясняет причину."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В браузере открыть «Схема»: кнопки неактивны, подсказка называет настольную версию.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.edit-classmap",
+      "program": "e3flux",
+      "label": "Связать типы Flux с классами классификатора",
+      "sources": [
+        "src/components/e3flux/E3ClassMapPanel.tsx",
+        "server/routes/e3Solutions.ts"
+      ],
+      "triggers": [
+        "row click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Список классов типа сохраняется по версии каталога; тип без классов в схему не входит."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Запись связи типов с классами идёт по версии каталога и права правки."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть тип «Вентилятор», снять класс, сохранить и открыть «Подбор по проекту».",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.export",
+      "program": "e3flux",
+      "label": "Выгрузить узлы схемы в проект E3 по плану",
+      "sources": [
+        "src/components/e3flux/E3ExportDialog.tsx",
+        "src/components/e3flux/useE3Export.ts",
+        "e3/exportPlan.ts",
+        "e3/exportCompare.ts",
+        "server/routes/e3Exports.ts"
+      ],
+      "triggers": [
+        "header button",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сначала план: ошибки блокируют, предупреждения нет, сводка «поставить / обновить / заменить / удалить»; запись по шагам с журналом; связи пишутся вместе с итогом."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-export",
+          "layer": "unit",
+          "claims": [
+            "Проверки плана, порядок шагов, сравнение трёх сторон (С1, С2, С5, С7, С10, С16), выгрузка на подставном мосте."
+          ]
+        },
+        {
+          "suite": "eng-e3-export-http",
+          "layer": "unit",
+          "claims": [
+            "Состояния выгрузки идут вперёд, DONE принимается только при всех шагах, связи пишутся с итогом."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В dev-режиме с подставным мостом (FLUX_E3_FAKE=1) открыть «Схема», нажать «Выгрузить в E3.series», проверить план, выгрузить: узлы получают знак ●.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.export-resume",
+      "program": "e3flux",
+      "label": "Продолжить или убрать прерванную выгрузку",
+      "sources": [
+        "src/components/e3flux/E3ExportBar.tsx",
+        "src/components/e3flux/useE3Export.ts",
+        "e3/exportRun.ts",
+        "server/routes/e3Exports.ts"
+      ],
+      "triggers": [
+        "toolbar button",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Прерванная выгрузка показывает «сделано N из M»; продолжение выполняет только оставшиеся шаги без дублей; «убрать сделанное» снимает блоки этой выгрузки, которых не трогали, и называет тронутые."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-export",
+          "layer": "unit",
+          "claims": [
+            "Обрыв и продолжение без дублей; «убрать сделанное» оставляет блоки с проводами, сдвинутые и правленые."
+          ]
+        },
+        {
+          "suite": "eng-e3-export-http",
+          "layer": "unit",
+          "claims": [
+            "Продолжение отдаёт невыполненные шаги; отмена снимает связи только этой выгрузки."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В dev-режиме выбрать «обрыв на шаге 3», выгрузить, затем «Продолжить»: в подставном E3 нет дублей блоков.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.export-queue",
+      "program": "e3flux",
+      "label": "Подождать, пока в проект E3 идёт другая выгрузка",
+      "sources": [
+        "src/components/e3flux/useE3Export.ts",
+        "server/routes/e3Exports.ts"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Вторая выгрузка в тот же проект E3 получает «занято» и ждёт; брошенная выгрузка не держит проект дольше десяти минут."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-export-http",
+          "layer": "unit",
+          "claims": [
+            "С18: вторая выгрузка ждёт первую; брошенная RUNNING освобождает проект."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Запустить выгрузку в одном окне и вторую в другом: вторая сообщает, что идёт другая выгрузка, и ждёт.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.resolve-reexport",
+      "program": "e3flux",
+      "label": "Решить спорные случаи повторной выгрузки в окне плана",
+      "sources": [
+        "src/components/e3flux/E3PlanQuestions.tsx",
+        "src/components/e3flux/E3ExportDialog.tsx",
+        "e3/exportCompare.ts",
+        "e3/exportPlan.ts"
+      ],
+      "triggers": [
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Спорное (правка в E3, снятая позиция, удалённый блок, копия блока, копия проекта, подбор по новым правилам) показано вопросом с умолчанием из таблицы 9.3; ответ пересчитывает план."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-export-cases",
+          "layer": "unit",
+          "claims": [
+            "Случаи С3, С4, С6, С8, С9, С11–С15, С17, С19, С20 на подставном мосте: умолчание и ответ инженера."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В dev-режиме выгрузить узел, удалить блок в подставном E3 и открыть план: появляется вопрос «удалён в E3» с вариантами.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3flux.scheme-saved",
+      "program": "e3flux",
+      "label": "Раскладка схемы хранится за проектом",
+      "sources": [
+        "src/components/e3flux/useSchemeState.ts",
+        "server/routes/e3Solutions.ts"
+      ],
+      "triggers": [
+        "toolbar button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Положение блоков, формат листа и снятые флажки записываются на сервер по версии; без права e3.export запись закрыта."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-solutions-http",
+          "layer": "unit",
+          "claims": [
+            "Раскладка и профиль проекта пишутся только с правом e3.export и по версии."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Передвинуть блок, закрыть и открыть E3Flux на другом компьютере: блок стоит там же.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.in-scheme-e3",
+      "program": "e3flux",
+      "label": "Строка «В схеме E3» в карточке позиции",
+      "sources": [
+        "src/components/equipment/E3SchemeLine.tsx",
+        "server/routes/e3Exports.ts"
+      ],
+      "triggers": [
+        "row action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "У выгруженной позиции видны проект E3, лист и обозначение; «изменилась после выгрузки» — по версии позиции; строка открывает E3Flux на этой позиции; в истории — «Выгружена в E3»."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-export-http",
+          "layer": "unit",
+          "claims": [
+            "Сводка связей и записи журнала и истории после выгрузки."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Выгрузить узел, открыть позицию в Оборудовании, нажать строку «В схеме E3».",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.import-in-scheme-warning",
+      "program": "e3flux",
+      "label": "Предупреждение и уведомление о позициях, уже стоящих в схеме КИП",
+      "sources": [
+        "server/e3Impact.ts",
+        "server/equipmentPlan.ts",
+        "server/equipmentImport.ts"
+      ],
+      "triggers": [
+        "file picker"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предпросмотр импорта говорит «N позиций уже в схеме КИП»; после записи тому, кто выгружал, уходит одно уведомление на ввоз."
+      ],
+      "checks": [
+        {
+          "suite": "eng-e3-impact",
+          "layer": "unit",
+          "claims": [
+            "Подсчёт позиций в схеме и одно уведомление на ввоз автору выгрузки."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Загрузить расчёт, меняющий выгруженную позицию: в предпросмотре предупреждение, после записи у КИП уведомление.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.switch-read-management",
+      "program": "catalog",
+      "label": "Переключить чтение каталога и управление данными",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Возврат в чтение сохраняет текущий выбранный рабочий набор и права доступа."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Переключить чтение каталога и управление данными» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.search-filter-sort",
+      "program": "catalog",
+      "label": "Искать семейства, фильтровать и менять порядок каталога",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "search field",
+        "filter/sort controls"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Результат содержит точные ожидаемые семейства и соответствующие обозначения/версии."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-query",
+          "layer": "unit",
+          "claims": [
+            "Чистый запрос каталога находит известное семейство и не выдаёт отсутствующие условные значения за факты."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Искать семейства, фильтровать и менять порядок каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.open-family-detail",
+      "program": "catalog",
+      "label": "Открыть семейство и его состав/характеристики",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "row/card click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Показаны параметры ровно выбранного familyId и версии."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть семейство и его состав/характеристики» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.create-edit-family",
+      "program": "catalog",
+      "label": "Создать или изменить семейство и его обозначение",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "editor form",
+        "save button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сохранённая версия имеет ожидаемые позиции, коды и правила; отмена оставляет прежнюю ревизию."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Создать или изменить семейство и его обозначение» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.create-edit-components",
+      "program": "catalog",
+      "label": "Управлять комплектующими/компонентами",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "components panel",
+        "form actions"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Компонент привязан к выбранной семье/производителю; независимый повторный запрос возвращает новые связи."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Управлять комплектующими/компонентами» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.import-spreadsheet",
+      "program": "catalog",
+      "label": "Импортировать таблицу каталога",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "file picker",
+        "import wizard"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предпросмотр показывает сопоставление столбцов/строк; импорт не меняет записи до подтверждения и сохраняет правильную версию."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Импортировать таблицу каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.source-edit",
+      "program": "catalog",
+      "label": "Редактировать источник, производителя, ссылку и документы",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "source editor form"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Источник сохраняет явно введённые атрибуты и привязки семейства; ошибочная ссылка отображается как ошибка."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-sources",
+          "layer": "unit",
+          "claims": [
+            "Привязка исходного файла добавляется только выбранной редакции и не меняет опубликованный объект."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Редактировать источник, производителя, ссылку и документы» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.review-change",
+      "program": "catalog",
+      "label": "Проверить различия версии до публикации",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "review action"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Список изменений сравнивает фактические поля независимо; требующие решения различия не пропускаются молча."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-publication",
+          "layer": "unit",
+          "claims": [
+            "Сравнение редакций показывает изменённое поле по стабильному ключу и сохраняет нулевое и удалённое значения."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Проверить различия версии до публикации» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.publish-version",
+      "program": "catalog",
+      "label": "Опубликовать/выпустить новую версию каталога",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "publication action",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Публикация создаёт новую версию, сохраняет предшественника и не перезаписывает прошлую версию."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-publication",
+          "layer": "unit",
+          "claims": [
+            "Сравнение редакций готовит точные изменения для проверки; запись/публикация версии этим набором не проверяется."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Опубликовать/выпустить новую версию каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.link-version-equipment",
+      "program": "catalog",
+      "label": "Связать оборудование с версией каталога",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "equipment source picker"
+      ],
+      "risk": "critical",
+      "expected": [
+        "В карточке оборудования сохраняется неизменяемая ссылка на точную версию/источник, выбранную при подборе."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Связать оборудование с версией каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.assign-access",
+      "program": "catalog",
+      "label": "Настроить доступ сотрудников к каталогу",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "access tab",
+        "permission controls"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Только разрешённые роли могут изменять данные; запрет проверяется также на запросе сервера."
+      ],
+      "checks": [
+        {
+          "suite": "eng-builder-permissions",
+          "layer": "unit",
+          "claims": [
+            "Явный запрет на право catalog.manage сохраняется и сильнее права роли."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Настроить доступ сотрудников к каталогу» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.catalog-sheet-output",
+      "program": "catalog",
+      "label": "Передать выбранный каталог в Таблицу",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "spreadsheet panel button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Таблица содержит версии и параметры тех же выбранных семейств, без скрытых строк."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Передать выбранный каталог в Таблицу» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.data-issue-feedback",
+      "program": "catalog",
+      "label": "Сообщить о проблеме в данных каталога",
+      "sources": [
+        "src/screens/CatalogScreen.tsx",
+        "src/components/catalog/CatalogManagement.tsx"
+      ],
+      "triggers": [
+        "data issue button",
+        "feedback dialog"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Обращение ссылается на конкретное семейство/версию и не включает несвязанные значения."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Сообщить о проблеме в данных каталога» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.select-list-class",
+      "program": "builder",
+      "label": "Выбрать спецификацию и класс нового списка",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "select controls"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Открывается выбранный список; новый список получает выбранный класс оборудования."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать спецификацию и класс нового списка» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.create-rename-delete-list",
+      "program": "builder",
+      "label": "Создать, переименовать или удалить спецификацию",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "header buttons",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Создание/переименование читаются повторно; удаление затрагивает только выбранную спецификацию, отмена сохраняет её."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Список Конструктора создаётся, переименовывается и удаляется в выбранном проекте."
+          ]
+        },
+        {
+          "suite": "eng-builder-live-regressions",
+          "layer": "api-db",
+          "claims": [
+            "Явный запрет builder.edit блокирует создание, изменение и удаление ведомости; запись при отказе не меняется."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Создать, переименовать или удалить спецификацию» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.add-edit-remove-item",
+      "program": "builder",
+      "label": "Добавить, изменить или удалить позицию ведомости",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "toolbar button",
+        "row action",
+        "keyboard"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Каждое изменение сохраняет ID строки, количество, теги, исходное описание и статус точно по форме."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Позиции ведомости и их количество сохраняются и читаются обратно."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Добавить, изменить или удалить позицию ведомости» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.match-item",
+      "program": "builder",
+      "label": "Подобрать семейство из описания и вручную принять вариант",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "item editor",
+        "accept button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Принятое семейство и значения характеристик сохраняются в строке; только явное обучение добавляет правило."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-core",
+          "layer": "unit",
+          "claims": [
+            "Подбор по фиксированному инженерному описанию возвращает эталонное семейство и характеристики."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Подобрать семейство из описания и вручную принять вариант» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.rematch",
+      "program": "builder",
+      "label": "Повторно подобрать не исправленные вручную позиции",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "toolbar button",
+        "bulk selection"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Повторный подбор пропускает позиции с ручным override значений/семейства и сохраняет их отдельно заданные значения."
+      ],
+      "checks": [
+        {
+          "suite": "eng-engineering-regressions",
+          "layer": "unit",
+          "claims": [
+            "Массовый повторный подбор пропускает позицию с ручным override и не отправляет её на запись."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Повторно подобрать не исправленные вручную позиции» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.bulk-edit",
+      "program": "builder",
+      "label": "Массово изменить одно поле у выделенных позиций",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "bulk selection",
+        "bulk action"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Меняются только выбранные позиции и одно выбранное поле; прочие значения и строки совпадают с исходными."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Массово изменить одно поле у выделенных позиций» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.split-merge-items",
+      "program": "builder",
+      "label": "Разделить по тегам или объединить одинаковые позиции",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "bulk selection",
+        "row context action"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Разбиение даёт по одной строке на тег; объединение суммирует количество только одинаковых семейств/обозначений."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Разделить по тегам или объединить одинаковые позиции» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.paste-rows",
+      "program": "builder",
+      "label": "Вставить строки из буфера Excel",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "paste/keyboard"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Синтетические TSV строки дают ожидаемые теги/количество/описание; ошибочное количество пропускает только свою строку."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Вставить строки из буфера Excel» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.import-mto",
+      "program": "builder",
+      "label": "Загрузить ведомость из файла и применить план",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "import button",
+        "file picker",
+        "wizard confirm"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Предпросмотр различает новую/изменённую/пропущенную/конфликтующую запись; отмена ничего не применяет."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-import",
+          "layer": "unit",
+          "claims": [
+            "План импорта на синтетическом MTO различает новую/обновляемую/пропускаемую позицию, conflict и ручной override количества."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Загрузить ведомость из файла и применить план» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.undo",
+      "program": "builder",
+      "label": "Отменить последнее изменение ведомости",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "undo button",
+        "Ctrl+Z"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Отменяется один последний пакет изменений; повторное чтение возвращает независимый снимок до действия."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Отмена пакета возвращает предыдущее количество и не применяется повторно."
+          ]
+        },
+        {
+          "suite": "eng-builder-live-regressions",
+          "layer": "api-db",
+          "claims": [
+            "Сотрудник без builder.edit не может отменить пакет, и записанное количество остаётся прежним."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Отменить последнее изменение ведомости» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.export-xlsx",
+      "program": "builder",
+      "label": "Выгрузить ведомость в Excel",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "Excel button",
+        "download"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Независимое чтение файла подтверждает ячейки, обозначения, теги, количество и статус."
+      ],
+      "checks": [
+        {
+          "suite": "eng-engineering-regressions",
+          "layer": "unit",
+          "claims": [
+            "Сгенерированный XLSX повторно читается и содержит эталонные теги, количество, обозначение, размеры, уверенность и примечание."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Скачать XLSX тестовой спецификации, открыть независимым читателем, сравнить содержимое и повторно открыть файл в Таблице.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.issue-documents",
+      "program": "builder",
+      "label": "Выпустить документы по шаблонам",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "issue button",
+        "document template selection"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Выбранный шаблон и версия заполняются данными текущей спецификации; не создаётся второй документ при повторном подтверждении."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Выпуск сохраняет снимок позиций и отклоняет повтор той же ревизии."
+          ]
+        },
+        {
+          "suite": "eng-builder-live-regressions",
+          "layer": "api-db",
+          "claims": [
+            "Истёкший builder.issue отклоняет выпуск без записи; действующий builder.issue позволяет выпустить снимок без builder.edit."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выпустить документы по шаблонам» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.manage-templates",
+      "program": "builder",
+      "label": "Выбрать или настроить шаблоны документов",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "templates button",
+        "template editor"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Повторное открытие показывает сохранённую версию шаблона и поля; отменённые изменения не применяются."
+      ],
+      "checks": [
+        {
+          "suite": "eng-builder-permissions",
+          "layer": "unit",
+          "claims": [
+            "Право blanks.manage закрыто по умолчанию и только явно разрешённый пользователь получает доступ к шаблонам."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать или настроить шаблоны документов» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.link-project-tags",
+      "program": "builder",
+      "label": "Связать позиции спецификации с тегами проекта",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "tags button",
+        "tag picker"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Связь касается выбранной спецификации/строки и доступна в реестре тегов того же проекта."
+      ],
+      "checks": [
+        {
+          "suite": "eng-builder-live-regressions",
+          "layer": "api-db",
+          "claims": [
+            "Применение связи требует одновременно builder.edit и tags.manage; план связей доступен при запрете builder.edit."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Связать позиции спецификации с тегами проекта» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.open-catalog",
+      "program": "builder",
+      "label": "Открыть каталог оборудования",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "header button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Переход в Каталог сохраняет активный проект и возвращает пользователя в тот же контекст после возврата."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Открыть каталог оборудования» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.design-blank",
+      "program": "builder",
+      "label": "Собрать/изменить бланк формулами и блоками",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "blank designer controls",
+        "formula editor",
+        "preview"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Формулы оцениваются на фиксированном независимом наборе, пустые/ошибочные ссылки дают явную ошибку, а не неверный итог."
+      ],
+      "checks": [
+        {
+          "suite": "eng-builder-blank-formulas",
+          "layer": "unit",
+          "claims": [
+            "Вычислитель выражений применяет фиксированные значения полей и отрисовывает ожидаемую сетку документа."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Собрать/изменить бланк формулами и блоками» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder.blank-assets",
+      "program": "builder",
+      "label": "Добавить изображение/ресурс в бланк",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "triggers": [
+        "asset picker",
+        "file picker"
+      ],
+      "risk": "normal",
+      "expected": [
+        "В бланке отображается выбранный ресурс, а экспорт содержит те же байты/ссылку."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Добавить изображение/ресурс в бланк» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.search",
+      "program": "directory",
+      "label": "Искать и фильтровать справочник",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "search field"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Видимые записи соответствуют точному запросу; поиск не меняет порядок/данные хранения."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Искать и фильтровать справочник» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.create-edit-delete",
+      "program": "directory",
+      "label": "Создать, изменить или удалить запись справочника",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "toolbar/form buttons",
+        "row action",
+        "confirm dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Изменяется только выбранная запись; удаление подтверждается, отмена сохраняет её."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Запись справочника можно создать, изменить и удалить отдельно от корня."
+          ]
+        },
+        {
+          "suite": "eng-dynamic-field-identity",
+          "layer": "api-db",
+          "claims": [
+            "Переименование категории сохраняет значения связанных тегов."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Создать, изменить или удалить запись справочника» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.add-child",
+      "program": "directory",
+      "label": "Создать дочернее значение у выбранной записи",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "context menu",
+        "row action"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Новая запись хранит parentId выбранного элемента и появляется сразу под ним в глубине 1."
+      ],
+      "checks": [
+        {
+          "suite": "eng-engineering-regressions",
+          "layer": "unit",
+          "claims": [
+            "Упорядочивание строит вложенный список по parentId и выдаёт глубину потомка отдельно."
+          ]
+        },
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Дочерняя запись сохраняет связь с родителем и перечитывается из проекта."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Создать дочернее значение у выбранной записи» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.reorder",
+      "program": "directory",
+      "label": "Изменить порядок корней/дочерних значений",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "drag/drop",
+        "sort control"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Порядок отображения соответствует коду/позиции по контракту; обход не меняет исходные данные."
+      ],
+      "checks": [
+        {
+          "suite": "eng-engineering-regressions",
+          "layer": "unit",
+          "claims": [
+            "Упорядочивание сортирует корни и детей независимо и не переставляет исходный массив."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Изменить порядок корней/дочерних значений» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.import-export",
+      "program": "directory",
+      "label": "Импортировать или выгрузить справочник",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "file picker",
+        "export button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Импорт показывает конфликты до записи; выгруженные значения и иерархия открываются независимым читателем."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Импортировать или выгрузить справочник» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory.cancel-edit",
+      "program": "directory",
+      "label": "Отменить редактирование справочника",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/lib/dictOrder.ts"
+      ],
+      "triggers": [
+        "cancel button",
+        "Esc"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Закрытие формы сохраняет исходные поля и родительские связи."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Отменить редактирование справочника» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.search-filter",
+      "program": "management",
+      "label": "Искать, отфильтровать по этапу и выбрать сортировку",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "search field",
+        "filter control",
+        "column header click"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Строки соответствуют поиску/этапу; переключение сортировки не меняет этапы."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Искать, отфильтровать по этапу и выбрать сортировку» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.change-stage-row",
+      "program": "management",
+      "label": "Перевести одну закупку на следующий/предыдущий этап",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "stage chip/button",
+        "row action"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сохраняется целевой этап конкретного тега; откат на шаг возвращает ровно один предыдущий этап."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Этап закупки сохраняется в метаданных тега и перечитывается из проекта."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Перевести одну закупку на следующий/предыдущий этап» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.select-bulk",
+      "program": "management",
+      "label": "Выбрать строки, все показанные, снять выделение",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "checkbox",
+        "Ctrl+click",
+        "select all",
+        "clear selection"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Множество ID точно соответствует отмеченным показанным строкам, включая Ctrl+click."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выбрать строки, все показанные, снять выделение» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.bulk-stage",
+      "program": "management",
+      "label": "Назначить этап выделенным позициям",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "bulk stage controls"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Каждая позиция получает этап с тем же номером в своём шаблоне; пустые/короткие шаблоны не получают чужой этап."
+      ],
+      "checks": [
+        {
+          "suite": "eng-remaining-engineering-api-live",
+          "layer": "api-db",
+          "claims": [
+            "Массовая запись этапов обновляет только перечисленные строки."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Назначить этап выделенным позициям» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.template-override",
+      "program": "management",
+      "label": "Назначить позиции конкретный шаблон этапов",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "row action",
+        "template picker"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Явно выбранный шаблон побеждает совпадения по коду/типу; явный default возвращает общие этапы."
+      ],
+      "checks": [
+        {
+          "suite": "eng-engineering-regressions",
+          "layer": "unit",
+          "claims": [
+            "Явно выбранный шаблон и явный default имеют приоритет над совпадением по обозначению."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Назначить позиции конкретный шаблон этапов» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.edit-note",
+      "program": "management",
+      "label": "Изменить примечание к закупке",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "note button",
+        "inline form"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Примечание хранится у выбранного тега и читается повторно."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Изменить примечание к закупке» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.stuck-filter",
+      "program": "management",
+      "label": "Показать зависшие незакрытые позиции",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "stuck control"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Фильтр показывает только незакрытые позиции сверх заданного срока на текущем этапе."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Показать зависшие незакрытые позиции» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.export-current-view",
+      "program": "management",
+      "label": "Выгрузить показанные строки в Excel",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "export button"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Файл учитывает действующие фильтры, поиск, порядок и выбранные строки; открывается независимым читателем."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Выгрузить показанные строки в Excel» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.refresh",
+      "program": "management",
+      "label": "Обновить список закупок",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "refresh button"
+      ],
+      "risk": "normal",
+      "expected": [
+        "После загрузки показаны последние этапы/примечания для текущего проекта; повторный запрос не дублирует записи."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Обновить список закупок» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.open-registry",
+      "program": "management",
+      "label": "Перейти к тегам из подсказки пустого списка",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "empty-state link"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Открывается `/registry` для того же проекта."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Перейти к тегам из подсказки пустого списка» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management.configure-stages",
+      "program": "management",
+      "label": "Настроить глобальные этапы закупки в параметрах",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "triggers": [
+        "settings button",
+        "navigation"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сохранённый набор этапов повторно читается; тег с существующим stageId получает осмысленное резервное состояние после переименования/удаления."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Настроить глобальные этапы закупки в параметрах» и повторно открыть изменённые данные.",
+          "expected": [
+            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment.xml-source-review",
+      "program": "equipment",
+      "label": "Связать XML источника и рассмотреть новую ревизию",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/equipment/EquipmentXmlUpdatesDialog.tsx",
+        "src/components/equipment/EquipmentXmlSourcePanel.tsx",
+        "src/lib/equipmentSourcesLocal.ts",
+        "server/routes/equipmentXmlSources.ts",
+        "server/routes/equipmentSourceImport.ts",
+        "server/equipmentSourceTargets.ts",
+        "server/equipmentSourceTargets.ts",
+        "server/equipmentSourceReview.ts",
+        "server/equipmentXmlUndo.ts"
+      ],
+      "triggers": [
+        "source XML picker",
+        "check revisions",
+        "open XML updates for all project sources",
+        "preview and rebind one or many source folders",
+        "review selected candidates sequentially",
+        "accept/keep change",
+        "import first XML revision",
+        "undo review"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Папка и Windows file refs остаются локальными; сервер проверяет исходный SHA и хранит только разобранные характеристики. Проверка не меняет импортированный baseline; частичные решения не удаляют отсутствующие параметры, ручные значения требуют явного подтверждения, undo пропускает конфликтующие правки.",
+        "Ревизии A/B/C и числовые номера сортируются естественно, включая 10 после 3; дополнительные имена учитываются только из порядка источника.",
+        "Обновления XML показывает проектные теги, текущую и новую ревизию, число полевых и структурных отличий, а также локальные ошибки без кандидата.",
+        "Перепривязка папок показывает точный путь-план, проверяет source/candidate CAS, инвалидирует только pending/partial кандидаты и поддерживает CAS-откат локальных capability-ссылок."
+      ],
+      "checks": [
+        {
+          "suite": "eng-equipment-xml-routes-sqlite",
+          "layer": "api-db",
+          "claims": [
+            "SQLite fixture проверяет component and installation root+nested parameter candidates, atomic multi-position apply/undo, stale child CAS, failed XML, imported/reviewed baseline, same-SHA rebase, manual override, project permissions and restart persistence.",
+            "Folder rebind atomically checks every source and latest-candidate snapshot, rolls back the entire batch on a mismatch, stales only pending/partial candidates with actor history, and leaves approved candidates untouched."
+          ]
+        },
+        {
+          "suite": "eng-equipment-xml-undo-structure",
+          "layer": "api-db",
+          "claims": [
+            "SQLite undo проверяет восстановление структурных полей, безопасное снятие созданных строк с сохранением тегов, блокировку отката при новых дочерних позициях, перепривязке источника и CAS-конфликте."
+          ]
+        },
+        {
+          "suite": "eng-equipment-source-targets",
+          "layer": "unit",
+          "claims": [
+            "Установка сопоставляет вложенные позиции только по точному уникальному тегу или точному коду и моноблоку; структурные добавления, удаления и неоднозначности остаются review-only."
+          ]
+        },
+        {
+          "suite": "eng-equipment-source-import",
+          "layer": "api-db",
+          "claims": [
+            "Первичный XML импорт проходит preview/apply, привязывает тег установки после успешного импорта и повтор той же ревизии идемпотентен."
+          ]
+        },
+        {
+          "suite": "eng-equipment-param-access",
+          "layer": "api-db",
+          "claims": [
+            "Каталожные effective-параметры нельзя изменить через обычные API-маршруты; XML и manual overrides сохраняют каталог неизменным."
+          ]
+        },
+        {
+          "suite": "eng-equipment-version-client",
+          "layer": "unit",
+          "claims": [
+            "Каждое действие экрана над позицией, блоком и установкой отправляет версию записи, которую видел экран; отказ по версии узнаётся по коду, а не по тексту."
+          ]
+        },
+        {
+          "suite": "eng-refusal-texts",
+          "layer": "unit",
+          "claims": [
+            "Каждый случай отказа (изменили, удалили, открыта у сотрудника, уже удалена, массовое действие) даёт точный текст словаря; код отказа в текст не попадает, формы слов верны для любого существительного словаря."
+          ]
+        },
+        {
+          "suite": "eng-open-records",
+          "layer": "api-db",
+          "claims": [
+            "Отметки открытых записей: окно присылает полный список, лишние строки этого окна стираются, свои окна и отметки старше 90 секунд запись не держат, чужой ключ окна ничего не стирает; маршрут принимает только вошедшего, модели из перечня версионных и не больше 50 записей."
+          ]
+        },
+        {
+          "suite": "eng-equipment-version-ui",
+          "layer": "browser-live",
+          "claims": [
+            "При правке типа, значения и удалении по устаревшей версии экран показывает отказ сервера, перечитывает данные, не затирает чужую правку и не теряет набранное; повтор после перечитывания проходит."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В двух темах открыть «Обновления XML» для проекта, проверить колонки и структурное число изменений, выбрать один и несколько источников, просмотреть точный план папок по тегам, подтвердить и отменить перепривязку; открыть позиции последовательно, решить одно поле и оставить другое. Сузить окно до 280px.",
+          "expected": [
+            "Таблица не показывает абсолютные пути; полевая разница подсвечена жёлтым до решения, ручной конфликт заметен отдельно; локальная ошибка видна без кандидата; partial review сохраняется после перезагрузки, baseline обновляется только после завершённого решения."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.project",
+      "program": "catalog",
+      "label": "Каталог проекта по подтверждённому плану",
+      "sources": [
+        "server/projectCatalogData.ts",
+        "server/projectCatalogPlans.ts",
+        "server/routes/projectCatalog.ts",
+        "shared/catalogProject.ts",
+        "src/services/projectCatalogService.ts"
+      ],
+      "triggers": [
+        "GET /api/catalog/project",
+        "POST /api/catalog/project/plan",
+        "POST /api/catalog/project/apply",
+        "POST /api/catalog/project/undo"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Сервер проверяет право и принадлежность всех позиций проекту; общий каталог не меняется",
+        "Закреплённая основа, разница, обновление и отмена сохраняют ручные изменения; повтор и конкуренция защищены сервером"
+      ],
+      "checks": [
+        {
+          "suite": "catalog-project",
+          "layer": "api-db",
+          "claims": [
+            "Права, ссылки, закрепление редакции, обновление, повтор и отмена проверяются через HTTP и SQLite"
+          ]
+        },
+        {
+          "suite": "catalog-global-boundary",
+          "layer": "api-db",
+          "claims": [
+            "Прежние маршруты чтения и записи общего каталога не раскрывают и не меняют проектные позиции"
+          ]
+        },
+        {
+          "suite": "catalog-project-ui",
+          "layer": "component",
+          "claims": [
+            "План требует подтверждения, разница и отмена доступны; обе темы и узкое окно проверяются на фикстуре"
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "catalog.propose-project-family",
+      "program": "catalog",
+      "label": "Подготовить проектную позицию к обычной публикации",
+      "sources": [
+        "src/components/catalog/ProjectCatalog.tsx",
+        "src/services/catalogService.ts",
+        "src/services/catalogWorkspaceService.ts"
+      ],
+      "triggers": [
+        "PUT /api/catalog/:entity/:id",
+        "POST /api/catalog/workspace/discard"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Общий черновик требует обычного права редактирования и явного подтверждения; проектные права его не дают",
+        "Новый ID, повтор и отмена сохраняют исходную позицию и опубликованный общий каталог"
+      ],
+      "checks": [
+        {
+          "suite": "catalog-project",
+          "layer": "api-db",
+          "claims": [
+            "Право проекта не позволяет подготовить общий черновик; подготовка и отмена выполняются обычными адресами без публикации"
+          ]
+        },
+        {
+          "suite": "catalog-project-ui",
+          "layer": "component",
+          "claims": [
+            "Предпросмотр не пишет, отказ и повтор сохраняют ID, метаданные проекта не передаются, публикация остаётся отдельной"
+          ]
+        }
+      ],
+      "manual": []
+    }
+  ],
+  "connections": [
+    {
+      "id": "registry-to-projects",
+      "from": "registry",
+      "to": "projects",
+      "status": "implemented",
+      "sources": [
+        "src/screens/Registry.tsx",
+        "src/workspace/sections.tsx"
+      ],
+      "expected": [
+        "Теги и связи ограничены выбранным проектом; после смены проекта старый набор не показывается под новым названием."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Создать синтетический тег в проекте A, переключить на B и обратно.",
+          "expected": [
+            "Тег виден только в проекте A и возвращается после переключения обратно."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment-to-projects",
+      "from": "equipment",
+      "to": "projects",
+      "status": "implemented",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/workspace/sections.tsx"
+      ],
+      "expected": [
+        "Оборудование и область выгрузки относятся к активному проекту."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть две тестовые установки в разных проектах и переключить проект во время загрузки.",
+          "expected": [
+            "Загрузка старого проекта не появляется в окне нового проекта."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipment-to-explorer",
+      "from": "equipment",
+      "to": "explorer",
+      "status": "conditional",
+      "sources": [
+        "src/screens/Equipment.tsx",
+        "src/components/EquipmentImportPreview.tsx"
+      ],
+      "expected": [
+        "Импорт выбранного файла использует файл/папку текущего проекта, если запуск пришёл из Проводника."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "windows-native",
+          "scenario": "Открыть документ из проектной папки и передать его в импорт оборудования.",
+          "expected": [
+            "Выбранный проект и байты исходного файла совпадают с выбранной записью Проводника."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog-to-feedback",
+      "from": "catalog",
+      "to": "feedback",
+      "status": "conditional",
+      "sources": [
+        "src/components/catalog/DataIssueDialog.tsx",
+        "src/components/catalog/dataIssue.ts"
+      ],
+      "expected": [
+        "Сообщение о проблеме содержит ID семейства и версии, выбранные в Каталоге."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Отправить синтетическое замечание о версии каталога и открыть его в замечаниях.",
+          "expected": [
+            "Замечание связано с тем же семейством и версией; секретные/чужие данные отсутствуют."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder-to-document",
+      "from": "builder",
+      "to": "document",
+      "status": "conditional",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/IssuePanel.tsx"
+      ],
+      "expected": [
+        "Выпуск по выбранному шаблону создаёт документ из текущей спецификации и выбранной ревизии."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Выпустить документ для синтетической спецификации и открыть его в Документе Офиса.",
+          "expected": [
+            "В документе совпадают теги, количества, характеристики и ревизия эталона."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder-to-spreadsheet",
+      "from": "builder",
+      "to": "spreadsheet",
+      "status": "implemented",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "expected": [
+        "Команда Excel передаёт все позиции ведомости с тегами, количеством, обозначением и статусом."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Экспортировать синтетическую спецификацию и открыть таблицу в Офисе.",
+          "expected": [
+            "Ячейки совпадают с независимым эталоном спецификации."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder-to-pdf",
+      "from": "builder",
+      "to": "pdf",
+      "status": "conditional",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/IssuePanel.tsx"
+      ],
+      "expected": [
+        "Если выбран PDF-шаблон выпуска, созданный файл открывается в PDF-программе и сохраняет состав спецификации."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "Выпустить PDF в тестовом Windows portable и открыть в Flux PDF.",
+          "expected": [
+            "Страницы, таблицы, теги и количества сверены с эталоном."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "builder-to-catalog",
+      "from": "builder",
+      "to": "catalog",
+      "status": "implemented",
+      "sources": [
+        "src/screens/BuilderScreen.tsx",
+        "src/components/builder/useItemOps.ts"
+      ],
+      "expected": [
+        "Подбор позиции использует семейства и правила каталога выбранного класса и версии."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Подобрать позицию в Конструкторе и открыть указанную версию в Каталоге.",
+          "expected": [
+            "Выбранное семейство/ревизия совпадают между позиционной карточкой и Каталогом."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directory-to-projects",
+      "from": "directory",
+      "to": "projects",
+      "status": "conditional",
+      "sources": [
+        "src/screens/DictionaryEditor.tsx",
+        "src/workspace/sections.tsx"
+      ],
+      "expected": [
+        "Если конкретная запись справочника проектная, она читается только в активном проекте."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Изменить справочник в тестовом проекте и проверить повторное открытие в другом проекте.",
+          "expected": [
+            "Соблюдается область владения записи, заданная её контрактом."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management-to-settings",
+      "from": "management",
+      "to": "settings",
+      "status": "implemented",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/lib/procurementStages.ts"
+      ],
+      "expected": [
+        "Настройка этапов открывает раздел параметров Менеджмента и сохраняет общий набор этапов."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Изменить этап в тестовых настройках, затем обновить список закупок.",
+          "expected": [
+            "Список показывает сохранённый этап и его заданный номер."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management-to-users",
+      "from": "management",
+      "to": "users",
+      "status": "conditional",
+      "sources": [
+        "src/screens/ProcurementManagement.tsx",
+        "src/workspace/sections.tsx"
+      ],
+      "expected": [
+        "Видимость/изменение закупок следует правам сотрудника, назначенным в управлении пользователями."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Два тестовых сотрудника с разными правами открывают один набор закупок.",
+          "expected": [
+            "Запрос без права отклоняется сервером и не меняет этапы."
+          ]
+        }
+      ]
+    }
+  ]
+}

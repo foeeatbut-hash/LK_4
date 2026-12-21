@@ -1,0 +1,21 @@
+[Unit]
+Description=VEZA LKOUT Server
+After=network-online.target postgresql.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=lkout
+Group=lkout
+WorkingDirectory=/opt/veza/current/apps/lkout
+EnvironmentFile=/etc/veza/lk.env
+Environment=NODE_ENV=production
+Environment=LKOUT_TEST_PROFILES=0
+ExecStart=/usr/bin/npm run start
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/veza/lkout /var/log/veza
+[Install]
+WantedBy=multi-user.target

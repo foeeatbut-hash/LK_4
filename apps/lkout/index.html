@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#2b7a34" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#142218" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Тема выставляется до первой отрисовки: без вспышки светлой темы у тех, кто выбрал тёмную.
+      (function () {
+        try {
+          var t = localStorage.getItem('veza_cabinet_theme_v1');
+          if (t !== 'dark' && t !== 'light') {
+            t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          var r = document.documentElement;
+          r.setAttribute('data-theme', t);
+          if (t === 'dark') r.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+    <title>ВЕЗА — Портал и личный кабинет инженера ОВиК</title>
+    <meta
+      name="description"
+      content="Инженерный портал ВЕЗА с двухэкранным личным кабинетом ОВиК: расчёты вентиляции, программы подбора, черновики заявок с неполными данными, проекты и коммуникация."
+    />
+    <meta property="og:title" content="ВЕЗА — Портал и личный кабинет инженера ОВиК" />
+    <meta
+      property="og:description"
+      content="Инженерный портал ВЕЗА с двухэкранным личным кабинетом ОВиК: расчёты вентиляции, программы подбора, черновики заявок с неполными данными и проекты."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[var(--desk)] text-[var(--text)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent-text)]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

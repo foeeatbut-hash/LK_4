@@ -1,0 +1,10 @@
+# Что поиск (ripgrep) пропускает, хотя оно лежит в репозитории: одна строка
+# минифицированного tesseract — это 3,8 МБ. В git эти файлы остаются;
+# искать в них нарочно — `rg -uu` или прямой путь.
+public/ocr/
+public/dict/
+package-lock.json
+catalog/*.db
+data/
+prisma/prisma/*.sqlite
+docs/stand/**/shots/

@@ -1,0 +1,3300 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../prisma-clients/client-mysql"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id                String        @id @default(uuid())
+  symbol            String        @unique // Табельный номер сотрудника, используемый как логин
+  password          String        // Пароль доступа
+  name              String // ФИО сотрудника
+  lastName          String        @default("") // Фамилия — храним по частям, в именительном падеже
+  firstName         String        @default("") // Имя
+  middleName        String        @default("") // Отчество
+  gender            String        @default("") // "M" | "F" — нужен для склонения и поздравления
+  position          String? // Должность сотрудника
+  department        String? // Подразделение сотрудника (старый свободный текст; подсказка при переносе)
+  departmentId      String? // Основное подразделение — одно на человека (Department.id)
+  email             String? // Рабочая почта
+  birthDate         DateTime? // День рождения: поздравление на главном экране
+  role              String        @default("ENGINEER_VENT") // Уровень доступа: "OWNER" | "ADMIN" | иначе сотрудник, и тогда здесь код его основной должности
+  positionCode      String? // Основная должность — код из Role; у старых записей пусто, тогда её даёт role (shared/positions.ts)
+  extraPositions    String?  @db.Text // Дополнительные должности: JSON-массив кодов Role, без основной и без дублей
+  isActive          Boolean       @default(true) // Профиль включен администратором
+  validUntil        DateTime? // Срок действия профиля; null = бессрочно
+  permissions       String? @db.Text // JSON персональных прав: {"project.create":{"enabled":true,"until":null}}
+  signatureImage    String?  @db.LongText // Подпись сотрудника: PNG в виде data-URL, фон уже убран
+  signatureHeightMm Int           @default(8) // Высота подписи в документе, мм — не в точках: иначе она зависит от разрешения скана
+  hideOnline        Boolean       @default(false) // Скрыть своё присутствие: другие видят «не в сети» и не видят, когда заходил
+  lastLoginAt       DateTime? // Когда человек последний раз входил в программу
+  createdAt         DateTime      @default(now())
+  createdFiles      FileNode[]    @relation("FileCreator")
+  updatedFiles      FileNode[]    @relation("FileUpdater")
+  pdfMarkups        PdfMarkup[]   @relation("MarkupAuthor")
+  sentMessages      ChatMessage[] @relation("SentMessages")
+  receivedMessages  ChatMessage[] @relation("ReceivedMessages")
+  chatGroups        ChatGroup[]   @relation("GroupMembers")
+
+  @@index([departmentId])
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  name        String
+  code        String   @default("") // Код проекта
+  customer    String   @default("") // Заказчик
+  contractor  String   @default("") // Подрядчик
+  description String   @default("") @db.Text // Примечание
+  info        String   @default("") @db.Text
+  status      String   @default("ACTIVE")
+  /// Служебный проект: общий диск. В списке проектов не показывается
+  system      Boolean  @default(false)
+  origin          String   @default("internal")
+  externalId      String?  @unique
+  externalOrgId   String?
+  externalOrgName String?
+  createdAt   DateTime @default(now())
+
+  folders          Folder[]
+  tags             Tag[]
+  dictionaries     Dictionary[]
+  tagTemplate      TagTemplate?
+  equipmentSystems EquipmentSystem[]
+  chatMessages     ChatMessage[]     @relation("LinkedProject")
+  chatGroups       ChatGroup[]       @relation("ProjectGroups")
+  constructorDocs  ConstructorDoc[]
+}
+
+// Документ Конструктора: книга-таблица, собираемая из данных проекта
+// (см. docs/constructor-design-v0.25*.md). workbook — JSON-снапшот движка,
+// bindings — привязки умных блоков (наша бизнес-логика, отдельно от движка).
+model ConstructorDoc {
+  id          String    @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  projectId   String
+  name        String    @default("Без названия")
+  kind        String    @default("DOC") // "DOC" | "TEMPLATE"
+  scope       String    @default("SHARED") // "SHARED" | "PERSONAL"
+  ownerId     String? // владелец личного документа (= createdById)
+  named       Boolean   @default(false) // имя дано человеком (гасит диалог при закрытии)
+  description String    @default("")
+  workbook    String    @default("") @db.LongText // JSON-снапшот книги
+  bindings    String    @default("[]") @db.Text // JSON: умные блоки
+  settings    String    @default("{}") @db.Text // JSON: печать/ориентация и т.п.
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime? // корзина (мягкое удаление)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project  Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions ConstructorDocVersion[]
+
+  @@index([projectId, kind])
+}
+
+// Версия документа Конструктора: автоснимок перед обновлением данных,
+// перед восстановлением и ручные сохранения. Храним последние 20 на документ.
+model ConstructorDocVersion {
+  id        String   @id @default(uuid())
+  docId     String
+  version   Int // порядковый номер в документе
+  workbook  String   @default("") @db.LongText
+  bindings  String   @default("[]") @db.Text
+  comment   String   @default("") // «перед обновлением данных», «ручное сохранение»…
+  authorId  String?
+  createdAt DateTime @default(now())
+
+  doc ConstructorDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+
+  @@index([docId, version])
+}
+
+// ── ВДР (Vendor Document Register): реестр документации поставщика ──
+// Дизайн: docs/vdr-docflow-design.md §1. Реестр первичен: строка живёт и без
+// документа; документ Конструктора привязывается через docId.
+model DocRegister {
+  id                  String   @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  projectId           String
+  name                String   @default("ВДР")
+  vendor              String   @default("")
+  contractor          String   @default("")
+  owner               String   @default("")
+  poNumber            String   @default("")
+  standardId          String? // применённый стандарт документооборота (DocStandard)
+  ownerProjectNo      String   @default("")
+  contractorProjectNo String   @default("")
+  materialRequisition String   @default("")
+  equipmentTitle      String   @default("")
+  contractorDocNo     String   @default("") // номер самого ВДР у трёх сторон
+  ownerDocNo          String   @default("")
+  vendorDocNo         String   @default("")
+  revision            String   @default("A") // текущая ревизия самого ВДР
+  revisions           String   @default("[]") @db.Text // история ревизий ВДР (JSON)
+  preparedBy          String   @default("")
+  checkedBy           String   @default("")
+  approvedBy          String   @default("")
+  /// Кто именно подписывает: по ним берутся подписи на титул документа (§42).
+  /// Имя рядом остаётся: в импортированных реестрах человек указан строкой,
+  /// и терять её нельзя — сотрудника с таким именем может не быть в программе
+  preparedById        String?
+  checkedById         String?
+  approvedById        String?
+  columnsConfig       String   @default("[]") @db.LongText // JSON: колонки реестра (импортированные + свои)
+  managerId           String? // ответственный менеджер (получает «документ готов»)
+  createdById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  items DocRegisterItem[]
+
+  @@index([projectId])
+}
+
+model DocRegisterItem {
+  id             String    @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  registerId     String
+  projectId      String
+  contractorNo   String    @default("")
+  ownerNo        String    @default("")
+  vendorNo       String    @default("")
+  titleEn        String    @default("") @db.Text
+  titleRu        String    @default("") @db.Text
+  vdrCode        String    @default("") // тип: C01, E02, K32…
+  revision       String    @default("A") // буквы = черновые, цифры = утверждённые
+  issueDate      DateTime?
+  reasonForIssue String    @default("") // IFR | IFI | CEF
+  language       String    @default("")
+  equipmentTags  String    @default("[]") @db.Text // JSON: идентификаторы тегов
+  status         String    @default("DRAFT") // DRAFT | READY | REMARKS | ACCEPTED
+  docId          String? // ConstructorDoc сформированного документа
+  assigneeId     String? // инженер-исполнитель (получает «замечания»)
+  remarks        String    @default("") @db.Text
+  reviewCode     String    @default("") // код рассмотрения заказчика (A/B/C/D/Q…)
+  dueDate        DateTime? // срок следующей ревизии (по коду и дедлайнам стандарта)
+  extra          String    @default("{}") @db.LongText // значения нестандартных колонок (columnsConfig)
+  meta           String    @default("{}") @db.Text
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  register DocRegister @relation(fields: [registerId], references: [id], onDelete: Cascade)
+  kitRow   DocflowKitRow?
+
+  @@index([registerId])
+  @@index([projectId, status])
+}
+
+model DocflowKitRow {
+  id        String @id @default(uuid())
+  projectId String
+  unit      String
+  scopeId   String
+  docType   String
+  itemId    String @unique
+  cipher    String
+  item      DocRegisterItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, unit, scopeId, docType])
+  @@unique([projectId, cipher])
+}
+
+/// Связь строки ВДР с тегом по id (docs/docflow-integration.md, 2.3). Код тега в
+/// `DocRegisterItem.equipmentTags` остаётся отображаемой копией; ключ связи —
+/// `tagId`, поэтому переименование тега её не рвёт. `tagIdentifier` — копия для
+/// показа и для случая, когда тег удалён: связь остаётся с пометкой, строка не
+/// удаляется.
+model DocRegisterItemTag {
+  itemId        String
+  tagId         String
+  tagIdentifier String @default("")
+
+  // @@unique, а не @@id: автомиграция общей базы строит составной ключ только из @@unique
+  @@unique([itemId, tagId])
+  @@index([tagId])
+}
+
+// ── Стандарт документооборота — ГЛОБАЛЬНЫЙ шаблон программы ──
+// Профиль заказчика/проекта: коды рассмотрения с дедлайнами, причины выпуска,
+// правила ревизий (буквенные/цифровые, V/S), маски нумерации документов и
+// имён файлов, каталог типов документов (VDR-коды). Хранится один раз,
+// применяется к реестрам любых проектов (DocRegister.standardId).
+model DocStandard {
+  id        String   @id @default(uuid())
+  name      String   @default("Стандарт")
+  config    String   @default("{}") @db.LongText // JSON: reviewCodes, reasons, revisionRules, masks, vdrTypes, columns
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Настройки документооборота проекта (docs/docflow-program.md, раздел 5).
+/// У проекта своя копия, а не ссылка на шаблон: правка шаблона или другого
+/// проекта её не меняет. Шаблоны — прежние глобальные `DocStandard`.
+model DocflowSettings {
+  id          String   @id @default(uuid())
+  projectId   String   @unique
+  config      String   @default("{}") @db.LongText // JSON: shared/docflow/config.ts
+  /// Откуда скопировано: {"kind":"project|template|standard","name":"…","at":"…"}
+  source      String   @default("") @db.Text
+  /// Снимок до последнего переноса или миграции — «отменить одним действием»
+  undo        String   @default("") @db.LongText
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Связь файла папки проекта со строкой ВДР (docs/docflow-program.md, 4 и 7.3).
+/// Файл адресуется ключом привязанной папки и путём внутри неё, а не путём
+/// компьютера: буква диска у каждого своя. Отвязка не удаляет запись — это история
+/// связей (`unlinkedAt`). `pathKey` — хеш ключа папки и пути, заполнен только у
+/// действующей связи: уникальный индекс не даёт двум людям связать один файл с
+/// разными строками (NULL у истории индексу не мешает ни в одной из трёх баз).
+model DocFileLink {
+  id           String    @id @default(uuid())
+  itemId       String
+  projectId    String
+  revision     String    @default("")
+  role         String    @default("file") // file | remarks
+  /// Для замечаний: к какой связи-файлу выданной ревизии они относятся
+  toLinkId     String?
+  folderKey    String
+  relativePath String @db.Text
+  fileName     String @db.Text
+  sha256       String    @default("")
+  size         Float     @default(0)
+  /// Код рассмотрения заказчика и дата получения — у файла замечаний
+  reviewCode   String    @default("")
+  receivedAt   DateTime?
+  pathKey      String?   @unique
+  /// Файл не найден там, где его оставили (удалён или перемещён); пусто — на месте
+  lostAt       DateTime?
+  linkedById   String?
+  unlinkedAt   DateTime?
+  unlinkedById String?
+  unlinkReason String    @default("") @db.Text
+  /// Блокировка связанного файла («замочек»): ставится при связи, снимается и
+  /// ставится обратно из строки Реестра. Baseline (`lockedSha256`, `lockedPath`)
+  /// — отпечаток и путь на момент блокировки: расхождение со слежением — нарушение.
+  locked       Boolean   @default(true)
+  lockedAt     DateTime?
+  lockedById   String?
+  unlockedAt   DateTime?
+  unlockedById String?
+  lockedSha256 String    @default("")
+  lockedPath   String    @default("") @db.Text
+  /// Последние 20 событий замка (JSON): кто и когда ставил и снимал — история строки без роста без предела
+  lockLog      String    @default("[]") @db.Text
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([itemId])
+  @@index([projectId, folderKey])
+}
+
+// История ревизий строки ВДР (документа): лист «Учёт ревизий» документа
+// и лист Accounting for revisions при экспорте собираются отсюда.
+model DocRegisterItemRevision {
+  id          String   @id @default(uuid())
+  itemId      String
+  revision    String
+  date        DateTime @default(now())
+  reason      String   @default("") // IFR | IFI | IFU | CEF | VOID | SUPERSEDED
+  place       String   @default("") // место изменения
+  description String   @default("") @db.Text // описание изменения
+  authorId    String?
+  createdAt   DateTime @default(now())
+  /// Выпуск ДО (этап 2б): связь с файлом ревизии, его отпечаток на момент выпуска и
+  /// ключ «строка + ревизия». Ключ уникален только у действующих выпусков (NULL у
+  /// старых записей и у отменённых индексу не мешает): два одновременных выпуска
+  /// одной ревизии не пройдут оба. Отпечаток не меняется слежением за файлом.
+  linkId      String?
+  sha256      String   @default("")
+  issuedKey   String?  @unique
+  planId      String?
+  undoneAt    DateTime?
+  /// Архив ревизий (решение 20.12.2026): копия выпущенного файла в «Архив ревизий»
+  /// рабочей папки, сделанная при начале следующей ревизии. Файл не удаляется и не
+  /// переносится; здесь — где лежит копия и её отпечаток (равен отпечатку выпуска)
+  archiveFolderKey String?
+  archivePath      String    @default("") @db.Text
+  archiveSha256    String    @default("")
+  archivedAt       DateTime?
+  archivedById     String?
+  /// Выпуск с несвежими данными программы (решение 20.12.2026: предупреждать, не запрещать)
+  staleNote        String    @default("") @db.Text
+
+  @@index([itemId])
+  @@index([planId])
+}
+
+/// История строки ВДР: кто, когда и как сменил статус (решение 20.12.2026, п. 4).
+/// Пишется в той же транзакции, что и сама смена: правка строки, выпуск, отмена
+/// выпуска, возврат с кодом, следующая ревизия. Записи не правятся и не удаляются.
+model DocRegisterItemEvent {
+  id        String   @id @default(uuid())
+  itemId    String
+  projectId String
+  kind      String   @default("status")
+  fromValue String   @default("")
+  toValue   String   @default("")
+  /// Откуда смена: edit | issue | issue-undo | return | next-revision
+  source    String   @default("")
+  revision  String   @default("")
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+/// Лист замечаний строки ВДР (решение 20.12.2026, п. 7): замечание заказчика,
+/// наш ответ и состояние. Номер — по порядку в строке. Замечание из возврата
+/// помнит файл возврата (`returnLinkId`), к какой ревизии оно (`revision`) и в
+/// какой исправлено (`fixedIn`). Права — как у правки строки (docflow.edit).
+model DocRemark {
+  id           String   @id @default(uuid())
+  /// Своя версия замечания для сверки при правке (не общая «version» записей: у тех своё расширение)
+  editVersion  Int      @default(1)
+  itemId       String
+  projectId    String
+  number       Int
+  revision     String   @default("")
+  returnLinkId String?
+  sheet        String   @default("")
+  text         String   @default("") @db.Text
+  answer       String   @default("") @db.Text
+  /// OPEN | ACCEPTED | REJECTED | FIXED
+  status       String   @default("OPEN")
+  fixedIn      String   @default("")
+  authorId     String?
+  answeredById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([itemId, number])
+  @@index([itemId])
+}
+
+/// Документ, привязанный к объекту программы (решение 20.12.2026, п. 9, панель
+/// «Офис» справа): программа (builder | tags | docflow), объект (подбор, реестр
+/// тегов установки, строка ДО) и тип документа. Сам документ — строка ДО и её
+/// файл: ревизия у документа одна и ведётся в ДО. Удалённый объект не уносит
+/// документ: ставится `objectGoneAt`, строка и её ревизии остаются в реестре.
+model DocObjectBinding {
+  id           String    @id @default(uuid())
+  projectId    String
+  program      String
+  objectId     String
+  docType      String    @default("")
+  objectLabel  String    @default("")
+  itemId       String
+  createdById  String?
+  objectGoneAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([projectId, program, objectId, docType])
+  @@index([itemId])
+}
+
+model Dictionary {
+  id        String           @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  projectId String
+  name      String
+  items     DictionaryItem[]
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model DictionaryItem {
+  id           String           @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  dictionaryId String
+  code         String
+  nameRu       String
+  parentId     String?
+  parent       DictionaryItem?  @relation("HierarchicalItems", fields: [parentId], references: [id], onDelete: Cascade)
+  children     DictionaryItem[] @relation("HierarchicalItems")
+
+  dictionary Dictionary @relation(fields: [dictionaryId], references: [id], onDelete: Cascade)
+}
+
+model TagTemplate {
+  id         String @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  projectId  String @unique
+  schemaJson String @db.LongText
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Folder {
+  id        String  @id @default(uuid())
+  name      String
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scope     String  @default("SHARED") // "SHARED" — общий раздел, "PERSONAL" — личный раздел пользователя
+  ownerId   String? // Владелец личной папки (User.id); null для общих
+  system    Boolean @default(false) // Системная папка (напр. «Конструктор»): нельзя удалить/переименовать
+
+  parentId String?
+  parent   Folder?  @relation("FolderToFolder", fields: [parentId], references: [id], onDelete: Cascade)
+  children Folder[] @relation("FolderToFolder")
+
+  files       FileNode[]
+  updatedAt   DateTime   @default(now()) @updatedAt
+  deletedAt   DateTime? // корзина: папка скрыта, но восстановима
+  deletedById String?
+}
+
+model FileNode {
+  id          String   @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  name        String
+  filePath    String @db.Text
+  /// Откуда файл принесли из Windows — по этому пути выгрузка предложит ту же папку
+  origin      String   @default("") @db.VarChar(500)
+  size        Int      @default(0)
+  type        String   @default("FILE")
+  department  String?
+  statusCode  String   @default("D")
+  revision    String   @default("1")
+  scope       String   @default("SHARED") // "SHARED" | "PERSONAL" (для файлов в корне раздела)
+  ownerId     String? // Владелец личного файла (User.id); null для общих
+  createdAt   DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation("FileCreator", fields: [createdById], references: [id])
+  updatedById String?
+  updatedBy   User?    @relation("FileUpdater", fields: [updatedById], references: [id])
+  updatedAt   DateTime @default(now()) @updatedAt
+  content     String? @db.LongText
+  refId       String? // Ссылка на сущность программы (type="CONSTRUCTOR" → ConstructorDoc.id)
+
+  folderId String?
+  folder   Folder? @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  markups        PdfMarkup[]
+  chunks         FileChunk[]
+  mainTags       Tag[]       @relation("FileMainTags")
+  additionalTags Tag[]       @relation("FileAdditionalTags")
+  deletedAt      DateTime? // корзина: файл скрыт, но восстановим
+  deletedById    String?
+}
+
+/// Пометка на чертеже ПДФ.
+///
+/// Живёт рядом с файлом, а не внутри него. Чертёж поставщика ценен тем, что он
+/// не изменён: облака и замечания — записи проекта, а не правка присланного
+/// документа. Отсюда всё остальное: пометка знает автора, время и ревизию, на
+/// которой поставлена; по ней собирается письмо поставщику; при новой ревизии
+/// старые пометки видно отдельно, и сразу ясно, что учтено, а что нет.
+///
+/// Координаты — доли страницы (0..1), а не точки: чертёж A1 и его же скан в
+/// другом разрешении дают одно и то же место.
+model PdfMarkup {
+  id          String    @id @default(uuid())
+  fileId      String
+  file        FileNode  @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  /// Ревизия чертежа на момент постановки пометки
+  revision    String    @default("1")
+  page        Int       @default(1)
+  /// CLOUD | ARROW | RECT | NOTE | STAMP | PEN | SIGN
+  kind        String    @default("CLOUD")
+  x           Float     @default(0)
+  y           Float     @default(0)
+  w           Float     @default(0)
+  h           Float     @default(0)
+  color       String    @default("#be123c") @db.VarChar(16)
+  strokeWidth Int       @default(2)
+  text        String? @db.Text
+  /// OPEN | DONE | REJECTED — учтено ли замечание
+  state       String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+  createdById String?
+  createdBy   User?     @relation("MarkupAuthor", fields: [createdById], references: [id])
+  updatedAt   DateTime  @default(now()) @updatedAt
+  deletedAt   DateTime?
+
+  @@index([fileId, revision])
+}
+
+/// Ограниченный по сроку план ДО: сервер хранит снимок, а клиент подтверждает его id.
+model DocflowPlan {
+  id        String   @id @default(uuid())
+  projectId String
+  actorId   String
+  kind      String
+  state     String   @default("preview")
+  payload   String @db.LongText
+  result    String   @default("") @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime
+
+  @@index([projectId, actorId, kind, state])
+  @@index([expiresAt])
+}
+
+model Equipment {
+  id          String  @id @default(uuid())
+  type        String // "VALVE", "FAN", "AHU", "CONTROL_PANEL"
+  description String? @db.Text
+  catalogClassId String?
+  tags        Tag[]
+
+  @@index([catalogClassId])
+}
+
+model Tag {
+  id          String    @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  identifier  String // e.g. AHU-2
+  brand       String? // Марка
+  department  String?
+  wbs         String?
+  fluid       String?
+  projectId   String
+  equipmentId String?
+  metadata    String? @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime? @updatedAt // для индикатора «данные изменились» в Конструкторе
+  /// Ключ кода без регистра и крайних пробелов (NFC): по нему база не даёт завести
+  /// второй такой же код в проекте. NULL — у старых повторов, найденных при заполнении.
+  codeKey     String?
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  equipment         Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  mainFiles         FileNode[]         @relation("FileMainTags")
+  additionalFiles   FileNode[]         @relation("FileAdditionalTags")
+  componentElements ComponentElement[]
+
+  @@unique([projectId, codeKey])
+}
+
+model EquipmentSystem {
+  id         String      @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  name       String // e.g. "у1"
+  projectId  String
+  category   String      @default("AHU") // Возможные значения: "AHU", "FAN", "VALVE", "CURTAIN"
+  fileName   String? // Added to keep different imported files separate
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  monoblocks Monoblock[]
+  createdAt  DateTime    @default(now())
+}
+
+model Monoblock {
+  id         String             @id @default(uuid())
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version Int @default(1)
+  name       String // e.g. "мн1"
+  systemId   String
+  system     EquipmentSystem    @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  components ComponentElement[]
+  createdAt  DateTime           @default(now())
+}
+
+model ComponentElement {
+  id             String             @id @default(uuid())
+  name           String // e.g. "бл2.1"
+  itemCode       String // Stable unique business code (e.g., "бл2.1")
+  monoblockId    String
+  monoblock      Monoblock          @relation(fields: [monoblockId], references: [id], onDelete: Cascade)
+  specs          String? @db.LongText // JSON: { groups: [{title, params:[{key,value,unit}]}] }
+  equipType      String             @default("ПРОЧЕЕ") // КЛАПАН/ФИЛЬТР/НАГРЕВАТЕЛЬ/...
+  overrides      String? @db.LongText // JSON: ручные переопределения значений { "группа|ключ": "значение" }
+  paramConflicts String? @db.LongText // JSON: конфликтные параметры последней ревизии [{group,key,oldValue,newValue}]
+  tags           Tag[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @default(now())
+  status         String             @default("OK")
+  hasConflict    Boolean            @default(false)
+  conflictType   String? // "ORPHANED_TAG", "TYPE_MISMATCH"
+  conflictLog    String? @db.Text
+  version        Int                @default(1)
+  history        EquipmentHistory[]
+  chatMessages   ChatMessage[]      @relation("LinkedElement")
+
+  // ── Состав позиции: оборудование внутри блока ──
+  // Вентилятор в блоке, его двигатель, клапан и два привода клапана — это
+  // отдельные позиции с отдельными тегами, а не строки карточки блока.
+  // Родство держится ссылкой на владельца, а не второй параллельной таблицей.
+  parentElementId String? // владелец позиции; пусто — сам блок
+  role            String  @default("БЛОК") // БЛОК/ВЕНТИЛЯТОР/ДВИГАТЕЛЬ/КЛАПАН/ПРИВОД/ДАТЧИК/…
+  sourceKind      String? // вид узла в выгрузке САПР (cadEMotor) — видно, откуда взялось
+  instanceNo      Int? // номер экземпляра, когда позиций несколько: «Вентилятор №2»
+  instanceCount   Int? // сколько всего таких экземпляров у владельца
+  sourceOrder     Int     @default(0) // порядок появления в файле: по нему раздаются теги
+  // Ручная позиция файл не знает и удалить не может: повторный импорт её не трогает
+  manual          Boolean @default(false)
+  createdById     String? // кто завёл вручную
+  tagNotes        String? // JSON: свидетельства о тегах из примечания [{identifier,verdict,why,phrase}]
+  // Ручная поправка типа и вида (equipment/classes.ts). Пусто — угадывать по
+  // роли, названию и характеристикам: поправка человека сильнее правил
+  equipClass      String?
+  equipKind       String?
+}
+
+model EquipmentHistory {
+  id         String           @id @default(uuid())
+  elementId  String
+  element    ComponentElement @relation(fields: [elementId], references: [id], onDelete: Cascade)
+  version    Int
+  changedAt  DateTime         @default(now())
+  oldSpecs   String? @db.LongText
+  newSpecs   String? @db.LongText
+  changeType String // "UPDATE", "DELETE", "CREATE"
+  // Партия импорта: по ней отменяется весь ввоз расчёта целиком, а не
+  // поэлементно. Пусто у записей, сделанных вручную и до этой правки.
+  batchId    String?
+}
+
+/// Серверная карточка источника XML. Пути и WindowsFileRef здесь не хранятся:
+/// сервер не имеет права читать локальный диск сотрудника.
+model EquipmentXmlSource {
+  id                  String   @id @default(uuid())
+  projectId           String
+  // Пустая строка означает отсутствие тега; внешний ID здесь не создаётся.
+  tagId               String
+  targetType          String   // system | component
+  systemId            String?
+  elementId           String
+  tagIdentifier       String
+  // Явно выбранный путь к узлу XML; не является придуманным ID поставщика.
+  xmlTargetIdentity   String?
+  revisionOrder       String   @default("alphabetical")
+  selectedRule        String   @default("exact-tag")
+  lastImportedRevision String?
+  lastImportedSha256  String?
+  lastImportedAt      DateTime?
+  lastReviewedRevision String?
+  lastReviewedSha256   String?
+  lastReviewedAt       DateTime?
+  createdById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  deletedAt           DateTime?
+  candidates          EquipmentXmlCandidate[]
+
+  @@index([projectId, tagId])
+  @@index([elementId])
+}
+
+/// Только сервером проверенная распарсенная ревизия; исходный XML остаётся у клиента.
+model EquipmentXmlCandidate {
+  id               String   @id @default(uuid())
+  sourceId         String
+  projectId        String
+  revision         String
+  fileName         String
+  sha256           String
+  parsedSpecs      String @db.LongText
+  changes          String @db.LongText
+  decisions        String   @default("{}") @db.LongText
+  decisionHistory  String   @default("[]") @db.LongText
+  status           String   @default("pending") // pending | partial | complete | keepResolved
+  expectedVersion  Int
+  expectedVersions String   @default("{}") @db.LongText
+  uploadedById     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  source           EquipmentXmlSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  applications     EquipmentXmlApplication[]
+
+  @@unique([sourceId, sha256])
+  @@index([projectId, sourceId, status])
+}
+
+/// Полный снимок одного подтверждения: характеристики, ручные исключения и состояние ревизии.
+model EquipmentXmlApplication {
+  id                    String   @id @default(uuid())
+  batchId               String   @unique
+  candidateId           String
+  sourceId              String
+  elementId             String
+  oldSpecs              String? @db.LongText
+  newSpecs              String? @db.LongText
+  oldOverrides          String? @db.LongText
+  newOverrides          String? @db.LongText
+  oldVersion            Int
+  newVersion            Int
+  targetSnapshots       String   @default("[]") @db.LongText
+  beforeDecisions       String @db.LongText
+  afterDecisions        String @db.LongText
+  beforeStatus          String
+  afterStatus           String
+  oldImportedRevision   String?
+  oldImportedSha256     String?
+  oldImportedAt         DateTime?
+  newImportedRevision   String?
+  newImportedSha256     String?
+  newImportedAt         DateTime?
+  oldReviewedRevision  String?
+  oldReviewedSha256    String?
+  oldReviewedAt        DateTime?
+  newReviewedRevision  String?
+  newReviewedSha256    String?
+  newReviewedAt        DateTime?
+  actorId               String?
+  createdAt             DateTime @default(now())
+  candidate             EquipmentXmlCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, createdAt])
+  @@index([elementId, createdAt])
+}
+
+model UserNote {
+  id          String   @id @default(uuid())
+  title       String   @default("Новая заметка")
+  ownerId     String? // Владелец заметки; null — заметка из версий до личного блокнота
+  content     String @db.LongText // Хранение HTML-строки или JSON-дерева Rich-text редактора
+  color       String   @default("bg-amber-50 dark:bg-amber-950/20 border-amber-200") // Набор в разделе «Блокнот»: amber, rose, emerald, slate
+  equipmentId String? // Опциональная привязка к тегу/оборудованию
+  groupName   String? // Пользовательская группа заметок в блокноте
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SystemChangeLog {
+  id          String   @id @default(uuid())
+  userName    String // Кто изменил (например, "Главный Администратор")
+  userSymbol  String // Символ/ID (например, "test.user")
+  description String @db.Text // Что изменено ("Обновлены спецификации вентилятора по тегу AHU-2")
+  targetRoute String @db.Text // Маршрут/параметры для сквозного перехода (например, "/equipment?tag=AHU-2")
+  createdAt   DateTime @default(now())
+}
+
+model ChatGroup {
+  id          String        @id @default(uuid())
+  name        String
+  type        String        @default("PROJECT") // "DIRECT" | "PROJECT" | "CUSTOM" | "CHANNEL"
+  description String        @default("") @db.Text
+  color       String        @default("indigo")
+  ownerId     String? // владелец группы/канала
+  projectId   String?
+  project     Project?      @relation("ProjectGroups", fields: [projectId], references: [id], onDelete: Cascade)
+  members     User[]        @relation("GroupMembers")
+  kind        String        @default("group")
+  messages    ChatMessage[] @relation("GroupMessages")
+  topics      ChatTopic[]   @relation("GroupTopics")
+  createdAt   DateTime      @default(now())
+}
+
+
+model ChatTopic {
+  id            String        @id @default(uuid())
+  groupId       String
+  group         ChatGroup     @relation("GroupTopics", fields: [groupId], references: [id], onDelete: Cascade)
+  kind          String
+  departmentId  String?
+  requestId     String?
+  requestNumber Int?
+  title         String
+  hashtag       String
+  visibility    String        @default("veza_only")
+  closedAt      DateTime?
+  order         Int           @default(0)
+  createdAt     DateTime      @default(now())
+  messages      ChatMessage[] @relation("TopicMessages")
+
+  @@unique([groupId, hashtag])
+  @@index([groupId, order])
+  @@index([requestId])
+}
+model ChatMessage {
+  id              String            @id @default(uuid())
+  content         String @db.LongText
+  guideRequest    Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  topicId         String?
+  topic           ChatTopic?        @relation("TopicMessages", fields: [topicId], references: [id], onDelete: SetNull)
+  internal        Boolean           @default(false)
+  senderId        String
+  sender          User              @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId      String?
+  receiver        User?             @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  chatGroupId     String?
+  chatGroup       ChatGroup?        @relation("GroupMessages", fields: [chatGroupId], references: [id], onDelete: Cascade)
+  linkedElementId String?
+  linkedElement   ComponentElement? @relation("LinkedElement", fields: [linkedElementId], references: [id], onDelete: SetNull)
+  linkedProjectId String?
+  linkedProject   Project?          @relation("LinkedProject", fields: [linkedProjectId], references: [id], onDelete: SetNull)
+  attachments     ChatAttachment[]
+  replyToId       String? // Ответ на сообщение (цитата)
+  replyTo         ChatMessage?      @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         ChatMessage[]     @relation("MessageReplies")
+  editedAt        DateTime? // Когда сообщение было отредактировано
+  reactions       String? @db.Text // JSON: { "👍": ["userId", ...], ... }
+  pinned          Boolean           @default(false)
+  forwardedFrom   String?
+  // Мессенджер LK_4 (M1): ветка, удаление «у всех», цитата фрагмента
+  threadRootId    String? // Ответ в ветке: id сообщения, с которого ветка началась
+  threadInFeed    Boolean           @default(false) // Ответ ветки продублирован в общую ленту
+  deletedAt       DateTime? // Удалено «у всех»: строка «Сообщение удалено» остаётся в ленте
+  quoteText       String? @db.Text // Цитата части текста сообщения, на которое отвечают
+  guideReply      GuideReply?       @relation("GuideReplyMessage") // имя исходного отправителя при пересылке
+
+  @@index([threadRootId])
+}
+
+model ChatAttachment {
+  id        String      @id @default(uuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName  String
+  filePath  String @db.Text
+  fileSize  Int         @default(0)
+}
+/// Мессенджер LK_4 (M1). Всё состояние — в общей базе, а не в памяти сервера:
+/// у каждого сотрудника свой встроенный сервер, база одна (как Presence).
+/// Ключ разговора — с точки зрения человека: «group=<id>», «from=<собеседник>», «topic=<id>».
+model ChatRead {
+  id         String   @id @default(uuid())
+  userId     String
+  chatKey    String
+  /// До какого времени сообщений человек дочитал (только растёт)
+  lastReadAt DateTime
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@unique([userId, chatKey])
+  @@index([chatKey])
+}
+
+/// Закреплён вверху, без звука, в архиве — личная настройка разговора
+model ChatMemberSetting {
+  id        String    @id @default(uuid())
+  userId    String
+  chatKey   String
+  pinnedAt  DateTime?
+  muted     Boolean   @default(false)
+  archived  Boolean   @default(false)
+  updatedAt DateTime  @default(now()) @updatedAt
+
+  @@unique([userId, chatKey])
+}
+
+/// Своя папка списка разговоров. rules — JSON { include: [ключи], types: [виды], exclude: [ключи] }
+model ChatFolder {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  rules     String @db.Text   @default("{}")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Черновик у каждого разговора: на сервере, чтобы был и на другом компьютере
+model ChatDraft {
+  id        String   @id @default(uuid())
+  userId    String
+  chatKey   String
+  text      String @db.Text   @default("")
+  replyToId String?
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([userId, chatKey])
+}
+
+/// Кого упомянули в сообщении (@человек, @отдел, @все): знак «@» у разговора и уведомление
+model ChatMention {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  groupId   String?
+  kind      String   @default("user")
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@index([userId, createdAt])
+}
+
+/// Сообщение, удалённое «только у меня»
+model ChatHidden {
+  id        String   @id @default(uuid())
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId])
+}
+
+/// «Печатает…»: запись живёт несколько секунд. Ключ общий для разговора:
+/// «group=<id>» или «dm=<меньший id>:<больший id>»
+model ChatTyping {
+  id      String   @id @default(uuid())
+  userId  String
+  chatKey String
+  at      DateTime @default(now())
+
+  @@unique([userId, chatKey])
+  @@index([chatKey, at])
+}
+
+
+model AppSetting {
+  id        String   @id @default(uuid())
+  key       String // напр. equip_visibility, equip_conflict_mode, equip_categories
+  userId    String? // null = глобальная (админ) настройка; иначе персональная
+  value     String @db.LongText // JSON
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([key, userId])
+}
+
+model AppUpdate {
+  id        String   @id @default(uuid())
+  version   String   @unique
+  changelog String @db.Text
+  fileUrl   String @db.Text
+  generation String   @default("")
+  state      String   @default("legacy")
+  signature  String   @default("") @db.Text
+  size       Int      @default(0)
+  sha256     String   @default("")
+  chunkCount Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String // адресат (личные уведомления)
+  category    String   @default("СИСТЕМА") // СИСТЕМА | ОБОРУДОВАНИЕ | ЧАТ | ПРОЕКТЫ | ДОСТУП
+  title       String @db.Text
+  body        String   @default("") @db.Text
+  targetRoute String   @default("") @db.Text // для перехода по клику
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+// Должность сотрудника (имя таблицы историческое — «роль»). Раньше они были зашиты
+// в коде четырьмя строками; теперь их ведёт владелец или администратор с правом
+// «Должности: справочник» — в программе «Сотрудники». У человека одна основная
+// должность и сколько угодно дополнительных (User.positionCode / extraPositions).
+// Уровень доступа — не должность: строки OWNER и ADMIN остались от старой модели,
+// в справочнике должностей не показываются и не меняются. Встроенные (isSystem)
+// удалить нельзя.
+model Role {
+  id          String   @id @default(uuid())
+  code        String   @unique // ADMIN, MANAGER, ENGINEER_VENT… и пользовательские
+  name        String // «Инженер ОВиК»
+  description String   @default("")
+  color       String   @default("slate") // цвет значка роли
+  icon        String   @default("user") // имя значка lucide
+  level       Int      @default(50) // порядок в справочнике; уровнем доступа не служит
+  isSystem    Boolean  @default(false)
+  permissions String   @default("{}") @db.Text // права по умолчанию при назначении роли
+  sortOrder   Int      @default(100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// С кем сотрудник поделился своей заметкой. Блокнот личный, но заметку
+// можно открыть коллегам: на просмотр или на совместную правку.
+model NoteShare {
+  id        String   @id @default(uuid())
+  noteId    String
+  userId    String // кому открыт доступ
+  canEdit   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([noteId, userId])
+  @@index([userId])
+}
+
+// Формула документа: именованное значение, которое подставляется в титул.
+// В документе стоит плашка с названием, а как оно превращается в значение —
+// решает эта запись. Формулы принадлежат проекту: личная формула означала бы,
+// что у коллеги тот же титул соберётся иначе.
+// НЕ ИСПОЛЬЗУЕТСЯ с удаления «Формул документа» из программы (октябрь 2026):
+// ни экрана, ни маршрутов, ни кода, который читал бы или писал эту таблицу.
+// Таблица и данные в ней сохранены до отдельного решения владельца — без него
+// модель не удалять и не переименовывать: схема синхронизируется с базой, а
+// данные сотрудников без решения не стираются.
+model DocFormula {
+  id          String   @id @default(uuid())
+  projectId   String // Проект-владелец
+  name        String // То, что видно в документе
+  kind        String // value | text | compose | expr | signature
+  config      String   @default("{}") @db.Text // JSON настройки: формат даты, части сборки и т.д.
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+
+  @@index([projectId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Почта. Ящик подключается по IMAP/SMTP и принадлежит одному сотруднику:
+// переписка личная, её не видит и администратор.
+//
+// Письма синхронизируются в базу заголовками — отправитель, тема, фрагмент,
+// флаги. Тело и вложения тянутся при открытии: тысяча писем это несколько
+// мегабайт, а не гигабайты, и список открывается мгновенно.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MailAccount {
+  id          String    @id @default(uuid())
+  // Кому принадлежит ящик. PERSONAL — личный, ownerId заполнен, настраивает
+  // сам сотрудник и может завести несколько. SHARED — общая почта компании,
+  // ownerId пуст, настраивается один раз и видна всем.
+  scope       String    @default("PERSONAL") // PERSONAL | SHARED
+  ownerId     String    @default("") // User.id для личного; пусто для общего
+  label       String    @default("") // Как назвать ящик в списке слева
+  sortOrder   Int       @default(100) // Порядок в списке ящиков
+  email       String // Обратный адрес
+  displayName String    @default("") // Имя в поле «От кого»
+  imapHost    String
+  imapPort    Int       @default(993)
+  imapSecure  Boolean   @default(true)
+  smtpHost    String
+  smtpPort    Int       @default(465)
+  smtpSecure  Boolean   @default(true)
+  login       String // Обычно совпадает с email, но не всегда
+  secret      String @db.Text // Пароль под AES-256-GCM; наружу не отдаётся
+  secretNonce String    @default("")
+  syncDays    Int       @default(90) // На сколько дней вглубь тянуть при первом входе
+  active      Boolean   @default(true)
+  lastSyncAt  DateTime?
+  lastError   String    @default("") @db.Text // Последняя ошибка связи — видна в разделе
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@index([scope])
+}
+
+model MailFolder {
+  id          String    @id @default(uuid())
+  accountId   String
+  path        String // Путь IMAP как есть: "INBOX", "[Gmail]/Drafts"
+  name        String // Как показываем человеку
+  kind        String    @default("CUSTOM") // INBOX SENT DRAFTS TRASH SPAM ARCHIVE CUSTOM
+  // Метка поколения папки. Сервер сменил её — все сохранённые uid указывают
+  // на другие письма, и папку надо перечитать целиком.
+  uidValidity String    @default("")
+  lastUid     Int       @default(0)
+  unread      Int       @default(0)
+  total       Int       @default(0)
+  sortOrder   Int       @default(100)
+  syncedAt    DateTime?
+
+  @@unique([accountId, path])
+  @@index([accountId])
+}
+
+model MailMessage {
+  id         String    @id @default(uuid())
+  accountId  String
+  folderId   String
+  uid        Int // Номер письма в папке
+  messageId  String    @default("") // Message-ID из заголовка
+  inReplyTo  String    @default("") // In-Reply-To
+  refs       String    @default("") @db.Text // References, через пробел
+  threadKey  String    @default("") // Корень цепочки — считаем сами
+  fromName   String    @default("") @db.Text
+  fromAddr   String    @default("")
+  toAddrs    String    @default("") @db.Text // «Имя <адрес>» через запятую
+  ccAddrs    String    @default("") @db.Text
+  subject    String    @default("") @db.Text
+  snippet    String    @default("") @db.Text // Первые ~200 знаков для списка
+  sentAt     DateTime
+  size       Int       @default(0)
+  seen       Boolean   @default(false)
+  flagged    Boolean   @default(false)
+  answered   Boolean   @default(false)
+  draft      Boolean   @default(false)
+  hasFiles   Boolean   @default(false)
+  // Тема, отправитель и фрагмент одной строкой в нижнем регистре.
+  // LIKE в SQLite приводит к нижнему регистру только латиницу, поэтому
+  // искать по-русски без заранее приведённого поля нельзя.
+  searchText String    @default("") @db.Text
+  bodyText   String? @db.LongText // Тянется при открытии
+  bodyHtml   String? @db.LongText
+  bodyAt     DateTime?
+
+  @@unique([folderId, uid])
+  @@index([accountId, threadKey])
+  @@index([folderId, sentAt])
+  @@index([accountId, seen])
+}
+
+model MailAttachment {
+  id        String  @id @default(uuid())
+  messageId String // MailMessage.id
+  partId    String  @default("") // Часть письма в терминах IMAP
+  fileName  String  @default("") @db.Text
+  filePath  String  @default("") @db.Text // Файл на диске, как вложения Чата
+  size      Int     @default(0)
+  mimeType  String  @default("")
+  contentId String  @default("") // Для картинок внутри письма
+  inline    Boolean @default(false)
+
+  @@index([messageId])
+}
+
+model MailDraft {
+  id          String   @id @default(uuid())
+  accountId   String
+  ownerId     String
+  toAddrs     String   @default("") @db.Text
+  ccAddrs     String   @default("") @db.Text
+  bccAddrs    String   @default("") @db.Text
+  subject     String   @default("") @db.Text
+  bodyHtml    String   @default("") @db.LongText
+  inReplyToId String   @default("") // MailMessage.id, если это ответ
+  mode        String   @default("NEW") // NEW | REPLY | REPLY_ALL | FORWARD
+  files       String   @default("[]") @db.Text // JSON: приложенные файлы
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId])
+}
+
+// ── Подписи ──────────────────────────────────────────────────────────────
+// Подпись личная: сотрудник заводит её себе сам. Одна и та же подпись может
+// стоять на всех ящиках (accountId пуст) или только на выбранном — с общей
+// почты человек подписывается иначе, чем со своей.
+model MailSignature {
+  id        String   @id @default(uuid())
+  ownerId   String // Чья подпись (User.id)
+  accountId String   @default("") // Пусто — годится для всех ящиков
+  name      String   @default("Подпись") // Как называется в списке
+  html      String   @default("") @db.LongText // Разметка подписи
+  isDefault Boolean  @default(false) // Подставлять в новое письмо
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+}
+
+// Картинки подписи: логотип компании, скан подписи. Лежат на диске, как
+// вложения; при отправке вставляются в письмо частями с Content-ID, иначе
+// почтовые службы вырежут ссылку на наш сервер.
+model MailSignatureImage {
+  id        String   @id @default(uuid())
+  ownerId   String
+  fileName  String   @default("")
+  filePath  String   @default("")
+  mimeType  String   @default("")
+  size      Int      @default(0)
+  width     Int      @default(0) // Ширина показа в письме, px
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+// ── Общий ящик ───────────────────────────────────────────────────────────
+// Флаг \Seen в IMAP один на всех: стоит одному сотруднику открыть письмо, и
+// у девяти остальных оно перестанет быть непрочитанным. Для общей почты это
+// неверно — «я это видел» у каждого своё, поэтому храним отметку у себя.
+model MailSeenLocal {
+  id        String   @id @default(uuid())
+  accountId String
+  userId    String
+  // Message-ID письма, а не наш id: он переживает пересинхронизацию папки
+  // и смену uidValidity, после которых наши строки создаются заново.
+  msgKey    String
+  seenAt    DateTime @default(now())
+
+  @@unique([accountId, userId, msgKey])
+  @@index([accountId, userId])
+}
+
+// Состояние переписки в общем ящике: кто взял в работу и кто ответил.
+// Ключ — цепочка, а не письмо: в работу берут разговор целиком.
+model MailThreadState {
+  id            String    @id @default(uuid())
+  accountId     String
+  threadKey     String
+  status        String    @default("NEW") // NEW | IN_PROGRESS | ANSWERED | CLOSED
+  claimedById   String    @default("")
+  claimedByName String    @default("")
+  claimedAt     DateTime?
+  repliedById   String    @default("")
+  repliedByName String    @default("")
+  repliedAt     DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([accountId, threadKey])
+  @@index([accountId, status])
+}
+
+// Лента действий по переписке — чтобы девять остальных видели, что произошло.
+model MailActivity {
+  id        String   @id @default(uuid())
+  accountId String
+  threadKey String
+  userId    String   @default("")
+  userName  String   @default("")
+  kind      String   @default("NOTE") // CLAIMED RELEASED REPLIED FORWARDED STATUS NOTE
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([accountId, threadKey])
+}
+
+// ── Перевод: глоссарий, память, связь версий документа ──
+// Дизайн: docs/translator-design.md. Переводит не программа, а прошлый труд
+// инженера: подтверждённые пары копятся здесь и переживают любую ревизию.
+
+// Термин глоссария. projectId пуст — термин общий для всех проектов.
+model TermEntry {
+  id        String   @id @default(uuid())
+  projectId String?
+  ru        String   @default("")
+  en        String   @default("")
+  zh        String   @default("")
+  note      String   @default("") // «по требованию заказчика» и прочие пометки
+  source    String   @default("hand") // hand | vdr | standard | pack | import
+  locked    Boolean  @default(false) // менять нельзя: согласовано с заказчиком
+  authorId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+// Память переводов: подтверждённый перевод одного сегмента.
+model TmUnit {
+  id        String   @id @default(uuid())
+  projectId String?
+  fromLang  String   @default("ru")
+  toLang    String   @default("en")
+  srcKey    String   @default("") // нормализованный ключ поиска
+  src       String   @default("")
+  dst       String   @default("")
+  origin    String   @default("hand") // hand | doc | vdr | mail | pack
+  docId     String? // документ, из которого пришла пара
+  authorId  String?
+  usedCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fromLang, toLang, srcKey])
+  @@index([projectId])
+}
+
+// Английская версия документа и её связь с русским исходником.
+model TransLink {
+  id          String   @id @default(uuid())
+  projectId   String
+  sourceDocId String
+  targetDocId String   @default("")
+  mode        String   @default("file") // file | column | lines | sheet
+  fingerprint String   @default("") // отпечаток русского текста на момент перевода
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([sourceDocId])
+}
+
+// ── Календарь ────────────────────────────────────────────────────────────────
+// Событие: встреча, личное напоминание или заметка на времени.
+//
+// Сроков ВДР здесь нет и не будет: они собираются из реестра на лету
+// (src/lib/calendar.ts, deadlineEvent). Запись срока в эту таблицу означала бы
+// второй источник правды о сроке, и он разошёлся бы с реестром в первую же
+// неделю — а разойдясь, солгал бы обеим сторонам.
+model CalEvent {
+  id          String     @id @default(uuid())
+  projectId   String? // личное событие живёт без проекта
+  kind        String     @default("meeting") // meeting | reminder | note
+  title       String     @default("")
+  description String     @default("") @db.Text
+  startsAt    DateTime
+  endsAt      DateTime
+  allDay      Boolean    @default(false)
+  rrule       String     @default("") // повтор по RFC 5545, подмножество
+  place       String     @default("")
+  joinUrl     String     @default("") // ссылка на встречу: Телемост, МТС Линк, Teams
+  createdBy   String     @default("")
+  source      String     @default("hand") // hand | mail | assistant
+  sourceId    String     @default("") // письмо, из которого родилось событие
+  visibility  String     @default("project") // project | private
+  remindMin   Int        @default(0) // за сколько минут напомнить; 0 — не напоминать
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  guests      CalGuest[]
+
+  @@index([projectId, startsAt])
+  @@index([createdBy])
+}
+
+// Участник встречи и его ответ.
+model CalGuest {
+  id      String   @id @default(uuid())
+  eventId String
+  userId  String
+  state   String   @default("invited") // invited | yes | no | maybe
+  event   CalEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+}
+
+// Кто работает над проектом.
+//
+// Единственное настоящее ограничение доступа в программе: нет записи — нет
+// проекта. Он не в списке, не в переключателе, не в поиске; его файлы не
+// отдаются, письма не показываются, теги не находятся. Всё остальное
+// («тридцать галочек прав») убрано намеренно — см. docs/os-design.md §22.
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  addedBy   String   @default("")
+  addedAt   DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+/// Подразделение: узел дерева «Компания → город → отдел → группа».
+///
+/// Не удаляется, а уходит в архив (archivedAt): на него ссылаются история
+/// переводов, а позже — права, проекты и обновления. Корень «Компания»
+/// (kind = 'company', parentId = null) создаётся сам при первом обращении.
+/// Группа (kind = 'group') — необязательный уровень внутри отдела.
+/// См. docs/departments.md.
+model Department {
+  id         String    @id @default(uuid())
+  name       String
+  shortName  String?
+  kind       String    @default("division") // "company" | "branch" | "division" | "group"
+  city       String?
+  timezone   String? // IANA, например "Asia/Novosibirsk"
+  parentId   String?
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  createdBy  String    @default("")
+
+  @@index([parentId])
+}
+
+/// История переводов между подразделениями. Пишется в той же транзакции, что и
+/// сам перевод; batchId связывает строки одной массовой операции (по нему
+/// работает откат и отчёт «кто кого перевёл»).
+model UserDepartmentHistory {
+  id      String   @id @default(uuid())
+  userId  String
+  fromId  String?
+  toId    String?
+  by      String   @default("")
+  at      DateTime @default(now())
+  reason  String?
+  batchId String   @default("")
+
+  @@index([userId, at])
+  @@index([batchId])
+}
+
+/// Разговор с помощником: личная переписка одного человека.
+///
+/// Сообщения лежат одной строкой JSON, а не отдельной таблицей: реплика
+/// помощника — не текст, а карточка с таблицей, кнопками и вложением, и
+/// раскладывать её по колонкам значило бы описывать в базе разметку ответа.
+/// Разговор читается и пишется целиком, поиск идёт по полю search.
+model AssistantChat {
+  id        String   @id @default(uuid())
+  kind      String   @default("assistant")
+  /// Чей разговор. Видит только он — администратор тоже не видит
+  ownerId   String
+  /// О каком проекте говорили; пусто — разговор вне проекта
+  projectId String   @default("")
+  title     String   @default("")
+  /// Начало последнего ответа: вторая строка в списке разговоров
+  preview   String   @default("")
+  /// Реплики целиком: JSON-массив AssistantMessage
+  messages  String   @default("[]") @db.LongText
+  /// Все реплики строчными буквами — по нему ищут «о чём я спрашивал»
+  search    String   @default("") @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+
+  @@index([ownerId, projectId])
+}
+
+/// Сервисный ответ Flux Guide в переписке: проект и тип данных привязаны к
+/// сообщению, чтобы при каждом чтении пере-проверять права получателя (F-ACL-03).
+model GuideReply {
+  id        String      @id @default(uuid())
+  /// Сообщение-ответ сервисного отправителя
+  messageId String      @unique
+  message   ChatMessage @relation("GuideReplyMessage", fields: [messageId], references: [id], onDelete: Cascade)
+  /// Идемпотентность: один F-запрос порождает не более одного ответа
+  requestMessageId String? @unique
+  /// Проект, по которому построен ответ; пусто — непроектный (безопасный)
+  projectId String      @default("")
+  /// Намерение/тип ответа: tag_lookup, equipment_list, …
+  kind      String      @default("")
+  createdAt DateTime    @default(now())
+
+  @@index([projectId])
+}
+
+/// Кто сейчас в сети.
+///
+/// Живёт в базе, а не в памяти сервера, и это принципиально. В отделе у
+/// каждого свой встроенный сервер, а база одна на всех: присутствие в памяти
+/// означало бы, что каждый сидит в своей комнате один и все для него «не в
+/// сети». Ровно так это и выглядело у заказчика.
+model Presence {
+  /// Кто. Одна строка на человека, сколько бы окон он ни открыл
+  userId String   @id
+  /// Когда его в последний раз видели: «в сети» — если недавно
+  at     DateTime @default(now())
+
+  @@index([at])
+}
+
+/// Какие записи сейчас открыты на экранах сотрудников.
+///
+/// Живёт в общей базе по той же причине, что и присутствие: серверов столько,
+/// сколько сотрудников, а удаление проверяет тот сервер, куда пришёл запрос, —
+/// и память другого сервера ему не видна. Окно присылает полный список
+/// открытого (выбранная позиция, окно правки), сервер ставит этим строкам
+/// свежее время и стирает остальные строки того же окна.
+///
+/// Строка действует, пока свежа (90 с без отметки — окно закрыли, программу
+/// закрыли или пропала связь). Пока программа открыта и на связи, отметки идут
+/// и запись занята сколько угодно: срока освобождения нет.
+model OpenRecord {
+  id        String   @id @default(uuid())
+  /// Какая модель: имя как в схеме, из перечня версионных («ComponentElement»)
+  model     String
+  recordId  String
+  /// Кто держит открытой
+  userId    String
+  /// Случайный ключ окна: у человека окон бывает несколько, и закрытие одного
+  /// не должно освобождать запись, которую держит другое
+  holderKey String
+  at        DateTime @default(now())
+
+  @@unique([model, recordId, holderKey])
+  @@index([holderKey])
+  @@index([at])
+}
+
+/// Журнал изменений: что и кто менял в версионных записях (docs/roadmap/offline-work.md, 1).
+///
+/// Строка пишется в той же транзакции, что и сама запись (server/changeFeed.ts):
+/// откатилась запись — нет и строки. `seq` растёт при вставке, а видна строка
+/// после фиксации транзакции, поэтому читатель перечитывает «хвост» с запасом.
+/// Автор и время создания записи берутся из строки `create`: отдельных колонок
+/// автора у записей нет. Строки старше 90 дней стираются при старте сервера,
+/// кроме `create`. Таблицу создаёт и общая база (schema-sync), и локальная SQLite
+/// (server/localSchema.ts).
+model ChangeFeed {
+  seq       Int      @id @default(autoincrement())
+  /// Проект записи; у записей вне проекта (файл без папки проекта) пусто
+  projectId String?
+  /// Имя модели как в схеме и в VERSIONED_MODELS («ComponentElement»)
+  model     String
+  recordId  String
+  /// Версия записи после изменения (у удаления — последняя, что была)
+  version   Int
+  /// create / update / delete
+  kind      String
+  /// Кто: из запроса (server/changeFeed.ts); вне запроса пусто — «система»
+  userId    String?
+  userName  String   @default("")
+  /// Время сервера
+  at        DateTime @default(now())
+
+  @@index([model, recordId, seq])
+  @@index([projectId, seq])
+  @@index([at])
+}
+
+/// Файл обновления — кусками в ОБЩЕЙ БАЗЕ.
+///
+/// Единственное, что есть у всех сотрудников общего, — эта база. Сервера
+/// приложения у них нет: программа каждого поднимает свой встроенный. Пока
+/// запись о релизе лежала в общей базе, а сам exe — на диске того, кто его
+/// опубликовал, все остальные видели «доступна новая версия» и получали
+/// «файла этой версии нет». Теперь файл едет туда же, где и запись о нём.
+///
+/// Кусками, а не одним полем: 130 мегабайт одним запросом не проходят —
+/// у MariaDB есть предел размера пакета, и он обычно меньше.
+model AppUpdateChunk {
+  id      String @id @default(uuid())
+  version String
+  /// Номер куска по порядку; собирается обратно по нему
+  idx     Int
+  data    Bytes @db.LongBlob
+
+  @@unique([version, idx])
+  @@index([version])
+}
+
+/// Журнал действий: кто, что, над чем и когда. Пишет сервер, а не окно —
+/// запись, которую делает окно, обходится закрытием окна
+model ActionLog {
+  id        String   @id @default(uuid())
+  userId    String   @default("")
+  userName  String   @default("")
+  what      String   @default("") @db.VarChar(191)
+  target    String   @default("") @db.VarChar(191)
+  route     String   @default("") @db.VarChar(191)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+/// Содержимое файла кусками. Строка `FileNode.content` держала весь файл
+/// целиком, и предел выходил не из политики, а из размера пакета базы:
+/// у MariaDB это 5 МБ при скромной настройке. Кусками едет и файл обновления
+/// (AppUpdateChunk) — здесь та же схема, только для файлов Проводника.
+model FileChunk {
+  id     String   @id @default(uuid())
+  fileId String
+  file   FileNode @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  /// Номер куска по порядку; собирается обратно по нему
+  idx    Int
+  data   Bytes @db.LongBlob
+
+  @@unique([fileId, idx])
+  @@index([fileId])
+}
+
+// Прежнее содержимое файла перед сохранением из Flux Office — для отката.
+// Пишется ДО записи нового содержимого (server/routes/officeFiles.ts);
+// хранятся последние 20 версий файла. Связи с FileNode нет намеренно:
+// версия не должна уходить вместе с файлом в корзину раньше, чем её прочтут.
+model FileVersion {
+  id          String   @id @default(uuid())
+  fileId      String
+  version     Int      @default(0)
+  size        Int      @default(0)
+  sha256      String   @default("")
+  data        Bytes @db.LongBlob
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([fileId, version])
+}
+
+/// Выпущенные и черновые ревизии DOCX/XLSX. В отличие от FileVersion,
+/// snapshot не имеет ограничения по числу и не удаляется при новых сохранениях.
+model OfficeDocumentRevision {
+  id                String   @id @default(uuid())
+  documentId        String
+  fileId            String
+  parentRevisionId  String?
+  revision          Int
+  status            String   // ISSUED | DRAFT
+  sha256            String
+  sourceSha         String
+  sourceKind        String?
+  sourceRevision    String?
+  schemaVersion     Int      @default(1)
+  data              Bytes
+  createdById       String?
+  createdAt         DateTime @default(now())
+
+  /// Один номер — одна выпущенная ревизия и один черновик: выпуск черновика
+  /// берёт его номер, поэтому статус входит в ключ.
+  @@unique([documentId, revision, status])
+  @@index([fileId, status])
+}
+
+/// Прежнее замечание Просмотра перенесено в сам PDF (Flux Office). Строка
+/// PdfMarkup при этом остаётся — для отката и истории; эта отметка только
+/// говорит «второй раз не переносить»
+model PdfMarkupTransfer {
+  markupId      String   @id
+  fileId        String
+  /// Хеш файла после записи, в которую ушло замечание
+  sha256        String   @default("")
+  transferredById String?
+  transferredAt DateTime @default(now())
+
+  @@index([fileId])
+}
+
+/// Умный блок в книге Flux Office: диапазон с именем FLUX_BLOCK_<n>, который
+/// собирается из данных проекта (server/routes/projectData.ts). Сам диапазон
+/// живёт в файле, здесь — что в него собирать и по какому состоянию проекта
+/// он собран в последний раз: расхождение отпечатка = «устарело»
+model OfficeBlock {
+  id          String   @id @default(uuid())
+  fileId      String
+  /// Имя диапазона в книге: FLUX_BLOCK_1, FLUX_BLOCK_2…
+  name        String
+  /// Запрос: сущность, колонки, отбор, порядок (JSON)
+  query       String   @default("{}") @db.LongText
+  /// Вид: подписи колонок, шапка (JSON)
+  layout      String   @default("{}") @db.LongText
+  /// Отпечаток данных проекта на момент последней сборки
+  fingerprint String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([fileId])
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Обращения сотрудников: «Замечания и предложения»
+//
+// До этого раздела сообщение о поломке уходило репликой в общий чат-канал: без
+// номера, статуса, исполнителя и ответа автору. Здесь у обращения появляется
+// жизнь — от отправки до проверки исправления.
+//
+// Три решения, которые видно прямо в схеме.
+//
+// Личность нигде не связана внешним ключом: сотрудника могут удалить, а его
+// обращения и переписка по ним обязаны остаться. Поэтому автор — строка, а имя
+// на момент отправки хранится снимком.
+//
+// Удалений нет. Отклонение, отзыв и объединение дублей — это состояния, а не
+// стирание: разбор через полгода должен видеть, что было и почему.
+//
+// Вложения лежат кусками в общей базе, а не на диске. У каждого сотрудника свой
+// встроенный сервер, и файл, оставшийся на его машине, для остальных не
+// существует.
+// ════════════════════════════════════════════════════════════════════════════
+
+/// Само обращение.
+model FeedbackReport {
+  id                        String    @id @default(uuid())
+  /// Короткий номер для человека: «ОБР-000123». Выдаётся счётчиком в
+  /// транзакции, а не как MAX+1: два сервера иначе выдадут один и тот же
+  number                    Int       @unique
+  /// Автор — только строка: сотрудника могут удалить, обращение остаётся
+  authorId                  String
+  /// Имя на момент отправки: сотрудника переименуют, а карточку читать сегодня
+  authorDisplayNameSnapshot String @db.Text
+  /// Ключ отправки. Тот же ключ — та же карточка: обрыв связи не плодит вторую
+  clientRequestId           String
+  /// Отпечаток отправленного тела: тот же ключ с другим текстом — это ошибка
+  submitHash                String
+  /// IDEA | BUG | PERFORMANCE | QUESTION
+  type                      String    @default("BUG")
+  title                     String @db.Text
+  description               String @db.LongText
+  /// Шаги воспроизведения, JSON-массив строк
+  reproductionJson          String    @default("[]") @db.Text
+  expected                  String    @default("") @db.Text
+  actual                    String    @default("") @db.Text
+  benefit                   String    @default("") @db.Text
+  /// ONCE | SOMETIMES | ALWAYS | UNKNOWN
+  frequency                 String    @default("UNKNOWN")
+  /// LOW «есть обход» | NORMAL «мешает» | HIGH «не могу продолжить»
+  impact                    String    @default("NORMAL")
+  /// Раздел программы, где случилось
+  sectionKey                String    @default("")
+  moduleId                  String?
+  moduleVersion             String?
+  moduleChannel             String?
+  moduleApiVersion          String?
+  moduleDeveloper           String?
+  moduleDiagnosticsJson     String    @default("{}") @db.LongText
+  moduleForwarded           Boolean   @default(false)
+  moduleKnown               Boolean   @default(false)
+  moduleWorkaround          String    @default("") @db.LongText
+  projectId                 String?
+  /// Когда возникло — по словам автора, а не когда отправлено
+  incidentAt                DateTime
+  /// Когда отправку приняли. С происшествием совпадает только у мгновенных:
+  /// после суток офлайна разница между ними и отвечает на «почему так поздно»
+  submittedAt               DateTime?
+  /// Метка снимка диагностики: связывает карточку с её неизменяемым пакетом
+  snapshotId                String?
+  /// Сборка программы, на которой случилось: стек читается картами её buildId
+  buildId                   String?
+  appVersion                String    @default("")
+  /// NEW | TRIAGE | NEEDS_INFO | PLANNED | IN_PROGRESS | VERIFY | DONE | REJECTED | DUPLICATE | WITHDRAWN
+  status                    String    @default("NEW")
+  /// Куда вернуться после ответа автора: вопрос не должен ронять работу в начало
+  resumeStatus              String?
+  /// P0 | P1 | P2 | P3. Влияние описывает автор, очередь назначает обработчик
+  priority                  String    @default("P2")
+  assigneeId                String?
+  resolution                String    @default("") @db.Text
+  resolvedVersion           String?
+  duplicateOfId             String?
+  /// Проверяется в той же транзакции, что изменение: два обработчика не должны
+  /// молча перезаписать статус друг друга
+  revision                  Int       @default(1)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @default(now()) @updatedAt
+  closedAt                  DateTime?
+  firstResponseAt           DateTime?
+  /// Последнее событие, видимое автору, и последнее внутреннее — врозь:
+  /// внутренняя заметка не должна помечать карточку новой для автора
+  lastPublicAt              DateTime  @default(now())
+  lastInternalAt            DateTime?
+
+  @@unique([authorId, clientRequestId])
+  @@index([authorId, createdAt])
+  @@index([status, priority, createdAt])
+  @@index([assigneeId, status])
+  @@index([sectionKey, appVersion])
+  @@index([duplicateOfId])
+}
+
+/// Счётчик короткого номера. Одна строка на всю базу, инкремент атомарный.
+model FeedbackCounter {
+  key   String @id
+  value Int    @default(0)
+}
+
+/// Предел частоты: сколько обращений и комментариев человек завёл за час.
+/// Живёт в общей базе, а не в памяти: иначе три встроенных сервера обойдут
+/// предел втроём.
+model FeedbackRateWindow {
+  id          String   @id @default(uuid())
+  actorId     String
+  /// report | comment
+  kind        String
+  /// Начало часового окна
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@unique([actorId, kind, windowStart])
+  @@index([windowStart])
+}
+
+/// Ответ автору или внутренняя заметка обработчиков.
+model FeedbackComment {
+  id              String    @id @default(uuid())
+  reportId        String
+  authorId        String
+  clientRequestId String
+  /// PUBLIC | INTERNAL. Внутреннее не доходит до автора ни одним путём
+  visibility      String    @default("PUBLIC")
+  text            String @db.LongText
+  createdAt       DateTime  @default(now())
+  /// Убранный администратором текст: сам текст не сохраняется нигде
+  redactedAt      DateTime?
+  redactionReason String? @db.Text
+
+  @@unique([authorId, clientRequestId])
+  @@index([reportId, createdAt])
+}
+
+/// Что происходило с карточкой. Событие на каждое изменение, по одному на
+/// ревизию: история не имеет пропусков.
+model FeedbackEvent {
+  id         String   @id @default(uuid())
+  reportId   String
+  actorId    String?
+  /// created | statusChanged | assigned | priorityChanged | commented |
+  /// duplicateLinked | duplicateUnlinked | attachmentExpired | confirmed |
+  /// reopened | redacted
+  kind       String
+  /// PUBLIC | INTERNAL
+  visibility String   @default("PUBLIC")
+  revision   Int
+  dataJson   String   @default("{}") @db.Text
+  createdAt  DateTime @default(now())
+
+  @@unique([reportId, revision])
+  @@index([reportId, createdAt])
+}
+
+/// Загрузка: файл, который ещё едет или уже приехал, но не привязан к карточке.
+model FeedbackUpload {
+  id                   String    @id @default(uuid())
+  ownerId              String
+  clientRequestId      String
+  draftId              String    @default("")
+  /// IMAGE | FILE | DIAGNOSTICS
+  kind                 String    @default("FILE")
+  originalName         String @db.Text
+  /// Проверенный сервером тип, а не заявленный окном
+  verifiedMime         String?
+  declaredBytes        Int       @default(0)
+  sha256               String
+  chunkSize            Int       @default(0)
+  chunkCount           Int       @default(0)
+  /// OPEN | VERIFYING | READY | REJECTED | ATTACHED | EXPIRED
+  status               String    @default("OPEN")
+  expiresAt            DateTime
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @default(now()) @updatedAt
+  revision             Int       @default(1)
+  reportId             String?
+  processingLeaseUntil DateTime?
+  processingLeaseOwner String?
+
+  chunks FeedbackUploadChunk[]
+
+  @@unique([ownerId, clientRequestId])
+  @@index([status, expiresAt])
+  @@index([reportId])
+}
+
+/// Кусок загрузки. Повтор того же куска с тем же отпечатком — успех: обрыв
+/// связи не должен требовать заново гнать весь файл.
+model FeedbackUploadChunk {
+  id         String         @id @default(uuid())
+  uploadId   String
+  upload     FeedbackUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  index      Int
+  sha256     String
+  bytes      Bytes @db.LongBlob
+  byteLength Int            @default(0)
+  createdAt  DateTime       @default(now())
+
+  @@unique([uploadId, index])
+  @@index([uploadId])
+}
+
+/// Вложение, привязанное к карточке. Байты остаются в кусках загрузки —
+/// здесь только описание, чтобы прикреплённое отличалось от черновой загрузки.
+model FeedbackAttachment {
+  id            String    @id @default(uuid())
+  reportId      String
+  uploadId      String    @unique
+  /// IMAGE | FILE | DIAGNOSTICS
+  kind          String    @default("FILE")
+  displayName   String @db.Text
+  mime          String    @default("application/octet-stream")
+  byteLength    Int       @default(0)
+  sha256        String
+  width         Int?
+  height        Int?
+  /// Миниатюра — производная того же вложения, а не отдельный файл человека
+  thumbnailOfId String?
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime?
+  expiredAt     DateTime?
+
+  @@index([reportId])
+  @@index([thumbnailOfId])
+}
+
+/// Пакет диагностики, приложенный к обращению. Сырые события лежат вложением,
+/// здесь — опись и сводка, посчитанная сервером: присланной клиентом не верим.
+model FeedbackDiagnosticBundle {
+  id           String    @id @default(uuid())
+  reportId     String
+  attachmentId String    @unique
+  manifestJson String    @default("{}") @db.Text
+  summaryJson  String    @default("{}") @db.Text
+  /// Отпечаток технического дубля: предлагает совпадение, но не объединяет
+  fingerprint  String?
+  createdAt    DateTime  @default(now())
+  /**
+   * Что со сборкой: PENDING | READY | PARTIAL | FAILED.
+   * Разница между «собирается» и «готов, но неполон» видна разбирающему: во
+   * втором случае в описи сказано, какого источника не хватает и почему.
+   */
+  state        String    @default("PENDING")
+  /// Метка неизменяемого снимка: повтор отправки шлёт тот же пакет
+  snapshotId   String?
+  /// Версия описи — чтобы старые пакеты читались новым разбором
+  schemaVer    Int       @default(1)
+  /// Сборка какой сборки программы: стек сопоставляется с картами этого buildId
+  buildId      String?
+  /// Сеанс окна, вокруг которого собран пакет
+  sessionId    String?
+  /// Аренда фоновой сборки: переживает перезапуск сервера
+  attempt      Int       @default(0)
+  availableAt  DateTime  @default(now())
+  leaseUntil   DateTime?
+  leaseOwner   String?
+
+  @@index([reportId])
+  @@index([state, availableAt])
+}
+
+/// Докуда человек дочитал. Внутренние ревизии не двигают счётчик автора.
+model FeedbackReadState {
+  id                   String   @id @default(uuid())
+  reportId             String
+  userId               String
+  lastPublicRevision   Int      @default(0)
+  lastInternalRevision Int      @default(0)
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  @@unique([reportId, userId])
+  @@index([userId])
+}
+
+/// Расписка о выполненном действии. Точный повтор возвращает прежний результат,
+/// даже если карточка уже ушла вперёд: иначе двойное нажатие ломает историю.
+model FeedbackMutationReceipt {
+  id              String   @id @default(uuid())
+  actorId         String
+  clientRequestId String
+  requestHash     String
+  reportId        String
+  resultRevision  Int      @default(0)
+  resultJson      String   @default("{}") @db.Text
+  createdAt       DateTime @default(now())
+
+  @@unique([actorId, clientRequestId])
+  @@index([createdAt])
+}
+
+/// Расписка о выполненном запросе записи (заголовок X-Flux-Op-Id): повтор с тем
+/// же ключом получает прежний ответ, а не выполняется второй раз.
+model OpReceipt {
+  id          String   @id @default(uuid())
+  actorId     String
+  opId        String
+  requestHash String
+  state       String   @default("PENDING") // PENDING | DONE
+  status      Int      @default(0)
+  body        String   @default("") @db.LongText
+  createdAt   DateTime @default(now())
+
+  @@unique([actorId, opId])
+  @@index([createdAt])
+}
+
+/// Очередь уведомлений. Запись кладётся в той же транзакции, что и событие,
+/// которое она описывает, — иначе уведомление теряется между записью и
+/// отправкой. Сокет только ускоряет доставку, но не заменяет эту очередь.
+model FeedbackOutbox {
+  id             String    @id @default(uuid())
+  /// Ключ против повторов: тот же ключ второй записи не создаст
+  dedupeKey      String    @unique
+  reportId       String
+  recipientId    String
+  publicRevision Int       @default(0)
+  kind           String
+  payloadJson    String    @default("{}") @db.Text
+  /// PENDING | DONE | FAILED
+  state          String    @default("PENDING")
+  attempt        Int       @default(0)
+  availableAt    DateTime  @default(now())
+  leaseUntil     DateTime?
+  leaseOwner     String?
+  createdAt      DateTime  @default(now())
+
+  @@index([state, availableAt])
+  @@index([reportId])
+}
+
+/// Отметка об изменении карточки — для серверов, которые узнают о нём опросом,
+/// а не сокетом. Текстов здесь нет намеренно.
+model FeedbackChange {
+  id         String   @id @default(uuid())
+  reportId   String
+  revision   Int
+  visibility String   @default("PUBLIC")
+  createdAt  DateTime @default(now())
+
+  @@unique([reportId, revision])
+  @@index([createdAt])
+}
+
+/// Шаблон шапки таблицы: набор полей без данных и без номеров столбцов.
+///
+/// Проекта здесь нет намеренно. В этом весь смысл для автоматчика: «Ведомость
+/// автоматики» собирается один раз и открывается в любом проекте. Привяжи
+/// шаблон к проекту — и его пришлось бы переносить руками в каждый следующий.
+model TableTemplate {
+  id          String   @id @default(uuid())
+  name        String @db.VarChar(191)
+  /// SHARED | PERSONAL
+  scope       String   @default("SHARED") @db.VarChar(191)
+  /// Владелец личного шаблона; у общих пусто
+  ownerId     String? @db.VarChar(191)
+  /// Вид строки: tag | element | …
+  grain       String   @default("tag") @db.VarChar(191)
+  /// JSON: [{path,title,unit}] — порядок полей, без номеров столбцов
+  columnsJson String   @default("[]") @db.LongText
+  filtersJson String   @default("[]") @db.LongText
+  createdById String? @db.VarChar(191)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([scope, ownerId])
+}
+
+model EquipmentViewTemplate {
+  id          String   @id @default(uuid())
+  name        String
+  /// SHARED | PERSONAL
+  scope       String   @default("SHARED")
+  /// Владелец личного шаблона; у общих пусто
+  ownerId     String?
+  /// Для какого оборудования набор осмыслен: ВЕНТИЛЯТОР, ДВИГАТЕЛЬ… Пусто — для любого
+  role        String   @default("")
+  /// JSON: [{group,key,unit}] — характеристики своими кодами, без порядка столбцов
+  fieldsJson  String   @default("[]") @db.LongText
+  // Шаблон второй версии: отбор, столбцы с заголовками, порядок (lib/exportSpec)
+  specJson    String? @db.LongText
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([scope, ownerId])
+}
+
+model ImportBatch {
+  id          String   @id @default(uuid())
+  projectId   String
+  category    String
+  /// Как назвать партию человеку: «Расчёт, 23 файла»
+  title       String
+  /// RUNNING | DONE | FAILED | CANCELLED
+  state       String   @default("RUNNING")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId, createdAt])
+}
+
+model ImportJob {
+  id          String    @id @default(uuid())
+  batchId     String
+  projectId   String
+  category    String
+  fileName    String
+  /// QUEUED | RUNNING | DONE | FAILED | CANCELLED
+  state       String    @default("QUEUED")
+  /// JSON: {units, tagLinks, selection, edits} — всё, что нужно для записи
+  payloadJson String @db.LongText
+  /// JSON: итог importEquipmentToDB
+  summaryJson String? @db.LongText
+  error       String?  @db.Text
+  attempt     Int       @default(0)
+  availableAt DateTime  @default(now())
+  leaseUntil  DateTime?
+  leaseOwner  String?
+  /// Ключ идемпотентности: повтор той же постановки не заводит второе задание
+  idemKey     String    @unique
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([state, availableAt])
+  @@index([batchId])
+}
+
+/// Расписка о выполненной команде: по ней повтор возвращает тот же ответ.
+///
+/// Повтор — не редкость, а норма: обрыв связи посреди запроса выглядит для
+/// окна как неудача, и оно отправляет снова. Без расписки «Создать группу»
+/// создала бы вторую.
+/// Событие домена. На них строится досылка после обрыва связи.
+/// Очередь доставки: сокет толкают только после коммита.
+/// Одно соединение одного устройства.
+///
+/// Присутствие живёт в базе, а не в памяти сервера: серверов много, база одна.
+/// Аренда (`expiresAt`) нужна потому, что «в сети» нельзя доверять факту
+/// открытого сокета — обрыв бывает беззвучным, и тогда человек остаётся
+/// «онлайн» навсегда. Поколение (`generation`) отсекает поздний disconnect
+/// старого соединения, который иначе погасил бы уже новое.
+/// Группа: постоянный состав, который вместе заходит в игру.
+/// Участие в группе. Человек одновременно состоит не более чем в одной —
+/// это держит частичный индекс по `leftAt IS NULL`.
+/// Приглашение в группу. Живого приглашения на пару «группа — человек» не
+/// бывает двух: это держит частичный индекс по `state = 'PENDING'`.
+/// Лобби: подготовка к матчу. У группы не бывает двух живых лобби.
+/// Место в лобби: команда и отметка готовности.
+/// Матч. У лобби не бывает двух незавершённых матчей — иначе повторное
+/// нажатие «Начать» завело бы второй, и половина группы ушла бы не туда.
+/// Участие в матче. Человек одновременно не более чем в одном незавершённом —
+/// это держит частичный индекс по `state = 'ACTIVE'`.
+/// Билет на подключение к игровому серверу: одноразовый и со сроком.
+///
+/// Хранится ХЕШ, а не сам билет: база — не место для действующего пропуска.
+/// Результат матча — от игрового сервера, а не от игрока.
+///
+/// Один на матч: повтор доставки не должен удваивать счёт.
+/// Опубликованная сборка игры: канал, версия, отпечаток файла.
+/// Правила тегов проекта: алфавит, приставки и маски.
+///
+/// Отдельной таблицей, а не полем проекта: у правил своя версия, и план
+/// импорта её запоминает, чтобы перед записью убедиться, что правила не
+/// поменялись, пока человек смотрел предпросмотр.
+model ProjectTagPolicy {
+  id          String   @id @default(uuid())
+  projectId   String   @unique
+  /// { allowCyrillic, prefixes[], masks[], version }
+  policyJson  String   @default("{}") @db.LongText
+  version     Int      @default(1)
+  updatedById String?
+  updatedAt   DateTime @default(now())
+}
+
+/// История изменений тега: только дописывается, ничего не правит и не стирает.
+///
+/// Связи с Tag нет намеренно: внешний ключ с каскадом стёр бы историю вместе
+/// с тегом, а «кто и когда удалил» нужно знать именно после удаления. Поэтому
+/// tagId и projectId — просто значения. Таблица заводится и подстраховкой
+/// (server/tagChangeTable.ts), как ProjectTagPolicy.
+model TagChange {
+  id        String   @id @default(uuid())
+  tagId     String
+  projectId String
+  at        DateTime @default(now())
+  /// Кто: из сессии запроса, а не из тела
+  userId    String?
+  /// Откуда: «Теги», «Закупки», «импорт оборудования», «захват»…
+  source    String   @default("")
+  /// создан | изменён | удалён | связь добавлена | связь убрана | комментарий добавлен | комментарий изменён | комментарий удалён
+  kind      String
+  /// Что менялось: поле тега или ключ metadata
+  field     String   @default("")
+  before    String? @db.Text
+  after     String? @db.Text
+
+  @@index([tagId, at])
+  @@index([projectId])
+}
+
+// ── Каталог оборудования ────────────────────────────────────────────────────
+// Каталог живёт в программе, а не в проекте: projectId у этих таблиц нет
+// намеренно. Каждая запись — документ JSON (catalog/model.ts): семейство — это
+// позиции обозначения, коды и правила, и раскладывать их по колонкам значило
+// бы менять схему базы на каждое новое семейство
+
+model CatalogClass {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  /// JSON: EquipmentClass — подписи, язык признаков
+  dataJson  String   @default("{}") @db.LongText
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CatalogManufacturer {
+  id        String   @id @default(uuid())
+  name      String
+  dataJson  String   @default("{}") @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CatalogFamily {
+  id             String    @id @default(uuid())
+  /// Пусто — общий каталог; проектная позиция читается только в своём проекте.
+  projectId       String?
+  basedOnFamilyId String?
+  basedOnRevision String?
+  /// Закреплённый снимок общего и явная разница; dataJson — действующий документ.
+  baseDataJson    String    @default("{}") @db.LongText
+  overridesJson   String    @default("{}") @db.LongText
+  classId        String
+  manufacturerId String
+  code           String
+  /// JSON: Family — позиции, коды, правила, профиль подбора, характеристики
+  dataJson       String    @default("{}") @db.LongText
+  /// full | partial | draft
+  status         String    @default("draft")
+  /// Версия затравки, из которой запись пришла; 0 — заведена человеком
+  seedVersion    Int       @default(0)
+  /// Правлено человеком: обновление затравки запись не перезаписывает
+  edited         Boolean   @default(false)
+  sort           Int       @default(0)
+  updatedById    String?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([projectId, basedOnFamilyId])
+  @@index([projectId])
+  @@index([classId])
+}
+
+model CatalogComponent {
+  id        String   @id @default(uuid())
+  classId   String
+  /// actuator | box | gland | heater | frame | other
+  kind      String   @default("other")
+  code      String
+  dataJson  String   @default("{}") @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classId])
+}
+
+model CatalogTagRule {
+  id        String   @id @default(uuid())
+  classId   String
+  code      String
+  dataJson  String   @default("{}") @db.LongText
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classId])
+}
+
+/// Выученный выбор: подпись описания (цифры замаскированы) → семейство и коды
+model CatalogLearn {
+  id          String   @id @default(uuid())
+  classId     String
+  signature   String
+  familyId    String
+  valuesJson  String   @default("{}") @db.LongText
+  count       Int      @default(1)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classId, signature])
+}
+
+/// История правок Каталога и шаблонов бланков — снимок ДО правки, для отката
+model CatalogRevision {
+  id           String   @id @default(uuid())
+  /// family | component | tagRule | class | manufacturer | template
+  entity       String
+  entityId     String
+  /// update | delete | restore | seed
+  action       String   @default("update")
+  snapshotJson String   @default("{}") @db.LongText
+  userId       String?
+  createdAt    DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+/// Шаблон выходного бланка (catalog/blank/model.ts)
+model BlankTemplate {
+  id          String   @id @default(uuid())
+  name        String
+  classId     String?
+  /// SHARED | PERSONAL
+  scope       String   @default("SHARED")
+  ownerId     String?
+  layoutJson  String   @default("{}") @db.LongText
+  isDefault   Boolean  @default(false)
+  version     Int      @default(1)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([scope, ownerId])
+}
+
+/// Профиль формата таблицы заказчика: какие колонки что значат
+model ImportProfile {
+  id          String   @id @default(uuid())
+  name        String
+  signature   String
+  mappingJson String   @default("{}") @db.LongText
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([signature])
+}
+
+// ── Конструктор: ведомости подбора проекта ──────────────────────────────────
+// Связи с Project нет, как у ImportBatch: ведомость проекта удаляется вместе с
+// проектом маршрутом удаления, а не каскадом, — иначе схема Project росла бы
+// на каждую новую ведомость
+
+model SelectionList {
+  id          String    @id @default(uuid())
+  projectId   String
+  classId     String
+  name        String    @default("Ведомость")
+  /// JSON: реквизиты документа (catalog/selection.ts HEADER_FIELDS)
+  headerJson  String    @default("{}") @db.LongText
+  /// JSON: номер бланк-заказа по листам (ключ группы → номер)
+  orderNosJson String   @default("{}") @db.LongText
+  templateId  String?
+  lang        String    @default("ru")
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([projectId])
+}
+
+model SelectionItem {
+  id          String    @id @default(uuid())
+  listId      String
+  projectId   String
+  /// JSON: SelectionItemData без id
+  dataJson    String    @default("{}") @db.LongText
+  /// Теги строкой в нижнем регистре — для поиска
+  tagsText    String    @default("") @db.Text
+  familyId    String?
+  status      String    @default("draft")
+  sort        Int       @default(0)
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([listId])
+}
+
+/// Выпуск ревизии комплекта бланков: снимок того, что ушло заводу
+model SelectionIssue {
+  id           String   @id @default(uuid())
+  listId       String
+  projectId    String
+  rev          String
+  date         String   @default("")
+  reason       String   @default("") @db.Text
+  prepared     String   @default("")
+  checked      String   @default("")
+  approved     String   @default("")
+  snapshotJson String   @default("{}") @db.LongText
+  diffText     String   @default("") @db.LongText
+  fileId       String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([listId])
+}
+
+/// Массовая запись в ведомость (импорт, групповая правка) — снимок для отмены
+model SelectionBatch {
+  id          String   @id @default(uuid())
+  listId      String
+  projectId   String
+  title       String
+  /// JSON: прежние строки изменённых позиций и id созданных
+  beforeJson  String   @default("{}") @db.LongText
+  undone      Boolean  @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([listId])
+}
+
+/// Совместная правка Flux Office: сеанс одного файла, общий для всех серверов.
+/// В отделе у каждого сотрудника свой встроенный сервер, а база одна, поэтому
+/// всё, что должны видеть двое, лежит здесь, а не в памяти сервера
+/// (docs/office-collab-shared-db.md, server/officeBus.ts)
+model OfficeSession {
+  fileId       String    @id
+  /// docs | sheets | pdf: кто открыл первым; на правила не влияет
+  app          String    @default("")
+  /// Опознаватель сеанса: сменился — окна открывают файл заново
+  key          String
+  /// Исходник сеанса: с него начинают все окна, свежее берут из журнала
+  baseData     Bytes? @db.LongBlob
+  baseSha      String    @default("")
+  /// Хеш файла после последней записи держателя: с ним сверяется следующая
+  savedSha     String    @default("")
+  savedSeq     Int       @default(0)
+  /// Последний выданный номер события: UPDATE в транзакции, поэтому без дыр
+  lastSeq      Int       @default(0)
+  /// Номер последней правки содержимого (y, x): «есть незаписанное» = dataSeq > savedSeq
+  dataSeq      Int       @default(0)
+  seeded       Boolean   @default(false)
+  seederSocket String?
+  seederAt     DateTime?
+  /// Сжатое состояние общего документа: опоздавшему не проигрывать весь журнал
+  snapshot     Bytes? @db.LongBlob
+  snapshotSeq  Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+
+  @@index([updatedAt])
+}
+
+/// Журнал сеанса: правки Документа и Таблицы, курсоры, «записал», просьбы
+/// сохранить. Номер seq выдаётся подряд на файл (OfficeSession.lastSeq)
+model OfficeEvent {
+  id         String   @id @default(uuid())
+  fileId     String
+  seq        Int
+  sessionKey String   @default("")
+  /// y | x | aware | saved | save-request | roster
+  kind       String
+  fromSocket String?
+  /// Какой сервер записал: он свои события своим окнам уже разослал сам
+  fromServer String   @default("")
+  /// null — всем в комнате; иначе одному окну
+  toSocket   String?
+  data       Bytes? @db.LongBlob
+  createdAt  DateTime @default(now())
+
+  @@unique([fileId, seq])
+  @@index([createdAt])
+}
+
+/// Участник комнаты файла: одно открытое окно на одном из серверов
+model OfficePeer {
+  socketId String    @id
+  fileId   String
+  serverId String
+  clientId String
+  userId   String
+  name     String    @default("")
+  color    String    @default("")
+  mayWrite Boolean   @default(false)
+  app      String    @default("")
+  since    DateTime  @default(now())
+  /// Удар сердца сервера-хозяина: раз в 5 с; давно не бился — сервер упал
+  beatAt   DateTime  @default(now())
+
+  @@index([fileId])
+  @@index([serverId])
+}
+
+/// Держатель правки файла и признаки комнаты. Меняется только сравнением
+/// version: двое серверов не могут оба стать держателем
+model OfficeHolder {
+  fileId    String    @id
+  /// Файл в общем доступе: правят все, держатель только записывает
+  collab    Boolean   @default(false)
+  /// Правку отпустили: дальше её берут кнопкой, а не по приходу
+  freed     Boolean   @default(false)
+  socketId  String    @default("")
+  clientId  String    @default("")
+  userId    String    @default("")
+  name      String    @default("")
+  color     String    @default("")
+  lostAt    DateTime?
+  version   Int       @default(0)
+  updatedAt DateTime  @default(now())
+}
+
+/// Проект E3.series, связанный с проектом Flux (docs/e3-integration.md, 9.1).
+/// Ключ — атрибут `FLUX_PROJECT` в самом проекте E3: путь к файлу меняется при
+/// копировании и переносе, а атрибут переезжает вместе с проектом
+model E3Project {
+  id           String   @id @default(uuid())
+  fluxProjectId String
+  /// Значение FLUX_PROJECT (uuid связи)
+  key          String
+  name         String   @default("")
+  path         String   @default("")
+  e3Version    String   @default("")
+  partsDb      String   @default("")
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@unique([fluxProjectId, key])
+  @@index([fluxProjectId])
+}
+
+/// Одна выгрузка в проект E3: план, журнал шагов и итог. Состояния:
+/// PLANNED, RUNNING, DONE, INTERRUPTED, UNDONE. Две выгрузки в один проект E3
+/// одновременно не идут: вторая ждёт, пока у первой RUNNING (случай С18)
+model E3Export {
+  id                String   @id @default(uuid())
+  e3ProjectId       String
+  sheet             String   @default("")
+  by                String?
+  at                DateTime @default(now())
+  /// Последняя запись о ходе: по ней зависшую RUNNING отличают от идущей
+  updatedAt         DateTime @default(now())
+  state             String   @default("PLANNED")
+  classifierVersion Int      @default(0)
+  profileJson       String   @default("{}") @db.LongText
+  planJson          String   @default("{}") @db.LongText
+  /// Журнал шагов: `[{i, ok, message}]`, по нему продолжают и откатывают
+  journalJson       String   @default("[]") @db.LongText
+  reportJson        String   @default("{}") @db.LongText
+
+  @@index([e3ProjectId])
+}
+
+/// Что Flux отправил в E3 по одному узлу: «отправлено» из трёх сторон сравнения
+/// (9.2). Уникально по узлу в проекте E3: одна позиция может стоять в нескольких
+/// проектах E3, и у каждого своя связь
+model E3Binding {
+  id            String   @id @default(uuid())
+  e3ProjectId   String
+  /// ID узла Flux
+  elementId     String
+  solutionId    String   @default("")
+  answersJson   String   @default("{}") @db.LongText
+  manualSolution Boolean @default(false)
+  designation   String   @default("")
+  sheet         String   @default("")
+  x             Float    @default(0)
+  y             Float    @default(0)
+  rotation      Float    @default(0)
+  sentVersion   String   @default("")
+  sentAttrsJson String   @default("{}") @db.LongText
+  overridesJson String   @default("{}") @db.LongText
+  /// PLACED | REMOVED_IN_FLUX | DELETED_IN_E3 | DETACHED
+  state         String   @default("PLACED")
+  lastExportId  String   @default("")
+  updatedAt     DateTime @default(now())
+
+  @@unique([e3ProjectId, elementId])
+  @@index([e3ProjectId])
+}
+
+/// Flux Studio: запрос на публикацию модуля. Неизменяем: новая правка —
+/// новый запрос, прежний остаётся в истории. Пакет лежит в ModuleChunk
+/// (blobId = id запроса). Подпись разработчика (или владельца — «изменения
+/// владельца») стоит на описании пакета, сервер сверяет её при приёме.
+model ModuleRequest {
+  id            String    @id @default(uuid())
+  moduleId      String
+  version       String
+  /// Подписанная запись запроса FLUXMODREQ1 (modules/trust/envelope.ts)
+  signature     String @db.LongText
+  /// SHA-256 подписи: повтор той же отправки не плодит строк
+  signatureHash String    @unique
+  authorKey     String
+  authorId      String    @default("")
+  byOwner       Boolean   @default(false)
+  parentId      String?
+  baseRelease   String?
+  size          Int
+  sha256        String
+  chunkCount    Int
+  /// pending → returned | rejected | edited | superseded | released
+  state         String    @default("pending")
+  /// Замечания и причина решения владельца (JSON)
+  review        String    @default("") @db.LongText
+  decidedBy     String    @default("")
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([moduleId])
+  @@index([state])
+}
+
+/// Выпуск модуля. Flux верит не строке, а подписи владельца в signature:
+/// у любого сотрудника есть реквизиты базы, и строку может вписать кто угодно.
+model ModuleRelease {
+  id         String   @id @default(uuid())
+  moduleId   String
+  version    String
+  channel    String   @default("production")
+  /// Подписанная запись выпуска FLUXMOD1 — ключом владельца
+  signature  String @db.LongText
+  requestId  String
+  /// Куски пакета (ModuleChunk.blobId): тот же пакет, что пришёл в запросе
+  blobId     String
+  size       Int
+  sha256     String
+  chunkCount Int
+  /// published | revoked — для списка; запуск решает подписанный отзыв
+  state      String   @default("published")
+  createdAt  DateTime @default(now())
+
+  @@unique([moduleId, version])
+  @@index([moduleId])
+}
+
+/// Кусок пакета модуля — по 256 КиБ, как у обновлений: большой пакет одним
+/// полем не проходит предел размера пакета MariaDB.
+model ModuleChunk {
+  id     String @id @default(uuid())
+  blobId String
+  idx    Int
+  data   Bytes @db.LongBlob
+
+  @@unique([blobId, idx])
+  @@index([blobId])
+}
+
+/// Сертификат разработчика: «ключ X может присылать запросы», подписан владельцем
+model ModuleCertificate {
+  id        String   @id @default(uuid())
+  keyHex    String   @unique
+  userId    String
+  name      String   @default("")
+  signature String @db.LongText
+  createdAt DateTime @default(now())
+}
+
+/// Отзыв выпуска или ключа разработчика, подписан владельцем. Flux помнит
+/// увиденные отзывы у себя: удалить строку отсюда — не значит отменить отзыв.
+model ModuleRevocation {
+  id            String   @id @default(uuid())
+  kind          String
+  target        String
+  reason        String   @default("") @db.LongText
+  signature     String @db.LongText
+  signatureHash String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([target])
+}
+
+/// Назначение канала (откат), подписано владельцем: выпуски канала выше
+/// версии не запускаются. Flux помнит увиденные назначения у себя, а из двух
+/// по паре «модуль, канал» действует позднее (modules/trust/claims.ts, PinClaim).
+model ModuleChannelPin {
+  id            String   @id @default(uuid())
+  moduleId      String
+  channel       String
+  /// Пусто — ограничение снято
+  version       String   @default("")
+  reason        String   @default("") @db.LongText
+  signature     String @db.LongText
+  signatureHash String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([moduleId, channel])
+}
+
+/// Решения администратора по программе в Flux Store: допуск, устаревшая,
+/// закрепление версии, обязательность для должностей. Это политика, а не
+/// защита: что можно запустить, решает подпись владельца на выпуске.
+model ModuleStoreEntry {
+  id              String   @id @default(uuid())
+  moduleId        String   @unique
+  /// pending | admitted | delisted | banned
+  status          String   @default("pending")
+  /// Устаревшая: новым не ставится, у установивших работает
+  deprecated      Boolean  @default(false)
+  /// Пользователи не обновят выше этой версии; пусто — без закрепления
+  pinVersion      String   @default("")
+  /// JSON-список кодов должностей, для которых действует закрепление; пусто — для всех
+  pinRoles        String   @default("[]") @db.LongText
+  /// JSON-список кодов должностей, которым программа ставится сама
+  requiredRoles   String   @default("[]") @db.LongText
+  requiredVersion String   @default("")
+  note            String   @default("") @db.LongText
+  updatedBy       String   @default("")
+  updatedAt       DateTime @default(now()) @updatedAt
+}
+
+/// Что установлено у человека (не у компьютера): на другом его компьютере те же
+/// программы ставятся одной кнопкой. Запускает Flux только то, что
+/// установлено в локальном выборе главного процесса и подписано владельцем.
+model ModuleInstall {
+  id          String   @id @default(uuid())
+  userId      String
+  moduleId    String
+  version     String
+  /// user | required | dependency
+  source      String   @default("user")
+  /// "" — как общий переключатель, on | off — свой у программы
+  autoUpdate  String   @default("")
+  installedAt DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@unique([userId, moduleId])
+  @@index([moduleId])
+}
+
+/// Журнал программ: что они делали на компьютерах людей. Только метаданные — без содержимого вызовов и данных проектов.
+/// id задаёт компьютер (повторная отправка пачки не даёт дублей); срок и число строк ограничены уборкой (server/moduleJournal.ts)
+model ModuleJournal {
+  id         String   @id
+  userId     String
+  userName   String   @default("")
+  moduleId   String
+  version    String
+  category   String
+  level      String
+  event      String
+  detail     String   @default("") @db.VarChar(255)
+  outcome    String   @default("")
+  ms         Int      @default(0)
+  bytesIn    Int      @default(0)
+  bytesOut   Int      @default(0)
+  at         DateTime
+  receivedAt DateTime @default(now())
+
+  @@index([moduleId, at])
+  @@index([userId, at])
+  @@index([at])
+}
+
+/// Журнал Store: кто что поставил, обновил, вернул, удалил, решил
+model ModuleStoreLog {
+  id          String   @id @default(uuid())
+  userId      String
+  userName    String   @default("")
+  moduleId    String
+  action      String
+  fromVersion String   @default("")
+  toVersion   String   @default("")
+  detail      String   @default("") @db.LongText
+  createdAt   DateTime @default(now())
+
+  @@index([moduleId, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Отзыв и оценка: внутренние, видны сотрудникам; одна запись на человека
+model ModuleReview {
+  id        String   @id @default(uuid())
+  moduleId  String
+  userId    String
+  userName  String   @default("")
+  rating    Int
+  text      String   @default("") @db.LongText
+  version   String   @default("")
+  reports   Int      @default(0)
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([moduleId, userId])
+  @@index([moduleId])
+}
+
+// ── Тегирование: правила присвоения тегов (docs/lkin/tagging.md) ─────────────
+// Схемы и справочники принадлежат «Тегированию»; позиции стенда, псевдонимы и
+// счётчики — общие с будущим контрактом для «Тегов» (раздел 12 документа).
+
+/// Схема тегов: библиотечная (projectId пусто) или проектная
+model TagScheme {
+  id          String   @id @default(uuid())
+  projectId   String?
+  code        String
+  name        String
+  objectType  String   @default("")
+  /// Базовая схема, на которой построена эта (наследование)
+  extendsId      String?
+  /// Версия базовой схемы, от которой унаследована текущая
+  extendsVersion String   @default("")
+  /// JSON: наложение на базовую схему
+  overlayJson String   @default("{}") @db.LongText
+  archived    Boolean  @default(false)
+  /// Целая версия записи для оптимистичной блокировки
+  rev         Int      @default(1)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, code])
+  @@index([projectId])
+}
+
+/// Версия схемы: черновик правят, опубликованную — нет
+model TagSchemeVersion {
+  id             String    @id @default(uuid())
+  schemeId       String
+  /// Семантический номер 1.2.0
+  version        String
+  /// draft | published | archived
+  status         String    @default("draft")
+  /// JSON: SchemeDef
+  definitionJson String    @default("{}") @db.LongText
+  changelog      String    @default("")
+  /// Номер решения об утверждении (владелец)
+  approvalRef    String    @default("")
+  checksum       String    @default("")
+  rev            Int       @default(1)
+  createdById    String?
+  publishedById  String?
+  publishedAt    DateTime?
+  /// Кто последним правил определение черновика (E7): ему публиковать нельзя при «четырёх глазах»
+  lastEditedById String?
+  /// Правило четырёх глаз (п. 3.3): отправка на проверку и решение рецензента
+  submittedById  String?
+  submittedAt    DateTime?
+  reviewNote     String    @default("")
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@unique([schemeId, version])
+  @@index([schemeId, status])
+}
+
+
+/// Настройки тегирования на проект (п. 3.3: правило четырёх глаз при публикации)
+model TagSettings {
+  id        String   @id @default(uuid())
+  projectId String   @unique
+  fourEyes  Boolean  @default(false)
+  /// Внутренние теги клеммным коробкам (XT) и освещению секций (EL) — по флагу проекта (решено 20.12)
+  tagBoxes  Boolean  @default(false)
+  tagLights Boolean  @default(false)
+  /// Признаки проекта для проверок и автоподбора КИП (G2, допущение: у Project такого признака нет):
+  /// АЭС — обязательные атрибуты позиций (класс безопасности, сейсмика, канал, здание, помещение); есть дренаж
+  nuclear   Boolean  @default(false)
+  drainage  Boolean  @default(false)
+  rev       Int      @default(1)
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// Справочник (классификатор): библиотечный или проектный
+model TagDict {
+  id        String   @id @default(uuid())
+  projectId String?
+  code      String
+  name      String
+  /// Справочник приложен не целиком: пользователь загружает его сам
+  external  Boolean  @default(false)
+  rev       Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, code])
+  @@index([projectId])
+}
+
+model TagDictItem {
+  id          String  @id @default(uuid())
+  dictId      String
+  code        String
+  name        String  @default("")
+  nameEn      String  @default("")
+  parentCode  String  @default("")
+  groupName   String  @default("")
+  validFrom   String  @default("")
+  validTo     String  @default("")
+  /// active | deprecated | retired
+  status      String  @default("active")
+  /// JSON: список прежних написаний
+  aliasesJson String  @default("[]") @db.LongText
+  replacedBy  String  @default("")
+  sort        Int     @default(0)
+
+  @@unique([dictId, code])
+  @@index([dictId])
+}
+
+/// Привязка проекта к схеме по типу объекта и дисциплине
+model TagBinding {
+  id            String  @id @default(uuid())
+  projectId     String
+  objectType    String
+  discipline    String  @default("")
+  schemeId      String
+  /// Закреплённая версия; пусто — последняя опубликованная
+  pinnedVersion String  @default("")
+  isDefault     Boolean @default(false)
+
+  @@unique([projectId, objectType, discipline])
+  @@index([projectId])
+}
+
+/// Позиция стенда: тестовые позиции и ввоз из файла для проверки правил.
+/// Повторы тега здесь допустимы — стенд нужен, чтобы их увидеть
+model TagSandboxItem {
+  id            String   @id @default(uuid())
+  projectId     String
+  objectType    String   @default("")
+  schemeId      String?
+  schemeVersion String   @default("")
+  attrsJson     String   @default("{}") @db.LongText
+  valuesJson    String   @default("{}") @db.LongText
+  tag           String   @default("")
+  tagKey        String   @default("")
+  parentId      String?
+  /// draft | active | frozen | issued | retired
+  status        String   @default("active")
+  /// JSON: исключение (TagOverride) или пусто
+  overrideJson  String   @default("") @db.LongText
+  /// Сколько выпущенных документов ссылаются на позицию
+  docs          Int      @default(0)
+  rev           Int      @default(1)
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([projectId])
+  @@index([projectId, tagKey])
+}
+
+/// «Старый тег → новый»: поиск по прежнему имени и занятость старого имени
+model TagAlias {
+  id          String   @id @default(uuid())
+  projectId   String
+  /// sandbox | registry
+  source      String   @default("sandbox")
+  itemId      String
+  oldCode     String
+  oldKey      String
+  newCode     String
+  /// renamed | kept-alias
+  kind        String   @default("renamed")
+  migrationId String?
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, oldKey])
+  @@index([itemId])
+}
+
+/// Счётчик номеров по области: выдаёт только сервер, условным обновлением
+model TagCounter {
+  id           String   @id @default(uuid())
+  projectId    String
+  scopeKey     String
+  next         Int      @default(1)
+  /// JSON: резервы [{from,to,owner}]
+  reservedJson String   @default("[]") @db.LongText
+  rev          Int      @default(1)
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, scopeKey])
+}
+
+/// Прогон миграции между версиями схемы
+model TagMigration {
+  id          String    @id @default(uuid())
+  projectId   String
+  schemeId    String
+  fromVersion String
+  toVersion   String
+  /// sandbox | registry
+  source      String    @default("sandbox")
+  /// planned | applied | rolledback
+  status      String    @default("planned")
+  /// JSON: параметры расчёта (карты, решения)
+  optionsJson String    @default("{}") @db.LongText
+  /// JSON: итог расчёта (строки плана)
+  planJson    String    @default("{}") @db.LongText
+  summaryJson String    @default("{}") @db.LongText
+  createdById String?
+  appliedById String?
+  appliedAt   DateTime?
+  rolledBackAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+/// История позиции стенда: дописывается, не правится
+model TagHistory {
+  id          String   @id @default(uuid())
+  projectId   String
+  itemId      String
+  at          DateTime @default(now())
+  userId      String?
+  userName    String   @default("")
+  /// created | changed | override | override-removed | frozen | migrated | rolledback | deleted
+  kind        String
+  beforeJson  String   @default("") @db.LongText
+  afterJson   String   @default("") @db.LongText
+  reason      String   @default("")
+  migrationId String?
+
+  @@index([itemId, at])
+  @@index([projectId, at])
+}
+
+/// Внутренний реестр тегов LKIN (задание TAG, specs/tagging-design.md). Справочник кодов
+/// классов LK-CLASS: три правила — ОВ одна буква, электрика ГОСТ 2.710, КИП ГОСТ 21.208.
+/// Новый тип — новая запись, без правки кода. Код не переименовывается и не удаляется:
+/// только выводится из употребления (deprecated, retired) с заменой replacedBy.
+model TagClassCode {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  /// ov | el | kip
+  rule        String
+  name        String
+  /// unit | aggregate | component
+  level       String   @default("aggregate")
+  /// Тегируется ли позиция этого класса по умолчанию
+  tagged      Boolean  @default(true)
+  /// JSON: как класс узнаётся у позиции (виды узлов XML, роли, типы блоков)
+  matchJson   String   @default("{}") @db.LongText
+  /// JSON: соответствия KKS, IEC 81346-2, UniTR — только для сопоставления
+  mapJson     String   @default("{}") @db.LongText
+  /// active | deprecated | retired
+  status      String   @default("active")
+  replacedBy  String   @default("")
+  note        String   @default("")
+  sort        Int      @default(0)
+  rev         Int      @default(1)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+}
+
+/// «Шаблоны КИП»: правило автоподбора «условие → прибор» (specs/tagging-design.md, «Автоподбор КИП»).
+/// Стартовый набор задан нами (решено 20.12), новое правило — запись, без правки программы.
+model TagKipRule {
+  id           String   @id @default(uuid())
+  /// Ключ правила, например F-PDS
+  code         String   @unique
+  /// Код агрегата-владельца; пусто — установка в целом
+  ownerClass   String   @default("")
+  /// Вид владельца: части слов через «|» (пластинчат|пластин), пусто — любой
+  ownerKind    String   @default("")
+  /// Класс того, внутри чего стоит владелец (термоконтакт — у двигателя M вентилятора V)
+  ownerUnder   String   @default("")
+  /// Код прибора КИП из справочника классов (TT, PDS…)
+  kipCode      String
+  /// Назначение прибора: оно же различает два прибора одного кода у владельца
+  purpose      String
+  place        String   @default("")
+  /// Обязательный — отмечен в списке сразу
+  required     Boolean  @default(false)
+  /// Обязателен, если в установке есть: коды через запятую, вид через двоеточие (N,R или Y:паров)
+  requiredWhen String   @default("")
+  /// Признаки проекта, при которых правило вообще предлагается: nuclear, drainage через запятую (любой); пусто — всегда
+  projectWhen  String   @default("")
+  /// Место по ходу воздуха для прибора установки: start — в начале, иначе в конце
+  airPos       String   @default("")
+  why          String   @default("") @db.LongText
+  /// active | retired
+  status       String   @default("active")
+  sort         Int      @default(0)
+  rev          Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+/// Позиция внутреннего тегирования: место в проекте с постоянным GUID (id). Короткая форма
+/// тега U001-V01-M01 — в code; полная собирается с Project.code при выгрузке и копировании.
+/// codeKey уникален по всем статусам, снятые (void) тоже: номер не выдаётся повторно никогда.
+model TagPosition {
+  id             String    @id @default(uuid())
+  projectId      String
+  /// unit | aggregate | component
+  level          String
+  /// Номер установки 0–999 (0 — общепроектное оборудование U000)
+  unitNo         Int
+  classCode      String    @default("")
+  seq            Int       @default(0)
+  /// Настоящий владелец (может быть компонентом: термозащита — у двигателя)
+  parentId       String?
+  code           String
+  codeKey        String
+  /// draft | approved | issued | void
+  status         String    @default("draft")
+  /// xml | manual | questionnaire | kip-auto | registry
+  source         String    @default("manual")
+  systemId       String?
+  elementId      String?
+  /// Связь с тегом раздела «Теги», если есть; запись в Tag — только после пилота (флаг)
+  tagId          String?
+  name           String    @default("")
+  airOrder       Int       @default(0)
+  line           String    @default("")
+  attrsJson      String    @default("{}") @db.LongText
+  /// Снимок характеристик из XML, который последний раз видел человек («было → стало»)
+  paramsJson     String    @default("{}") @db.LongText
+  paramsPrint    String    @default("")
+  /// Основной проектный тег (копия подтверждённого обозначения), пусто — нет
+  projectTag     String    @default("")
+  approvedAt     DateTime?
+  approvedById   String?
+  approvedByName String    @default("")
+  issuedAt       DateTime?
+  voidAt         DateTime?
+  voidReason     String    @default("")
+  createdById    String?
+  createdByName  String    @default("")
+  rev            Int       @default(1)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@unique([projectId, codeKey])
+  @@index([projectId, unitNo])
+  @@index([elementId])
+}
+
+/// Обозначения позиции: прежние внутренние (псевдонимы), проектные, выведенные по маске.
+/// uniqueKey: «I:<тег>» у внутренних (все статусы), «P:<тег>» у действующего проектного,
+/// пусто у прочих — так база держит «один действующий проектный тег — одна позиция».
+model TagDesignation {
+  id            String    @id @default(uuid())
+  projectId     String
+  positionId    String
+  /// INTERNAL | PROJECT | PROJECT_DERIVED | E3 | CUSTOMER_UNIT
+  scheme        String
+  value         String
+  valueNorm     String
+  /// confirmed | superseded | withdrawn | disputed | void
+  status        String    @default("confirmed")
+  uniqueKey     String?
+  batchId       String?
+  note          String    @default("")
+  createdById   String?
+  createdByName String    @default("")
+  createdAt     DateTime  @default(now())
+  validTo       DateTime?
+  /// Откуда тег: строка пакета, реестр-владелец и вторые источники (JSON: [{registryId, batchId, rowNo}])
+  importRowId   String?
+  registryId    String?
+  sourcesJson   String    @default("[]") @db.Text
+
+  @@unique([projectId, uniqueKey])
+  @@index([positionId])
+  @@index([batchId])
+}
+
+/// Выдача тегов наружу (КП, опросный лист, реестр, Excel) и выгрузка JSON для Екуба.
+/// external = true замораживает номера навсегда; JSON для Екуба выдачей не считается.
+model TagIssueBatch {
+  id            String   @id @default(uuid())
+  projectId     String
+  /// kp | questionnaire | registry | request | excel | json
+  kind          String
+  external      Boolean  @default(true)
+  target        String   @default("")
+  docRef        String   @default("")
+  total         Int      @default(0)
+  drafts        Int      @default(0)
+  createdById   String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  /// Документ к переизданию: проектный тег в нём сняли или откатили
+  reissue       Boolean  @default(false)
+  reissueNote   String   @default("") @db.Text
+
+  @@index([projectId, createdAt])
+}
+
+model TagIssue {
+  id         String   @id @default(uuid())
+  batchId    String
+  projectId  String
+  positionId String
+  code       String
+  projectTag String   @default("")
+  statusAt   String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([positionId])
+  @@index([batchId])
+}
+
+/// Отметка «видел» с комментарием: предупреждение проверки или изменение XML.
+/// fingerprint — что именно отмечено: изменится XML снова — отметка уже не про него.
+model TagAck {
+  id          String   @id @default(uuid())
+  projectId   String
+  positionId  String   @default("")
+  checkCode   String
+  fingerprint String
+  comment     String
+  userId      String?
+  userName    String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, fingerprint])
+}
+
+/// Пакет импорта реестра проектировщика: план, решения по строкам, применение, откат.
+model TagImportBatch {
+  id            String    @id @default(uuid())
+  projectId     String
+  kind          String    @default("registry")
+  fileName      String    @default("")
+  sha256        String    @default("")
+  /// planned | applied | rolledback | cancelled
+  status        String    @default("planned")
+  summaryJson   String    @default("{}") @db.LongText
+  createdById   String?
+  createdByName String    @default("")
+  appliedById   String?
+  appliedAt     DateTime?
+  rolledBackAt  DateTime?
+  rev           Int       @default(1)
+  createdAt     DateTime  @default(now())
+  /// Реестр — поток ревизий одного источника (part2); пусто у пакетов до ревизий
+  registryId    String?
+  /// Буква ревизии (A, B…) и объём: full — полный реестр, partial — частичный (пусто — старый пакет)
+  revision      String    @default("")
+  scope         String    @default("")
+  scopeJson     String    @default("{}") @db.Text
+  maskVersion   Int       @default(0)
+  /// Блокировка: кто ведёт пакет сейчас и когда последний раз что-то делал (8 часов — «Продолжить за него»)
+  holderId      String?
+  holderName    String    @default("")
+  lastActionAt  DateTime?
+  /// Снимок «до» применения: обозначения, основной тег, версии позиций — откат на сервере
+  snapshotJson  String    @default("") @db.LongText
+  comment       String    @default("") @db.Text
+  appliedByName String    @default("")
+  rollbackComment String  @default("") @db.Text
+  rolledBackByName String @default("")
+  /// Копия файла реестра (base64) для истории
+  fileBase64    String    @default("") @db.LongText
+  fileSize      Int       @default(0)
+
+  @@index([projectId, createdAt])
+}
+
+model TagImportRow {
+  id            String  @id @default(uuid())
+  batchId       String
+  rowNo         Int
+  sheet         String  @default("")
+  rawValue      String  @default("")
+  valueNorm     String  @default("")
+  fieldsJson    String  @default("{}") @db.LongText
+  findingsJson  String  @default("[]") @db.LongText
+  candidatesJson String @default("[]") @db.LongText
+  positionId    String?
+  rule          String  @default("")
+  why           String  @default("")
+  score         Float   @default(0)
+  /// green | yellow | red | gray
+  color         String  @default("red")
+  /// proposed | accepted | rejected | disputed | deferred
+  decision      String  @default("proposed")
+  decidedById   String?
+  decidedByName String  @default("")
+  reason        String  @default("")
+  /// Что поменялось против прошлой применённой ревизии реестра: same | new | renamed | moved | withdrawn | nopair | disputed | second-source
+  change        String  @default("")
+  currentTag    String  @default("")
+  /// Вопрос проектировщику и ответ из возвращённого «Запроса»: agree | next-rev | disagree
+  question      String  @default("") @db.Text
+  questionState String  @default("")
+  answer        String  @default("")
+  answerNote    String  @default("") @db.Text
+  answeredAt    DateTime?
+  decidedAt     DateTime?
+  /// «Создать кандидата по реестру»: владелец и код; созданная при применении позиция
+  ownerId       String?
+  classCode     String  @default("")
+  createdPositionId String?
+  nuclear       Boolean @default(false)
+  positionRev   Int     @default(0)
+
+  @@index([batchId])
+}
+
+/// Реестр проектировщика: поток ревизий одного источника (проектировщик, дисциплина, объём)
+model TagRegistry {
+  id            String   @id @default(uuid())
+  projectId     String
+  name          String
+  designer      String   @default("")
+  discipline    String   @default("")
+  /// Объём реестра: {} — весь проект, {"units":[1,2]} — перечень установок
+  scopeJson     String   @default("{}") @db.Text
+  createdById   String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  rev           Int      @default(1)
+
+  @@index([projectId])
+}
+
+/// Маска проектных тегов (версии): формы тегов по образцу реестра, буква — A, цифра — 9
+model TagRegistryMask {
+  id            String   @id @default(uuid())
+  projectId     String
+  version       Int
+  shapesJson    String   @default("[]") @db.Text
+  sampleJson    String   @default("[]") @db.Text
+  note          String   @default("") @db.Text
+  createdById   String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@unique([projectId, version])
+}

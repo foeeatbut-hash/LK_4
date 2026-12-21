@@ -1,0 +1,9391 @@
+{
+ "schema": 1,
+ "edition": "ОСА 300/301 июнь 2024; воздушные клапаны 04.06.2026; противопожарные клапаны ред. 03.2026; приводы НЕМАН 2026",
+ "editions": {
+  "osa-axial": "ВЕЗА ОСА 300/301, июнь 2024",
+  "air-valve": "ВЕЗА «Воздушные клапаны», 04.06.2026",
+  "fire-valve": "ВЕЗА «Противопожарные клапаны», ред. 03.2026",
+  "check-valve": "ВЕЗА «Воздушные клапаны», 04.06.2026",
+  "hemah-heater": "оценка, каталога воздухонагревателей нет (НЕМАН 2026 — приводы)"
+ },
+ "sources": [
+  {
+   "id": "osa",
+   "file": "ВЕЗА_ОСА_300_301_2024_июнь [Xf3QbK].pdf",
+   "edition": "июнь 2024",
+   "sha256": "d3c69fc59946e47dfdf3b19ddcc4d99c2b3622f1b78455395bde85f5c21b5c0e"
+  },
+  {
+   "id": "valves",
+   "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+   "edition": "04.06.2026",
+   "sha256": "5e7e817bcda47729ff6a5bb9771153efbcf80ad66a78f29a051a89943a0fbc33"
+  },
+  {
+   "id": "hemah",
+   "file": "HEMAH_Каталог основных видов_2026 [lUHZBf].pdf",
+   "edition": "2026",
+   "sha256": "beadaa7f7fa704846a46344a1eed30f3e03cdee72ba38768906711a62f44cfa2"
+  },
+  {
+   "id": "table-candidates",
+   "file": "table-candidates.json",
+   "edition": "разбор LKIN",
+   "sha256": "e49a0da89edcae7a0dab68b5ff2bf70b1a8523e2b530024a346b09862ddaf8b3"
+  }
+ ],
+ "osa": {
+  "file": "ВЕЗА_ОСА_300_301_2024_июнь [Xf3QbK].pdf",
+  "edition": "июнь 2024",
+  "model": {
+   "phi": 0.26,
+   "psi": 0.17,
+   "etaPeak": 0.6,
+   "rpm": {
+    "2": 2900,
+    "4": 1450,
+    "6": 960
+   },
+   "anchors": [
+    {
+     "poles": 2,
+     "qMaxM3h": 30000,
+     "pMaxPa": 1100,
+     "page": 11
+    },
+    {
+     "poles": 4,
+     "qMaxM3h": 98000,
+     "pMaxPa": 850,
+     "page": 11
+    },
+    {
+     "poles": 6,
+     "qMaxM3h": 78000,
+     "pMaxPa": 460,
+     "page": 12
+    }
+   ],
+   "note": "Кривые «Pv—Q» в каталоге — рисунки. Область каждой кривой оценена по подобию вентиляторов (φ, ψ) и ограничена опорными точками каталога; мощность двигателя, габарит, ток, длина и масса — из таблицы каталога."
+  },
+  "sizes": [
+   {
+    "size": "040",
+    "diameterMm": 400,
+    "poles": 2,
+    "rpm": 2900,
+    "page": 13,
+    "envelope": {
+     "qMaxM3h": 7144,
+     "pMaxPa": 376
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "40",
+      "powerKw": 0.55,
+      "motorIndex": "00055",
+      "motorFrame": "63В2",
+      "currentA": 1.43,
+      "massKg01": 28,
+      "massKg02": 25,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "71В2",
+      "currentA": 2.74,
+      "massKg01": 33,
+      "massKg02": 30,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "71В2",
+      "currentA": 2.74,
+      "massKg01": 33,
+      "massKg02": 30,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80А2",
+      "currentA": 3.46,
+      "massKg01": 35,
+      "massKg02": 32,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 38,
+      "massKg02": 35,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 38,
+      "massKg02": 35,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     }
+    ]
+   },
+   {
+    "size": "040",
+    "diameterMm": 400,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 14,
+    "envelope": {
+     "qMaxM3h": 3572,
+     "pMaxPa": 94
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "40",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 27,
+      "massKg02": 24,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 27,
+      "massKg02": 24,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 27,
+      "massKg02": 24,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 27,
+      "massKg02": 24,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 28,
+      "massKg02": 25,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 28,
+      "massKg02": 25,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 29,
+      "massKg02": 26,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Б",
+      "wheelIndex": "65",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 29,
+      "massKg02": 26,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     }
+    ]
+   },
+   {
+    "size": "045",
+    "diameterMm": 450,
+    "poles": 2,
+    "rpm": 2900,
+    "page": 15,
+    "envelope": {
+     "qMaxM3h": 10172,
+     "pMaxPa": 476
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80A2",
+      "currentA": 3.46,
+      "massKg01": 37,
+      "massKg02": 34,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 39,
+      "massKg02": 36,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 39,
+      "massKg02": 36,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 39,
+      "massKg02": 36,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "90L2",
+      "currentA": 7.03,
+      "massKg01": 43,
+      "massKg02": null,
+      "lengthMm01": 530,
+      "lengthMm02": null
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "90L2",
+      "currentA": 7.03,
+      "massKg01": 43,
+      "massKg02": null,
+      "lengthMm01": 530,
+      "lengthMm02": null
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 47,
+      "massKg02": null,
+      "lengthMm01": 530,
+      "lengthMm02": null
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 47,
+      "massKg02": null,
+      "lengthMm01": 530,
+      "lengthMm02": null
+     },
+     {
+      "curve": 9,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 47,
+      "massKg02": null,
+      "lengthMm01": 530,
+      "lengthMm02": null
+     }
+    ]
+   },
+   {
+    "size": "045",
+    "diameterMm": 450,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 16,
+    "envelope": {
+     "qMaxM3h": 5086,
+     "pMaxPa": 119
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 29,
+      "massKg02": 26,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 29,
+      "massKg02": 26,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 29,
+      "massKg02": 26,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 31,
+      "massKg02": 28,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 31,
+      "massKg02": 28,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 31,
+      "massKg02": 28,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 31,
+      "massKg02": 28,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 0.55,
+      "motorIndex": "00055",
+      "motorFrame": "71A4",
+      "currentA": 1.8,
+      "massKg01": 33,
+      "massKg02": 30,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     },
+     {
+      "curve": 9,
+      "wheelMod": "Б",
+      "wheelIndex": "65",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 35,
+      "massKg02": 32,
+      "lengthMm01": 530,
+      "lengthMm02": 380
+     }
+    ]
+   },
+   {
+    "size": "050",
+    "diameterMm": 500,
+    "poles": 2,
+    "rpm": 2900,
+    "page": 17,
+    "envelope": {
+     "qMaxM3h": 13953,
+     "pMaxPa": 588
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "40",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80A2",
+      "currentA": 3.46,
+      "massKg01": 39,
+      "massKg02": 35,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "80В2",
+      "currentA": 4.86,
+      "massKg01": 41,
+      "massKg02": 37,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "90L2",
+      "currentA": 7.03,
+      "massKg01": 44,
+      "massKg02": 77,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "90L2",
+      "currentA": 7.03,
+      "massKg01": 44,
+      "massKg02": 77,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 49,
+      "massKg02": null,
+      "lengthMm01": 520,
+      "lengthMm02": null
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "100L2",
+      "currentA": 10.7,
+      "massKg01": 56,
+      "massKg02": null,
+      "lengthMm01": 520,
+      "lengthMm02": null
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "100L2",
+      "currentA": 10.7,
+      "massKg01": 56,
+      "massKg02": null,
+      "lengthMm01": 520,
+      "lengthMm02": null
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 86,
+      "massKg02": null,
+      "lengthMm01": 670,
+      "lengthMm02": null
+     },
+     {
+      "curve": 9,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 86,
+      "massKg02": null,
+      "lengthMm01": 670,
+      "lengthMm02": null
+     }
+    ]
+   },
+   {
+    "size": "050",
+    "diameterMm": 500,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 18,
+    "envelope": {
+     "qMaxM3h": 6977,
+     "pMaxPa": 147
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "40",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 31,
+      "massKg02": 27,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 31,
+      "massKg02": 27,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 0.25,
+      "motorIndex": "00025",
+      "motorFrame": "63А4",
+      "currentA": 1.16,
+      "massKg01": 31,
+      "massKg02": 27,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 0.37,
+      "motorIndex": "00037",
+      "motorFrame": "63В4",
+      "currentA": 1.37,
+      "massKg01": 32,
+      "massKg02": 28,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 0.55,
+      "motorIndex": "00055",
+      "motorFrame": "71A4",
+      "currentA": 1.8,
+      "massKg01": 35,
+      "massKg02": 31,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 37,
+      "massKg02": 33,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 37,
+      "massKg02": 33,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 37,
+      "massKg02": 33,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 9,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 37,
+      "massKg02": 33,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 10,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80A4",
+      "currentA": 3.03,
+      "massKg01": 42,
+      "massKg02": 38,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     }
+    ]
+   },
+   {
+    "size": "056",
+    "diameterMm": 560,
+    "poles": 2,
+    "rpm": 2900,
+    "page": 19,
+    "envelope": {
+     "qMaxM3h": 19603,
+     "pMaxPa": 738
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 50,
+      "massKg02": 80,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 50,
+      "massKg02": 80,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "100L2",
+      "currentA": 10.7,
+      "massKg01": 57,
+      "massKg02": 84,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 4,
+      "wheelMod": "И",
+      "wheelIndex": "50",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "100L2",
+      "currentA": 10.7,
+      "massKg01": 59,
+      "massKg02": 86,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 89,
+      "massKg02": 85,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 89,
+      "massKg02": 85,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M2",
+      "currentA": 21,
+      "massKg01": 94,
+      "massKg02": 90,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "056",
+    "diameterMm": 560,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 20,
+    "envelope": {
+     "qMaxM3h": 9802,
+     "pMaxPa": 184
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 0.55,
+      "motorIndex": "00055",
+      "motorFrame": "71A4",
+      "currentA": 1.8,
+      "massKg01": 36,
+      "massKg02": 32,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 38,
+      "massKg02": 34,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "60",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71B4",
+      "currentA": 2.23,
+      "massKg01": 38,
+      "massKg02": 34,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80A4",
+      "currentA": 3.03,
+      "massKg01": 43,
+      "massKg02": 39,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80A4",
+      "currentA": 3.03,
+      "massKg01": 43,
+      "massKg02": 39,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80A4",
+      "currentA": 3.03,
+      "massKg01": 43,
+      "massKg02": 39,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80A4",
+      "currentA": 3.03,
+      "massKg01": 43,
+      "massKg02": 39,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80B4",
+      "currentA": 3.78,
+      "massKg01": 46,
+      "massKg02": 42,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 9,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 48,
+      "massKg02": 81,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "063",
+    "diameterMm": 630,
+    "poles": 2,
+    "rpm": 2900,
+    "page": 21,
+    "envelope": {
+     "qMaxM3h": 27912,
+     "pMaxPa": 933
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "45",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100S2",
+      "currentA": 7.9,
+      "massKg01": 53,
+      "massKg02": 83,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "100L2",
+      "currentA": 10.7,
+      "massKg01": 61,
+      "massKg02": 88,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 92,
+      "massKg02": 87,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 4,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "112M2",
+      "currentA": 15,
+      "massKg01": 92,
+      "massKg02": 87,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M2",
+      "currentA": 21,
+      "massKg01": 98,
+      "massKg02": 94,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M2",
+      "currentA": 21,
+      "massKg01": 98,
+      "massKg02": 94,
+      "lengthMm01": 670,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "063",
+    "diameterMm": 630,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 22,
+    "envelope": {
+     "qMaxM3h": 13956,
+     "pMaxPa": 233
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "50",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71В4",
+      "currentA": 2.23,
+      "massKg01": 41,
+      "massKg02": 37,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 2,
+      "wheelMod": "А",
+      "wheelIndex": "52",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "71В4",
+      "currentA": 2.23,
+      "massKg01": 41,
+      "massKg02": 37,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 3,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80А4",
+      "currentA": 3.03,
+      "massKg01": 46,
+      "massKg02": 41,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80В4",
+      "currentA": 3.78,
+      "massKg01": 49,
+      "massKg02": 44,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80В4",
+      "currentA": 3.78,
+      "massKg01": 49,
+      "massKg02": 44,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "80В4",
+      "currentA": 3.78,
+      "massKg01": 49,
+      "massKg02": 44,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 51,
+      "massKg02": 84,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "100S4",
+      "currentA": 7.17,
+      "massKg01": 57,
+      "massKg02": 88,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "071",
+    "diameterMm": 710,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 23,
+    "envelope": {
+     "qMaxM3h": 19976,
+     "pMaxPa": 296
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 54,
+      "massKg02": 87,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 54,
+      "massKg02": 87,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 54,
+      "massKg02": 87,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "100S4",
+      "currentA": 7.17,
+      "massKg01": 60,
+      "massKg02": 91,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "100S4",
+      "currentA": 7.17,
+      "massKg01": 60,
+      "massKg02": 91,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100L4",
+      "currentA": 8.5,
+      "massKg01": 76,
+      "massKg02": 97,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100L4",
+      "currentA": 8.5,
+      "massKg01": 76,
+      "massKg02": 97,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "071",
+    "diameterMm": 710,
+    "poles": 6,
+    "rpm": 960,
+    "page": 24,
+    "envelope": {
+     "qMaxM3h": 13225,
+     "pMaxPa": 130
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "80А6",
+      "currentA": 2.61,
+      "massKg01": 50,
+      "massKg02": 44,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 0.75,
+      "motorIndex": "00075",
+      "motorFrame": "80В6",
+      "currentA": 2.61,
+      "massKg01": 51,
+      "massKg02": 46,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80В6",
+      "currentA": 3.39,
+      "massKg01": 53,
+      "massKg02": 48,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 1.1,
+      "motorIndex": "00110",
+      "motorFrame": "80В6",
+      "currentA": 3.39,
+      "massKg01": 53,
+      "massKg02": 48,
+      "lengthMm01": 520,
+      "lengthMm02": 370
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "90L6",
+      "currentA": 4.74,
+      "massKg01": 56,
+      "massKg02": 88,
+      "lengthMm01": 520,
+      "lengthMm02": 520
+     }
+    ]
+   },
+   {
+    "size": "080",
+    "diameterMm": 800,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 25,
+    "envelope": {
+     "qMaxM3h": 28576,
+     "pMaxPa": 376
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "А",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 56,
+      "massKg02": 89,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "90L4",
+      "currentA": 5.78,
+      "massKg01": 57,
+      "massKg02": 90,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Л",
+      "wheelIndex": "50",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "100S4",
+      "currentA": 7.17,
+      "massKg01": 63,
+      "massKg02": 94,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "52",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100L4",
+      "currentA": 8.5,
+      "massKg01": 79,
+      "massKg02": 100,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 99,
+      "massKg02": 93,
+      "lengthMm01": 675,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 99,
+      "massKg02": 93,
+      "lengthMm01": 675,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 99,
+      "massKg02": 93,
+      "lengthMm01": 675,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "132S4",
+      "currentA": 15.6,
+      "massKg01": 107,
+      "massKg02": 101,
+      "lengthMm01": 675,
+      "lengthMm02": 525
+     }
+    ]
+   },
+   {
+    "size": "080",
+    "diameterMm": 800,
+    "poles": 6,
+    "rpm": 960,
+    "page": 26,
+    "envelope": {
+     "qMaxM3h": 18919,
+     "pMaxPa": 165
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "90L6",
+      "currentA": 4.74,
+      "massKg01": 60,
+      "massKg02": 92,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "90L6",
+      "currentA": 4.74,
+      "massKg01": 60,
+      "massKg02": 92,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 1.5,
+      "motorIndex": "00150",
+      "motorFrame": "90L6",
+      "currentA": 4.74,
+      "massKg01": 60,
+      "massKg02": 92,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 76,
+      "massKg02": 98,
+      "lengthMm01": 525,
+      "lengthMm02": 525
+     }
+    ]
+   },
+   {
+    "size": "090",
+    "diameterMm": 900,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 27,
+    "envelope": {
+     "qMaxM3h": 40687,
+     "pMaxPa": 476
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100L4",
+      "currentA": 8.5,
+      "massKg01": 97,
+      "massKg02": 118,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "100L4",
+      "currentA": 8.5,
+      "massKg01": 97,
+      "massKg02": 118,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Л",
+      "wheelIndex": "52",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 124,
+      "massKg02": 114,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "132S4",
+      "currentA": 15.6,
+      "massKg01": 131,
+      "massKg02": 121,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "132S4",
+      "currentA": 15.6,
+      "massKg01": 131,
+      "massKg02": 121,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 139,
+      "massKg02": 129,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 139,
+      "massKg02": 129,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 8,
+      "wheelMod": "М",
+      "wheelIndex": "65",
+      "powerKw": 15,
+      "motorIndex": "01500",
+      "motorFrame": "160S4",
+      "currentA": 29,
+      "massKg01": 225,
+      "massKg02": 215,
+      "lengthMm01": 805,
+      "lengthMm02": 655
+     }
+    ]
+   },
+   {
+    "size": "090",
+    "diameterMm": 900,
+    "poles": 6,
+    "rpm": 960,
+    "page": 28,
+    "envelope": {
+     "qMaxM3h": 26938,
+     "pMaxPa": 209
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Л",
+      "wheelIndex": "52",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 95,
+      "massKg02": 117,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Л",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 95,
+      "massKg02": 117,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Л",
+      "wheelIndex": "57",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 95,
+      "massKg02": 117,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 95,
+      "massKg02": 117,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Л",
+      "wheelIndex": "65",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "112MA6",
+      "currentA": 7.6,
+      "massKg01": 120,
+      "massKg02": 110,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Л",
+      "wheelIndex": "70",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "112MB6",
+      "currentA": 9.4,
+      "massKg01": 129,
+      "massKg02": 119,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 7,
+      "wheelMod": "П",
+      "wheelIndex": "70",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "132S6",
+      "currentA": 12,
+      "massKg01": 137,
+      "massKg02": 127,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     }
+    ]
+   },
+   {
+    "size": "100",
+    "diameterMm": 1000,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 29,
+    "envelope": {
+     "qMaxM3h": 55813,
+     "pMaxPa": 588
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Б",
+      "wheelIndex": "45",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "100S4",
+      "currentA": 7.17,
+      "massKg01": 86,
+      "massKg02": 117,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Б",
+      "wheelIndex": "50",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 128,
+      "massKg02": 117,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Б",
+      "wheelIndex": "52",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "112M4",
+      "currentA": 12,
+      "massKg01": 128,
+      "massKg02": 117,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 7.5,
+      "motorIndex": "00750",
+      "motorFrame": "132S4",
+      "currentA": 15.6,
+      "massKg01": 136,
+      "massKg02": 124,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 144,
+      "massKg02": 132,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 144,
+      "massKg02": 132,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 7,
+      "wheelMod": "М",
+      "wheelIndex": "60",
+      "powerKw": 15,
+      "motorIndex": "01500",
+      "motorFrame": "160S4",
+      "currentA": 29,
+      "massKg01": 234,
+      "massKg02": 223,
+      "lengthMm01": 805,
+      "lengthMm02": 655
+     }
+    ]
+   },
+   {
+    "size": "100",
+    "diameterMm": 1000,
+    "poles": 6,
+    "rpm": 960,
+    "page": 30,
+    "envelope": {
+     "qMaxM3h": 36952,
+     "pMaxPa": 258
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Б",
+      "wheelIndex": "55",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 99,
+      "massKg02": 121,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 2,
+      "wheelMod": "Б",
+      "wheelIndex": "57",
+      "powerKw": 2.2,
+      "motorIndex": "00220",
+      "motorFrame": "100L6",
+      "currentA": 6.1,
+      "massKg01": 99,
+      "massKg02": 121,
+      "lengthMm01": 505,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 3,
+      "wheelMod": "Б",
+      "wheelIndex": "60",
+      "powerKw": 3,
+      "motorIndex": "00300",
+      "motorFrame": "112MA6",
+      "currentA": 7.6,
+      "massKg01": 124,
+      "massKg02": 113,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     },
+     {
+      "curve": 4,
+      "wheelMod": "Л",
+      "wheelIndex": "60",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "112MB6",
+      "currentA": 9.4,
+      "massKg01": 135,
+      "massKg02": 124,
+      "lengthMm01": 655,
+      "lengthMm02": 505
+     }
+    ]
+   },
+   {
+    "size": "112",
+    "diameterMm": 1120,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 31,
+    "envelope": {
+     "qMaxM3h": 78413,
+     "pMaxPa": 738
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "М",
+      "wheelIndex": "52",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 175,
+      "massKg02": 158,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 2,
+      "wheelMod": "М",
+      "wheelIndex": "55",
+      "powerKw": 15,
+      "motorIndex": "01500",
+      "motorFrame": "160S4",
+      "currentA": 29,
+      "massKg01": 269,
+      "massKg02": 253,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 3,
+      "wheelMod": "М",
+      "wheelIndex": "57",
+      "powerKw": 18.5,
+      "motorIndex": "01850",
+      "motorFrame": "160M4",
+      "currentA": 35,
+      "massKg01": 286,
+      "massKg02": 270,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 4,
+      "wheelMod": "М",
+      "wheelIndex": "60",
+      "powerKw": 18.5,
+      "motorIndex": "01850",
+      "motorFrame": "160M4",
+      "currentA": 35,
+      "massKg01": 286,
+      "massKg02": 270,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     }
+    ]
+   },
+   {
+    "size": "112",
+    "diameterMm": 1120,
+    "poles": 6,
+    "rpm": 960,
+    "page": 32,
+    "envelope": {
+     "qMaxM3h": 51915,
+     "pMaxPa": 323
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "М",
+      "wheelIndex": "52",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "112MB6",
+      "currentA": 9.4,
+      "massKg01": 165,
+      "massKg02": 148,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 2,
+      "wheelMod": "М",
+      "wheelIndex": "55",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "112MB6",
+      "currentA": 9.4,
+      "massKg01": 165,
+      "massKg02": 148,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 3,
+      "wheelMod": "М",
+      "wheelIndex": "57",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "132S6",
+      "currentA": 12,
+      "massKg01": 171,
+      "massKg02": 154,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 4,
+      "wheelMod": "М",
+      "wheelIndex": "60",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "132S6",
+      "currentA": 12,
+      "massKg01": 171,
+      "massKg02": 154,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 5,
+      "wheelMod": "Т",
+      "wheelIndex": "60",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 280,
+      "massKg02": 263,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 6,
+      "wheelMod": "Т",
+      "wheelIndex": "65",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 280,
+      "massKg02": 263,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Т",
+      "wheelIndex": "70",
+      "powerKw": 15,
+      "motorIndex": "01500",
+      "motorFrame": "160M6",
+      "currentA": 31,
+      "massKg01": 310,
+      "massKg02": 293,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     }
+    ]
+   },
+   {
+    "size": "125",
+    "diameterMm": 1250,
+    "poles": 4,
+    "rpm": 1450,
+    "page": 33,
+    "envelope": {
+     "qMaxM3h": 98000,
+     "pMaxPa": 850
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Р",
+      "wheelIndex": "50",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "132M4",
+      "currentA": 23,
+      "massKg01": 188,
+      "massKg02": 169,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 2,
+      "wheelMod": "С",
+      "wheelIndex": "50",
+      "powerKw": 18.5,
+      "motorIndex": "01850",
+      "motorFrame": "160M4",
+      "currentA": 35,
+      "massKg01": 308,
+      "massKg02": 290,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 3,
+      "wheelMod": "С",
+      "wheelIndex": "52",
+      "powerKw": 22,
+      "motorIndex": "02200",
+      "motorFrame": "180S4",
+      "currentA": 42,
+      "massKg01": 346,
+      "massKg02": 328,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 4,
+      "wheelMod": "С",
+      "wheelIndex": "55",
+      "powerKw": 30,
+      "motorIndex": "03000",
+      "motorFrame": "180M4",
+      "currentA": 56,
+      "massKg01": 356,
+      "massKg02": 338,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 5,
+      "wheelMod": "С",
+      "wheelIndex": "57",
+      "powerKw": 30,
+      "motorIndex": "03000",
+      "motorFrame": "180M4",
+      "currentA": 56,
+      "massKg01": 356,
+      "massKg02": 338,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     }
+    ]
+   },
+   {
+    "size": "125",
+    "diameterMm": 1250,
+    "poles": 6,
+    "rpm": 960,
+    "page": 34,
+    "envelope": {
+     "qMaxM3h": 72171,
+     "pMaxPa": 403
+    },
+    "curves": [
+     {
+      "curve": 1,
+      "wheelMod": "Р",
+      "wheelIndex": "50",
+      "powerKw": 4,
+      "motorIndex": "00400",
+      "motorFrame": "112MB6",
+      "currentA": 9.4,
+      "massKg01": 177,
+      "massKg02": 159,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 2,
+      "wheelMod": "С",
+      "wheelIndex": "50",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "132S6",
+      "currentA": 12,
+      "massKg01": 186,
+      "massKg02": 168,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 3,
+      "wheelMod": "С",
+      "wheelIndex": "52",
+      "powerKw": 5.5,
+      "motorIndex": "00550",
+      "motorFrame": "132S6",
+      "currentA": 12,
+      "massKg01": 186,
+      "massKg02": 168,
+      "lengthMm01": 660,
+      "lengthMm02": 510
+     },
+     {
+      "curve": 4,
+      "wheelMod": "С",
+      "wheelIndex": "55",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 291,
+      "massKg02": 273,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 5,
+      "wheelMod": "С",
+      "wheelIndex": "57",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 291,
+      "massKg02": 273,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 6,
+      "wheelMod": "С",
+      "wheelIndex": "60",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 291,
+      "massKg02": 273,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 7,
+      "wheelMod": "Т",
+      "wheelIndex": "60",
+      "powerKw": 11,
+      "motorIndex": "01100",
+      "motorFrame": "160S6",
+      "currentA": 23,
+      "massKg01": 294,
+      "massKg02": 276,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     },
+     {
+      "curve": 8,
+      "wheelMod": "Т",
+      "wheelIndex": "65",
+      "powerKw": 15,
+      "motorIndex": "01500",
+      "motorFrame": "160M6",
+      "currentA": 31,
+      "massKg01": 324,
+      "massKg02": 305,
+      "lengthMm01": 810,
+      "lengthMm02": 660
+     }
+    ]
+   }
+  ]
+ },
+ "valves": {
+  "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+  "fireFile": "Противопожарные клапаны (ред. 03.2026).pdf",
+  "edition": "04.06.2026",
+  "fireEdition": "03.2026",
+  "freeAreaRatio": 0.778,
+  "families": [
+   {
+    "id": "veza-regular",
+    "code": "РЕГУЛЯР",
+    "title": "Клапан воздушный РЕГУЛЯР",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     4940
+    ],
+    "w": [
+     100,
+     3060
+    ],
+    "velocityExact": true,
+    "introPage": 8,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 15
+   },
+   {
+    "id": "veza-regular-l",
+    "code": "РЕГУЛЯР-Л",
+    "title": "Клапан воздушный РЕГУЛЯР-Л",
+    "kind": "air",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     2440
+    ],
+    "w": [
+     100,
+     1500
+    ],
+    "d": [
+     100,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 13,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "leakageClass": 0,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 15
+   },
+   {
+    "id": "veza-reglan",
+    "code": "РЕГЛАН",
+    "title": "Клапан воздушный РЕГЛАН",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     110,
+     2410
+    ],
+    "step": 100,
+    "w": [
+     100,
+     1800
+    ],
+    "velocityExact": true,
+    "introPage": 19,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1200,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL"
+    ],
+    "maxVelocityMs": 15
+   },
+   {
+    "id": "veza-kedr",
+    "code": "КЕДР",
+    "title": "Клапан воздушный КЕДР",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     4900
+    ],
+    "w": [
+     100,
+     3300
+    ],
+    "velocityExact": true,
+    "introPage": 22,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 2500,
+    "leakageClass": 3,
+    "functions": [
+     "SHUTOFF",
+     "CONTROL"
+    ],
+    "maxVelocityMs": 20,
+    "freeArea": [
+     {
+      "page": 28,
+      "cols": [
+       100,
+       150,
+       200,
+       250,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800
+      ],
+      "rows": [
+       {
+        "h": 100,
+        "areas": [
+         0.006,
+         0.01,
+         0.013,
+         0.016,
+         0.02,
+         0.023,
+         0.027,
+         0.03,
+         0.033,
+         0.037,
+         0.04,
+         0.043,
+         0.047,
+         0.05,
+         0.053
+        ]
+       },
+       {
+        "h": 150,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 200,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 250,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.022,
+         0.034,
+         0.046,
+         0.058,
+         0.069,
+         0.081,
+         0.093,
+         0.104,
+         0.116,
+         0.128,
+         0.139,
+         0.151,
+         0.163,
+         0.175,
+         0.186
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.023,
+         0.035,
+         0.047,
+         0.059,
+         0.071,
+         0.083,
+         0.095,
+         0.107,
+         0.119,
+         0.131,
+         0.143,
+         0.155,
+         0.167,
+         0.179,
+         0.191
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.023,
+         0.035,
+         0.047,
+         0.059,
+         0.071,
+         0.083,
+         0.095,
+         0.107,
+         0.119,
+         0.131,
+         0.143,
+         0.155,
+         0.167,
+         0.179,
+         0.191
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.034,
+         0.051,
+         0.069,
+         0.086,
+         0.104,
+         0.121,
+         0.139,
+         0.157,
+         0.174,
+         0.192,
+         0.209,
+         0.227,
+         0.244,
+         0.262,
+         0.279
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.036,
+         0.054,
+         0.073,
+         0.092,
+         0.11,
+         0.129,
+         0.147,
+         0.166,
+         0.185,
+         0.203,
+         0.222,
+         0.24,
+         0.259,
+         0.278,
+         0.296
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.036,
+         0.054,
+         0.073,
+         0.092,
+         0.11,
+         0.129,
+         0.147,
+         0.166,
+         0.185,
+         0.203,
+         0.222,
+         0.24,
+         0.259,
+         0.278,
+         0.296
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.045,
+         0.068,
+         0.092,
+         0.115,
+         0.139,
+         0.162,
+         0.185,
+         0.209,
+         0.232,
+         0.256,
+         0.279,
+         0.302,
+         0.326,
+         0.349,
+         0.373
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 750,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.072,
+         0.11,
+         0.147,
+         0.185,
+         0.223,
+         0.26,
+         0.298,
+         0.335,
+         0.373,
+         0.411,
+         0.448,
+         0.486,
+         0.523,
+         0.561,
+         0.599
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.074,
+         0.112,
+         0.151,
+         0.189,
+         0.228,
+         0.266,
+         0.305,
+         0.343,
+         0.382,
+         0.42,
+         0.459,
+         0.497,
+         0.536,
+         0.574,
+         0.613
+        ]
+       },
+       {
+        "h": 1050,
+        "areas": [
+         0.074,
+         0.112,
+         0.151,
+         0.189,
+         0.228,
+         0.266,
+         0.305,
+         0.343,
+         0.382,
+         0.42,
+         0.459,
+         0.497,
+         0.536,
+         0.574,
+         0.613
+        ]
+       },
+       {
+        "h": 1100,
+        "areas": [
+         0.083,
+         0.127,
+         0.17,
+         0.214,
+         0.257,
+         0.301,
+         0.344,
+         0.388,
+         0.431,
+         0.474,
+         0.518,
+         0.561,
+         0.605,
+         0.648,
+         0.692
+        ]
+       },
+       {
+        "h": 1150,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1200,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1250,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1300,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1350,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1400,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1450,
+        "areas": [
+         0.111,
+         0.168,
+         0.226,
+         0.284,
+         0.341,
+         0.399,
+         0.457,
+         0.514,
+         0.572,
+         0.63,
+         0.687,
+         0.745,
+         0.802,
+         0.86,
+         0.918
+        ]
+       },
+       {
+        "h": 1500,
+        "areas": [
+         0.112,
+         0.17,
+         0.229,
+         0.287,
+         0.345,
+         0.404,
+         0.462,
+         0.52,
+         0.579,
+         0.637,
+         0.696,
+         0.754,
+         0.812,
+         0.871,
+         0.929
+        ]
+       },
+       {
+        "h": 1550,
+        "areas": [
+         0.112,
+         0.17,
+         0.229,
+         0.287,
+         0.345,
+         0.404,
+         0.462,
+         0.52,
+         0.579,
+         0.637,
+         0.696,
+         0.754,
+         0.812,
+         0.871,
+         0.929
+        ]
+       },
+       {
+        "h": 1600,
+        "areas": [
+         0.122,
+         0.185,
+         0.249,
+         0.312,
+         0.376,
+         0.439,
+         0.503,
+         0.566,
+         0.63,
+         0.693,
+         0.757,
+         0.82,
+         0.884,
+         0.947,
+         1.011
+        ]
+       },
+       {
+        "h": 1650,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1700,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1750,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1800,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1850,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1900,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1950,
+        "areas": [
+         0.149,
+         0.227,
+         0.305,
+         0.382,
+         0.46,
+         0.538,
+         0.615,
+         0.693,
+         0.771,
+         0.848,
+         0.926,
+         1.004,
+         1.082,
+         1.159,
+         1.237
+        ]
+       },
+       {
+        "h": 2000,
+        "areas": [
+         0.15,
+         0.228,
+         0.307,
+         0.385,
+         0.463,
+         0.541,
+         0.62,
+         0.698,
+         0.776,
+         0.854,
+         0.932,
+         1.011,
+         1.089,
+         1.167,
+         1.245
+        ]
+       },
+       {
+        "h": 2050,
+        "areas": [
+         0.15,
+         0.228,
+         0.307,
+         0.385,
+         0.463,
+         0.541,
+         0.62,
+         0.698,
+         0.776,
+         0.854,
+         0.932,
+         1.011,
+         1.089,
+         1.167,
+         1.245
+        ]
+       },
+       {
+        "h": 2100,
+        "areas": [
+         0.16,
+         0.244,
+         0.328,
+         0.411,
+         0.495,
+         0.578,
+         0.662,
+         0.745,
+         0.829,
+         0.912,
+         0.996,
+         1.079,
+         1.163,
+         1.247,
+         1.33
+        ]
+       },
+       {
+        "h": 2150,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2200,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2250,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2300,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       },
+       {
+        "h": 2350,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       },
+       {
+        "h": 2400,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-kedr-s",
+    "code": "КЕДР-С",
+    "title": "Клапан воздушный утеплённый КЕДР-С",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     4900
+    ],
+    "w": [
+     100,
+     3300
+    ],
+    "velocityExact": true,
+    "introPage": 22,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 2500,
+    "leakageClass": 3,
+    "functions": [
+     "SHUTOFF",
+     "CONTROL"
+    ],
+    "maxVelocityMs": 20,
+    "freeArea": [
+     {
+      "page": 28,
+      "cols": [
+       100,
+       150,
+       200,
+       250,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800
+      ],
+      "rows": [
+       {
+        "h": 100,
+        "areas": [
+         0.006,
+         0.01,
+         0.013,
+         0.016,
+         0.02,
+         0.023,
+         0.027,
+         0.03,
+         0.033,
+         0.037,
+         0.04,
+         0.043,
+         0.047,
+         0.05,
+         0.053
+        ]
+       },
+       {
+        "h": 150,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 200,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 250,
+        "areas": [
+         0.01,
+         0.016,
+         0.021,
+         0.026,
+         0.032,
+         0.037,
+         0.042,
+         0.048,
+         0.053,
+         0.058,
+         0.064,
+         0.069,
+         0.074,
+         0.08,
+         0.085
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.022,
+         0.034,
+         0.046,
+         0.058,
+         0.069,
+         0.081,
+         0.093,
+         0.104,
+         0.116,
+         0.128,
+         0.139,
+         0.151,
+         0.163,
+         0.175,
+         0.186
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.023,
+         0.035,
+         0.047,
+         0.059,
+         0.071,
+         0.083,
+         0.095,
+         0.107,
+         0.119,
+         0.131,
+         0.143,
+         0.155,
+         0.167,
+         0.179,
+         0.191
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.023,
+         0.035,
+         0.047,
+         0.059,
+         0.071,
+         0.083,
+         0.095,
+         0.107,
+         0.119,
+         0.131,
+         0.143,
+         0.155,
+         0.167,
+         0.179,
+         0.191
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.034,
+         0.051,
+         0.069,
+         0.086,
+         0.104,
+         0.121,
+         0.139,
+         0.157,
+         0.174,
+         0.192,
+         0.209,
+         0.227,
+         0.244,
+         0.262,
+         0.279
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.036,
+         0.054,
+         0.073,
+         0.092,
+         0.11,
+         0.129,
+         0.147,
+         0.166,
+         0.185,
+         0.203,
+         0.222,
+         0.24,
+         0.259,
+         0.278,
+         0.296
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.036,
+         0.054,
+         0.073,
+         0.092,
+         0.11,
+         0.129,
+         0.147,
+         0.166,
+         0.185,
+         0.203,
+         0.222,
+         0.24,
+         0.259,
+         0.278,
+         0.296
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.045,
+         0.068,
+         0.092,
+         0.115,
+         0.139,
+         0.162,
+         0.185,
+         0.209,
+         0.232,
+         0.256,
+         0.279,
+         0.302,
+         0.326,
+         0.349,
+         0.373
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 750,
+        "areas": [
+         0.048,
+         0.074,
+         0.099,
+         0.124,
+         0.149,
+         0.175,
+         0.2,
+         0.225,
+         0.25,
+         0.275,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.402
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.061,
+         0.093,
+         0.125,
+         0.157,
+         0.189,
+         0.22,
+         0.252,
+         0.284,
+         0.316,
+         0.348,
+         0.38,
+         0.412,
+         0.443,
+         0.475,
+         0.507
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.072,
+         0.11,
+         0.147,
+         0.185,
+         0.223,
+         0.26,
+         0.298,
+         0.335,
+         0.373,
+         0.411,
+         0.448,
+         0.486,
+         0.523,
+         0.561,
+         0.599
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.074,
+         0.112,
+         0.151,
+         0.189,
+         0.228,
+         0.266,
+         0.305,
+         0.343,
+         0.382,
+         0.42,
+         0.459,
+         0.497,
+         0.536,
+         0.574,
+         0.613
+        ]
+       },
+       {
+        "h": 1050,
+        "areas": [
+         0.074,
+         0.112,
+         0.151,
+         0.189,
+         0.228,
+         0.266,
+         0.305,
+         0.343,
+         0.382,
+         0.42,
+         0.459,
+         0.497,
+         0.536,
+         0.574,
+         0.613
+        ]
+       },
+       {
+        "h": 1100,
+        "areas": [
+         0.083,
+         0.127,
+         0.17,
+         0.214,
+         0.257,
+         0.301,
+         0.344,
+         0.388,
+         0.431,
+         0.474,
+         0.518,
+         0.561,
+         0.605,
+         0.648,
+         0.692
+        ]
+       },
+       {
+        "h": 1150,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1200,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1250,
+        "areas": [
+         0.087,
+         0.132,
+         0.177,
+         0.222,
+         0.267,
+         0.312,
+         0.357,
+         0.402,
+         0.447,
+         0.492,
+         0.538,
+         0.583,
+         0.628,
+         0.673,
+         0.718
+        ]
+       },
+       {
+        "h": 1300,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1350,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1400,
+        "areas": [
+         0.099,
+         0.151,
+         0.203,
+         0.254,
+         0.306,
+         0.358,
+         0.41,
+         0.461,
+         0.513,
+         0.565,
+         0.617,
+         0.668,
+         0.72,
+         0.772,
+         0.823
+        ]
+       },
+       {
+        "h": 1450,
+        "areas": [
+         0.111,
+         0.168,
+         0.226,
+         0.284,
+         0.341,
+         0.399,
+         0.457,
+         0.514,
+         0.572,
+         0.63,
+         0.687,
+         0.745,
+         0.802,
+         0.86,
+         0.918
+        ]
+       },
+       {
+        "h": 1500,
+        "areas": [
+         0.112,
+         0.17,
+         0.229,
+         0.287,
+         0.345,
+         0.404,
+         0.462,
+         0.52,
+         0.579,
+         0.637,
+         0.696,
+         0.754,
+         0.812,
+         0.871,
+         0.929
+        ]
+       },
+       {
+        "h": 1550,
+        "areas": [
+         0.112,
+         0.17,
+         0.229,
+         0.287,
+         0.345,
+         0.404,
+         0.462,
+         0.52,
+         0.579,
+         0.637,
+         0.696,
+         0.754,
+         0.812,
+         0.871,
+         0.929
+        ]
+       },
+       {
+        "h": 1600,
+        "areas": [
+         0.122,
+         0.185,
+         0.249,
+         0.312,
+         0.376,
+         0.439,
+         0.503,
+         0.566,
+         0.63,
+         0.693,
+         0.757,
+         0.82,
+         0.884,
+         0.947,
+         1.011
+        ]
+       },
+       {
+        "h": 1650,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1700,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1750,
+        "areas": [
+         0.125,
+         0.19,
+         0.255,
+         0.32,
+         0.385,
+         0.45,
+         0.515,
+         0.58,
+         0.645,
+         0.71,
+         0.775,
+         0.839,
+         0.904,
+         0.969,
+         1.034
+        ]
+       },
+       {
+        "h": 1800,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1850,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1900,
+        "areas": [
+         0.137,
+         0.209,
+         0.281,
+         0.352,
+         0.424,
+         0.495,
+         0.567,
+         0.639,
+         0.71,
+         0.782,
+         0.853,
+         0.925,
+         0.997,
+         1.068,
+         1.14
+        ]
+       },
+       {
+        "h": 1950,
+        "areas": [
+         0.149,
+         0.227,
+         0.305,
+         0.382,
+         0.46,
+         0.538,
+         0.615,
+         0.693,
+         0.771,
+         0.848,
+         0.926,
+         1.004,
+         1.082,
+         1.159,
+         1.237
+        ]
+       },
+       {
+        "h": 2000,
+        "areas": [
+         0.15,
+         0.228,
+         0.307,
+         0.385,
+         0.463,
+         0.541,
+         0.62,
+         0.698,
+         0.776,
+         0.854,
+         0.932,
+         1.011,
+         1.089,
+         1.167,
+         1.245
+        ]
+       },
+       {
+        "h": 2050,
+        "areas": [
+         0.15,
+         0.228,
+         0.307,
+         0.385,
+         0.463,
+         0.541,
+         0.62,
+         0.698,
+         0.776,
+         0.854,
+         0.932,
+         1.011,
+         1.089,
+         1.167,
+         1.245
+        ]
+       },
+       {
+        "h": 2100,
+        "areas": [
+         0.16,
+         0.244,
+         0.328,
+         0.411,
+         0.495,
+         0.578,
+         0.662,
+         0.745,
+         0.829,
+         0.912,
+         0.996,
+         1.079,
+         1.163,
+         1.247,
+         1.33
+        ]
+       },
+       {
+        "h": 2150,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2200,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2250,
+        "areas": [
+         0.163,
+         0.248,
+         0.333,
+         0.417,
+         0.502,
+         0.587,
+         0.672,
+         0.757,
+         0.842,
+         0.927,
+         1.011,
+         1.096,
+         1.181,
+         1.266,
+         1.351
+        ]
+       },
+       {
+        "h": 2300,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       },
+       {
+        "h": 2350,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       },
+       {
+        "h": 2400,
+        "areas": [
+         0.176,
+         0.267,
+         0.359,
+         0.45,
+         0.542,
+         0.633,
+         0.724,
+         0.816,
+         0.907,
+         0.999,
+         1.09,
+         1.182,
+         1.273,
+         1.365,
+         1.456
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-germik-p",
+    "code": "ГЕРМИК-П",
+    "title": "Клапан воздушный ГЕРМИК-П",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     160,
+     4940
+    ],
+    "w": [
+     100,
+     4260
+    ],
+    "velocityExact": true,
+    "introPage": 30,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-germik-r",
+    "code": "ГЕРМИК-Р",
+    "title": "Клапан воздушный ГЕРМИК-Р",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     160,
+     4940
+    ],
+    "w": [
+     100,
+     4260
+    ],
+    "velocityExact": true,
+    "introPage": 32,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-germik-s",
+    "code": "ГЕРМИК-С",
+    "title": "Клапан воздушный утеплённый ГЕРМИК-С",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     160,
+     4940
+    ],
+    "w": [
+     100,
+     4260
+    ],
+    "velocityExact": true,
+    "introPage": 34,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-germik-t",
+    "code": "ГЕРМИК-Т",
+    "title": "Клапан воздушный ГЕРМИК-Т",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     460,
+     4060
+    ],
+    "w": [
+     460,
+     4060
+    ],
+    "velocityExact": true,
+    "introPage": 42,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-germik-x2p",
+    "code": "ГЕРМИКх2П",
+    "title": "Клапан воздушный ГЕРМИК×2П",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     460,
+     4060
+    ],
+    "w": [
+     460,
+     4060
+    ],
+    "velocityExact": true,
+    "introPage": 40,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-germik-x2s",
+    "code": "ГЕРМИКх2С",
+    "title": "Клапан воздушный ГЕРМИК×2С",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     460,
+     4060
+    ],
+    "w": [
+     460,
+     4060
+    ],
+    "velocityExact": true,
+    "introPage": 42,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1800,
+    "leakageClass": 1,
+    "functions": [
+     "CONTROL",
+     "SHUTOFF"
+    ],
+    "maxVelocityMs": 20
+   },
+   {
+    "id": "veza-nerpa",
+    "code": "НЕРПА",
+    "title": "Клапан воздушный высокого давления НЕРПА",
+    "kind": "air",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "w": [
+     200,
+     2100
+    ],
+    "h": [
+     100,
+     2200
+    ],
+    "d": [
+     100,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 47,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 10000,
+    "leakageClass": 3,
+    "functions": [
+     "SHUTOFF",
+     "CONTROL"
+    ],
+    "maxVelocityMs": 25,
+    "freeArea": [
+     {
+      "page": 52,
+      "cols": [
+       200,
+       250,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800,
+       850,
+       900,
+       950,
+       1000,
+       1050,
+       1100,
+       1150
+      ],
+      "rows": [
+       {
+        "h": 100,
+        "areas": [
+         0.003,
+         0.004,
+         0.005,
+         0.006,
+         0.006,
+         0.007,
+         0.008,
+         0.009,
+         0.01,
+         0.01,
+         0.011,
+         0.012,
+         0.013,
+         0.014,
+         0.014,
+         0.015,
+         0.016,
+         0.017,
+         0.018,
+         0.018
+        ]
+       },
+       {
+        "h": 150,
+        "areas": [
+         0.013,
+         0.017,
+         0.02,
+         0.023,
+         0.026,
+         0.03,
+         0.033,
+         0.036,
+         0.04,
+         0.043,
+         0.046,
+         0.05,
+         0.053,
+         0.056,
+         0.059,
+         0.063,
+         0.066,
+         0.069,
+         0.073,
+         0.076
+        ]
+       },
+       {
+        "h": 200,
+        "areas": [
+         0.023,
+         0.029,
+         0.035,
+         0.041,
+         0.046,
+         0.052,
+         0.058,
+         0.064,
+         0.07,
+         0.075,
+         0.081,
+         0.087,
+         0.093,
+         0.099,
+         0.104,
+         0.11,
+         0.116,
+         0.122,
+         0.128,
+         0.133
+        ]
+       },
+       {
+        "h": 250,
+        "areas": [
+         0.033,
+         0.042,
+         0.05,
+         0.058,
+         0.066,
+         0.075,
+         0.083,
+         0.091,
+         0.1,
+         0.108,
+         0.116,
+         0.125,
+         0.133,
+         0.141,
+         0.149,
+         0.158,
+         0.166,
+         0.174,
+         0.183,
+         0.191
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.043,
+         0.054,
+         0.065,
+         0.076,
+         0.086,
+         0.097,
+         0.108,
+         0.119,
+         0.13,
+         0.14,
+         0.151,
+         0.162,
+         0.173,
+         0.184,
+         0.194,
+         0.205,
+         0.216,
+         0.227,
+         0.238,
+         0.248
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.053,
+         0.067,
+         0.08,
+         0.093,
+         0.106,
+         0.12,
+         0.133,
+         0.146,
+         0.16,
+         0.173,
+         0.186,
+         0.2,
+         0.213,
+         0.226,
+         0.239,
+         0.253,
+         0.266,
+         0.279,
+         0.293,
+         0.306
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.063,
+         0.079,
+         0.095,
+         0.111,
+         0.126,
+         0.142,
+         0.158,
+         0.174,
+         0.19,
+         0.205,
+         0.221,
+         0.237,
+         0.253,
+         0.269,
+         0.284,
+         0.3,
+         0.316,
+         0.332,
+         0.348,
+         0.363
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.058,
+         0.072,
+         0.087,
+         0.101,
+         0.116,
+         0.13,
+         0.145,
+         0.159,
+         0.173,
+         0.188,
+         0.202,
+         0.217,
+         0.231,
+         0.246,
+         0.26,
+         0.275,
+         0.289,
+         0.303,
+         0.318,
+         0.332
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.068,
+         0.085,
+         0.102,
+         0.119,
+         0.136,
+         0.153,
+         0.17,
+         0.186,
+         0.203,
+         0.22,
+         0.237,
+         0.254,
+         0.271,
+         0.288,
+         0.305,
+         0.322,
+         0.339,
+         0.356,
+         0.373,
+         0.39
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.078,
+         0.097,
+         0.117,
+         0.136,
+         0.156,
+         0.175,
+         0.195,
+         0.214,
+         0.233,
+         0.253,
+         0.272,
+         0.292,
+         0.311,
+         0.331,
+         0.35,
+         0.37,
+         0.389,
+         0.408,
+         0.428,
+         0.447
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.088,
+         0.11,
+         0.132,
+         0.154,
+         0.176,
+         0.198,
+         0.22,
+         0.241,
+         0.263,
+         0.285,
+         0.307,
+         0.329,
+         0.351,
+         0.373,
+         0.395,
+         0.417,
+         0.439,
+         0.461,
+         0.483,
+         0.505
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.098,
+         0.122,
+         0.147,
+         0.171,
+         0.196,
+         0.22,
+         0.245,
+         0.269,
+         0.293,
+         0.318,
+         0.342,
+         0.367,
+         0.391,
+         0.416,
+         0.44,
+         0.465,
+         0.489,
+         0.513,
+         0.538,
+         0.562
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.108,
+         0.135,
+         0.162,
+         0.189,
+         0.216,
+         0.243,
+         0.27,
+         0.296,
+         0.323,
+         0.35,
+         0.377,
+         0.404,
+         0.431,
+         0.458,
+         0.485,
+         0.512,
+         0.539,
+         0.566,
+         0.593,
+         0.62
+        ]
+       },
+       {
+        "h": 750,
+        "areas": [
+         0.102,
+         0.128,
+         0.154,
+         0.179,
+         0.205,
+         0.23,
+         0.256,
+         0.282,
+         0.307,
+         0.333,
+         0.358,
+         0.384,
+         0.41,
+         0.435,
+         0.461,
+         0.486,
+         0.512,
+         0.538,
+         0.563,
+         0.589
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.112,
+         0.141,
+         0.169,
+         0.197,
+         0.225,
+         0.253,
+         0.281,
+         0.309,
+         0.337,
+         0.365,
+         0.393,
+         0.422,
+         0.45,
+         0.478,
+         0.506,
+         0.534,
+         0.562,
+         0.59,
+         0.618,
+         0.646
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.122,
+         0.153,
+         0.184,
+         0.214,
+         0.245,
+         0.275,
+         0.306,
+         0.337,
+         0.367,
+         0.398,
+         0.428,
+         0.459,
+         0.49,
+         0.52,
+         0.551,
+         0.581,
+         0.612,
+         0.643,
+         0.673,
+         0.704
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.132,
+         0.166,
+         0.199,
+         0.232,
+         0.265,
+         0.298,
+         0.331,
+         0.364,
+         0.397,
+         0.43,
+         0.463,
+         0.497,
+         0.53,
+         0.563,
+         0.596,
+         0.629,
+         0.662,
+         0.695,
+         0.728,
+         0.761
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.142,
+         0.178,
+         0.214,
+         0.249,
+         0.285,
+         0.32,
+         0.356,
+         0.392,
+         0.427,
+         0.463,
+         0.498,
+         0.534,
+         0.57,
+         0.605,
+         0.641,
+         0.676,
+         0.712,
+         0.748,
+         0.783,
+         0.819
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.152,
+         0.191,
+         0.229,
+         0.267,
+         0.305,
+         0.343,
+         0.381,
+         0.419,
+         0.457,
+         0.495,
+         0.533,
+         0.572,
+         0.61,
+         0.648,
+         0.686,
+         0.724,
+         0.762,
+         0.8,
+         0.838,
+         0.876
+        ]
+       },
+       {
+        "h": 1050,
+        "areas": [
+         0.162,
+         0.203,
+         0.244,
+         0.284,
+         0.325,
+         0.365,
+         0.406,
+         0.447,
+         0.487,
+         0.528,
+         0.568,
+         0.609,
+         0.65,
+         0.69,
+         0.731,
+         0.771,
+         0.812,
+         0.853,
+         0.893,
+         0.934
+        ]
+       },
+       {
+        "h": 1100,
+        "areas": [
+         0.172,
+         0.216,
+         0.259,
+         0.302,
+         0.345,
+         0.388,
+         0.431,
+         0.474,
+         0.517,
+         0.56,
+         0.603,
+         0.647,
+         0.69,
+         0.733,
+         0.776,
+         0.819,
+         0.862,
+         0.905,
+         0.948,
+         0.991
+        ]
+       },
+       {
+        "h": 1150,
+        "areas": [
+         0.167,
+         0.209,
+         0.251,
+         0.292,
+         0.334,
+         0.376,
+         0.418,
+         0.459,
+         0.501,
+         0.543,
+         0.585,
+         0.626,
+         0.668,
+         0.71,
+         0.752,
+         0.793,
+         0.835,
+         0.877,
+         0.919,
+         0.96
+        ]
+       },
+       {
+        "h": 1200,
+        "areas": [
+         0.177,
+         0.221,
+         0.266,
+         0.31,
+         0.354,
+         0.398,
+         0.443,
+         0.487,
+         0.531,
+         0.575,
+         0.62,
+         0.664,
+         0.708,
+         0.752,
+         0.797,
+         0.841,
+         0.885,
+         0.929,
+         0.974,
+         1.018
+        ]
+       },
+       {
+        "h": 1250,
+        "areas": [
+         0.187,
+         0.234,
+         0.281,
+         0.327,
+         0.374,
+         0.421,
+         0.468,
+         0.514,
+         0.561,
+         0.608,
+         0.655,
+         0.701,
+         0.748,
+         0.795,
+         0.842,
+         0.888,
+         0.935,
+         0.982,
+         1.029,
+         1.075
+        ]
+       },
+       {
+        "h": 1300,
+        "areas": [
+         0.197,
+         0.246,
+         0.296,
+         0.345,
+         0.394,
+         0.443,
+         0.493,
+         0.542,
+         0.591,
+         0.64,
+         0.69,
+         0.739,
+         0.788,
+         0.837,
+         0.887,
+         0.936,
+         0.985,
+         1.034,
+         1.084,
+         1.133
+        ]
+       },
+       {
+        "h": 1350,
+        "areas": [
+         0.207,
+         0.259,
+         0.311,
+         0.362,
+         0.414,
+         0.466,
+         0.518,
+         0.569,
+         0.621,
+         0.673,
+         0.725,
+         0.776,
+         0.828,
+         0.88,
+         0.932,
+         0.983,
+         1.035,
+         1.087,
+         1.139,
+         1.19
+        ]
+       },
+       {
+        "h": 1400,
+        "areas": [
+         0.217,
+         0.271,
+         0.326,
+         0.38,
+         0.434,
+         0.488,
+         0.543,
+         0.597,
+         0.651,
+         0.705,
+         0.76,
+         0.814,
+         0.868,
+         0.922,
+         0.977,
+         1.031,
+         1.085,
+         1.139,
+         1.194,
+         1.248
+        ]
+       },
+       {
+        "h": 1450,
+        "areas": [
+         0.227,
+         0.284,
+         0.341,
+         0.397,
+         0.454,
+         0.511,
+         0.568,
+         0.624,
+         0.681,
+         0.738,
+         0.795,
+         0.851,
+         0.908,
+         0.965,
+         1.022,
+         1.078,
+         1.135,
+         1.192,
+         1.249,
+         1.305
+        ]
+       },
+       {
+        "h": 1500,
+        "areas": [
+         0.237,
+         0.296,
+         0.356,
+         0.415,
+         0.474,
+         0.533,
+         0.593,
+         0.652,
+         0.711,
+         0.77,
+         0.83,
+         0.889,
+         0.948,
+         1.007,
+         1.067,
+         1.126,
+         1.185,
+         1.244,
+         1.304,
+         1.363
+        ]
+       },
+       {
+        "h": 1550,
+        "areas": [
+         0.247,
+         0.309,
+         0.371,
+         0.432,
+         0.494,
+         0.556,
+         0.618,
+         0.679,
+         0.741,
+         0.803,
+         0.865,
+         0.926,
+         0.988,
+         1.05,
+         1.112,
+         1.173,
+         1.235,
+         1.297,
+         1.359,
+         1.42
+        ]
+       },
+       {
+        "h": 1600,
+        "areas": [
+         0.257,
+         0.321,
+         0.386,
+         0.45,
+         0.514,
+         0.578,
+         0.643,
+         0.707,
+         0.771,
+         0.835,
+         0.9,
+         0.964,
+         1.028,
+         1.092,
+         1.157,
+         1.221,
+         1.285,
+         1.349,
+         1.414,
+         1.478
+        ]
+       },
+       {
+        "h": 1650,
+        "areas": [
+         0.267,
+         0.334,
+         0.401,
+         0.467,
+         0.534,
+         0.601,
+         0.668,
+         0.734,
+         0.801,
+         0.868,
+         0.935,
+         1.001,
+         1.068,
+         1.135,
+         1.202,
+         1.268,
+         1.335,
+         1.402,
+         1.469,
+         1.535
+        ]
+       },
+       {
+        "h": 1700,
+        "areas": [
+         0.277,
+         0.346,
+         0.416,
+         0.485,
+         0.554,
+         0.623,
+         0.693,
+         0.762,
+         0.831,
+         0.9,
+         0.97,
+         1.039,
+         1.108,
+         1.177,
+         1.247,
+         1.316,
+         1.385,
+         1.454,
+         1.524,
+         1.593
+        ]
+       },
+       {
+        "h": 1750,
+        "areas": [
+         0.256,
+         0.32,
+         0.384,
+         0.448,
+         0.512,
+         0.576,
+         0.641,
+         0.705,
+         0.769,
+         0.833,
+         0.897,
+         0.961,
+         1.025,
+         1.089,
+         1.153,
+         1.217,
+         1.281,
+         1.345,
+         1.409,
+         1.473
+        ]
+       },
+       {
+        "h": 1800,
+        "areas": [
+         0.266,
+         0.333,
+         0.399,
+         0.466,
+         0.532,
+         0.599,
+         0.666,
+         0.732,
+         0.799,
+         0.865,
+         0.932,
+         0.998,
+         1.065,
+         1.131,
+         1.198,
+         1.264,
+         1.331,
+         1.398,
+         1.464,
+         1.531
+        ]
+       },
+       {
+        "h": 1850,
+        "areas": [
+         0.276,
+         0.345,
+         0.414,
+         0.483,
+         0.552,
+         0.621,
+         0.691,
+         0.76,
+         0.829,
+         0.898,
+         0.967,
+         1.036,
+         1.105,
+         1.174,
+         1.243,
+         1.312,
+         1.381,
+         1.45,
+         1.519,
+         1.588
+        ]
+       },
+       {
+        "h": 1900,
+        "areas": [
+         0.286,
+         0.358,
+         0.429,
+         0.501,
+         0.572,
+         0.644,
+         0.716,
+         0.787,
+         0.859,
+         0.93,
+         1.002,
+         1.073,
+         1.145,
+         1.216,
+         1.288,
+         1.359,
+         1.431,
+         1.503,
+         1.574,
+         1.646
+        ]
+       },
+       {
+        "h": 1950,
+        "areas": [
+         0.296,
+         0.37,
+         0.444,
+         0.518,
+         0.592,
+         0.666,
+         0.741,
+         0.815,
+         0.889,
+         0.963,
+         1.037,
+         1.111,
+         1.185,
+         1.259,
+         1.333,
+         1.407,
+         1.481,
+         1.555,
+         1.629,
+         1.703
+        ]
+       },
+       {
+        "h": 2000,
+        "areas": [
+         0.306,
+         0.383,
+         0.459,
+         0.536,
+         0.612,
+         0.689,
+         0.766,
+         0.842,
+         0.919,
+         0.995,
+         1.072,
+         1.148,
+         1.225,
+         1.301,
+         1.378,
+         1.454,
+         1.531,
+         1.608,
+         1.684,
+         1.761
+        ]
+       },
+       {
+        "h": 2050,
+        "areas": [
+         0.316,
+         0.395,
+         0.474,
+         0.553,
+         0.632,
+         0.711,
+         0.791,
+         0.87,
+         0.949,
+         1.028,
+         1.107,
+         1.186,
+         1.265,
+         1.344,
+         1.423,
+         1.502,
+         1.581,
+         1.66,
+         1.739,
+         1.818
+        ]
+       },
+       {
+        "h": 2100,
+        "areas": [
+         0.326,
+         0.408,
+         0.489,
+         0.571,
+         0.652,
+         0.734,
+         0.816,
+         0.897,
+         0.979,
+         1.06,
+         1.142,
+         1.223,
+         1.305,
+         1.386,
+         1.468,
+         1.549,
+         1.631,
+         1.713,
+         1.794,
+         1.876
+        ]
+       },
+       {
+        "h": 2150,
+        "areas": [
+         0.336,
+         0.42,
+         0.504,
+         0.588,
+         0.672,
+         0.756,
+         0.841,
+         0.925,
+         1.009,
+         1.093,
+         1.177,
+         1.261,
+         1.345,
+         1.429,
+         1.513,
+         1.597,
+         1.681,
+         1.765,
+         1.849,
+         1.933
+        ]
+       },
+       {
+        "h": 2200,
+        "areas": [
+         0.346,
+         0.433,
+         0.519,
+         0.606,
+         0.692,
+         0.779,
+         0.866,
+         0.952,
+         1.039,
+         1.125,
+         1.212,
+         1.298,
+         1.385,
+         1.471,
+         1.558,
+         1.644,
+         1.731,
+         1.818,
+         1.904,
+         1.991
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-gek",
+    "code": "ГЕК",
+    "title": "Клапан герметичный ГЕК",
+    "kind": "air",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "w": [
+     250,
+     1000
+    ],
+    "h": [
+     250,
+     1000
+    ],
+    "velocityExact": false,
+    "introPage": 57,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 10000,
+    "leakageClass": 4,
+    "functions": [
+     "SHUTOFF"
+    ],
+    "freeArea": [
+     {
+      "page": 61,
+      "cols": [
+       250,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800,
+       850,
+       900,
+       950,
+       1000
+      ],
+      "rows": [
+       {
+        "h": 250,
+        "areas": [
+         0.026,
+         0.033,
+         0.041,
+         0.048,
+         0.055,
+         0.063,
+         0.07,
+         0.077,
+         0.085,
+         0.092,
+         0.099,
+         0.107,
+         0.114,
+         0.122,
+         0.129,
+         0.136
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.035,
+         0.045,
+         0.055,
+         0.065,
+         0.075,
+         0.085,
+         0.095,
+         0.104,
+         0.114,
+         0.124,
+         0.134,
+         0.144,
+         0.154,
+         0.164,
+         0.173,
+         0.183
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.045,
+         0.057,
+         0.07,
+         0.082,
+         0.094,
+         0.107,
+         0.119,
+         0.131,
+         0.144,
+         0.156,
+         0.168,
+         0.181,
+         0.193,
+         0.206,
+         0.218,
+         0.23
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.033,
+         0.043,
+         0.052,
+         0.062,
+         0.072,
+         0.081,
+         0.091,
+         0.101,
+         0.111,
+         0.12,
+         0.13,
+         0.14,
+         0.149,
+         0.159,
+         0.169,
+         0.178
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.042,
+         0.055,
+         0.067,
+         0.079,
+         0.091,
+         0.103,
+         0.116,
+         0.128,
+         0.14,
+         0.152,
+         0.164,
+         0.177,
+         0.189,
+         0.201,
+         0.213,
+         0.225
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.052,
+         0.067,
+         0.081,
+         0.096,
+         0.111,
+         0.125,
+         0.14,
+         0.155,
+         0.17,
+         0.184,
+         0.199,
+         0.214,
+         0.228,
+         0.243,
+         0.258,
+         0.272
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.061,
+         0.079,
+         0.096,
+         0.113,
+         0.13,
+         0.147,
+         0.165,
+         0.182,
+         0.199,
+         0.216,
+         0.233,
+         0.251,
+         0.268,
+         0.285,
+         0.302,
+         0.319
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.071,
+         0.091,
+         0.11,
+         0.13,
+         0.15,
+         0.169,
+         0.189,
+         0.209,
+         0.229,
+         0.248,
+         0.268,
+         0.288,
+         0.307,
+         0.327,
+         0.347,
+         0.366
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.08,
+         0.103,
+         0.125,
+         0.147,
+         0.169,
+         0.191,
+         0.214,
+         0.236,
+         0.258,
+         0.28,
+         0.302,
+         0.325,
+         0.347,
+         0.369,
+         0.391,
+         0.413
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.09,
+         0.115,
+         0.139,
+         0.164,
+         0.189,
+         0.213,
+         0.238,
+         0.263,
+         0.288,
+         0.312,
+         0.337,
+         0.362,
+         0.386,
+         0.411,
+         0.436,
+         0.46
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.087,
+         0.112,
+         0.137,
+         0.161,
+         0.186,
+         0.21,
+         0.235,
+         0.259,
+         0.284,
+         0.308,
+         0.333,
+         0.358,
+         0.382,
+         0.407,
+         0.431,
+         0.456
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.097,
+         0.124,
+         0.151,
+         0.178,
+         0.205,
+         0.232,
+         0.259,
+         0.286,
+         0.313,
+         0.34,
+         0.367,
+         0.395,
+         0.422,
+         0.449,
+         0.476,
+         0.503
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.106,
+         0.136,
+         0.166,
+         0.195,
+         0.225,
+         0.254,
+         0.284,
+         0.313,
+         0.343,
+         0.372,
+         0.402,
+         0.432,
+         0.461,
+         0.491,
+         0.52,
+         0.55
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.116,
+         0.148,
+         0.18,
+         0.212,
+         0.244,
+         0.276,
+         0.308,
+         0.34,
+         0.372,
+         0.404,
+         0.436,
+         0.469,
+         0.501,
+         0.533,
+         0.565,
+         0.597
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.125,
+         0.16,
+         0.195,
+         0.229,
+         0.264,
+         0.298,
+         0.333,
+         0.367,
+         0.402,
+         0.436,
+         0.471,
+         0.506,
+         0.54,
+         0.575,
+         0.609,
+         0.644
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-kpu-1n",
+    "code": "КПУ-1Н",
+    "title": "Клапан противопожарный КПУ-1Н",
+    "kind": "fire",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "Противопожарные клапаны (ред. 03.2026).pdf",
+    "edition": "03.2026",
+    "dSeries": [
+     100,
+     125,
+     140,
+     150,
+     160,
+     180,
+     200,
+     225,
+     250,
+     280,
+     315,
+     355,
+     400,
+     450,
+     500,
+     560,
+     630,
+     710,
+     800,
+     900,
+     1000
+    ],
+    "w": [
+     100,
+     4100
+    ],
+    "h": [
+     100,
+     2900
+    ],
+    "velocityExact": false,
+    "introPage": 12,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 90,
+    "functions": [
+     "NO",
+     "NC"
+    ]
+   },
+   {
+    "id": "veza-kpu-2n",
+    "code": "КПУ-2Н",
+    "title": "Клапан противопожарный КПУ-2Н",
+    "kind": "fire",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "Противопожарные клапаны (ред. 03.2026).pdf",
+    "edition": "03.2026",
+    "dSeries": [
+     100,
+     125,
+     140,
+     150,
+     160,
+     180,
+     200,
+     225,
+     250,
+     280,
+     315,
+     355,
+     400,
+     450,
+     500,
+     560,
+     630,
+     710,
+     800,
+     900,
+     1000
+    ],
+    "w": [
+     100,
+     4100
+    ],
+    "h": [
+     100,
+     2900
+    ],
+    "velocityExact": false,
+    "introPage": 19,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 120,
+    "functions": [
+     "NO",
+     "NC",
+     "SMOKE"
+    ]
+   },
+   {
+    "id": "veza-kpu-dd",
+    "code": "КПУ-ДД",
+    "title": "Клапан противопожарный двойного действия КПУ-ДД",
+    "kind": "fire",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "Противопожарные клапаны (ред. 03.2026).pdf",
+    "edition": "03.2026",
+    "dSeries": [
+     100,
+     125,
+     140,
+     150,
+     160,
+     180,
+     200,
+     225,
+     250,
+     280,
+     315,
+     355,
+     400,
+     450,
+     500,
+     560,
+     630,
+     710,
+     800,
+     900,
+     1000
+    ],
+    "w": [
+     100,
+     1200
+    ],
+    "h": [
+     100,
+     1200
+    ],
+    "velocityExact": false,
+    "introPage": 39,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 15,
+    "functions": [
+     "DA"
+    ]
+   },
+   {
+    "id": "veza-kpu-2n-metro",
+    "code": "КПУ-2Н МЕТРО",
+    "title": "Клапан противопожарный КПУ-2Н МЕТРО",
+    "kind": "fire",
+    "shapes": [
+     "rect"
+    ],
+    "file": "Клапаны противопожарные КПУ-2Н Метро (ред. февраль 2025).pdf",
+    "edition": "02.2025",
+    "w": [
+     500,
+     10300
+    ],
+    "h": [
+     500,
+     5100
+    ],
+    "step": 50,
+    "velocityExact": false,
+    "introPage": 2,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "pressurePa": 5000,
+    "ei": 120,
+    "functions": [
+     "NO",
+     "NC"
+    ],
+    "maxVelocityMs": 30
+   },
+   {
+    "id": "veza-kpu-3",
+    "code": "КПУ-3",
+    "title": "Клапан противопожарный КПУ-3",
+    "kind": "fire",
+    "shapes": [
+     "rect"
+    ],
+    "file": "Клапан противопожарный КПУ-3.pdf",
+    "edition": "03.2026",
+    "w": [
+     100,
+     2060
+    ],
+    "h": [
+     100,
+     1660
+    ],
+    "velocityExact": false,
+    "introPage": 3,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 180,
+    "functions": [
+     "NO",
+     "NC",
+     "SMOKE"
+    ]
+   },
+   {
+    "id": "veza-kpu-60",
+    "code": "КПУ-60",
+    "title": "Клапан противопожарный КПУ-60",
+    "kind": "fire",
+    "shapes": [
+     "rect"
+    ],
+    "file": "Клапан противопожарный КПУ-60.pdf",
+    "edition": "03.2026",
+    "w": [
+     250,
+     1500
+    ],
+    "h": [
+     300,
+     1500
+    ],
+    "velocityExact": false,
+    "introPage": 4,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 60,
+    "functions": [
+     "NC"
+    ]
+   },
+   {
+    "id": "veza-germik-du",
+    "code": "ГЕРМИК-ДУ",
+    "title": "Клапан дымоудаления ГЕРМИК-ДУ",
+    "kind": "fire",
+    "shapes": [
+     "rect"
+    ],
+    "file": "Противопожарные клапаны (ред. 03.2026).pdf",
+    "edition": "03.2026",
+    "w": [
+     100,
+     2000
+    ],
+    "h": [
+     100,
+     2000
+    ],
+    "velocityExact": false,
+    "introPage": 89,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "pressurePa": 1500,
+    "ei": 120,
+    "functions": [
+     "NC",
+     "SMOKE"
+    ]
+   },
+   {
+    "id": "veza-ked",
+    "code": "КЭД",
+    "title": "Клапан дымоудаления КЭД",
+    "kind": "fire",
+    "shapes": [
+     "rect"
+    ],
+    "file": "Клапан противопожарный КЭД.pdf",
+    "edition": "03.2026",
+    "w": [
+     250,
+     2000
+    ],
+    "h": [
+     300,
+     1550
+    ],
+    "velocityExact": false,
+    "introPage": 3,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "ei": 120,
+    "functions": [
+     "SMOKE",
+     "NC"
+    ]
+   },
+   {
+    "id": "veza-prok",
+    "code": "ПРОК",
+    "title": "Клапан обратный противопожарный ПРОК",
+    "kind": "fire",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "Противопожарные клапаны (ред. 03.2026).pdf",
+    "edition": "03.2026",
+    "w": [
+     300,
+     1250
+    ],
+    "h": [
+     300,
+     1250
+    ],
+    "dSeries": [
+     100,
+     125,
+     140,
+     150,
+     160,
+     180,
+     200,
+     225,
+     250,
+     280,
+     315,
+     355,
+     400,
+     450,
+     500,
+     560,
+     630,
+     710,
+     800,
+     900,
+     1000
+    ],
+    "velocityExact": false,
+    "introPage": 149,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 03.2026",
+    "pressurePa": 2000,
+    "ei": 120,
+    "functions": [
+     "NC",
+     "SMOKE"
+    ]
+   },
+   {
+    "id": "veza-klara",
+    "code": "КЛАРА",
+    "title": "Клапан обратный КЛАРА",
+    "kind": "check",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     2560
+    ],
+    "w": [
+     100,
+     2560
+    ],
+    "d": [
+     100,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 68,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 800,
+    "maxVelocityMs": 12,
+    "minVelocityMs": 4
+   },
+   {
+    "id": "veza-klara-kros",
+    "code": "КЛАРА-КРОС",
+    "title": "Клапан обратный КЛАРА-КРОС",
+    "kind": "check",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     2560
+    ],
+    "w": [
+     100,
+     2560
+    ],
+    "d": [
+     100,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 68,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 800,
+    "maxVelocityMs": 12,
+    "minVelocityMs": 4
+   },
+   {
+    "id": "veza-tulpan-1",
+    "code": "ТЮЛЬПАН-1",
+    "title": "Клапан обратный лепестковый ТЮЛЬПАН-1",
+    "kind": "check",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     150,
+     2400
+    ],
+    "w": [
+     150,
+     2000
+    ],
+    "velocityExact": true,
+    "introPage": 75,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "leakageClass": 1,
+    "maxVelocityMs": 15,
+    "minVelocityMs": 2,
+    "freeArea": [
+     {
+      "page": 80,
+      "cols": [
+       150,
+       200,
+       250,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800,
+       850,
+       900,
+       950,
+       1000
+      ],
+      "rows": [
+       {
+        "h": 150,
+        "areas": [
+         0.017,
+         0.023,
+         0.029,
+         0.035,
+         0.04,
+         0.046,
+         0.052,
+         0.058,
+         0.063,
+         0.069,
+         0.075,
+         0.081,
+         0.086,
+         0.092,
+         0.098,
+         0.104,
+         0.109,
+         0.11
+        ]
+       },
+       {
+        "h": 200,
+        "areas": [
+         0.025,
+         0.033,
+         0.041,
+         0.05,
+         0.058,
+         0.066,
+         0.074,
+         0.083,
+         0.091,
+         0.099,
+         0.107,
+         0.116,
+         0.124,
+         0.132,
+         0.14,
+         0.149,
+         0.157,
+         0.158
+        ]
+       },
+       {
+        "h": 250,
+        "areas": [
+         0.025,
+         0.033,
+         0.041,
+         0.05,
+         0.058,
+         0.066,
+         0.074,
+         0.083,
+         0.091,
+         0.099,
+         0.107,
+         0.116,
+         0.124,
+         0.132,
+         0.14,
+         0.149,
+         0.157,
+         0.158
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.035,
+         0.047,
+         0.058,
+         0.07,
+         0.082,
+         0.093,
+         0.105,
+         0.117,
+         0.128,
+         0.14,
+         0.151,
+         0.163,
+         0.175,
+         0.186,
+         0.198,
+         0.21,
+         0.221,
+         0.224
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.046,
+         0.062,
+         0.077,
+         0.092,
+         0.108,
+         0.123,
+         0.139,
+         0.154,
+         0.169,
+         0.185,
+         0.2,
+         0.216,
+         0.231,
+         0.246,
+         0.262,
+         0.277,
+         0.293,
+         0.296
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.053,
+         0.07,
+         0.088,
+         0.105,
+         0.123,
+         0.14,
+         0.158,
+         0.176,
+         0.193,
+         0.211,
+         0.228,
+         0.246,
+         0.263,
+         0.281,
+         0.298,
+         0.316,
+         0.333,
+         0.337
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.06,
+         0.08,
+         0.1,
+         0.12,
+         0.14,
+         0.16,
+         0.18,
+         0.201,
+         0.221,
+         0.241,
+         0.261,
+         0.281,
+         0.301,
+         0.321,
+         0.341,
+         0.361,
+         0.381,
+         0.385
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.064,
+         0.085,
+         0.107,
+         0.128,
+         0.149,
+         0.17,
+         0.192,
+         0.213,
+         0.234,
+         0.256,
+         0.277,
+         0.298,
+         0.32,
+         0.341,
+         0.362,
+         0.383,
+         0.405,
+         0.409
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.075,
+         0.1,
+         0.125,
+         0.15,
+         0.175,
+         0.2,
+         0.225,
+         0.251,
+         0.276,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.401,
+         0.426,
+         0.451,
+         0.476,
+         0.481
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.075,
+         0.1,
+         0.125,
+         0.15,
+         0.175,
+         0.2,
+         0.225,
+         0.251,
+         0.276,
+         0.301,
+         0.326,
+         0.351,
+         0.376,
+         0.401,
+         0.426,
+         0.451,
+         0.476,
+         0.481
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.088,
+         0.117,
+         0.147,
+         0.176,
+         0.205,
+         0.235,
+         0.264,
+         0.294,
+         0.323,
+         0.352,
+         0.382,
+         0.411,
+         0.44,
+         0.47,
+         0.499,
+         0.528,
+         0.558,
+         0.564
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.096,
+         0.127,
+         0.159,
+         0.191,
+         0.223,
+         0.255,
+         0.287,
+         0.319,
+         0.35,
+         0.382,
+         0.414,
+         0.446,
+         0.478,
+         0.51,
+         0.541,
+         0.573,
+         0.605,
+         0.612
+        ]
+       },
+       {
+        "h": 750,
+        "areas": [
+         0.1,
+         0.134,
+         0.167,
+         0.201,
+         0.234,
+         0.268,
+         0.301,
+         0.335,
+         0.368,
+         0.401,
+         0.435,
+         0.468,
+         0.502,
+         0.535,
+         0.569,
+         0.602,
+         0.636,
+         0.642
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.107,
+         0.142,
+         0.178,
+         0.214,
+         0.249,
+         0.285,
+         0.32,
+         0.356,
+         0.392,
+         0.427,
+         0.463,
+         0.498,
+         0.534,
+         0.57,
+         0.605,
+         0.641,
+         0.676,
+         0.684
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.111,
+         0.147,
+         0.184,
+         0.221,
+         0.258,
+         0.295,
+         0.332,
+         0.369,
+         0.405,
+         0.442,
+         0.479,
+         0.516,
+         0.553,
+         0.59,
+         0.626,
+         0.663,
+         0.7,
+         0.708
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.126,
+         0.167,
+         0.209,
+         0.251,
+         0.293,
+         0.335,
+         0.377,
+         0.419,
+         0.46,
+         0.502,
+         0.544,
+         0.586,
+         0.628,
+         0.67,
+         0.711,
+         0.753,
+         0.795,
+         0.804
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.129,
+         0.172,
+         0.216,
+         0.259,
+         0.302,
+         0.345,
+         0.388,
+         0.431,
+         0.474,
+         0.517,
+         0.56,
+         0.603,
+         0.647,
+         0.69,
+         0.733,
+         0.776,
+         0.819,
+         0.828
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.132,
+         0.176,
+         0.22,
+         0.264,
+         0.308,
+         0.352,
+         0.396,
+         0.44,
+         0.484,
+         0.528,
+         0.572,
+         0.616,
+         0.66,
+         0.704,
+         0.748,
+         0.792,
+         0.836,
+         0.845
+        ]
+       },
+       {
+        "h": 1050,
+        "areas": [
+         0.141,
+         0.188,
+         0.235,
+         0.282,
+         0.329,
+         0.376,
+         0.423,
+         0.471,
+         0.518,
+         0.565,
+         0.612,
+         0.659,
+         0.706,
+         0.753,
+         0.8,
+         0.847,
+         0.894,
+         0.903
+        ]
+       },
+       {
+        "h": 1100,
+        "areas": [
+         0.151,
+         0.201,
+         0.251,
+         0.302,
+         0.352,
+         0.402,
+         0.452,
+         0.503,
+         0.553,
+         0.603,
+         0.653,
+         0.704,
+         0.754,
+         0.804,
+         0.854,
+         0.905,
+         0.955,
+         0.965
+        ]
+       },
+       {
+        "h": 1150,
+        "areas": [
+         0.159,
+         0.212,
+         0.265,
+         0.318,
+         0.371,
+         0.424,
+         0.477,
+         0.53,
+         0.582,
+         0.635,
+         0.688,
+         0.741,
+         0.794,
+         0.847,
+         0.9,
+         0.953,
+         1.006,
+         1.017
+        ]
+       },
+       {
+        "h": 1200,
+        "areas": [
+         0.166,
+         0.222,
+         0.277,
+         0.333,
+         0.388,
+         0.444,
+         0.499,
+         0.555,
+         0.61,
+         0.665,
+         0.721,
+         0.776,
+         0.832,
+         0.887,
+         0.943,
+         0.998,
+         1.054,
+         1.065
+        ]
+       },
+       {
+        "h": 1250,
+        "areas": [
+         0.176,
+         0.235,
+         0.293,
+         0.352,
+         0.411,
+         0.469,
+         0.528,
+         0.587,
+         0.645,
+         0.704,
+         0.762,
+         0.821,
+         0.88,
+         0.938,
+         0.997,
+         1.056,
+         1.114,
+         1.126
+        ]
+       },
+       {
+        "h": 1300,
+        "areas": [
+         0.177,
+         0.235,
+         0.294,
+         0.353,
+         0.412,
+         0.471,
+         0.53,
+         0.589,
+         0.647,
+         0.706,
+         0.765,
+         0.824,
+         0.883,
+         0.942,
+         1,
+         1.059,
+         1.118,
+         1.13
+        ]
+       },
+       {
+        "h": 1350,
+        "areas": [
+         0.184,
+         0.245,
+         0.307,
+         0.368,
+         0.429,
+         0.491,
+         0.552,
+         0.614,
+         0.675,
+         0.736,
+         0.798,
+         0.859,
+         0.92,
+         0.982,
+         1.043,
+         1.104,
+         1.166,
+         1.178
+        ]
+       },
+       {
+        "h": 1400,
+        "areas": [
+         0.194,
+         0.259,
+         0.324,
+         0.389,
+         0.453,
+         0.518,
+         0.583,
+         0.648,
+         0.712,
+         0.777,
+         0.842,
+         0.907,
+         0.971,
+         1.036,
+         1.101,
+         1.166,
+         1.23,
+         1.243
+        ]
+       },
+       {
+        "h": 1450,
+        "areas": [
+         0.201,
+         0.268,
+         0.335,
+         0.402,
+         0.469,
+         0.536,
+         0.603,
+         0.671,
+         0.738,
+         0.805,
+         0.872,
+         0.939,
+         1.006,
+         1.073,
+         1.14,
+         1.207,
+         1.274,
+         1.287
+        ]
+       },
+       {
+        "h": 1500,
+        "areas": [
+         0.201,
+         0.268,
+         0.335,
+         0.402,
+         0.469,
+         0.536,
+         0.603,
+         0.671,
+         0.738,
+         0.805,
+         0.872,
+         0.939,
+         1.006,
+         1.073,
+         1.14,
+         1.207,
+         1.274,
+         1.287
+        ]
+       },
+       {
+        "h": 1550,
+        "areas": [
+         0.214,
+         0.285,
+         0.357,
+         0.428,
+         0.499,
+         0.571,
+         0.642,
+         0.714,
+         0.785,
+         0.856,
+         0.928,
+         0.999,
+         1.07,
+         1.142,
+         1.213,
+         1.284,
+         1.356,
+         1.37
+        ]
+       },
+       {
+        "h": 1600,
+        "areas": [
+         0.226,
+         0.302,
+         0.377,
+         0.453,
+         0.528,
+         0.604,
+         0.679,
+         0.755,
+         0.83,
+         0.905,
+         0.981,
+         1.056,
+         1.132,
+         1.207,
+         1.283,
+         1.358,
+         1.434,
+         1.449
+        ]
+       },
+       {
+        "h": 1650,
+        "areas": [
+         0.23,
+         0.306,
+         0.383,
+         0.459,
+         0.536,
+         0.612,
+         0.689,
+         0.766,
+         0.842,
+         0.919,
+         0.995,
+         1.072,
+         1.148,
+         1.225,
+         1.301,
+         1.378,
+         1.454,
+         1.47
+        ]
+       },
+       {
+        "h": 1700,
+        "areas": [
+         0.236,
+         0.314,
+         0.393,
+         0.471,
+         0.55,
+         0.628,
+         0.707,
+         0.785,
+         0.864,
+         0.942,
+         1.021,
+         1.099,
+         1.178,
+         1.256,
+         1.335,
+         1.413,
+         1.492,
+         1.507
+        ]
+       },
+       {
+        "h": 1750,
+        "areas": [
+         0.239,
+         0.319,
+         0.399,
+         0.479,
+         0.558,
+         0.638,
+         0.718,
+         0.798,
+         0.877,
+         0.957,
+         1.037,
+         1.117,
+         1.196,
+         1.276,
+         1.356,
+         1.436,
+         1.515,
+         1.531
+        ]
+       },
+       {
+        "h": 1800,
+        "areas": [
+         0.252,
+         0.335,
+         0.419,
+         0.503,
+         0.587,
+         0.671,
+         0.755,
+         0.839,
+         0.922,
+         1.006,
+         1.09,
+         1.174,
+         1.258,
+         1.342,
+         1.425,
+         1.509,
+         1.593,
+         1.61
+        ]
+       },
+       {
+        "h": 1850,
+        "areas": [
+         0.257,
+         0.343,
+         0.428,
+         0.514,
+         0.6,
+         0.685,
+         0.771,
+         0.857,
+         0.942,
+         1.028,
+         1.113,
+         1.199,
+         1.285,
+         1.37,
+         1.456,
+         1.542,
+         1.627,
+         1.644
+        ]
+       },
+       {
+        "h": 1900,
+        "areas": [
+         0.265,
+         0.353,
+         0.442,
+         0.53,
+         0.618,
+         0.707,
+         0.795,
+         0.884,
+         0.972,
+         1.06,
+         1.149,
+         1.237,
+         1.325,
+         1.414,
+         1.502,
+         1.59,
+         1.679,
+         1.696
+        ]
+       },
+       {
+        "h": 1950,
+        "areas": [
+         0.277,
+         0.369,
+         0.461,
+         0.554,
+         0.646,
+         0.738,
+         0.83,
+         0.923,
+         1.015,
+         1.107,
+         1.199,
+         1.292,
+         1.384,
+         1.476,
+         1.568,
+         1.661,
+         1.753,
+         1.771
+        ]
+       },
+       {
+        "h": 2000,
+        "areas": [
+         0.28,
+         0.373,
+         0.467,
+         0.56,
+         0.653,
+         0.747,
+         0.84,
+         0.934,
+         1.027,
+         1.12,
+         1.214,
+         1.307,
+         1.4,
+         1.494,
+         1.587,
+         1.68,
+         1.774,
+         1.792
+        ]
+       },
+       {
+        "h": 2050,
+        "areas": [
+         0.283,
+         0.377,
+         0.471,
+         0.566,
+         0.66,
+         0.754,
+         0.848,
+         0.943,
+         1.037,
+         1.131,
+         1.225,
+         1.32,
+         1.414,
+         1.508,
+         1.602,
+         1.697,
+         1.791,
+         1.81
+        ]
+       },
+       {
+        "h": 2100,
+        "areas": [
+         0.29,
+         0.387,
+         0.484,
+         0.581,
+         0.677,
+         0.774,
+         0.871,
+         0.968,
+         1.064,
+         1.161,
+         1.258,
+         1.355,
+         1.451,
+         1.548,
+         1.645,
+         1.742,
+         1.838,
+         1.858
+        ]
+       },
+       {
+        "h": 2150,
+        "areas": [
+         0.3,
+         0.401,
+         0.501,
+         0.601,
+         0.701,
+         0.801,
+         0.901,
+         1.002,
+         1.102,
+         1.202,
+         1.302,
+         1.402,
+         1.502,
+         1.602,
+         1.703,
+         1.803,
+         1.903,
+         1.923
+        ]
+       },
+       {
+        "h": 2200,
+        "areas": [
+         0.308,
+         0.411,
+         0.513,
+         0.616,
+         0.719,
+         0.821,
+         0.924,
+         1.027,
+         1.129,
+         1.232,
+         1.334,
+         1.437,
+         1.54,
+         1.642,
+         1.745,
+         1.848,
+         1.95,
+         1.971
+        ]
+       },
+       {
+        "h": 2250,
+        "areas": [
+         0.308,
+         0.411,
+         0.513,
+         0.616,
+         0.719,
+         0.821,
+         0.924,
+         1.027,
+         1.129,
+         1.232,
+         1.334,
+         1.437,
+         1.54,
+         1.642,
+         1.745,
+         1.848,
+         1.95,
+         1.971
+        ]
+       },
+       {
+        "h": 2300,
+        "areas": [
+         0.327,
+         0.436,
+         0.545,
+         0.654,
+         0.763,
+         0.872,
+         0.981,
+         1.091,
+         1.2,
+         1.309,
+         1.418,
+         1.527,
+         1.636,
+         1.745,
+         1.854,
+         1.963,
+         2.072,
+         2.094
+        ]
+       },
+       {
+        "h": 2350,
+        "areas": [
+         0.327,
+         0.436,
+         0.545,
+         0.654,
+         0.763,
+         0.872,
+         0.981,
+         1.091,
+         1.2,
+         1.309,
+         1.418,
+         1.527,
+         1.636,
+         1.745,
+         1.854,
+         1.963,
+         2.072,
+         2.094
+        ]
+       },
+       {
+        "h": 2400,
+        "areas": [
+         0.336,
+         0.448,
+         0.56,
+         0.672,
+         0.784,
+         0.896,
+         1.008,
+         1.12,
+         1.231,
+         1.343,
+         1.455,
+         1.567,
+         1.679,
+         1.791,
+         1.903,
+         2.015,
+         2.127,
+         2.149
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-tulpan-2",
+    "code": "ТЮЛЬПАН-2",
+    "title": "Клапан обратный лепестковый ТЮЛЬПАН-2",
+    "kind": "check",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     150,
+     2400
+    ],
+    "w": [
+     150,
+     2000
+    ],
+    "velocityExact": true,
+    "introPage": 75,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "leakageClass": 1,
+    "maxVelocityMs": 15,
+    "minVelocityMs": 2,
+    "freeArea": [
+     {
+      "page": 82,
+      "cols": [
+       265,
+       300,
+       350,
+       400,
+       450,
+       500,
+       550,
+       600,
+       650,
+       700,
+       750,
+       800,
+       850,
+       900,
+       950,
+       1000,
+       1050
+      ],
+      "rows": [
+       {
+        "h": 265,
+        "areas": [
+         0.058,
+         0.065,
+         0.076,
+         0.087,
+         0.098,
+         0.109,
+         0.119,
+         0.13,
+         0.141,
+         0.152,
+         0.163,
+         0.174,
+         0.184,
+         0.195,
+         0.206,
+         0.208,
+         0.219
+        ]
+       },
+       {
+        "h": 300,
+        "areas": [
+         0.067,
+         0.076,
+         0.088,
+         0.101,
+         0.113,
+         0.126,
+         0.139,
+         0.151,
+         0.164,
+         0.176,
+         0.189,
+         0.202,
+         0.214,
+         0.227,
+         0.239,
+         0.242,
+         0.255
+        ]
+       },
+       {
+        "h": 350,
+        "areas": [
+         0.08,
+         0.091,
+         0.106,
+         0.121,
+         0.136,
+         0.151,
+         0.166,
+         0.181,
+         0.196,
+         0.211,
+         0.227,
+         0.242,
+         0.257,
+         0.272,
+         0.287,
+         0.29,
+         0.305
+        ]
+       },
+       {
+        "h": 400,
+        "areas": [
+         0.093,
+         0.106,
+         0.123,
+         0.141,
+         0.158,
+         0.176,
+         0.194,
+         0.211,
+         0.229,
+         0.246,
+         0.264,
+         0.282,
+         0.299,
+         0.317,
+         0.334,
+         0.338,
+         0.356
+        ]
+       },
+       {
+        "h": 450,
+        "areas": [
+         0.093,
+         0.106,
+         0.123,
+         0.141,
+         0.158,
+         0.176,
+         0.194,
+         0.211,
+         0.229,
+         0.246,
+         0.264,
+         0.282,
+         0.299,
+         0.317,
+         0.334,
+         0.338,
+         0.356
+        ]
+       },
+       {
+        "h": 500,
+        "areas": [
+         0.111,
+         0.125,
+         0.146,
+         0.167,
+         0.188,
+         0.209,
+         0.23,
+         0.251,
+         0.272,
+         0.293,
+         0.314,
+         0.334,
+         0.355,
+         0.376,
+         0.397,
+         0.401,
+         0.422
+        ]
+       },
+       {
+        "h": 550,
+        "areas": [
+         0.124,
+         0.14,
+         0.164,
+         0.187,
+         0.211,
+         0.234,
+         0.257,
+         0.281,
+         0.304,
+         0.328,
+         0.351,
+         0.374,
+         0.398,
+         0.421,
+         0.445,
+         0.449,
+         0.473
+        ]
+       },
+       {
+        "h": 600,
+        "areas": [
+         0.137,
+         0.155,
+         0.181,
+         0.207,
+         0.233,
+         0.259,
+         0.285,
+         0.311,
+         0.337,
+         0.363,
+         0.389,
+         0.414,
+         0.44,
+         0.466,
+         0.492,
+         0.497,
+         0.523
+        ]
+       },
+       {
+        "h": 650,
+        "areas": [
+         0.151,
+         0.17,
+         0.199,
+         0.227,
+         0.256,
+         0.284,
+         0.312,
+         0.341,
+         0.369,
+         0.398,
+         0.426,
+         0.454,
+         0.483,
+         0.511,
+         0.54,
+         0.545,
+         0.574
+        ]
+       },
+       {
+        "h": 700,
+        "areas": [
+         0.164,
+         0.185,
+         0.216,
+         0.247,
+         0.278,
+         0.309,
+         0.34,
+         0.371,
+         0.402,
+         0.433,
+         0.464,
+         0.494,
+         0.525,
+         0.556,
+         0.587,
+         0.593,
+         0.624
+        ]
+       },
+       {
+        "h": 750,
+        "areas": [
+         0.177,
+         0.2,
+         0.234,
+         0.267,
+         0.301,
+         0.334,
+         0.367,
+         0.401,
+         0.434,
+         0.468,
+         0.501,
+         0.534,
+         0.568,
+         0.601,
+         0.635,
+         0.641,
+         0.675
+        ]
+       },
+       {
+        "h": 800,
+        "areas": [
+         0.187,
+         0.211,
+         0.246,
+         0.282,
+         0.317,
+         0.352,
+         0.387,
+         0.422,
+         0.458,
+         0.493,
+         0.528,
+         0.563,
+         0.598,
+         0.634,
+         0.669,
+         0.676,
+         0.711
+        ]
+       },
+       {
+        "h": 850,
+        "areas": [
+         0.2,
+         0.226,
+         0.264,
+         0.302,
+         0.339,
+         0.377,
+         0.415,
+         0.452,
+         0.49,
+         0.528,
+         0.566,
+         0.603,
+         0.641,
+         0.679,
+         0.716,
+         0.724,
+         0.762
+        ]
+       },
+       {
+        "h": 900,
+        "areas": [
+         0.213,
+         0.241,
+         0.281,
+         0.322,
+         0.362,
+         0.402,
+         0.442,
+         0.482,
+         0.523,
+         0.563,
+         0.603,
+         0.643,
+         0.683,
+         0.724,
+         0.764,
+         0.772,
+         0.812
+        ]
+       },
+       {
+        "h": 950,
+        "areas": [
+         0.226,
+         0.256,
+         0.299,
+         0.342,
+         0.384,
+         0.427,
+         0.47,
+         0.512,
+         0.555,
+         0.598,
+         0.641,
+         0.683,
+         0.726,
+         0.769,
+         0.811,
+         0.82,
+         0.863
+        ]
+       },
+       {
+        "h": 1000,
+        "areas": [
+         0.24,
+         0.271,
+         0.316,
+         0.362,
+         0.407,
+         0.452,
+         0.497,
+         0.542,
+         0.588,
+         0.633,
+         0.678,
+         0.723,
+         0.768,
+         0.814,
+         0.859,
+         0.868,
+         0.913
+        ]
+       },
+       {
+        "h": 1050,
+        "areas": [
+         0.249,
+         0.282,
+         0.329,
+         0.376,
+         0.423,
+         0.47,
+         0.517,
+         0.564,
+         0.611,
+         0.658,
+         0.705,
+         0.752,
+         0.799,
+         0.846,
+         0.893,
+         0.902,
+         0.949
+        ]
+       },
+       {
+        "h": 1100,
+        "areas": [
+         0.266,
+         0.301,
+         0.351,
+         0.402,
+         0.452,
+         0.502,
+         0.552,
+         0.602,
+         0.653,
+         0.703,
+         0.753,
+         0.803,
+         0.853,
+         0.904,
+         0.954,
+         0.964,
+         1.014
+        ]
+       },
+       {
+        "h": 1150,
+        "areas": [
+         0.266,
+         0.301,
+         0.351,
+         0.402,
+         0.452,
+         0.502,
+         0.552,
+         0.602,
+         0.653,
+         0.703,
+         0.753,
+         0.803,
+         0.853,
+         0.904,
+         0.954,
+         0.964,
+         1.014
+        ]
+       },
+       {
+        "h": 1200,
+        "areas": [
+         0.276,
+         0.312,
+         0.364,
+         0.416,
+         0.468,
+         0.52,
+         0.572,
+         0.624,
+         0.676,
+         0.728,
+         0.78,
+         0.832,
+         0.884,
+         0.936,
+         0.988,
+         0.998,
+         1.05
+        ]
+       },
+       {
+        "h": 1250,
+        "areas": [
+         0.302,
+         0.342,
+         0.399,
+         0.456,
+         0.513,
+         0.57,
+         0.627,
+         0.684,
+         0.741,
+         0.798,
+         0.855,
+         0.912,
+         0.969,
+         1.026,
+         1.083,
+         1.094,
+         1.151
+        ]
+       },
+       {
+        "h": 1300,
+        "areas": [
+         0.312,
+         0.353,
+         0.412,
+         0.47,
+         0.529,
+         0.588,
+         0.647,
+         0.706,
+         0.764,
+         0.823,
+         0.882,
+         0.941,
+         1,
+         1.058,
+         1.117,
+         1.129,
+         1.188
+        ]
+       },
+       {
+        "h": 1350,
+        "areas": [
+         0.325,
+         0.368,
+         0.429,
+         0.49,
+         0.552,
+         0.613,
+         0.674,
+         0.736,
+         0.797,
+         0.858,
+         0.92,
+         0.981,
+         1.042,
+         1.103,
+         1.165,
+         1.177,
+         1.238
+        ]
+       },
+       {
+        "h": 1400,
+        "areas": [
+         0.338,
+         0.383,
+         0.447,
+         0.51,
+         0.574,
+         0.638,
+         0.702,
+         0.766,
+         0.829,
+         0.893,
+         0.957,
+         1.021,
+         1.085,
+         1.148,
+         1.212,
+         1.225,
+         1.289
+        ]
+       },
+       {
+        "h": 1450,
+        "areas": [
+         0.355,
+         0.402,
+         0.469,
+         0.536,
+         0.603,
+         0.67,
+         0.737,
+         0.804,
+         0.871,
+         0.938,
+         1.005,
+         1.072,
+         1.139,
+         1.206,
+         1.273,
+         1.286,
+         1.353
+        ]
+       },
+       {
+        "h": 1500,
+        "areas": [
+         0.355,
+         0.402,
+         0.469,
+         0.536,
+         0.603,
+         0.67,
+         0.737,
+         0.804,
+         0.871,
+         0.938,
+         1.005,
+         1.072,
+         1.139,
+         1.206,
+         1.273,
+         1.286,
+         1.353
+        ]
+       },
+       {
+        "h": 1550,
+        "areas": [
+         0.378,
+         0.428,
+         0.499,
+         0.57,
+         0.642,
+         0.713,
+         0.784,
+         0.856,
+         0.927,
+         0.998,
+         1.07,
+         1.141,
+         1.212,
+         1.283,
+         1.355,
+         1.369,
+         1.44
+        ]
+       },
+       {
+        "h": 1600,
+        "areas": [
+         0.391,
+         0.443,
+         0.517,
+         0.59,
+         0.664,
+         0.738,
+         0.812,
+         0.886,
+         0.959,
+         1.033,
+         1.107,
+         1.181,
+         1.255,
+         1.328,
+         1.402,
+         1.417,
+         1.491
+        ]
+       },
+       {
+        "h": 1650,
+        "areas": [
+         0.391,
+         0.443,
+         0.517,
+         0.59,
+         0.664,
+         0.738,
+         0.812,
+         0.886,
+         0.959,
+         1.033,
+         1.107,
+         1.181,
+         1.255,
+         1.328,
+         1.402,
+         1.417,
+         1.491
+        ]
+       },
+       {
+        "h": 1700,
+        "areas": [
+         0.391,
+         0.443,
+         0.517,
+         0.59,
+         0.664,
+         0.738,
+         0.812,
+         0.886,
+         0.959,
+         1.033,
+         1.107,
+         1.181,
+         1.255,
+         1.328,
+         1.402,
+         1.417,
+         1.491
+        ]
+       },
+       {
+        "h": 1750,
+        "areas": [
+         0.391,
+         0.443,
+         0.517,
+         0.59,
+         0.664,
+         0.738,
+         0.812,
+         0.886,
+         0.959,
+         1.033,
+         1.107,
+         1.181,
+         1.255,
+         1.328,
+         1.402,
+         1.417,
+         1.491
+        ]
+       },
+       {
+        "h": 1800,
+        "areas": [
+         0.444,
+         0.503,
+         0.587,
+         0.67,
+         0.754,
+         0.838,
+         0.922,
+         1.006,
+         1.089,
+         1.173,
+         1.257,
+         1.341,
+         1.425,
+         1.508,
+         1.592,
+         1.609,
+         1.693
+        ]
+       },
+       {
+        "h": 1850,
+        "areas": [
+         0.454,
+         0.514,
+         0.599,
+         0.685,
+         0.77,
+         0.856,
+         0.942,
+         1.027,
+         1.113,
+         1.198,
+         1.284,
+         1.37,
+         1.455,
+         1.541,
+         1.626,
+         1.644,
+         1.729
+        ]
+       },
+       {
+        "h": 1900,
+        "areas": [
+         0.467,
+         0.529,
+         0.617,
+         0.705,
+         0.793,
+         0.881,
+         0.969,
+         1.057,
+         1.145,
+         1.233,
+         1.322,
+         1.41,
+         1.498,
+         1.586,
+         1.674,
+         1.692,
+         1.78
+        ]
+       },
+       {
+        "h": 1950,
+        "areas": [
+         0.467,
+         0.529,
+         0.617,
+         0.705,
+         0.793,
+         0.881,
+         0.969,
+         1.057,
+         1.145,
+         1.233,
+         1.322,
+         1.41,
+         1.498,
+         1.586,
+         1.674,
+         1.692,
+         1.78
+        ]
+       },
+       {
+        "h": 2000,
+        "areas": [
+         0.467,
+         0.529,
+         0.617,
+         0.705,
+         0.793,
+         0.881,
+         0.969,
+         1.057,
+         1.145,
+         1.233,
+         1.322,
+         1.41,
+         1.498,
+         1.586,
+         1.674,
+         1.692,
+         1.78
+        ]
+       },
+       {
+        "h": 2050,
+        "areas": [
+         0.499,
+         0.565,
+         0.659,
+         0.754,
+         0.848,
+         0.942,
+         1.036,
+         1.13,
+         1.225,
+         1.319,
+         1.413,
+         1.507,
+         1.601,
+         1.696,
+         1.79,
+         1.809,
+         1.903
+        ]
+       },
+       {
+        "h": 2100,
+        "areas": [
+         0.513,
+         0.58,
+         0.677,
+         0.774,
+         0.87,
+         0.967,
+         1.064,
+         1.16,
+         1.257,
+         1.354,
+         1.451,
+         1.547,
+         1.644,
+         1.741,
+         1.837,
+         1.857,
+         1.953
+        ]
+       },
+       {
+        "h": 2150,
+        "areas": [
+         0.533,
+         0.604,
+         0.704,
+         0.805,
+         0.905,
+         1.006,
+         1.107,
+         1.207,
+         1.308,
+         1.408,
+         1.509,
+         1.61,
+         1.71,
+         1.811,
+         1.911,
+         1.932,
+         2.032
+        ]
+       },
+       {
+        "h": 2200,
+        "areas": [
+         0.533,
+         0.604,
+         0.704,
+         0.805,
+         0.905,
+         1.006,
+         1.107,
+         1.207,
+         1.308,
+         1.408,
+         1.509,
+         1.61,
+         1.71,
+         1.811,
+         1.911,
+         1.932,
+         2.113
+        ]
+       },
+       {
+        "h": 2250,
+        "areas": [
+         0.533,
+         0.604,
+         0.704,
+         0.805,
+         0.905,
+         1.006,
+         1.107,
+         1.207,
+         1.308,
+         1.408,
+         1.509,
+         1.61,
+         1.71,
+         1.811,
+         1.911,
+         1.932,
+         2.032
+        ]
+       },
+       {
+        "h": 2300,
+        "areas": [
+         0.562,
+         0.636,
+         0.742,
+         0.848,
+         0.954,
+         1.06,
+         1.166,
+         1.272,
+         1.378,
+         1.484,
+         1.59,
+         1.696,
+         1.802,
+         1.908,
+         2.014,
+         2.035,
+         2.141
+        ]
+       },
+       {
+        "h": 2350,
+        "areas": [
+         0.575,
+         0.651,
+         0.76,
+         0.868,
+         0.977,
+         1.085,
+         1.194,
+         1.302,
+         1.411,
+         1.519,
+         1.628,
+         1.736,
+         1.845,
+         1.953,
+         2.062,
+         2.083,
+         2.192
+        ]
+       },
+       {
+        "h": 2400,
+        "areas": [
+         0.588,
+         0.666,
+         0.777,
+         0.888,
+         0.999,
+         1.11,
+         1.221,
+         1.332,
+         1.443,
+         1.554,
+         1.665,
+         1.776,
+         1.887,
+         1.998,
+         2.109,
+         2.131,
+         2.242
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "veza-tulpan-3",
+    "code": "ТЮЛЬПАН-3",
+    "title": "Клапан обратный лепестковый ТЮЛЬПАН-3",
+    "kind": "check",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     150,
+     2400
+    ],
+    "w": [
+     150,
+     2000
+    ],
+    "velocityExact": true,
+    "introPage": 75,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "leakageClass": 1,
+    "maxVelocityMs": 15,
+    "minVelocityMs": 2
+   },
+   {
+    "id": "veza-kol",
+    "code": "КОЛ",
+    "title": "Клапан обратный круглый КОЛ",
+    "kind": "check",
+    "shapes": [
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "d": [
+     400,
+     1000
+    ],
+    "velocityExact": true,
+    "introPage": 85,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 1500,
+    "maxVelocityMs": 15,
+    "minVelocityMs": 8
+   },
+   {
+    "id": "veza-ukol",
+    "code": "УКОЛ",
+    "title": "Клапан обратный утеплённый УКОЛ",
+    "kind": "check",
+    "shapes": [
+     "rect"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "w": [
+     300,
+     1250
+    ],
+    "h": [
+     300,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 87,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 2000,
+    "maxVelocityMs": 25,
+    "minVelocityMs": 5
+   },
+   {
+    "id": "veza-nerpa-ko",
+    "code": "НЕРПА-КО",
+    "title": "Клапан обратный высокой плотности НЕРПА-КО",
+    "kind": "check",
+    "shapes": [
+     "rect",
+     "round"
+    ],
+    "file": "ВЕЗА_Воздушные клапаны_от 04.06.2026.pdf",
+    "edition": "04.06.2026",
+    "h": [
+     100,
+     3160
+    ],
+    "w": [
+     100,
+     3300
+    ],
+    "d": [
+     100,
+     1250
+    ],
+    "velocityExact": true,
+    "introPage": 97,
+    "rangesFrom": "описание семейств LKIN по каталогу ред. 17.10.2025",
+    "pressurePa": 10000,
+    "leakageClass": 2,
+    "maxVelocityMs": 20,
+    "minVelocityMs": 6
+   }
+  ],
+  "actuators": [
+   {
+    "code": "BLF230-3",
+    "voltage": 230,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 35
+   },
+   {
+    "code": "BLF230-3-T",
+    "voltage": 230,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 36
+   },
+   {
+    "code": "BLF24-3",
+    "voltage": 24,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 35
+   },
+   {
+    "code": "BLF24-3-T",
+    "voltage": 24,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 36
+   },
+   {
+    "code": "TF230-3",
+    "voltage": 230,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 23
+   },
+   {
+    "code": "TF230-S2-3",
+    "voltage": 230,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 23
+   },
+   {
+    "code": "TF24-3",
+    "voltage": 24,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 24
+   },
+   {
+    "code": "TF24-S2-3",
+    "voltage": 24,
+    "torqueNm": 3,
+    "springReturn": true,
+    "page": 24
+   },
+   {
+    "code": "BLF230-5",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 37
+   },
+   {
+    "code": "BLF230-5-T",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 38
+   },
+   {
+    "code": "BLF24-5",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 37
+   },
+   {
+    "code": "BLF24-5-T",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 38
+   },
+   {
+    "code": "LF230-5",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 25
+   },
+   {
+    "code": "LF230-S2-5",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 25
+   },
+   {
+    "code": "LF24-5",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 26
+   },
+   {
+    "code": "LF24-S2-5",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 26
+   },
+   {
+    "code": "LF24-SR-5",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 27
+   },
+   {
+    "code": "LF24-SRZ-5",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": true,
+    "page": 27
+   },
+   {
+    "code": "LM230",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 5
+   },
+   {
+    "code": "LM230-S2",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 5
+   },
+   {
+    "code": "LM230-SRA",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 7
+   },
+   {
+    "code": "LM230-SRA-S2",
+    "voltage": 230,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 7
+   },
+   {
+    "code": "LM24",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 6
+   },
+   {
+    "code": "LM24-S2",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 6
+   },
+   {
+    "code": "LM24-SRA",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 8
+   },
+   {
+    "code": "LM24-SRA-S2",
+    "voltage": 24,
+    "torqueNm": 5,
+    "springReturn": false,
+    "page": 8
+   },
+   {
+    "code": "BF230-10",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 39
+   },
+   {
+    "code": "BF230-10-T",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 40
+   },
+   {
+    "code": "BF24-10",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 39
+   },
+   {
+    "code": "BF24-10-T",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 40
+   },
+   {
+    "code": "BLE230-10",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 44
+   },
+   {
+    "code": "BLE24-10",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 44
+   },
+   {
+    "code": "NF230",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 28
+   },
+   {
+    "code": "NF230-S2",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 28
+   },
+   {
+    "code": "NF24",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 29
+   },
+   {
+    "code": "NF24-S2",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 29
+   },
+   {
+    "code": "NF24-SR",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 30
+   },
+   {
+    "code": "NF24-SRZ",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": true,
+    "page": 30
+   },
+   {
+    "code": "NM230",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 9
+   },
+   {
+    "code": "NM230-S2",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 9
+   },
+   {
+    "code": "NM230-SRA",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 11
+   },
+   {
+    "code": "NM230-SRA-S2",
+    "voltage": 230,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 11
+   },
+   {
+    "code": "NM24",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 10
+   },
+   {
+    "code": "NM24-S2",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 10
+   },
+   {
+    "code": "NM24-SRA",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 12
+   },
+   {
+    "code": "NM24-SRA-S2",
+    "voltage": 24,
+    "torqueNm": 10,
+    "springReturn": false,
+    "page": 12
+   },
+   {
+    "code": "BLE230-15",
+    "voltage": 230,
+    "torqueNm": 15,
+    "springReturn": false,
+    "page": 45
+   },
+   {
+    "code": "BLE24-15",
+    "voltage": 24,
+    "torqueNm": 15,
+    "springReturn": false,
+    "page": 45
+   },
+   {
+    "code": "BFG230-20",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 41
+   },
+   {
+    "code": "BFG230-20-T",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 42
+   },
+   {
+    "code": "BFG24-20",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 41
+   },
+   {
+    "code": "BFG24-20-T",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 42
+   },
+   {
+    "code": "SF230",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 31
+   },
+   {
+    "code": "SF230-S2",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 31
+   },
+   {
+    "code": "SF24",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 32
+   },
+   {
+    "code": "SF24-S2",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 32
+   },
+   {
+    "code": "SF24-SR",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 33
+   },
+   {
+    "code": "SF24-SRZ",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": true,
+    "page": 33
+   },
+   {
+    "code": "SM230",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 13
+   },
+   {
+    "code": "SM230-S2",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 13
+   },
+   {
+    "code": "SM230-SRA",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 15
+   },
+   {
+    "code": "SM230-SRA-S2",
+    "voltage": 230,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 15
+   },
+   {
+    "code": "SM24",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 14
+   },
+   {
+    "code": "SM24-S2",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 14
+   },
+   {
+    "code": "SM24-SRA",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 16
+   },
+   {
+    "code": "SM24-SRA-S2",
+    "voltage": 24,
+    "torqueNm": 20,
+    "springReturn": false,
+    "page": 16
+   },
+   {
+    "code": "BE230-40",
+    "voltage": 230,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 46
+   },
+   {
+    "code": "BE24-40",
+    "voltage": 24,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 46
+   },
+   {
+    "code": "GM230",
+    "voltage": 230,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 17
+   },
+   {
+    "code": "GM230-S2",
+    "voltage": 230,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 17
+   },
+   {
+    "code": "GM230-SRA",
+    "voltage": 230,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 19
+   },
+   {
+    "code": "GM230-SRA-S2",
+    "voltage": 230,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 19
+   },
+   {
+    "code": "GM24",
+    "voltage": 24,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 18
+   },
+   {
+    "code": "GM24-S2",
+    "voltage": 24,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 18
+   },
+   {
+    "code": "GM24-SRA",
+    "voltage": 24,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 20
+   },
+   {
+    "code": "GM24-SRA-S2",
+    "voltage": 24,
+    "torqueNm": 40,
+    "springReturn": false,
+    "page": 20
+   }
+  ],
+  "actuatorFile": "HEMAH_Каталог основных видов_2026 [lUHZBf].pdf",
+  "actuatorEdition": "2026"
+ },
+ "heaters": {
+  "available": false,
+  "reason": "В каталогах нет воздухонагревателей: файл HEMAH — каталог электроприводов НЕМАН. Типоразмер и мощность оценены по удельной теплопроизводительности.",
+  "ladder": [
+   {
+    "id": "300x200",
+    "widthMm": 300,
+    "heightMm": 200
+   },
+   {
+    "id": "400x200",
+    "widthMm": 400,
+    "heightMm": 200
+   },
+   {
+    "id": "500x250",
+    "widthMm": 500,
+    "heightMm": 250
+   },
+   {
+    "id": "500x300",
+    "widthMm": 500,
+    "heightMm": 300
+   },
+   {
+    "id": "600x300",
+    "widthMm": 600,
+    "heightMm": 300
+   },
+   {
+    "id": "600x400",
+    "widthMm": 600,
+    "heightMm": 400
+   },
+   {
+    "id": "800x400",
+    "widthMm": 800,
+    "heightMm": 400
+   },
+   {
+    "id": "800x500",
+    "widthMm": 800,
+    "heightMm": 500
+   },
+   {
+    "id": "1000x500",
+    "widthMm": 1000,
+    "heightMm": 500
+   },
+   {
+    "id": "1000x600",
+    "widthMm": 1000,
+    "heightMm": 600
+   },
+   {
+    "id": "1200x600",
+    "widthMm": 1200,
+    "heightMm": 600
+   },
+   {
+    "id": "1500x700",
+    "widthMm": 1500,
+    "heightMm": 700
+   },
+   {
+    "id": "2000x800",
+    "widthMm": 2000,
+    "heightMm": 800
+   }
+  ],
+  "rowsDt1K": [
+   18,
+   33,
+   45
+  ]
+ }
+}

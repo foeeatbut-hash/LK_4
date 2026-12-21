@@ -1,0 +1,51 @@
+node_modules
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Папка данных сервера по умолчанию (LKIN_DATA_DIR): база SQLite, файлы, ключи, журналы
+/data/
+database/
+*.sqlite-wal
+*.sqlite-shm
+prisma/**/*.sqlite
+
+/src/generated/prisma
+prisma-clients/**
+!prisma-clients/client-sqlite/
+!prisma-clients/client-sqlite/package.json
+!prisma-clients/client-pg/
+!prisma-clients/client-pg/package.json
+
+# Закрытые ключи и сертификаты
+*.pem
+*.key
+
+# Настоящие бланки поставщиков и черновые проверки по ним: в репозиторий не идут
+# (в них имена сотрудников и данные заказчика). Обезличенные образцы той же
+# формы лежат в scripts/fixtures/blanks.
+.probe/
+.walkthrough/
+
+# Собранные редакторы Flux Office (tools/genoffice/build.mjs) и исходники GenOffice
+public/genoffice
+genoffice-server/
+.cache/
+
+# Assembled from checksum-verified catalog/manual-assets parts.
+/public/catalog-documents/*.pdf
+/public/catalog-documents/*.tmp
+
+# Сборочные каталоги примеров логики на Rust и C# (modules/fixtures/*): готовые .wasm лежат в logic/
+modules/fixtures/rust/target/
+modules/fixtures/csharp/bin/
+modules/fixtures/csharp/obj/
+
+# Временные файлы мутаций наборов проверок: набор удаляет их сам, но прерванный прогон оставляет
+__mutant_*
+
+# Закрытый ключ лицензии Flux — не переносится
+tools/license-generator.html

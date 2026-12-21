@@ -1,0 +1,8 @@
+[Unit]
+Description=VEZA LK Nightly Backup Timer (02:30 MSK)
+[Timer]
+OnCalendar=*-*-* 02:30:00 Europe/Moscow
+Persistent=true
+Unit=lk-backup.service
+[Install]
+WantedBy=timers.target

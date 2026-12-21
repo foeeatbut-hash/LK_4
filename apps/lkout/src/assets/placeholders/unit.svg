@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Центральный кондиционер (схема)">
+  <rect width="640" height="360" fill="#e9efe9"/>
+  <g fill="none" stroke="#2B7A34" stroke-width="3">
+    <rect x="70" y="110" width="500" height="140" rx="4"/>
+    <line x1="170" y1="110" x2="170" y2="250"/><line x1="270" y1="110" x2="270" y2="250"/>
+    <line x1="370" y1="110" x2="370" y2="250"/><line x1="470" y1="110" x2="470" y2="250"/>
+    <circle cx="420" cy="180" r="34"/>
+  </g>
+  <text x="320" y="310" fill="#2B7A34" font-family="sans-serif" font-size="18" text-anchor="middle">Фото оборудования будет добавлено</text>
+</svg>

@@ -1,0 +1,7 @@
+[Unit]
+Description=VEZA LK Nightly Backup and Verification
+After=postgresql.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/veza/lk.env
+ExecStart=/opt/veza/current/deploy/backup.sh

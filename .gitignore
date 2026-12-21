@@ -1,0 +1,19 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Данные локального сервера
+data/
+
+# Развёртывание: сертификаты, копии и .env остаются только на сервере
+deploy/certs/*
+!deploy/certs/.gitkeep
+deploy/backups/
+
+# Снимок каталога — часть пакета подбора, собирается сценарием и хранится в репозитории
+!packages/selection/data/

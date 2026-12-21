@@ -1,0 +1,21 @@
+[Unit]
+Description=VEZA LKIN Server
+After=network-online.target postgresql.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=lkin
+Group=lkin
+WorkingDirectory=/opt/veza/current/apps/lkin
+EnvironmentFile=/etc/veza/lk.env
+Environment=NODE_ENV=production
+Environment=LKIN_TEST_PROFILES=0
+ExecStart=/usr/bin/node dist/server.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/veza/lkin /var/log/veza
+[Install]
+WantedBy=multi-user.target

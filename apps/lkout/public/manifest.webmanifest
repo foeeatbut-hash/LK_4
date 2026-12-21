@@ -1,0 +1,94 @@
+{
+  "id": "/",
+  "name": "ВЕЗА — кабинет проектировщика",
+  "short_name": "ВЕЗА Кабинет",
+  "description": "Личный кабинет инженера ОВиК: расчёты вентиляции, подбор оборудования, проекты, заявки и переписка.",
+  "lang": "ru",
+  "start_url": "/?autostart=1",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#2b7a34",
+  "background_color": "#f5f7f5",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Проекты",
+      "short_name": "Проекты",
+      "url": "/?autostart=1&section=summary",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Расчёты ОВиК",
+      "short_name": "Расчёты",
+      "url": "/?autostart=1&section=calculations",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Подбор оборудования",
+      "short_name": "Подбор",
+      "url": "/?autostart=1&section=selection",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Заявки",
+      "short_name": "Заявки",
+      "url": "/?autostart=1&section=requests",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Переписка",
+      "short_name": "Связь",
+      "url": "/?autostart=1&section=communication",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

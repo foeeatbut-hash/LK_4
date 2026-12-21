@@ -1,0 +1,637 @@
+{
+  "version": 1,
+  "group": "modules",
+  "programs": [
+    {
+      "id": "modules",
+      "label": "Модули Flux",
+      "routes": [
+        "/module/equipment-inspector"
+      ],
+      "sources": [
+        "src/screens/ModuleHost.tsx",
+        "src/components/modules/ModuleFrame.tsx",
+        "src/components/modules/ModuleLaunchActions.tsx",
+        "src/services/moduleDataService.ts",
+        "modules/bridge.ts",
+        "modules/contract.ts",
+        "modules/storage/model.ts",
+        "modules/storage/disk.ts",
+        "src/services/moduleStateStorage.ts",
+        "modules/schemas.ts",
+        "modules/protocol.ts",
+        "modules/runtime/frame.ts",
+        "modules/runtime/runner.ts",
+        "modules/runtime/form.ts",
+        "modules/validateForm.ts",
+        "modules/runtime/worker.ts",
+        "modules/runtime/output.ts",
+        "src/services/moduleReadCache.ts",
+        "src/services/moduleRefresh.ts",
+        "src/services/moduleCrashQueue.ts",
+        "src/services/moduleReleaseService.ts",
+        "src/components/feedback/ModuleFeedbackActions.tsx",
+        "src/components/feedback/ProblemPanel.tsx",
+        "src/components/feedback/FeedbackCard.tsx",
+        "src/feedback/problemPanel.ts",
+        "src/feedback/useComposer.ts",
+        "feedback/moduleContext.ts",
+        "feedback/moduleCrashes.ts",
+        "modules/trust/promotion.ts",
+        "modules/trust/owner.ts",
+        "modules/trust/verify.ts",
+        "server/moduleChannels.ts",
+        "server/moduleListings.ts",
+        "server/feedback/modules.ts",
+        "server/feedback/moduleRoutes.ts",
+        "server/feedback/moduleSignals.ts",
+        "server/feedback/reports.ts",
+        "server/feedback/actions.ts",
+        "modules/engine/types.ts",
+        "modules/engine/json.ts",
+        "modules/engine/controls.ts",
+        "modules/engine/wasmInspect.ts",
+        "modules/trust/execution.ts",
+        "modules/engine/wasm.ts",
+        "modules/engine/python.ts",
+        "modules/engine/pythonHarness.ts",
+        "modules/compute/pythonWorker.ts",
+        "modules/compute/hostFrame.ts",
+        "modules/compute/tsHostFrame.ts",
+        "modules/compute/tsWorker.ts",
+        "modules/runtime/deterministic.ts",
+        "src/services/moduleComputeTsHost.ts",
+        "scripts/fixtures/ts-host-harness.ts",
+        "scripts/fixtures/programs-engines-harness.ts",
+        "scripts/fixtures/moduleLanguages.ts",
+        "modules/engine/scheduler.ts",
+        "src/services/moduleCompute.ts",
+        "src/services/moduleComputeHost.ts",
+        "src/services/moduleControlsGate.ts",
+        "src/workers/moduleWasm.worker.ts",
+        "modules/runtime/prologue.ts",
+        "modules/engine/serial.ts",
+        "modules/connections/model.ts",
+        "modules/connections/address.ts",
+        "modules/journal/model.ts",
+        "server/moduleJournal.ts",
+        "src/services/moduleConnections.ts",
+        "src/services/moduleJournalClient.ts",
+        "src/services/moduleConnectionPolicy.ts",
+        "src/components/modules/ConnectionPrompt.tsx",
+        "modules/dataSchemas.ts",
+        "modules/formSchema.ts",
+        "modules/miniSchema.ts",
+        "modules/page/model.ts",
+        "modules/page/client.ts",
+        "modules/page/flux-ui.v1.css",
+        "src/services/modulePage.ts",
+        "scripts/fixtures/page-app/index.html",
+        "scripts/fixtures/page-host.ts",
+        "modules/page/harden.ts",
+        "src/lib/pageStateMemory.ts",
+        "scripts/fixtures/modules-page-host.tsx",
+        "modules/page/pickFile.ts"
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "id": "modules-contract",
+      "path": "scripts/test-modules-contract.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-page",
+      "path": "scripts/test-modules-page.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-data",
+      "path": "scripts/test-modules-data.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-limits",
+      "path": "scripts/test-modules-limits.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-runtime",
+      "path": "scripts/test-modules-runtime.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-worker",
+      "path": "scripts/test-modules-worker.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-form",
+      "path": "scripts/test-modules-form.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-refresh",
+      "path": "scripts/test-modules-refresh.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-trust",
+      "path": "scripts/test-modules-trust.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-dev-run",
+      "path": "scripts/test-modules-dev-run.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-restart-ui",
+      "path": "scripts/test-modules-restart-ui.ts",
+      "layer": "component",
+      "platform": "linux",
+      "resources": [],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_UI_URL"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_CHROME"
+        }
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "feedback-module-ui",
+      "path": "scripts/test-feedback-module-ui.ts",
+      "layer": "component",
+      "platform": "linux",
+      "resources": [],
+      "prerequisites": [
+        {
+          "kind": "env",
+          "name": "FLUX_UI_URL"
+        },
+        {
+          "kind": "env",
+          "name": "FLUX_CHROME"
+        }
+      ],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-languages",
+      "path": "scripts/test-modules-languages.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-wasm",
+      "path": "scripts/test-modules-wasm.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-python",
+      "path": "scripts/test-modules-python.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-parity",
+      "path": "scripts/test-modules-parity.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-scheduler",
+      "path": "scripts/test-modules-scheduler.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-compute",
+      "path": "scripts/test-modules-compute.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-storage",
+      "path": "scripts/test-modules-storage.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-permissions",
+      "path": "scripts/test-modules-permissions.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "modules-naming",
+      "path": "scripts/test-program-naming.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 120000
+    }
+  ],
+  "actions": [
+    {
+      "id": "modules.open",
+      "program": "modules",
+      "label": "Открыть модуль",
+      "risk": "normal",
+      "sources": [
+        "src/screens/ModuleHost.tsx",
+        "src/components/modules/ModuleFrame.tsx",
+        "src/components/modules/ModuleLaunchActions.tsx"
+      ],
+      "triggers": [
+        "menu",
+        "button"
+      ],
+      "expected": [
+        "Модуль открывается в окне с контекстом выбранной позиции или тега"
+      ],
+      "checks": [
+        {
+          "suite": "modules-contract",
+          "layer": "unit",
+          "claims": [
+            "Готовый модуль получает контекст открытия"
+          ]
+        },
+        {
+          "suite": "modules-storage",
+          "layer": "unit",
+          "claims": [
+            "Файл хранилища: путь, конверт, предел, атомарная запись и очередь, битый файл не затирается, удаление по точному пути"
+          ]
+        },
+        {
+          "suite": "modules-form",
+          "layer": "unit",
+          "claims": [
+            "Сборка отклоняет неизвестный ресурс, поле и колонку формы по договору"
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "Открыть модуль из меню и карточек в portable на рабочем месте компании",
+          "expected": [
+            "Окно показывает выбранные данные в обеих темах"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modules.read",
+      "program": "modules",
+      "label": "Читать данные Flux",
+      "risk": "critical",
+      "sources": [
+        "modules/bridge.ts",
+        "modules/schemas.ts",
+        "modules/protocol.ts",
+        "src/services/moduleDataService.ts"
+      ],
+      "triggers": [
+        "background"
+      ],
+      "expected": [
+        "Модуль читает только разрешённые данные и не может записывать их или обращаться к закрытым ресурсам"
+      ],
+      "checks": [
+        {
+          "suite": "modules-limits",
+          "layer": "unit",
+          "claims": [
+            "Мост ограничивает частоту и размер сообщений и отклоняет попытки записи"
+          ]
+        },
+        {
+          "suite": "modules-data",
+          "layer": "unit",
+          "claims": [
+            "Проекции сохраняют ручные параметры, состав и единицы; служебные данные не выдаются",
+            "Закрытый проект и 403 не подменяются локальными данными"
+          ]
+        },
+        {
+          "suite": "modules-contract",
+          "layer": "unit",
+          "claims": [
+            "Схемы ресурсов отклоняют неизвестные поля и неверную форму",
+            "Мост отвергает чужие сообщения и запись, проверяет разрешения и исходящие данные",
+            "Протокол отвергает неподходящие пути"
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "Открыть позицию в portable на рабочем месте компании",
+          "expected": [
+            "Модуль показывает доступные позиции параметры"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modules.refresh",
+      "program": "modules",
+      "label": "Обновить данные модуля",
+      "risk": "normal",
+      "sources": [
+        "src/components/modules/ModuleFrame.tsx",
+        "modules/bridge.ts",
+        "modules/runtime/frame.ts",
+        "src/services/moduleDataService.ts"
+      ],
+      "triggers": [
+        "background"
+      ],
+      "expected": [
+        "Открытый модуль получает изменения позиции и не показывает данные прежнего проекта"
+      ],
+      "checks": [
+        {
+          "suite": "modules-contract",
+          "layer": "unit",
+          "claims": [
+            "Событие изменения доставляется, а ответ прежнего проекта и ответы после закрытия отбрасываются"
+          ]
+        },
+        {
+          "suite": "modules-refresh",
+          "layer": "unit",
+          "claims": [
+            "Окна разделяют GET, событие сбрасывает общий кэш, редкий запасной опрос работает только без сокета"
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "Изменить позицию при открытом модуле в portable на рабочем месте компании",
+          "expected": [
+            "Изменение появляется в модуле"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modules.calculate",
+      "program": "modules",
+      "label": "Выполнить расчёт модуля",
+      "risk": "normal",
+      "sources": [
+        "modules/runtime/runner.ts",
+        "modules/runtime/frame.ts",
+        "modules/runtime/form.ts"
+      ],
+      "triggers": [
+        "background"
+      ],
+      "expected": [
+        "Расчёт выполняется в Worker и зависший расчёт останавливается"
+      ],
+      "checks": [
+        {
+          "suite": "modules-runtime",
+          "layer": "unit",
+          "claims": [
+            "Привязки перечитываются, цикл чтения разделяет запросы, обработчики Worker сохраняют состояние"
+          ]
+        },
+        {
+          "suite": "modules-worker",
+          "layer": "unit",
+          "claims": [
+            "Без подписчиков Worker завершается; сторож останавливает бесконечный setInterval, state и calc ограничены, срок жизни очищает globalThis"
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "Выполнить расчёт примера в portable на рабочем месте компании",
+          "expected": [
+            "Результат показан в окне модуля"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modules.promote",
+      "program": "modules",
+      "label": "Перевести выпуск в рабочий канал",
+      "risk": "critical",
+      "sources": [
+        "modules/trust/promotion.ts"
+      ],
+      "triggers": [
+        "button"
+      ],
+      "expected": [
+        "Подписанный перевод открывает тот же выпуск в рабочем канале с проверкой прав и отзыва"
+      ],
+      "checks": [],
+      "manual": []
+    },
+    {
+      "id": "modules.restart",
+      "program": "modules",
+      "label": "Перезапустить обновлённую программу",
+      "risk": "normal",
+      "sources": [
+        "src/screens/ModuleHost.tsx"
+      ],
+      "triggers": [
+        "button"
+      ],
+      "expected": [
+        "Текущий расчёт сохраняется до явного перезапуска и после него открывается новая версия"
+      ],
+      "checks": [
+        {
+          "suite": "modules-restart-ui",
+          "layer": "component",
+          "claims": [
+            "В компонентном стенде обновление не заменяет iframe до нажатия, затем открывает новую версию"
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "modules.feedback",
+      "program": "modules",
+      "label": "Сообщить о проблеме программы",
+      "risk": "critical",
+      "sources": [
+        "src/components/modules/ModuleFrame.tsx",
+        "src/services/moduleCrashQueue.ts",
+        "server/feedback/modules.ts",
+        "server/feedback/moduleRoutes.ts"
+      ],
+      "triggers": [
+        "button",
+        "background"
+      ],
+      "expected": [
+        "Сбой учитывается обезличенно, а обращение разработчику открывается только по решению пользователя"
+      ],
+      "checks": [
+        {
+          "suite": "modules-contract",
+          "layer": "unit",
+          "claims": [
+            "Мост принимает ограниченный сигнал только от доверенного окна и не считает отсутствие проекта сбоем"
+          ]
+        },
+        {
+          "suite": "feedback-module-ui",
+          "layer": "component",
+          "claims": [
+            "В стенде проверяются действия с обращением и геометрия в двух темах"
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "modules.open-file",
+      "program": "modules",
+      "label": "Программа просит файл пользователя (flux.openFile)",
+      "risk": "critical",
+      "sources": [
+        "modules/bridge.ts",
+        "modules/schemas.ts",
+        "modules/page/client.ts",
+        "modules/page/model.ts",
+        "modules/page/pickFile.ts",
+        "src/services/modulePage.ts"
+      ],
+      "triggers": [
+        "программа со своим экраном вызывает flux.openFile"
+      ],
+      "expected": [
+        "Диалог показывает Flux; программа получает имя и содержимое только выбранного файла до 512 КиБ; отказ человека, большой файл и частые просьбы дают понятные коды"
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "portable",
+          "scenario": "В Flux открыть программу со своим экраном и нажать «Загрузить числа из файла»",
+          "expected": [
+            "Откроется системный диалог с названием программы; после выбора файла числа попадают в поле, а при отказе ничего не меняется"
+          ]
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "equipment.to-modules",
+      "from": "equipment",
+      "to": "modules",
+      "status": "implemented",
+      "sources": [
+        "src/components/modules/ModuleLaunchActions.tsx",
+        "src/services/moduleDataService.ts"
+      ],
+      "expected": [
+        "Модуль получает контекст позиции и обновления её данных"
+      ],
+      "checks": [],
+      "manual": []
+    },
+    {
+      "id": "registry.to-modules",
+      "from": "registry",
+      "to": "modules",
+      "status": "implemented",
+      "sources": [
+        "src/components/modules/ModuleLaunchActions.tsx",
+        "src/services/moduleDataService.ts"
+      ],
+      "expected": [
+        "Модуль получает контекст тега"
+      ],
+      "checks": [],
+      "manual": []
+    }
+  ]
+}

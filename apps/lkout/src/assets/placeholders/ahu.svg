@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Приточно-вытяжная установка (схема)">
+  <rect width="640" height="400" fill="#1d2b24"/>
+  <g fill="none" stroke="#8fb79a" stroke-width="3">
+    <rect x="80" y="130" width="480" height="150" rx="4"/>
+    <line x1="200" y1="130" x2="200" y2="280"/><line x1="300" y1="130" x2="300" y2="280"/>
+    <line x1="400" y1="130" x2="400" y2="280"/>
+    <path d="M100 160 L180 250 M120 160 L180 230 M100 190 L160 250"/>
+    <path d="M220 150 v110 M240 150 v110 M260 150 v110 M280 150 v110"/>
+    <circle cx="350" cy="205" r="38"/><circle cx="350" cy="205" r="10"/>
+    <path d="M420 160 h120 M420 185 h120 M420 210 h120 M420 235 h120 M420 260 h120"/>
+    <line x1="110" y1="280" x2="110" y2="300"/><line x1="530" y1="280" x2="530" y2="300"/>
+  </g>
+  <text x="320" y="350" fill="#8fb79a" font-family="sans-serif" font-size="18" text-anchor="middle">Фото оборудования будет добавлено</text>
+</svg>

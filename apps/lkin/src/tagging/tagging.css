@@ -1,0 +1,110 @@
+/* «Тегирование»: только то, чего нет в общих классах fx-*. Цвета — переменные программы. */
+
+.tg-root { container-type: inline-size; }
+.tg-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tg-muted { color: var(--flux-text-muted); }
+.tg-faint { color: var(--flux-text-faint); }
+
+/* Полоса сегментов: тег как ряд фишек */
+.tg-strip { display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 8px; column-gap: 4px; }
+.tg-seg { display: flex; flex-direction: column; align-items: stretch; min-width: 0; position: relative; }
+.tg-seg-label { font-size: 12px; line-height: 16px; height: 16px; padding: 0 2px; color: var(--flux-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.tg-chip {
+  display: inline-flex; align-items: center; justify-content: center; height: 28px; min-width: 32px; padding: 0 8px;
+  font: 13px/20px var(--font-mono); font-variant-numeric: tabular-nums; white-space: pre;
+  color: var(--flux-text); background: var(--flux-surface); border: 1px solid var(--flux-line-strong); border-radius: var(--flux-radius-xs);
+  cursor: pointer;
+}
+button.tg-chip:hover { background: var(--flux-hover); }
+.tg-chip[data-kind="fixed"] { color: var(--flux-text-muted); background: var(--flux-bg); }
+.tg-chip[data-kind="seq"] { justify-content: flex-end; }
+.tg-chip[data-kind="derived"], .tg-chip[data-kind="parent"] { border-style: dotted; }
+.tg-chip[data-cond="true"] { border-style: dashed; }
+.tg-chip[data-optional="true"]::before { content: '('; color: var(--flux-text-faint); margin-right: 2px; }
+.tg-chip[data-optional="true"]::after { content: ')'; color: var(--flux-text-faint); margin-left: 2px; }
+.tg-chip[data-missing="true"] { color: var(--flux-text-faint); border-style: dashed; }
+.tg-chip[data-state="error"] { border-color: var(--flux-bad); }
+.tg-chip[data-state="warn"] { border-color: var(--flux-warn); }
+.tg-chip[aria-selected="true"] { box-shadow: 0 0 0 2px var(--flux-focus); border-color: var(--flux-focus); }
+.tg-chip:focus-visible { outline: 2px solid var(--flux-focus); outline-offset: 1px; }
+.tg-sep { align-self: flex-end; height: 28px; line-height: 28px; padding: 0 3px; font: 13px/28px var(--font-mono); color: var(--flux-text-faint); white-space: pre; }
+.tg-seg[data-drop="before"]::before { content: ''; position: absolute; left: -4px; top: 16px; bottom: 0; width: 2px; background: var(--flux-accent); border-radius: 1px; }
+.tg-seg[data-dragging="true"] { opacity: 0.45; }
+.tg-strip-compact .tg-chip { height: 22px; min-width: 20px; padding: 0 5px; font-size: 12px; line-height: 18px; }
+.tg-strip-compact .tg-sep { height: 22px; line-height: 22px; font-size: 12px; }
+.tg-strip-compact .tg-seg-label { display: none; }
+.tg-strip-compact { align-items: center; row-gap: 2px; column-gap: 2px; }
+.tg-chip.tg-changed { background: var(--flux-accent-soft); border-color: var(--flux-accent); }
+.tg-chip.tg-removed { text-decoration: line-through; color: var(--flux-text-faint); }
+
+/* Тег одной строкой в таблицах: разделители приглушены */
+.tg-tag { font: 13px/20px var(--font-mono); white-space: nowrap; }
+.tg-tag i { font-style: normal; color: var(--flux-text-faint); }
+
+/* Две колонки конструктора */
+.tg-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; flex: 1; }
+.tg-split > aside { overflow: auto; padding: 8px; }
+.tg-main { overflow: auto; min-width: 0; }
+.tg-cols { display: grid; gap: 24px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding: 16px; }
+@container (max-width: 1000px) { .tg-cols { grid-template-columns: minmax(0, 1fr); } }
+.tg-block { min-width: 0; }
+.tg-block + .tg-block { margin-top: 24px; }
+.tg-h { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--flux-text); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.tg-h .fx-head-count { font-weight: 400; }
+.tg-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 32px; }
+.tg-row > label { font-size: 12px; color: var(--flux-text-muted); font-weight: 500; }
+.tg-code { font: 12px/18px var(--font-mono); padding: 8px 10px; background: var(--flux-bg); border: 1px solid var(--flux-line); border-radius: var(--flux-radius-sm); overflow-wrap: anywhere; color: var(--flux-text); white-space: pre-wrap; }
+
+/* Замечание под полем: точка и слово цветом текста */
+.tg-issue { display: flex; gap: 8px; font-size: 12px; line-height: 16px; padding: 4px 0; color: var(--flux-text); }
+.tg-issue::before { content: ''; width: 6px; height: 6px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--flux-warn); }
+.tg-issue[data-sev="error"]::before { background: var(--flux-bad); }
+.tg-issue small { display: block; color: var(--flux-text-muted); font-size: 12px; }
+
+/* Сетка стенда */
+.tg-grid { position: relative; flex: 1; min-height: 0; overflow: auto; outline: none; }
+.tg-grid-head, .tg-grid-row { display: grid; align-items: center; min-width: max-content; }
+.tg-grid-head { position: sticky; top: 0; z-index: 2; height: 28px; background: var(--flux-bg); border-bottom: 1px solid var(--flux-line); font-size: 12px; font-weight: 500; color: var(--flux-text-muted); }
+.tg-grid-row { position: absolute; left: 0; right: 0; height: 32px; border-bottom: 1px solid var(--flux-line); font-size: 13px; }
+.tg-grid-row:hover { background: var(--flux-hover); }
+.tg-grid-row[aria-selected="true"] { background: var(--flux-sel); }
+.tg-cell { padding: 0 8px; height: 100%; display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid transparent; }
+.tg-cell[data-active="true"] { box-shadow: inset 0 0 0 2px var(--flux-focus); }
+.tg-cell input { width: 100%; height: 26px; font: 13px var(--font-mono); background: var(--flux-surface); color: var(--flux-text); border: 1px solid var(--flux-focus); border-radius: var(--flux-radius-xs); padding: 0 6px; outline: none; }
+.tg-mark { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; }
+.tg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--flux-text-faint); }
+.tg-dot[data-k="bad"] { background: var(--flux-bad); }
+.tg-dot[data-k="warn"] { background: var(--flux-warn); }
+.tg-dot[data-k="info"] { background: var(--flux-info); }
+
+/* Лента истории */
+.tg-timeline { list-style: none; margin: 0; padding: 0; }
+.tg-timeline li { position: relative; padding: 0 0 12px 20px; font-size: 13px; }
+.tg-timeline li::before { content: ''; position: absolute; left: 3px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--flux-line-strong); }
+.tg-timeline li::after { content: ''; position: absolute; left: 6px; top: 16px; bottom: 0; width: 1px; background: var(--flux-line); }
+.tg-timeline li:last-child::after { display: none; }
+.tg-timeline small { display: block; color: var(--flux-text-muted); font-size: 12px; }
+
+/* Старый → новый */
+.tg-diff { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tg-arrow { color: var(--flux-text-faint); flex: none; }
+.tg-lines { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); gap: 0; align-items: center; }
+
+.tg-panel { border-left: 1px solid var(--flux-line); background: var(--flux-surface); overflow: auto; min-width: 0; }
+.tg-panel-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--flux-line); font-weight: 600; }
+.tg-pad { padding: 12px; }
+.tg-kbd { font: 11px/16px var(--font-mono); padding: 0 4px; border: 1px solid var(--flux-line-strong); border-radius: 3px; color: var(--flux-text-muted); }
+.tg-skeleton { height: 32px; border-bottom: 1px solid var(--flux-line); background: var(--flux-hover); animation: tg-sk 1.4s ease-in-out infinite; }
+@keyframes tg-sk { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .tg-skeleton { animation: none; } }
+.tg-bar { height: 4px; border-radius: 2px; background: var(--flux-line); overflow: hidden; display: flex; }
+.tg-bar > span { display: block; height: 100%; }
+
+.tg-changed-mark { background: var(--flux-accent-soft); color: var(--flux-text); border-radius: 2px; padding: 0 1px; }
+.tg-removed-mark { background: var(--flux-bad-soft); color: var(--flux-bad-text); border-radius: 2px; padding: 0 1px; text-decoration: line-through; }
+
+.tg-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 16px; max-height: 32px; width: 0; min-width: 100%; overflow-wrap: anywhere; }
+.tg-cell-block { display: block; padding-top: 6px; }
+.tg-trunc { display: block; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-link { background: none; border: 0; padding: 0 4px 0 0; margin-right: 4px; color: var(--flux-accent-text); cursor: pointer; text-decoration: underline; }
+.tg-grid-row .tg-cell select { min-width: 0; max-width: 100%; }

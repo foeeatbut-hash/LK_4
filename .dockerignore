@@ -1,0 +1,17 @@
+# Контекст сборки — корень репозитория; лишнее в образ не попадает.
+**/node_modules
+**/dist
+apps/lkout/data
+apps/lkin/data
+**/.cache
+**/.git
+.git
+**/.env
+**/.env.*
+**/*.log
+**/coverage
+**/build
+apps/lkin/public/genoffice
+apps/lkin/scripts/demo-video
+docs
+deploy

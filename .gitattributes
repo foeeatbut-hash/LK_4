@@ -1,0 +1,11 @@
+# Окончания строк. Архив с GitHub («Download ZIP») собирается по этим правилам,
+# поэтому запускающие файлы Windows получают CRLF независимо от настроек git.
+* text=auto eol=lf
+
+# Запуск на Windows: cmd и PowerShell 5.1 ждут CRLF (иначе ломаются метки и многострочные команды)
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Сценарии для Linux/macOS и сервера
+*.sh text eol=lf
