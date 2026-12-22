@@ -19,7 +19,7 @@ import { withVersionBump } from '../server/versionBump.js';
 import { registerExplorerRpcRoutes } from '../server/routes/explorerRpc.js';
 import { registerExplorerRoutes } from '../server/routes/explorer.js';
 import { registerFileChunkRoutes } from '../server/routes/fileChunks.js';
-import { ensureProjectFolders, ensureAllProjectFolders, getFolderTemplate, setFolderTemplate, purgeExpiredTrash, moveProjectFolderToTrash } from '../server/projectFolders.js';
+import { ensureProjectFolders, ensureAllProjectFolders, getFolderTemplate, setFolderTemplate, purgeExpiredTrash, trashedAncestors, moveProjectFolderToTrash } from '../server/projectFolders.js';
 import { DEFAULT_FOLDER_TEMPLATE, INTERNAL_FOLDER_NAME, isInternalFolderName } from '../server/explorerNames.js';
 import { resetUndo } from '../server/explorerUndo.js';
 import { ensureDiskRoot } from '../server/systemFolders.js';
@@ -221,6 +221,16 @@ async function main() {
     check('из корзины возвращается в «Общие» вместе с подпапками', (await ok({ action: 'list', ref: { rootId: S, relativePath: 'С-1 Под снос' } })).entries.length >= 7);
     const restored = await ok({ action: 'read', ref: { rootId: S, relativePath: 'С-1 Под снос/01 Исходные данные/важное.txt' } });
     check('содержимое цело', Buffer.from(restored.base64, 'base64').toString() === 'не потерять');
+    // папка в корзине уровнем выше: файл «восстановился» бы в невидимое место и стёрся вместе с ней
+    const upper = await raw.folder.create({ data: { name: 'Верхняя', projectId: disk.projectId, parentId: disk.id, scope: 'SHARED' } });
+    const inner = await raw.folder.create({ data: { name: 'Вложенная', projectId: disk.projectId, parentId: upper.id, scope: 'SHARED' } });
+    const lost = await raw.fileNode.create({ data: { name: 'важный.txt', folderId: inner.id, type: 'TXT', filePath: '', size: 1, scope: 'SHARED', deletedAt: new Date() } });
+    await raw.folder.update({ where: { id: upper.id }, data: { deletedAt: new Date() } });
+    const denied = await refused({ action: 'recycleBinRestore', ids: [`f:${lost.id}`] });
+    check('файл под удалённой папкой не «восстанавливается» в невидимое место', /Верхняя/.test(denied?.message || ''), denied);
+    check('путь к корзине виден через уровень', (await trashedAncestors(raw, inner.id)).map((f) => f.name).join() === 'Верхняя');
+    check('папка под удалённой папкой тоже', !!(await raw.folder.update({ where: { id: inner.id }, data: { deletedAt: new Date() } })) && !!(await refused({ action: 'recycleBinRestore', ids: [`d:${inner.id}`] })));
+    check('восстановление по номеру файла возвращает и папки выше', (await fetch(`${origin}/api/files/${lost.id}/restore`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-user': ME }, body: '{}' })).status === 200 && !(await trashedAncestors(raw, inner.id)).length);
     // срок корзины
     const oldFile = await ok({ action: 'publish', parent: { rootId: S, relativePath: 'Склад' }, name: 'старьё.txt', base64: b64('x'), draftId: 'x' });
     const youngFile = await ok({ action: 'publish', parent: { rootId: S, relativePath: 'Склад' }, name: 'свежее.txt', base64: b64('y'), draftId: 'x' });

@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express';
 import { getPrisma, upsertSetting } from '../context.js';
 import {
   isAdminActor, isServerKey, isTrustKey, validSettingKey, settingScope, globalWriteRule,
-  bookmarksProjectOf, actorMay, MAX_SETTING_BYTES,
+  bookmarksProjectOf, settingProjectOf, actorMay, MAX_SETTING_BYTES,
 } from '../projectAccess.js';
 import { canSeeProject, roleGrantsOf } from './members.js';
 
@@ -28,6 +28,9 @@ export function registerSettingsRoutes(app: Express): void {
       const admin = isAdminActor(me);
       // Ключи доверия постороннему не показываем: по ним видно, чем защищена программа
       if (isTrustKey(key) && !admin) return res.status(403).json({ error: 'Недостаточно прав' });
+      // Закладки, профиль и раскладка E3 принадлежат проекту: без допуска к нему не читаются
+      const ofProject = settingProjectOf(key);
+      if (ofProject && !admin && !(await canSeeProject(String(me.id), ofProject, false))) return res.status(403).json({ error: 'Нет доступа к данным проекта. Попросите добавить вас в состав.' });
       // Чужие личные настройки не читаются: userId из запроса имеет вес только у администратора
       const asked = String(req.query.userId || '');
       const userId = admin && asked ? asked : String(me.id);

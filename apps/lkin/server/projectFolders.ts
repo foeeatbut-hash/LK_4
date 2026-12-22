@@ -123,6 +123,27 @@ export async function moveProjectFolderToTrash(tx: any, projectId: string, userI
   return true;
 }
 
+// ── Восстановление ─────────────────────────────────────────────────────────
+
+/**
+ * Папки в корзине на пути от места вверх, начиная с него самого. Вложенные
+ * папки своей пометки не несут, поэтому смотреть одного родителя мало: файл,
+ * «восстановленный» внутрь удалённой папки, не виден и стирается вместе с ней.
+ */
+export async function trashedAncestors(db: any, folderId: string | null | undefined): Promise<Array<{ id: string; name: string }>> {
+  const out: Array<{ id: string; name: string }> = [];
+  const seen = new Set<string>();
+  let id = folderId || null;
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    const folder: any = await db.folder.findUnique({ where: { id }, select: { id: true, name: true, parentId: true, deletedAt: true } });
+    if (!folder) break;
+    if (folder.deletedAt) out.push({ id: folder.id, name: folder.name });
+    id = folder.parentId;
+  }
+  return out;
+}
+
 // ── Стирание ──────────────────────────────────────────────────────────────
 
 async function dropFiles(db: any, fileIds: string[]): Promise<void> {

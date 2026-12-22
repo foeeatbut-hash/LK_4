@@ -7,6 +7,7 @@ import type { GroupMark } from './grouping';
 import { timeOf } from './grouping';
 import { GUIDE_REPLY_LABEL, GUIDE_REQUEST_LABEL, parseGuideMessage } from './guideMessage';
 import FileBadge from '../ui/FileBadge';
+import Popover from '../Popover';
 import { ICON_SIZE } from '../../lib/metrics';
 import { repliesLabel } from './chatFolders';
 import { loadReaders } from './messengerApi';
@@ -94,21 +95,18 @@ function Item({ icon: Icon, label, onClick, danger }: { icon: React.ComponentTyp
   return <button type="button" role="menuitem" onClick={onClick} className={`fx-menu-item ${danger ? 'is-danger' : ''}`}><Icon className="w-3.5 h-3.5" />{label}</button>;
 }
 
-function Readers({ id, onClose }: { id: string; onClose: () => void }) {
+function Readers({ id, anchor, onClose }: { id: string; anchor: HTMLElement | null; onClose: () => void }) {
   const [data, setData] = React.useState<Awaited<ReturnType<typeof loadReaders>> | null>(null);
   const [error, setError] = React.useState(false);
   React.useEffect(() => { loadReaders(id).then(setData).catch(() => setError(true)); }, [id]);
   const t = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  return <>
-    <div className="fixed inset-0 z-40" onClick={onClose} />
-    <div className="fx-pop absolute right-0 top-full z-50 mt-1 w-60 p-2 text-xs">
+  return <Popover anchor={anchor} onClose={onClose} align="right" label="Кто прочитал" className="w-60 p-2 text-xs">
       {error ? <p className="text-rose-700 dark:text-rose-300">Список недоступен.</p> : !data ? <p className="text-slate-500 dark:text-slate-400">Загрузка…</p> : <>
         <div className="fx-label mb-1">Прочитали</div>
         {data.read.length ? data.read.map((r) => <div key={r.id} className="flex justify-between gap-2 py-0.5"><span className="truncate">{r.name}</span><span className="text-slate-500 dark:text-slate-400">{t(r.at)}</span></div>) : <p className="text-slate-500 dark:text-slate-400">Пока никто</p>}
         {data.unread.length > 0 && <><div className="fx-label mt-2 mb-1">Не прочитали</div>{data.unread.map((r) => <div key={r.id} className="truncate py-0.5">{r.name}</div>)}</>}
       </>}
-    </div>
-  </>;
+  </Popover>;
 }
 
 export default function MessageBubble({
@@ -119,6 +117,12 @@ export default function MessageBubble({
   const [menu, setMenu] = React.useState(false);
   const [readers, setReaders] = React.useState(false);
   const textRef = React.useRef<HTMLDivElement>(null);
+  // Меню и список прочитавших рисуются поверх окна (Popover), а не внутри сообщения:
+  // строка переписки обрезает всё, что выходит за её высоту (content-visibility)
+  const menuBtn = React.useRef<HTMLButtonElement>(null);
+  const readersBtn = React.useRef<HTMLButtonElement>(null);
+  const closeMenu = React.useCallback(() => setMenu(false), []);
+  const closeReaders = React.useCallback(() => setReaders(false), []);
   const quoteRef = React.useRef<string | null>(null);
   const name = isMe ? 'Вы' : (msg.sender?.name || 'Сотрудник');
   const guide = parseGuideMessage(msg.content, { guideRequest: msg.guideRequest, guideReply: !!msg.guideReply && msg.sender?.role === 'SERVICE' });
@@ -146,11 +150,9 @@ export default function MessageBubble({
           {showTopic && msg.topic && <span className="text-slate-500 dark:text-slate-400">{!hideNames ? ' · ' : ''}{msg.topic.hashtag}</span>}
         </span>}
 
-        {!selectMode && !deleted && <button type="button" aria-label="Действия с сообщением" title="Действия" onMouseDown={grabSelection} onClick={() => setMenu((v) => !v)}
+        {!selectMode && !deleted && <button ref={menuBtn} type="button" aria-label="Действия с сообщением" aria-haspopup="menu" aria-expanded={menu} title="Действия" onMouseDown={grabSelection} onClick={() => setMenu((v) => !v)}
           className={`absolute top-0 z-20 fx-ibtn w-6 h-6 opacity-0 group-hover:opacity-100 focus:opacity-100 ${isMe ? 'right-full mr-1' : 'left-full ml-1'}`}><MoreHorizontal className="w-4 h-4" /></button>}
-        {menu && <>
-          <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
-          <div className={`fx-pop absolute top-6 z-50 w-56 py-1 ${isMe ? 'right-0' : 'left-0'}`} role="menu">
+        {menu && !selectMode && !deleted && <Popover anchor={menuBtn.current} onClose={closeMenu} align={isMe ? 'right' : 'left'} label="Действия с сообщением" className="w-56 py-1">
             <div className="flex flex-wrap gap-1 px-2 pb-1.5 pt-0.5 border-b border-slate-100 dark:border-slate-800 mb-1">
               {WORD_REACTIONS.map((w) => <button key={w} type="button" onClick={act(() => onReact(w))} className="fx-btn fx-btn-sm">{w}</button>)}
             </div>
@@ -164,8 +166,7 @@ export default function MessageBubble({
             {onStartSelect && <Item icon={ListChecks} label="Выбрать несколько" onClick={act(onStartSelect)} />}
             {isMe && canEdit && <Item icon={Pencil} label="Изменить" onClick={act(onEdit)} />}
             <Item icon={Trash2} label="Удалить" onClick={act(onDelete)} danger />
-          </div>
-        </>}
+        </Popover>}
 
         {deleted ? <div className={`rounded-xl ${corner} px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 select-none`}>
           Сообщение удалено <span className="ml-2">{timeOf(msg.createdAt)}</span>
@@ -220,10 +221,10 @@ export default function MessageBubble({
         {!deleted && ((msg.threadCount || 0) > 0 || (isMe && msg.receipt?.total)) && <div className={`relative flex items-center gap-3 mt-1 text-xs ${isMe ? 'justify-end' : ''}`}>
           {(msg.threadCount || 0) > 0 && <button type="button" onClick={onOpenThread} className="text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1">
             <MessagesSquare className="w-3.5 h-3.5" />{repliesLabel(msg.threadCount || 0)}{msg.threadLastAt ? ` · последний ${timeOf(msg.threadLastAt)}` : ''}</button>}
-          {isMe && !!msg.receipt?.total && <button type="button" onClick={() => setReaders((v) => !v)} aria-expanded={readers} className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1">
+          {isMe && !!msg.receipt?.total && <button ref={readersBtn} type="button" onClick={() => setReaders((v) => !v)} aria-expanded={readers} className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1">
             {msg.receipt.readCount === msg.receipt.total ? <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Check className="w-3.5 h-3.5" />}
             Прочитали {msg.receipt.readCount || 0} из {msg.receipt.total}</button>}
-          {readers && <Readers id={msg.id} onClose={() => setReaders(false)} />}
+          {readers && <Readers id={msg.id} anchor={readersBtn.current} onClose={closeReaders} />}
         </div>}
       </div>
     </div>

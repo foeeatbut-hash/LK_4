@@ -10,7 +10,7 @@
  * Запуск: npx tsx scripts/test-project-access.ts
  */
 import {
-  visibleByMembers, hiddenProjectIds, projectIdsOfRequest, isRealProjectId, actorMay,
+  visibleByMembers, hiddenProjectIds, projectIdsOfRequest, malformedIdField, settingProjectOf, isRealProjectId, actorMay,
   judgeMembersChange, isTrustKey, isServerKey, validSettingKey, globalWriteRule,
   bookmarksProjectOf, settingScope, mayEditGroup, ownerForNewGroup, isAdminActor,
 } from '../server/projectAccess';
@@ -48,6 +48,14 @@ async function main() {
   eq('«default» и «null» — не проект', projectIdsOfRequest('/api/projects/default/tags', { projectId: 'null' }, {}), []);
   eq('сам проект без хвоста тоже попадает под страж', projectIdsOfRequest('/api/projects/p1', {}, {}), ['p1']);
   eq('массив в query — не строка', projectIdsOfRequest('/api/x', { projectId: ['p1', 'p2'] }, {}), []);
+  eq('адреса Оборудования и Помощника тоже называют проект',
+    [projectIdsOfRequest('/api/equipment/projects/p5/sources', {}, {}), projectIdsOfRequest('/api/guide/project/p6/summary', {}, {})], [['p5'], ['p6']]);
+  eq('массив вместо номера в query — отказ', malformedIdField({ projectId: ['p1'] }, {}), 'projectId');
+  eq('массив и объект в теле — отказ', [malformedIdField({}, { registerId: ['r'] }), malformedIdField({}, { linkedProjectId: { 0: 'p' } })], ['registerId', 'linkedProjectId']);
+  eq('вложенный массив в списке номеров — отказ', malformedIdField({}, { tagIds: ['t1', ['t2']] }), 'tagIds');
+  eq('массив вместо номера в массовой правке тегов — отказ', malformedIdField({}, { updates: [{ id: 't1' }, { id: ['t2'] }] }), 'updates');
+  eq('обычный запрос проходит', malformedIdField({ projectId: 'p1' }, { tagIds: ['t1'], folderId: null, updates: [{ id: 't1' }] }), '');
+  eq('настройка проекта знает свой проект', [settingProjectOf('browser_bookmarks_p1'), settingProjectOf('e3_layout:p2'), settingProjectOf('theme')], ['p1', 'p2', '']);
   eq('isRealProjectId: пусто', isRealProjectId('  '), false);
   eq('isRealProjectId: id', isRealProjectId('abc'), true);
 

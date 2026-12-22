@@ -40,6 +40,10 @@ const check = (name: string, value: unknown) => { assert.ok(value, name); checks
   check('фоновый импорт проверяет ID исходного файла и выбранного тега',
     importRefs.map(r => `${r.kind}:${r.id}`).join(',') === 'file:f-source,tag:t-linked');
 
+  check('Конструктор и пункт справочника защищены по номеру в адресе',
+    ['/api/builder/lists/l1/tag-apply', '/api/builder/batches/b1/undo', '/api/dictionaries/items/i1'].flatMap(p => entityRefsOfRequest(p)).map(r => `${r.kind}:${r.id}`).join(',')
+      === 'selectionList:l1,selectionBatch:b1,dictionaryItem:i1');
+
   const calls: string[] = [];
   const prisma: any = {
     tag: { findUnique: async ({ where }: any) => { calls.push(`tag:${where.id}`); return { projectId: 'p-tag' }; } },
@@ -49,6 +53,10 @@ const check = (name: string, value: unknown) => { assert.ok(value, name); checks
     folder: { findUnique: async ({ where }: any) => ({ projectId: `p-folder-${where.id}` }) },
     fileNode: { findUnique: async ({ where }: any) => ({ folder: { projectId: `p-file-${where.id}` } }) },
     constructorDoc: { findUnique: async ({ where }: any) => ({ projectId: `p-constructor-${where.id}` }) },
+    selectionList: { findUnique: async ({ where }: any) => ({ projectId: `p-list-${where.id}` }) },
+    selectionBatch: { findUnique: async ({ where }: any) => ({ projectId: `p-batch-${where.id}` }) },
+    dictionaryItem: { findUnique: async () => ({ dictionaryId: 'dict1' }) },
+    dictionary: { findUnique: async ({ where }: any) => ({ projectId: `p-${where.id}` }) },
     importBatch: { findUnique: async ({ where }: any) => ({ projectId: `p-import-${where.id}` }) },
     chatGroup: { findUnique: async ({ where }: any) => ({ projectId: `p-chat-${where.id}` }) },
     equipmentHistory: { findMany: async ({ where }: any) => where.batchId === 'batch'
@@ -70,6 +78,8 @@ const check = (name: string, value: unknown) => { assert.ok(value, name); checks
   ]);
   check('каждый тип сущности разрешается в проект по серверной связи', mappings.map(x => x[0]).join(',') ===
     'p-tag,p-equipment,p-system-s1,p-mono-m1,p-folder-d1,p-file-f1,p-constructor-d1,p-import-b1,p-chat-g1,p-history');
+  const more = await Promise.all((['selectionList', 'selectionBatch', 'dictionaryItem'] as const).map(kind => projectsOfEntity(prisma, { kind, id: 'x' })));
+  check('ведомость, партия и пункт справочника приводят к проекту', more.flat().join(',') === 'p-list-x,p-batch-x,p-dict1');
   check('история оборудования дедуплицирует повторяющиеся проекты', mappings[9].length === 1);
   check('отсутствующая сущность не даёт выдуманный проект', (await projectsOfEntity({ tag: { findUnique: async () => null } }, { kind: 'tag', id: 'missing' })).length === 0);
   check('проверка использует запрошенный ID для чтения сущности', calls.includes('component:c1'));

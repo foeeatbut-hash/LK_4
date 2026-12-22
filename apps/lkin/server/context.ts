@@ -6,6 +6,7 @@
 // getPrisma() на момент запроса. server.ts обязан вызывать setPrisma() при
 // каждом (пере)создании клиента.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Response } from 'express';
 import { nextProjectId } from './entityIds.js';
 import { isCodeKeyViolation } from './tagCodeKey.js';
@@ -24,14 +25,33 @@ const onSwapped: Array<() => void> = [];
 export function onDatabaseSwapped(reset: () => void): void { onSwapped.push(reset); }
 export function getPrisma(): any { return _prisma; }
 
+// Кто спрашивает: видимость проектов на время одного запроса. Ставит общий страж
+// (server/projectEntityAccess.ts) для всех, кроме администратора. Вне запроса
+// (фоновые работы, старт сервера) области нет — и ограничений нет.
+type ProjectScope = (projectId: string) => Promise<boolean>;
+const projectScope = new AsyncLocalStorage<ProjectScope>();
+export const withProjectScope = <T>(canSee: ProjectScope, run: () => T): T => projectScope.run(canSee, run);
+
+const NO_PROJECT_ACCESS = 'Нет доступа к данным проекта. Попросите добавить вас в состав.';
+
 // Разрешение projectId: заглушки («null»/«undefined»/«default»/пусто) →
 // первый проект в базе (создаётся, если проектов ещё нет).
 export async function resolveProjectId(raw: string | undefined | null): Promise<string> {
   const prisma = getPrisma();
   const v = String(raw ?? '');
-  if (v && v !== 'null' && v !== 'undefined' && v !== 'default') return v;
+  const canSee = projectScope.getStore();
+  if (v && v !== 'null' && v !== 'undefined' && v !== 'default') {
+    if (canSee && !(await canSee(v))) throw new AppError(403, NO_PROJECT_ACCESS);
+    return v;
+  }
   // Служебный проект (общий диск) проектом «по умолчанию» быть не может:
   // иначе данные, у которых проект не назвали, легли бы в хранилище
+  // Человеку без допуска «первым» становится первый видимый проект, а не чужой закрытый
+  if (canSee) {
+    const all = await prisma.project.findMany({ where: { system: false }, select: { id: true } });
+    for (const p of all) if (await canSee(p.id)) return p.id;
+    if (all.length) throw new AppError(403, NO_PROJECT_ACCESS);
+  }
   let first = await prisma.project.findFirst({ where: { system: false } });
   if (!first) first = await prisma.project.create({ data: { id: await nextProjectId(prisma), name: 'Общий Проект' } });
   return first.id;

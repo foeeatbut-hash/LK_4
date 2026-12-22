@@ -1,5 +1,6 @@
 import { EquipParseResult, SpecGroup } from './equipmentParser.js';
 import { blockKey } from './specUtils.js';
+import { KIP_GROUP } from '../e3/attributes.js';
 import { newContext, resolveUnit, unitBlocksOf } from './equipmentResolve.js';
 import { BUMP } from './equipmentVersion.js';
 import { markRemoved, restoreRemoved, recordMove, transferTags } from './equipmentLifecycle.js';
@@ -38,6 +39,17 @@ function diffSpecs(oldGroups: SpecGroup[], newGroups: SpecGroup[]): ParamConflic
     }
   }
   return conflicts;
+}
+
+/**
+ * Характеристики после повторного ввоза. Группу «КИП» ведёт инженер в E3Flux,
+ * в расчёте её нет: замена характеристик целиком стирала внесённые им значения.
+ */
+export function specsKeepingKip(oldGroups: SpecGroup[], serialized: string): string {
+  const kip = (oldGroups || []).filter((g) => g.title === KIP_GROUP);
+  if (!kip.length) return serialized;
+  const next = JSON.parse(serialized);
+  return JSON.stringify({ ...next, groups: [...(next.groups || []).filter((g: SpecGroup) => g.title !== KIP_GROUP), ...kip] });
 }
 
 export interface ImportSummary {
@@ -282,20 +294,21 @@ export async function importEquipmentToDB(
         summary.updatedBlocks++;
         summary.conflictsCount += conflicts.length;
 
+        const nextSpecs = specsKeepingKip(oldGroups, serialized);
         // История версий
         await prisma.equipmentHistory.create({
           data: {
             elementId: component.id,
             version: component.version,
             oldSpecs: component.specs,
-            newSpecs: serialized,
+            newSpecs: nextSpecs,
             changeType: 'UPDATE',
             batchId,
           },
         });
 
         if (conflictMode === 'immediate') {
-          Object.assign(data, { specs: serialized, hasConflict: false, status: 'OK', paramConflicts: null });
+          Object.assign(data, { specs: nextSpecs, hasConflict: false, status: 'OK', paramConflicts: null });
           changed = true;
         } else {
           // 'wait' — оставляем старые значения, помечаем конфликты для решения
