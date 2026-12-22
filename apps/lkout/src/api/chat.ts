@@ -119,7 +119,7 @@ function requireThread(db: MockDbState, user: UserProfile, threadId: string): Ch
   if (!canSeeThread(db, user, thread)) {
     throw new ApiError('FORBIDDEN', 'Нет доступа к этому проекту.');
   }
-  prepare(thread);
+  prepareThread(thread);
   return thread;
 }
 
@@ -140,7 +140,7 @@ function requireChatWrite(db: MockDbState, user: UserProfile, threadId: string):
 }
 
 /** Достраивает `seq`/`rev` у данных старого вида; повторный вызов ничего не меняет. */
-function prepare(thread: ChatThread): void {
+export function prepareThread(thread: ChatThread): void {
   repairLegacy(thread);
   const n = normalizeMessages(thread.messages);
   if (n.messages !== thread.messages) thread.messages = n.messages;
@@ -298,7 +298,7 @@ export function threadForViewer(
   user: UserProfile,
   window: number = SUMMARY_WINDOW,
 ): ChatThread {
-  prepare(thread);
+  prepareThread(thread);
   const visible = visibleMessages(thread, user);
   const slice = selectPage(visible as Array<ChatMessage & { seq: number; rev: number }>, { limit: window });
   const byId = new Map(visible.map((m) => [m.id, m]));
@@ -438,7 +438,7 @@ export function appendThreadMessage(
   thread: ChatThread,
   partial: Omit<ChatMessage, 'id' | 'seq' | 'rev'> & { id?: string },
 ): ChatMessage {
-  prepare(thread);
+  prepareThread(thread);
   const seq = lastSeqOf(thread.messages) + 1;
   const rev = bumpRev(thread);
   const msg: ChatMessage = { ...partial, id: partial.id ?? `${thread.id}#${seq}`, seq, rev };
@@ -846,7 +846,7 @@ export function markChatRead(
 
 /** Прочитать тему целиком (уведомление, «прочитать всё»). */
 export function markAllRead(db: MockDbState, user: UserProfile, thread: ChatThread): void {
-  prepare(thread);
+  prepareThread(thread);
   const last = lastSeqOf(visibleMessages(thread, user));
   thread.readMarkers ??= {};
   thread.readMarkers[user.id] = advanceReadMarker(thread.readMarkers[user.id] ?? 0, last, last);
@@ -876,7 +876,7 @@ export function searchChatMessages(
   const hits: ChatSearchHit[] = [];
   const lower = q.toLowerCase();
   for (const thread of threads) {
-    prepare(thread);
+    prepareThread(thread);
     for (const m of visibleMessages(thread, user)) {
       if (m.deletedAt || m.kind === 'system') continue;
       let found = false;

@@ -125,7 +125,7 @@ export function registerPortalRoutes(app: Express, deps: PortalRoutesDeps): void
       return;
     }
 
-    const isFileDownload = method === 'GET' && /^\/requests\/[^/]+\/files\/[^/]+$/.test(subPath);
+    const isFileDownload = method === 'GET' && /^\/(requests|threads)\/[^/]+\/files\/[^/]+$/.test(subPath);
     if (isFileDownload && deps.client.proxyBinary) {
       try {
         const bin = await deps.client.proxyBinary({ method, pathWithQuery: `${subPath}${query}`, actor, requestId });

@@ -7,17 +7,19 @@ import { QueueTab, type EngineerOption, type QueueCard, type QueueFilter } from 
 import { MineTab } from './MineTab';
 import { AllTab, type AllFilters, type RegistryRequestRow } from './AllTab';
 import { AccessTab } from './AccessTab';
+import { MessagesTab } from './MessagesTab';
 import { SummaryTab } from './SummaryTab';
 import { RequestCard } from './RequestCard';
 import { RequestTabs } from './RequestTabs';
 
-type TabId = 'queue' | 'mine' | 'all' | 'access' | 'summary';
+type TabId = 'queue' | 'mine' | 'all' | 'messages' | 'access' | 'summary';
 
 export default function RequestsScreen() {
   const { user } = useAppContext();
   const { socket } = useRealTimeSync();
   const canAccess = can(user, 'requests.access');
   const canCoordinate = can(user, 'requests.coordinate');
+  const canWork = can(user, 'requests.work') || canCoordinate;
 
   const [tab, setTab] = useState<TabId>('queue');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -30,6 +32,8 @@ export default function RequestsScreen() {
   const [allItems, setAllItems] = useState<RegistryRequestRow[]>([]);
   const [allTotal, setAllTotal] = useState(0);
   const [allFilters, setAllFilters] = useState<AllFilters>({ status: '', org: '', engineer: '', from: '', to: '', q: '', page: 1 });
+  const [waitingMessages, setWaitingMessages] = useState(0);
+  const [messagesTick, setMessagesTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
@@ -148,6 +152,7 @@ export default function RequestsScreen() {
   useEffect(() => {
     if (!socket) return;
     const onChanged = (payload: { requestId?: string; kind?: string }) => {
+      if (payload?.kind === 'message.sent') { setMessagesTick((n) => n + 1); return; }
       if (payload?.kind === 'request.submitted' && payload.requestId) {
         setNewIds((prev) => new Set(prev).add(payload.requestId!));
       }
@@ -157,6 +162,17 @@ export default function RequestsScreen() {
     socket.on('portal:changed', onChanged);
     return () => { socket.off('portal:changed', onChanged); };
   }, [socket, tab, loadQueue, loadAll]);
+
+  // Счётчик на вкладке «Сообщения» виден и тогда, когда открыта другая вкладка.
+  useEffect(() => {
+    if (tab === 'messages') return;
+    const controller = new AbortController();
+    fetch('/api/portal/threads?filter=waiting', { credentials: 'include', signal: controller.signal })
+      .then((r) => r.json().catch(() => ({})))
+      .then((d: { ok?: boolean; waiting?: number }) => { if (d.ok) setWaitingMessages(d.waiting ?? 0); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [tab, messagesTick]);
 
   const openCard = (id: string) => {
     setNewIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
@@ -177,6 +193,7 @@ export default function RequestsScreen() {
     { id: 'queue', label: 'Очередь' },
     { id: 'mine', label: 'Мои' },
     { id: 'all', label: 'Все заявки' },
+    { id: 'messages', label: 'Сообщения' },
     ...(canAccess ? [{ id: 'access' as const, label: 'Доступ' }] : []),
     ...(canCoordinate ? [{ id: 'summary' as const, label: 'Сводка' }] : []),
   ];
@@ -189,10 +206,10 @@ export default function RequestsScreen() {
             label="Разделы заявок"
             value={selectedId ? null : tab}
             onChange={(id) => { setSelectedId(null); setTab(id); }}
-            tabs={tabs.map((t) => ({ ...t, count: t.id === 'queue' ? queueItems.length : undefined }))}
+            tabs={tabs.map((t) => ({ ...t, count: t.id === 'queue' ? queueItems.length : t.id === 'messages' && waitingMessages > 0 ? waitingMessages : undefined }))}
           />
         </div>
-        <button type="button" onClick={() => (tab === 'all' ? void loadAll() : void loadQueue())} className="fx-btn fx-btn-sm mb-1 shrink-0"><RefreshCw className="w-3.5 h-3.5 mr-1" />Обновить</button>
+        <button type="button" onClick={() => (tab === 'messages' ? setMessagesTick((n) => n + 1) : tab === 'all' ? void loadAll() : void loadQueue())} className="fx-btn fx-btn-sm mb-1 shrink-0"><RefreshCw className="w-3.5 h-3.5 mr-1" />Обновить</button>
       </div>
 
       {offlineMsg && (
@@ -216,6 +233,8 @@ export default function RequestsScreen() {
         <MineTab items={mineItems} loading={loading} offline={Boolean(offlineMsg)} eqClass={eqClass} onClassChange={setEqClass} query={searchQ} onQueryChange={setSearchQ} canCoordinate={canCoordinate} engineers={engineers} newIds={newIds} onOpen={openCard} onAccept={handleAccept} onAssign={handleAssign} />
       ) : tab === 'all' ? (
         <AllTab items={allItems} total={allTotal} pageSize={25} loading={loading} filters={allFilters} onFiltersChange={(p) => setAllFilters((prev) => ({ ...prev, ...p }))} onOpen={openCard} />
+      ) : tab === 'messages' ? (
+        <MessagesTab canReply={canWork} refreshKey={messagesTick} onWaitingChange={setWaitingMessages} onOffline={setOfflineMsg} onOpenRequest={openCard} />
       ) : tab === 'access' ? (
         <AccessTab currentUserId={(user as any)?.id} isCoordinator={canCoordinate} />
       ) : (

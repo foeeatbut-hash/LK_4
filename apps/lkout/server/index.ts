@@ -877,7 +877,21 @@ async function handleRpc(req: IncomingMessage, res: ServerResponse, name: string
     const threadId = typeof args[0] === 'string' ? args[0] : '';
     const thr = getDb().threads.find((t) => t.id === threadId);
     if (thr?.projectId) {
-      onDesignerRepliedToThread(thr.projectId, session.userId, staffCtx);
+      // Обращение в поддержку или обсуждение — не ответ на вопрос инженера по заявке
+      if (!thr.topicKind) onDesignerRepliedToThread(thr.projectId, session.userId, staffCtx);
+      const sent = outcome.value as { messages?: Array<{ id: string }>; duplicate?: boolean } | undefined;
+      if (!sent?.duplicate) {
+        // LKIN обновит список сообщений у сотрудников сразу; текст в событие не кладём
+        serviceOutbox.enqueue({
+          type: 'message.sent',
+          actor: { id: session.userId, role: 'designer' },
+          at: new Date().toISOString(),
+          projectId: thr.projectId,
+          subject: { kind: 'message', id: sent?.messages?.at(-1)?.id ?? thr.id },
+          visibility: 'all',
+          payload: { threadId: thr.id },
+        });
+      }
       if (name === 'postChatMessage') {
         const postInput = args[1] as { files?: Array<{ name?: string; mime?: string; dataBase64?: string }> } | undefined;
         const files = Array.isArray(postInput?.files) ? postInput.files : [];
