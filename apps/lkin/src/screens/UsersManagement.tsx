@@ -282,7 +282,7 @@ export default function UsersManagement() {
                 <th>Доступ</th>
                 <th className="hidden @[560px]:table-cell">Подпись</th>
                 <th className="hidden @[980px]:table-cell">Заведён</th>
-                <th className="w-24" />
+                <th className="hidden @[440px]:table-cell w-24" />
               </tr>
             </thead>
             <tbody>
@@ -290,21 +290,21 @@ export default function UsersManagement() {
                 <tr key={emp.id} className={checked.has(emp.id) ? 'is-sel' : undefined} onDoubleClick={() => openEdit(emp)} title="Двойное нажатие — открыть карточку сотрудника">
                   {mayManage && <td className="w-8"><input type="checkbox" className="cursor-pointer" aria-label={`Отметить: ${emp.name}`} checked={checked.has(emp.id)}
                     onChange={(ev) => setChecked((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(emp.id); else next.delete(emp.id); return next; })} /></td>}
-                  {/* ФИО и логин в одной строке: логин нужен всегда, а своей
-                      колонки под него нет на узкой ширине */}
-                  <td className="w-full max-w-0">
+                  {/* ФИО и логин в одной строке. Когда тесно, место достаётся фамилии:
+                      логин, уровень и должность уходят, они есть в карточке */}
+                  <td className="w-full max-w-0 overflow-hidden">
                     <div className="flex items-center gap-2 min-w-0">
                       {/* «В сети» — то же, что в чате, и по тому же правилу:
                           администратор виден наравне со всеми */}
                       <span title={onlineIds.includes(emp.id) ? presenceLabel(true, null) : undefined} aria-label={onlineIds.includes(emp.id) ? 'В сети' : undefined}>
                         <Avatar name={emp.name || emp.symbol || ''} online={onlineIds.includes(emp.id)} />
                       </span>
-                      <span className="truncate text-slate-900 dark:text-white" title={emp.name}>{emp.name}</span>
-                      <span className="code text-xs text-slate-400 shrink-0">{emp.symbol}</span>
+                      <span className="truncate text-slate-900 dark:text-white" title={`${emp.name} · ${emp.symbol}`}>{emp.name}</span>
+                      <span className="hidden @[600px]:inline code text-xs text-slate-400 shrink-0">{emp.symbol}</span>
                       {isOwner && (emp as any).legacyBootstrap && <Status tone="amber">Нужен перенос</Status>}
                       {/* Уровень доступа — отдельной отметкой, не должностью */}
-                      {(emp.role === 'ADMIN' || emp.role === 'OWNER') && <Status tone="sky">{emp.role === 'OWNER' ? 'Владелец' : 'Администратор'}</Status>}
-                      <span className="@[720px]:hidden text-slate-400 truncate">· {positionView(emp, roles).primary?.name || '—'}</span>
+                      {(emp.role === 'ADMIN' || emp.role === 'OWNER') && <span className="hidden @[440px]:inline-flex shrink-0"><Status tone="sky">{emp.role === 'OWNER' ? 'Владелец' : 'Администратор'}</Status></span>}
+                      <span className="hidden @[440px]:inline @[720px]:hidden shrink-[3] text-slate-400 truncate">· {positionView(emp, roles).primary?.name || '—'}</span>
                     </div>
                   </td>
                   {/* Конечный отдел крупно, город мелко: путь «Новосибирск / ОВиК / Бригада 1»
@@ -329,7 +329,7 @@ export default function UsersManagement() {
                   <td className="hidden @[980px]:table-cell text-slate-400 whitespace-nowrap">
                     {new Date(emp.createdAt || Date.now()).toLocaleDateString('ru-RU')}
                   </td>
-                  <td>
+                  <td className="hidden @[440px]:table-cell">
                     <div className="fx-row-acts">
                       {editable(emp) && <Btn tone="ghost" size="sm" onClick={() => openEdit(emp)} title={`Карточка сотрудника: ${emp.name}`}>Изменить</Btn>}
                     </div>

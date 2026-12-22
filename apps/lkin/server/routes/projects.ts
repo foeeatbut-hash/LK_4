@@ -56,13 +56,25 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
     const prisma = getPrisma();
     if (!(await enforce(req, res, 'project.manage'))) return;
     const { name, code, customer, contractor, description, info } = req.body;
+    if (!String(name ?? '').trim()) return res.status(400).json({ code: 'PROJECT_NAME_REQUIRED', error: 'Укажите название проекта' });
+    // С кода начинаются теги (25017-U001-V01): второй проект с тем же кодом выдаст такие же теги.
+    // Это бывает нужно (очереди одного объекта), поэтому форма спрашивает, а не запрещает
+    const wanted = String(code ?? '').trim();
+    if (wanted && req.body.duplicateCode === 'ask') {
+      const all = await prisma.project.findMany({ where: { system: false }, select: { id: true, name: true, code: true } });
+      const twin = all.find((p: any) => String(p.code || '').trim().toUpperCase() === wanted.toUpperCase());
+      if (twin) {
+        const me = (req as any).authUser;
+        // Название закрытого проекта не раскрываем: достаточно того, что код занят
+        const visible = await canSeeProject(me?.id || '', twin.id, isPrivilegedUser(me));
+        return res.status(409).json({ code: 'PROJECT_CODE_TAKEN', error: visible ? `Код «${wanted}» уже у проекта «${twin.name}».` : `Код «${wanted}» уже занят другим проектом.` });
+      }
+    }
     const project = await prisma.project.create({
       data: {
         id: await nextProjectId(prisma),
-        // Имя из одних пробелов ничем не лучше пустого: в переключателе проектов
-        // такая строка выглядела пустой и выбрать её вслепую было нельзя
-        name: String(name ?? '').trim() || 'Без названия',
-        code: code || '',
+        name: String(name).trim(),
+        code: wanted,
         customer: customer || '',
         contractor: contractor || '',
         description: description || '',

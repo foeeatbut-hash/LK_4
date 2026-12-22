@@ -132,7 +132,7 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
  */
 export function SectionHead({ title, count, children, actions }: { title: React.ReactNode; count?: React.ReactNode; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="fx-head">
+    <div className="fx-head fx-head-wrap">
       <h1 className="fx-head-title">{title}</h1>
       {count !== undefined && count !== null && count !== '' && <span className="fx-head-count">{count}</span>}
       {children}

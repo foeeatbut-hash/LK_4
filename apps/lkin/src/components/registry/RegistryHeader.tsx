@@ -37,7 +37,7 @@ export default function RegistryHeader({
   // вкладки ручным переключателем справа
   return (
     <SectionHead title="Теги" count={countOf(tagCount, 'тег')}
-      actions={<Btn tone="primary" onClick={onNewTag} title="Новый тег: строка создания над списком"><Plus />Новый тег</Btn>}>
+      actions={<>{/* сюда TagsOfficeDock ставит кнопку «Документ» */}<span data-tags-office-slot className="contents" /><Btn tone="primary" onClick={onNewTag} title="Новый тег: строка создания над списком"><Plus />Новый тег</Btn></>}>
       <div className="fx-tabs min-w-0 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Вкладки Тегов">
         <button type="button" role="tab" aria-selected={activeTab === 'board'} onClick={() => setActiveTab('board')} title="Схема связей между тегами" className="fx-tab">
           <Network className="w-3.5 h-3.5" /><span className="hidden @[760px]:inline">Схема</span>

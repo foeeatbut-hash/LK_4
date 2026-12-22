@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 import { useModalStore } from '../store/modalStore';
-import { dataService, Project } from '../services/dataService';
+import { dataService, Project, WriteRefusal } from '../services/dataService';
 import { can } from '../lib/permissions';
 import ProjectFields, { draftOf, emptyProject, trimmed, type ProjectDraft } from '../components/ProjectFields';
 import ProjectFormModal from '../components/ProjectFormModal';
@@ -130,7 +130,14 @@ export default function ProjectsManagement() {
 
   const handleCreateProject = async (data: import('../services/dataService').ProjectInput) => {
     try {
-      const proj = await dataService.createProject(data, user?.id);
+      let proj: Project;
+      try {
+        proj = await dataService.createProject(data, user?.id);
+      } catch (err) {
+        if (!(err instanceof WriteRefusal) || err.body?.code !== 'PROJECT_CODE_TAKEN') throw err;
+        if (!await openConfirm('Код проекта уже занят', `${err.message} С кода начинаются теги, и у двух проектов они совпадут.`, { confirmLabel: 'Всё равно создать' })) return;
+        proj = await dataService.createProject(data, user?.id, true);
+      }
       addToast('Проект успешно создан', 'success');
       await dataService.createLog({
         userName: user?.name || '',

@@ -62,10 +62,11 @@ export function registerActionLog(app: Express, deps: ActionLogDeps): void {
     if (isNoise(req.path)) return next();
 
     res.on('finish', () => {
-      if (res.statusCode >= 400) return;
+      // Проводник отвечает отказом со статусом 200 (ok: false) и помечает его сам
+      if (res.statusCode >= 400 || res.locals.refused) return;
       const user = (req as any).authUser;
       if (!user) return;
-      const words = describeAction(method, req.path);
+      const words = describeAction(method, req.path, req.body);
       if (!words) return;
       void (async () => {
         try {

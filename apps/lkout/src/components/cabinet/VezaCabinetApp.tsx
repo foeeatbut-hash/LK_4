@@ -9,7 +9,6 @@ import {
   Bell,
   Calculator,
   Check,
-  ChevronUp,
   ChevronsUpDown,
   CircleDashed,
   Columns2,
@@ -206,6 +205,8 @@ interface SectionMeta {
   shortLabel: string;
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 }
+
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const TOP_BAR_SECTIONS: SectionMeta[] = [
   {
@@ -578,6 +579,8 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
   );
   const layoutRef = useRef<WorkspaceLayout>(layout);
   layoutRef.current = layout;
+  // Подписи нижней панели не помещаются — остаются значки с подсказкой, а «Чат» и профиль на экране
+  const dockCompact = !useMediaQuery('(min-width: 1280px)');
   const narrow = !useMediaQuery(`(min-width: ${SPLIT_MIN_VIEWPORT_PX}px)`);
   const [dropZone, setDropZone] = useState<PaneId | null>(null);
   const [dirtyEntries, setDirtyEntries] = useState<ReadonlyMap<string, ReadonlyMap<string, DirtyEntry>>>(() => new Map());
@@ -3291,7 +3294,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{sec.shortLabel}</span>
+                <span className={dockCompact && !isActive ? 'sr-only' : undefined}>{sec.shortLabel}</span>
                 {badgeCount > 0 && (
                   <span className="px-1 rounded bg-[var(--amber-soft)] text-[var(--amber-text)] font-mono-tech text-[11px] font-semibold">
                     {badgeCount}
@@ -3325,7 +3328,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{item.shortLabel}</span>
+                  <span className={dockCompact && !isActive ? 'sr-only' : undefined}>{item.shortLabel}</span>
                 </button>
               );
             })}
@@ -3342,7 +3345,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
             }}
             aria-expanded={dockCatalogOpen}
             aria-haspopup="dialog"
-            title="Разделы и подразделы (Ctrl+K / ⌘K)"
+            title={`Разделы и подразделы (${IS_MAC ? '⌘K' : 'Ctrl+K'})`}
             className={`h-8 px-2.5 rounded-md border flex items-center gap-1.5 text-xs font-medium shrink-0 transition-colors cursor-pointer ${
               dockCatalogOpen
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
@@ -3351,7 +3354,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
             <span>Разделы</span>
-            <span className="font-mono-tech text-[11px] text-[var(--text-2)] hidden sm:inline">⌘K</span>
+            <span className="font-mono-tech text-[11px] text-[var(--text-2)] hidden xl:inline">{IS_MAC ? '⌘K' : 'Ctrl+K'}</span>
           </button>
 
           <span className="w-px h-5 bg-[var(--line)] mx-0.5 shrink-0" aria-hidden="true" />
@@ -3454,11 +3457,11 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
               aria-expanded={notifOpen}
               aria-haspopup="dialog"
               title={
-                unreadNotifCount > 0
-                  ? `Уведомления (${unreadNotifCount} непрочитанных)`
+                latestUnreadNotification
+                  ? `Уведомления: ${unreadNotifCount} непрочитанных. Последнее: ${latestUnreadNotification.title}`
                   : 'Уведомления'
               }
-              className={`h-full px-2.5 rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`h-full w-11 justify-center rounded-xl inline-flex items-center transition-colors cursor-pointer ${
                 notifOpen
                   ? 'bg-[var(--accent-soft)]/70 text-[var(--accent-text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--hover)]/70'
@@ -3466,33 +3469,18 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
             >
               <span className="relative inline-flex items-center justify-center">
                 <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {/* Число лежит поверх колокольчика и ширины не занимает: раньше здесь же
+                    раскрывался текст, и вся панель уезжала из-под курсора */}
                 {unreadNotifCount > 0 && (
                   <span
                     id="dock-notif-dot"
-                    className="absolute -top-1 -right-1 flex h-2.5 w-2.5"
+                    className="absolute -top-2 left-2 min-w-4 px-1 py-0.5 rounded-full bg-[var(--rose)] text-[var(--on-primary)] ring-2 ring-[var(--surface)] font-mono-tech text-[10px] font-bold leading-none text-center"
                     aria-hidden="true"
                   >
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--rose)] opacity-60" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--rose)] ring-2 ring-[var(--surface)]" />
+                    {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
                   </span>
                 )}
               </span>
-
-              {unreadNotifCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[var(--rose)] text-[var(--on-primary)] font-mono-tech text-[10px] font-bold leading-none shrink-0">
-                  {unreadNotifCount}
-                </span>
-              )}
-
-              {latestUnreadNotification && !notifOpen && (
-                <span className="hidden xl:inline-flex items-center gap-1.5 max-w-[190px] pl-1 border-l border-[var(--line)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)] shrink-0" aria-hidden="true" />
-                  <span className="text-[11px] font-medium text-[var(--text)] truncate">
-                    {latestUnreadNotification.title}
-                  </span>
-                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-2)] shrink-0" aria-hidden="true" />
-                </span>
-              )}
             </button>
 
             {/* Upward Stitch v2 Glassmorphic Notification Menu (#dock-notif-menu) */}

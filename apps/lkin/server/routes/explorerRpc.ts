@@ -825,6 +825,7 @@ export function registerExplorerRpcRoutes(app: Express, deps: ExplorerRpcDeps): 
       announceChanges(c);
       res.json({ ok: true, data, changes: c.changes });
     } catch (err: any) {
+      res.locals.refused = true;
       if (err instanceof Refusal) return res.json({ ok: false, error: { code: err.code, message: err.message } });
       console.warn('[explorer/rpc]', (request as any).action, err?.message);
       res.status(500).json({ ok: false, error: { code: 'EIO', message: 'Не удалось выполнить действие на сервере. Повторите позже.' } });

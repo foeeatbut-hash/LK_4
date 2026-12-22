@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { FileText } from 'lucide-react';
 import OfficeSidePanel, { type OfficeDocType } from './OfficeSidePanel';
 
@@ -14,31 +15,36 @@ export const TAG_DOC_TYPES: OfficeDocType[] = [{ code: 'T01', label: 'Табли
  * экран тегов было одной строкой: Registry.tsx правит и раздел тегов, и файл
  * у предела размера (scripts/test-architecture.ts, храповик).
  */
-const HEAD = 48; // высота шапки раздела: панель встаёт под ней
-
 export default function TagsOfficeDock({ projectId, projectName }: { projectId?: string; projectName?: string }) {
   const [open, setOpen] = React.useState(false);
   const anchor = React.useRef<HTMLDivElement>(null);
-  const [height, setHeight] = React.useState(0);
+  // Кнопка стоит в шапке раздела (место оставляет RegistryHeader): поверх экрана она закрывала поиск
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null);
+  // Панель встаёт под шапкой, а шапка в узком окне занимает больше одной строки
+  const [size, setSize] = React.useState({ head: 0, height: 0 });
   // Нулевая по высоте опора первой строкой экрана: раскладку тегов не двигает, а высоту экрана знает
   React.useEffect(() => {
     const parent = anchor.current?.parentElement;
     if (!parent) return;
-    const measure = () => setHeight(parent.clientHeight);
+    const place = parent.querySelector<HTMLElement>('[data-tags-office-slot]');
+    setSlot(place);
+    const head = place?.closest<HTMLElement>('.fx-head');
+    const measure = () => setSize({ head: head?.offsetHeight ?? 0, height: parent.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
+    if (head) observer.observe(head);
     return () => observer.disconnect();
-  }, []);
+  }, [projectId]);
   if (!projectId) return null;
   return (
     <div ref={anchor} className="relative z-20 h-0 shrink-0">
-      <button type="button" data-tags-office-toggle className={`fx-btn fx-btn-sm absolute right-2 ${open ? 'fx-btn-primary' : ''}`} style={{ top: HEAD + 6 }}
+      {slot && createPortal(<button type="button" data-tags-office-toggle className={`fx-btn ${open ? 'fx-btn-primary' : ''}`} aria-pressed={open}
         title="Таблица тегов проекта в панели «Офис»: создать по шаблону, править, выпустить через Документооборот" onClick={() => setOpen((v) => !v)}>
         <FileText className="h-3.5 w-3.5" />Документ
-      </button>
-      {open && height > HEAD && (
-        <div className="absolute right-0 w-[440px] max-w-full" style={{ top: HEAD, height: height - HEAD }}>
+      </button>, slot)}
+      {open && size.height > size.head && (
+        <div className="absolute right-0 w-[440px] max-w-full" style={{ top: size.head, height: size.height - size.head }}>
           <OfficeSidePanel projectId={projectId} program="tags" objectId={`project:${projectId}`} objectLabel={`Таблица тегов${projectName ? ` · ${projectName}` : ''}`}
             docTypes={TAG_DOC_TYPES} onClose={() => setOpen(false)} />
         </div>

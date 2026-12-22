@@ -64,7 +64,7 @@ export function SlaBar({ sla }: { sla: StaffSlaView }) {
     const diff = sla.remainingMs ?? Date.parse(sla.deadlineUtc) - Date.now();
     const when = fmtWhen(sla.deadlineUtc);
     const whenText = when ? `${when.day} ${when.time} МСК` : '';
-    line1 = diff >= 0 ? `${stage} до ${when?.time ?? ''}` : 'просрочено';
+    line1 = diff >= 0 ? `${stage} до ${when ? `${when.time} МСК` : ''}` : 'просрочено';
     line2 = diff >= 0 ? `${when?.day ?? ''} · ост. ${fmtDuration(diff)}` : `на ${fmtDuration(diff)} · ${when?.day ?? ''}`;
     title = diff >= 0
       ? `${stage}: ответить до ${whenText}. Осталось ${fmtDuration(diff)} рабочего времени.`

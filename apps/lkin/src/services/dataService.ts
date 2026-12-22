@@ -467,11 +467,9 @@ export const dataService = {
     return res.projects || [];
   },
 
-  async createProject(data: ProjectInput, actorId?: string): Promise<Project> {
-    const res = await request<{ project: Project }>('/projects', {
-      method: 'POST',
-      body: JSON.stringify({ ...data, actorId }),
-    });
+  /** Код занят другим проектом — отказ `WriteRefusal` 409 `PROJECT_CODE_TAKEN`; с `allowDuplicateCode` проект создаётся. */
+  async createProject(data: ProjectInput, actorId?: string, allowDuplicateCode = false): Promise<Project> {
+    const res = await requestWrite<{ project: Project }>('/projects', 'POST', { ...data, actorId, duplicateCode: allowDuplicateCode ? 'allow' : 'ask' });
     return res.project;
   },
 

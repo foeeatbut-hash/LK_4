@@ -660,7 +660,7 @@ Ctrl+D — копировать сверху, Ctrl+Z — отмена, `/` — �
 | Проверки ядра: 195, в том числе 58 реальных тегов процедуры PDH2 | `scripts/test-tagging-engine.ts` |
 | Модели Prisma (обе схемы): `TagScheme`, `TagSchemeVersion`, `TagDict`, `TagDictItem`, `TagBinding`, `TagSandboxItem`, `TagAlias`, `TagCounter`, `TagMigration`, `TagHistory` | `prisma/schema*.prisma` |
 | Маршруты контракта и права `tagging.*` | `server/routes/tagging*.ts`, `server/taggingStore.ts`, `server/taggingPermissions.ts` |
-| Демо-проект PDH2: 12 схем, 10 справочников, 58 позиций стенда; создаётся один раз при запуске (`LKIN_TAGGING_DEMO=0` отключает) | `server/taggingSeed.ts` |
+| Демо-проект PDH2: 12 схем, 10 справочников, 58 позиций стенда; создаётся один раз при запуске, только если задано `LKIN_TAGGING_DEMO=1` | `server/taggingSeed.ts` |
 | Экраны: обзор и привязки, конструктор схемы, справочники, стенд, изменения, передача; раздел «Тегирование» и значок | `src/screens/TaggingScreen.tsx`, `src/components/tagging/` |
 | Проверка через HTTP: версии, публикация, номера, параллельные выдачи, исключения, миграция и откат, пакеты, перенос | `scripts/test-tagging-live.ts` (нужен поднятый сервер) |
 

@@ -7,7 +7,7 @@ import { VEZA_SAMPLE_XML } from './fixtures/veza.js';
 import { parseVezaXml } from '../server/vezaXml.js';
 import { detectEquipType } from '../server/equipmentParser.js';
 import { importEquipmentToDB } from '../server/equipmentImport.js';
-import { nextFieldId, nextProjectEntityId, nextProjectId } from '../server/entityIds.js';
+import { nextFieldId, nextProjectEntityId, nextProjectId, withEntityIds } from '../server/entityIds.js';
 
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
 const { PrismaBetterSqlite3 } = require('@prisma/adapter-better-sqlite3');
@@ -69,6 +69,13 @@ async function main() {
     assert.equal(nested.id, `${projectId}-DICT-000002`, 'счётчик с транзакционным клиентом выдаёт следующий справочник');
     assert.deepEqual(nested.items.map((row: any) => row.id), [`${projectId}-FLD-000002`, `${projectId}-DI-000002`]);
     assert.equal(nested.items[1].parentId, nested.items[0].id, 'вложенная запись сохраняет ссылку на родительский ID');
+
+    // Общая база обрывает проигравшую транзакцию: повторяется она вся, а исчерпанные попытки и чужие ошибки видны
+    let tries = 0;
+    const busy = { $transaction: async (op: any) => { if (++tries < 4) throw Object.assign(new Error('занято'), { code: 'P2034' }); return op('tx'); } };
+    assert.equal(await withEntityIds(busy, async (tx: any) => tx), 'tx', 'конфликт записи повторяется');
+    assert.equal(tries, 4);
+    await assert.rejects(withEntityIds(a, async () => { throw new Error('ошибка записи'); }), /ошибка записи/, 'другая ошибка не повторяется');
 
     const importProjectId = await nextProjectId(a);
     await a.project.create({ data: { id: importProjectId, name: 'Проект импорта' } });

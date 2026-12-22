@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { getPrisma } from '../context.js';
 import { getDialect } from '../ddl.js';
-import { nextFieldId, nextProjectEntityId, nextProjectId } from '../entityIds.js';
+import { nextFieldId, nextProjectEntityId, nextProjectId, withEntityIds } from '../entityIds.js';
 import { emitProjectDataChanged } from '../entityChanged.js';
 import {
   VersionConflict, expectedVersionOf, guardedWrite, guardedDelete, sendRecordGone, sendGuardRefusal,
@@ -115,7 +115,7 @@ export function registerDictionaryRoutes(app: Express): void {
       }
 
       // Create dictionary and its items using Prisma nested writes
-      const dictionary = await prisma.$transaction(async (tx: any) => {
+      const dictionary = await withEntityIds(prisma, async (tx: any) => {
         const dictionaryId = await nextProjectEntityId(tx, projectId, 'DICT', { inTransaction: true });
         const safeItems = (Array.isArray(items) ? items : []).map((item: any) => ({
           ...item,
@@ -144,7 +144,7 @@ export function registerDictionaryRoutes(app: Express): void {
   app.post('/api/projects/:projectId/dictionaries/:dictionaryId/items', async (req: Request, res: Response) => {
     const prisma = getPrisma();
     try {
-      const item = await prisma.$transaction(async (tx: any) => {
+      const item = await withEntityIds(prisma, async (tx: any) => {
         const dictionary = await tx.dictionary.findUnique({ where: { id: req.params.dictionaryId }, select: { projectId: true, name: true } });
         if (!dictionary) return null;
         const data = { ...req.body, dictionaryId: req.params.dictionaryId };

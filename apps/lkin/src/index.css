@@ -1385,6 +1385,21 @@ input, textarea, [contenteditable="true"], [contenteditable=""],
   .fx-head-title { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--flux-text); white-space: nowrap; letter-spacing: -0.012em; }
   .fx-head-count { font-size: 13px; color: var(--flux-text-muted); white-space: nowrap; }
   .fx-head-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  /* Шапка раздела с вкладками: не помещается в ширину окна — вкладки и действия
+     уходят на следующую строку, а не ложатся друг на друга */
+  .fx-head-wrap { height: auto; min-height: 44px; flex-wrap: wrap; row-gap: 0; }
+  .fx-head-wrap > .fx-head-title, .fx-head-wrap > .fx-head-count { line-height: 43px; }
+  .fx-head-wrap > .fx-head-acts { min-height: 43px; max-width: 100%; flex-wrap: wrap; padding: 7px 0; }
+  .fx-head-wrap > .fx-tabs { flex-wrap: wrap; min-height: 43px; max-width: 100%; }
+  .fx-head-wrap > .fx-tabs > .fx-tab { min-height: 34px; }
+  /* Узкое окно: действия остаются в строке названия, вкладки — своей строкой.
+     У Тегирования вкладок восемь, поэтому и порог шире */
+  @container (max-width: 940px) {
+    .fx-head-wrap:has(> .fx-head-acts) > .fx-tabs { order: 1; flex: 1 1 100%; margin-left: -10px; }
+  }
+  @container (max-width: 1260px) {
+    .tg-root > .fx-head-wrap:has(> .fx-head-acts) > .fx-tabs { order: 1; flex: 1 1 100%; margin-left: -10px; }
+  }
   @container (max-width: 1100px) {
     .equipment-page > .fx-head { height: auto; min-height: 44px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
     .equipment-page > .fx-head > .fx-head-acts { flex: 1 1 100%; min-width: 0; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }

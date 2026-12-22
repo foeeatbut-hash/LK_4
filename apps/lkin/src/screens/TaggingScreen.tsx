@@ -26,6 +26,8 @@ import { JournalTab } from '../components/tagging/lk/JournalTab';
 import { TagSearch } from '../components/tagging/lk/TagSearch';
 import { loadState, type LkState } from '../components/tagging/lk/lkApi';
 import { errorText } from '../tagging/api';
+import NoProject from '../components/NoProject';
+import { countOf } from '../lib/plural';
 
 export default function TaggingScreen() {
   const project = useStore((s) => s.activeProject) as { id?: string; name?: string } | null;
@@ -74,7 +76,7 @@ export default function TaggingScreen() {
   };
   const goto = (t: TabId, id?: string) => { if (id) setSchemeId(id); setTab(t); };
 
-  if (!projectId) return <div className="fx-page tg-root"><SectionHead title="Тегирование" /><div className="p-4"><Empty title="Проект не выбран" text="Правила тегов ведутся по проектам: выберите проект внизу справа на панели задач." /></div></div>;
+  if (!projectId) return <div className="fx-page tg-root"><SectionHead title="Тегирование" /><div className="flex-1 min-h-0"><NoProject what="Тегирование" /></div></div>;
   if (!can(user as never, 'tagging.view')) return <div className="fx-page tg-root"><SectionHead title="Тегирование" /><div className="p-4"><Empty title="Нет доступа" text="Раздел открывается по праву «Просмотр правил тегов»: попросите руководителя выдать его." /></div></div>;
 
   const tabs = [
@@ -109,7 +111,7 @@ export default function TaggingScreen() {
 
   return (
     <div className="fx-page tg-root">
-      <SectionHead title="Тегирование" count={lkState ? `${live.length} тегов` : ''} actions={<TagSearch projectId={projectId} onOpen={(id) => gotoLk('units', id)} />}>
+      <SectionHead title="Тегирование" count={lkState ? countOf(live.length, 'тег') : ''} actions={<TagSearch projectId={projectId} onOpen={(id) => gotoLk('units', id)} />}>
         <Tabs<LkTab> label="Разделы" value={top} onChange={setTop} tabs={topTabs} />
       </SectionHead>
       {top !== 'rules' && lkBody()}

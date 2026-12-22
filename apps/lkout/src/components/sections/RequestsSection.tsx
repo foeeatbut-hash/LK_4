@@ -1308,7 +1308,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                           <td className="px-3 py-2 font-mono-tech text-[12px] tabular-nums text-right text-[var(--text-2)] whitespace-nowrap">
                             {item.quantity} шт.
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap">
+                          <td className="px-3 py-2 min-w-[160px]">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${
                                 report.isCompleteForExact
@@ -1479,7 +1479,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                                     e.target.value as RequestFieldState,
                                   )
                                 }
-                                className="h-5 px-1 text-[10px] rounded-[4px] border border-[var(--line)] bg-[var(--side)] text-[var(--text-2)]"
+                                className="h-5 px-1 min-w-0 flex-1 max-w-[92px] text-ellipsis text-[10px] rounded-[4px] border border-[var(--line)] bg-[var(--side)] text-[var(--text-2)]"
                               >
                                 {(Object.keys(REQUEST_FIELD_STATE_META) as RequestFieldState[]).map(
                                   (stKey) => (

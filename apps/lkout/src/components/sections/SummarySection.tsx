@@ -171,35 +171,28 @@ export const SummarySection: React.FC<SummarySectionProps> = ({
     };
   }, [scopedRequests]);
 
+  // Готовность — доля заявок, по которым подбор ВЕЗА готов: опубликован, принят или
+  // закрыт. Наличие проекта и отправка заявки её не поднимают. Заявок нет — считать нечего.
   const readiness = useMemo(() => {
-    const hasProject = Boolean(activeProject) || projects.length > 0;
-    const calcsReady = scopedCalcs.length > 0 && staleCalcsCount === 0;
-    const reqsActive = scopedRequests.length > 0 && draftRequests.length < scopedRequests.length;
-    const turnClear = myTurnItems.length === 0;
-
-    const doneSteps =
-      (hasProject ? 1 : 0) +
-      (calcsReady ? 1 : 0) +
-      (reqsActive ? 1 : 0) +
-      (turnClear ? 1 : 0);
-
-    const pct = Math.round((doneSteps / 4) * 100);
-    const attentionSteps = (staleCalcsCount > 0 ? 1 : 0) + (myTurnItems.length > 0 ? 1 : 0);
-    const greenWidth = Math.min(100, doneSteps * 25);
-    const amberWidth = Math.min(100 - greenWidth, attentionSteps * 25);
-    const pendingWidth = Math.max(0, 100 - greenWidth - amberWidth);
-
+    let done = 0;
+    let myTurn = 0;
+    for (const req of scopedRequests) {
+      const core = resolveCoreStatus(req as ExtendedSelectionRequest);
+      if (core === 'published' || core === 'approved' || core === 'closed') done += 1;
+      else if (isDesignerTurn(core)) myTurn += 1;
+    }
+    const total = scopedRequests.length;
+    const share = (n: number) => (total > 0 ? (n / total) * 100 : 0);
     return {
-      hasProject,
-      calcsReady,
-      reqsActive,
-      turnClear,
-      pct,
-      greenWidth,
-      amberWidth,
-      pendingWidth,
+      hasProject: Boolean(activeProject) || projects.length > 0,
+      total,
+      done,
+      pct: Math.round(share(done)),
+      greenWidth: share(done),
+      amberWidth: share(myTurn),
+      pendingWidth: share(total - done - myTurn),
     };
-  }, [activeProject, projects.length, scopedCalcs.length, staleCalcsCount, scopedRequests.length, draftRequests.length, myTurnItems.length]);
+  }, [activeProject, projects.length, scopedRequests]);
 
   const isCurrentScope = scope === 'current' && Boolean(activeProject);
 
@@ -303,19 +296,23 @@ export const SummarySection: React.FC<SummarySectionProps> = ({
                 ? `Готовность к выпуску · ${activeProject.stage}`
                 : 'Готовность по портфелю проектов'}
             </h3>
-            <span
+            {readiness.total > 0 && <span
+              title="Доля заявок, по которым подбор ВЕЗА готов"
               className={`px-2 py-0.5 rounded-[4px] font-mono-tech text-[11px] font-semibold tabular-nums ${
-                readiness.pct >= 75
+                readiness.pct === 100
                   ? 'bg-[var(--green-soft)] text-[var(--green-text)]'
                   : 'bg-[var(--amber-soft)] text-[var(--amber-text)]'
               }`}
             >
               {readiness.pct}%
-            </span>
+            </span>}
             <span className="hidden sm:inline text-xs text-[var(--text-2)]">
+              {readiness.total > 0
+                ? `Подбор готов по ${readiness.done} из ${readiness.total} ${pluralRu(readiness.total, 'заявки', 'заявок', 'заявок')} · `
+                : 'Заявок ещё нет · '}
               {myTurnItems.length > 0
-                ? `Требуют решения: ${myTurnItems.length} ${pluralRu(myTurnItems.length, 'задача', 'задачи', 'задач')}`
-                : 'Открытых задач на вашей стороне нет'}
+                ? `требуют решения: ${myTurnItems.length} ${pluralRu(myTurnItems.length, 'задача', 'задачи', 'задач')}`
+                : 'открытых задач на вашей стороне нет'}
             </span>
           </div>
 
@@ -369,7 +366,7 @@ export const SummarySection: React.FC<SummarySectionProps> = ({
                   : `${projects.length} ${pluralRu(projects.length, 'объект', 'объекта', 'объектов')}`}
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded-[4px] bg-[var(--green-soft)] text-[var(--green-text)] text-xs font-medium shrink-0">
+            <span className={`px-2 py-0.5 rounded-[4px] text-xs font-medium shrink-0 ${readiness.hasProject ? 'bg-[var(--green-soft)] text-[var(--green-text)]' : 'bg-[var(--sky-soft)] text-[var(--sky-text)]'}`}>
               {readiness.hasProject ? 'Готово' : 'Нет'}
             </span>
           </button>
