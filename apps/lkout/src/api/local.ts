@@ -1714,6 +1714,17 @@ export async function markChatRead(
   });
 }
 
+/** Проектировщик открывает обращение в поддержку или обсуждение в проекте. */
+export async function createChatTopic(
+  input: Parameters<typeof chat.createChatTopic>[2],
+  actor?: UserProfile,
+): Promise<ChatThread> {
+  return runMockRequest('создание темы', () => {
+    const db = getDb();
+    return clone(chat.createChatTopic(db, resolveUser(actor), input));
+  });
+}
+
 /** Список тем с последним сообщением и счётчиками: для опроса списка. */
 export async function fetchChatThreads(actor?: UserProfile): Promise<ChatThread[]> {
   return runMockRequest('список переписки', () => {

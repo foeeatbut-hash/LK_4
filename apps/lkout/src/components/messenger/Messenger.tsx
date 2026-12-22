@@ -8,17 +8,15 @@ import {
   MessageSquare,
   Pin,
   Search,
-  Sparkles,
   WifiOff,
   X,
 } from 'lucide-react';
 import type { HashtagRef } from '@veza/core';
-import { fetchChatThreads, searchChat } from '../../api';
+import { createChatTopic, fetchChatThreads, searchChat } from '../../api';
 import type { ChatSearchHit } from '../../api/chat';
 import { canEditMessage, unreadMessages, type SyncMessage } from '../../../server/chatModel';
 import type {
   ChatAttachment,
-  ChatParticipant,
   ChatThread,
   HvacProject,
   ProjectFileCategory,
@@ -30,13 +28,12 @@ import { buildRows, requestNumberOf, type FeedRow } from '../../utils/chatView';
 import { addExternalLinkRevision, addFileRevision, routeFolderForSource } from '../../utils/projectFiles';
 import { Composer, PROJECT_FILES_STORAGE_KEY, type ComposerHandle } from './Composer';
 import { downloadAttachment, loadAttachmentBlob, type PreparedFile } from './files';
+import { HelperView, type HelperTarget } from './Helper';
 import { MessageItem, type ItemActions } from './MessageItem';
 import {
   ThreadList,
   type ListFilter,
-  type LocalThreadSummary,
   type MsgSection,
-  type ProjectDiscussionGroup,
 } from './ThreadList';
 import type { SendInput } from './useThreadSync';
 import { useThreadSync } from './useThreadSync';
@@ -65,27 +62,10 @@ export interface MessengerProps {
   activeProjectId?: string;
 }
 
-interface LocalThread extends LocalThreadSummary {
-  subtitle?: string;
-  participants: ChatParticipant[];
-  messages: SyncMessage[];
-}
-
 const NARROW_PX = 768;
 const SUMMARY_POLL_MS = 15_000;
-const LOCAL_THREADS_KEY = 'veza_local_msg_threads_v2';
-
-const AI_QUICK_PROMPTS = [
-  'Подбор установки ВЕРОСА',
-  'Проверка расхода и напора ΔP',
-  'Сравнить ВЕРОСА-200-045 и 056-EC',
-  'Помощь по заявке и замечаниям',
-  'Черновик письма в ВЕЗА',
-];
-
 function isSupportBackendThread(t: ChatThread): boolean {
-  if (!t.projectId) return true;
-  return /поддерж|support|sup-|техподдерж|сервис/i.test(`${t.section ?? ''} ${t.subject} ${t.hashtag ?? ''}`);
+  return t.topicKind === 'support';
 }
 
 function inferFileCategory(name: string, mime: string): ProjectFileCategory {
@@ -116,356 +96,6 @@ function readStoredProjectFiles(): ProjectFileRecord[] {
   }
 }
 
-function makeDefaultLocalThreads(projectName: string, me: { id: string; name: string; initials: string; role: string }): LocalThread[] {
-  const now = Date.now();
-  const iso = (offsetMin: number) => new Date(now - offsetMin * 60_000).toISOString();
-
-  return [
-    {
-      id: 'local-grp-ov',
-      section: 'project',
-      group: 'Проектные группы',
-      kind: 'group',
-      icon: 'air',
-      title: 'Инженеры ОВ',
-      crumb: `Проект · ${projectName} › Проектные группы`,
-      badge: '6 участников',
-      badgeTone: 'neutral',
-      metaRight: '6 уч.',
-      preview: 'Лебедева Е.: Скорости в магистралях после В1 — 5,4 м/с',
-      updatedAt: iso(45),
-      subtitle: 'Увязка расхода воздуха, магистралей и венткамер',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'eng-lebedeva', name: 'Лебедева Елена Павловна', initials: 'ЛЕ', role: 'Инженер ОВиК II категории', side: 'designer' },
-        { id: 'eng-smirnov', name: 'Смирнов Игорь Владимирович', initials: 'СИ', role: 'Ведущий инженер-подборщик ВЕЗА', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-ov-1',
-          seq: 1,
-          sender: 'user',
-          authorId: me.id,
-          authorName: me.name,
-          authorInitials: me.initials,
-          authorRole: me.role,
-          text: `Свели баланс расхода воздуха по объекту «${projectName}»: суммарный приток 48 200 м³/ч, резерв по напору учтён.`,
-          timestamp: iso(52),
-        },
-        {
-          id: 'lmsg-ov-2',
-          seq: 2,
-          sender: 'user',
-          authorId: 'eng-lebedeva',
-          authorName: 'Лебедева Елена Павловна',
-          authorInitials: 'ЛЕ',
-          authorRole: 'Инженер ОВиК II категории',
-          text: 'Проверила скорости в магистралях после В1 — 5,4 м/с, по акустике и СП 60.13330 всё в пределах нормы.',
-          timestamp: iso(45),
-        },
-      ],
-    },
-    {
-      id: 'local-grp-kipia',
-      section: 'project',
-      group: 'Проектные группы',
-      kind: 'group',
-      icon: 'cpu',
-      title: 'Инженеры КИПиА',
-      crumb: `Проект · ${projectName} › Проектные группы`,
-      badge: '4 участника',
-      badgeTone: 'sky',
-      metaRight: '4 уч.',
-      preview: 'Петров М.: Щиты ЩУ и Modbus RTU/TCP для П1–П4',
-      updatedAt: iso(70),
-      subtitle: 'Щиты автоматики ЩУ, датчики ΔP и диспетчеризация',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'eng-petrov', name: 'Петров Максим Андреевич', initials: 'ПМ', role: 'Инженер КИПиА и автоматизации', side: 'designer' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-kipia-1',
-          seq: 1,
-          sender: 'user',
-          authorId: 'eng-petrov',
-          authorName: 'Петров Максим Андреевич',
-          authorInitials: 'ПМ',
-          authorRole: 'Инженер КИПиА и автоматизации',
-          text: 'Заложили шлюз Modbus RTU/TCP в щиты ЩУ для приточных установок П1–П4. Мощность двигателя П2 остаётся 2,2 кВт — кабель и частотник менять не нужно.',
-          timestamp: iso(70),
-        },
-      ],
-    },
-    {
-      id: 'local-grp-hovs',
-      section: 'project',
-      group: 'Проектные группы',
-      kind: 'group',
-      icon: 'valve',
-      title: 'Теплоснабжение и ХОВС',
-      crumb: `Проект · ${projectName} › Проектные группы`,
-      badge: '3 участника',
-      badgeTone: 'neutral',
-      metaRight: '3 уч.',
-      preview: 'Кузнецов Н.: Узлы обвязки калориферов 80/60 °C',
-      updatedAt: iso(1440),
-      subtitle: 'Узлы смешения, калориферы, холодоснабжение и спецификация ХОВС',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'eng-kuznetsov', name: 'Кузнецов Николай Сергеевич', initials: 'КН', role: 'Инженер ТГВ и тепловых пунктов', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-hovs-1',
-          seq: 1,
-          sender: 'veza',
-          authorId: 'eng-kuznetsov',
-          authorName: 'Кузнецов Николай Сергеевич',
-          authorInitials: 'КН',
-          authorRole: 'Инженер ТГВ и тепловых пунктов',
-          text: 'Узлы обвязки калориферов на 80/60 °C увязаны с ИТП, располагаемый перепад 150 кПа. Расход гликоля на охладитель проверен.',
-          timestamp: iso(1440),
-        },
-      ],
-    },
-    {
-      id: 'local-sub-direct',
-      section: 'project',
-      group: 'Треды и чаты',
-      kind: 'subthread',
-      icon: 'chat',
-      title: 'Чат: Смирнов И.В. (ВЕЗА)',
-      crumb: `Проект · ${projectName} › Чаты внутри проекта`,
-      badge: 'Личный чат',
-      badgeTone: 'neutral',
-      metaRight: 'Вчера',
-      preview: 'Смирнов И.В.: Спецификация по оборудованию подтверждена',
-      updatedAt: iso(1320),
-      subtitle: 'Ведущий инженер-подборщик ВЕЗА · доб. 214',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-smirnov', name: 'Смирнов Игорь Владимирович', initials: 'СИ', role: 'Ведущий инженер-подборщик ВЕЗА', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-direct-1',
-          seq: 1,
-          sender: 'veza',
-          authorId: 'veza-smirnov',
-          authorName: 'Смирнов Игорь Владимирович',
-          authorInitials: 'СИ',
-          authorRole: 'Ведущий инженер-подборщик ВЕЗА',
-          text: 'Добрый день! Если потребуется оперативно сверить габариты секций ВЕРОСА или выгрузить обновлённые .rfa, пишите сюда — подключусь сразу.',
-          timestamp: iso(1320),
-        },
-      ],
-    },
-    {
-      id: 'local-sup-204',
-      section: 'support',
-      group: 'Обращения',
-      kind: 'support',
-      icon: 'support',
-      title: '#SUP-204 · Подбор ВЕРОСА-200',
-      crumb: 'Поддержка ВЕЗА › Обращения',
-      badge: 'В работе',
-      badgeTone: 'sky',
-      metaRight: 'SLA 15м',
-      preview: 'Дежурный инженер: Проверили нестандартный напор 680 Па',
-      updatedAt: iso(25),
-      subtitle: 'Дежурный инженер технической поддержки ВЕЗА · SLA 15 мин',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-support-1', name: 'Морозов Алексей Викторович', initials: 'ТП', role: 'Дежурный инженер технической поддержки ВЕЗА', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-sup-1',
-          seq: 1,
-          sender: 'veza',
-          authorId: 'veza-support-1',
-          authorName: 'Морозов Алексей Викторович',
-          authorInitials: 'ТП',
-          authorRole: 'Дежурный инженер технической поддержки ВЕЗА',
-          text: 'Проверили рабочую точку 3 200 м³/ч при 680 Па для ВЕРОСА-200: рекомендуем рабочее колесо с частотным преобразователем на 55 Гц, запас по шуму 3 дБА.',
-          timestamp: iso(25),
-        },
-      ],
-    },
-    {
-      id: 'local-sup-198',
-      section: 'support',
-      group: 'Обращения',
-      kind: 'support',
-      icon: 'support',
-      title: '#SUP-198 · Выгрузка ХОВС в XLSX',
-      crumb: 'Поддержка ВЕЗА › Обращения',
-      badge: 'Решён',
-      badgeTone: 'green',
-      metaRight: 'Вчера',
-      preview: 'Шаблон спецификации обновлён под ГОСТ Р 21.1101',
-      updatedAt: iso(1500),
-      subtitle: 'Служба поддержки кабинета ВЕЗА',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-support-1', name: 'Морозов Алексей Викторович', initials: 'ТП', role: 'Дежурный инженер технической поддержки ВЕЗА', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-sup-2',
-          seq: 1,
-          sender: 'veza',
-          authorId: 'veza-support-1',
-          authorName: 'Морозов Алексей Викторович',
-          authorInitials: 'ТП',
-          authorRole: 'Дежурный инженер технической поддержки ВЕЗА',
-          text: 'Обновили шаблон выгрузки спецификации ХОВС в XLSX под форму ГОСТ Р 21.1101. Проверьте экспорт в разделе «Спецификация».',
-          timestamp: iso(1500),
-        },
-      ],
-    },
-    {
-      id: 'local-ai-calc',
-      section: 'ai',
-      group: 'ИИ-чат',
-      kind: 'ai',
-      icon: 'ai',
-      title: 'Проверка П2 и расчёт по СП 131',
-      crumb: 'Подручный › ИИ-чат',
-      badge: 'ИИ-ассистент',
-      badgeTone: 'accent',
-      metaRight: 'Сейчас',
-      preview: 'Подобрал варианты ВЕРОСА-200 с меньшей длиной секции',
-      updatedAt: iso(5),
-      subtitle: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / СП 131 / каталог ВЕРОСА)',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-ai', name: 'Подручный', initials: 'П', role: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-ai-1',
-          seq: 1,
-          sender: 'user',
-          authorId: me.id,
-          authorName: me.name,
-          authorInitials: me.initials,
-          authorRole: me.role,
-          text: 'Подручный, проверь, есть ли у ВЕЗА вариант П2 короче 2 600 мм при расходе 3 200 м³/ч и напоре 540 Па.',
-          timestamp: iso(6),
-        },
-        {
-          id: 'lmsg-ai-2',
-          seq: 2,
-          sender: 'veza',
-          authorId: 'veza-ai',
-          authorName: 'Подручный',
-          authorInitials: 'П',
-          authorRole: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)',
-          text: 'Проверил линейку ВЕРОСА-200: при замене карманного фильтра F7 на компактный кассетный длина секции уменьшается на 180 мм (итого 2 420 мм), запас по напору 540 Па сохраняется.',
-          timestamp: iso(5),
-        },
-      ],
-    },
-    {
-      id: 'local-ai-spec',
-      section: 'ai',
-      group: 'ИИ-чат',
-      kind: 'ai',
-      icon: 'ai',
-      title: 'Сверка спецификации П1–П4 и ЩУ',
-      crumb: 'Подручный › ИИ-чат',
-      badge: 'ИИ-ассистент',
-      badgeTone: 'accent',
-      metaRight: '10:15',
-      preview: 'Найдено 1 расхождение по датчику ΔP',
-      updatedAt: iso(95),
-      subtitle: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-ai', name: 'Подручный', initials: 'П', role: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: 'lmsg-ai-3',
-          seq: 1,
-          sender: 'veza',
-          authorId: 'veza-ai',
-          authorName: 'Подручный',
-          authorInitials: 'П',
-          authorRole: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)',
-          text: 'Сверил спецификацию оборудования и ведомость КИПиА: на системе П2 требуется добавить датчик перепада давления 0–1000 Па для контроля загрязнения фильтра F7.',
-          timestamp: iso(95),
-        },
-      ],
-    },
-  ];
-}
-
-function loadLocalThreads(
-  projectName: string,
-  me: { id: string; name: string; initials: string; role: string },
-): LocalThread[] {
-  try {
-    const raw = window.localStorage.getItem(LOCAL_THREADS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as LocalThread[];
-      }
-    }
-  } catch {
-    // fallback to defaults
-  }
-  return makeDefaultLocalThreads(projectName, me);
-}
-
-function generateAiEngineeringReply(
-  prompt: string,
-  projectName: string,
-  requests: SelectionRequest[],
-): string {
-  const q = prompt.trim();
-  const lower = q.toLowerCase();
-  const firstReq = requests[0];
-  const reqLabel = firstReq ? `${firstReq.code} (${firstReq.title})` : 'текущей заявке';
-
-  if (q === 'Подбор установки ВЕРОСА' || /подбор|вероса|установк/.test(lower)) {
-    if (/сравн|045|056/.test(lower)) {
-      return 'Сравнение для рабочей точки 3 200 м³/ч / 540 Па:\n• ВЕРОСА-200-045: шум 63 дБА, мощность 2,20 кВт, КПД 76%, длина 2 480 мм — оптимальна по бюджету и габариту.\n• ВЕРОСА-200-056-EC: шум 57 дБА (−6 дБА), мощность 1,95 кВт, длина 2 720 мм (+240 мм) — лучше при жёстких требованиях по акустике.';
-    }
-    return `Для предварительного подбора ВЕРОСА по проекту «${projectName}»:\n• До 4 500 м³/ч — линейка ВЕРОСА-200 (компактный корпус, EC или АД с ПЧ).\n• От 4 500 до 18 000 м³/ч — ВЕРОСА-500 (модульные секции, рекуператор пластинчатый/роторный).\nУкажите расход (м³/ч), свободный напор (Па) и режим теплоносителя — прикину типоразмер, габариты и мощность двигателя.`;
-  }
-
-  if (q === 'Проверка расхода и напора ΔP' || /расход|напор|давлен|Δp|dp|па\b|м³/.test(lower)) {
-    return `Проверка аэродинамики по СП 60.13330 для «${projectName}»:\n1. Запас по расходу воздуха на подсосы: +5–8% для класса герметичности B.\n2. Запас по статическому давлению ΔP: +10% (мин. +40 Па) на загрязнение фильтра F7.\n3. Рекомендуемая скорость в магистральных воздуховодах: 4,5–6,0 м/с; на ответвлениях: до 3,5 м/с.\nЕсли пришлёте значения L и ΔP по конкретной системе, проверю рабочую точку по каталогу ВЕЗА.`;
-  }
-
-  if (q === 'Сравнить ВЕРОСА-200-045 и 056-EC' || /045|056/.test(lower)) {
-    return 'ВЕРОСА-200-045: 63 дБА, 2,20 кВт, КПД 76%, длина 2 480 мм (оптимально по стоимости и габариту венткамеры).\nВЕРОСА-200-056-EC: 57 дБА, 1,95 кВт, длина 2 720 мм (+240 мм), встроенное регулирование EC без отдельного ПЧ.';
-  }
-
-  if (q === 'Помощь по заявке и замечаниям' || /заявк|замечан|сверк|спецификац/.test(lower)) {
-    const posCount = firstReq ? firstReq.items.length : 4;
-    return `Чек-лист по ${reqLabel} (${posCount} поз.):\n1. Подтвердить габарит по длине приточной установки с учётом зоны обслуживания фильтра (≥600 мм).\n2. Сверить комплектацию щита ЩУ: наличие датчика ΔP 0–1000 Па и интерфейса Modbus RTU/TCP.\n3. Проверить параметры теплоносителя (80/60 °C) и перепад давления на узле обвязки.`;
-  }
-
-  if (q === 'Черновик письма в ВЕЗА' || /письм|черновик|отправ/.test(lower)) {
-    return `Черновик сообщения инженеру ВЕЗА:\n«Коллеги, добрый день! По проекту «${projectName}» (${reqLabel}) подтверждаем габариты установок и рабочие точки по напору. Просим зафиксировать комплектацию щитов ЩУ с Modbus RTU и направить обновлённые листы подбора + .rfa в текущей редакции.»`;
-  }
-
-  if (/габарит|длин|венткамер|фильтр/.test(lower)) {
-    return 'По габариту ВЕРОСА-200: переход с карманного фильтра F7 на компактный кассетный экономит 180 мм длины корпуса. Не забудьте оставить зону обслуживания со стороны выемки фильтра не менее 600 мм.';
-  }
-
-  if (/кипиа|щит|modbus|автоматик|датчик/.test(lower)) {
-    return 'По КИПиА для приточных установок ВЕЗА: стандартный щит ЩУ включает контроль перепада на фильтре (датчик ΔP 0–1000 Па), защиту калорифера от замораживания (капиллярный термостат + датчик обратной воды) и опциональный шлюз Modbus RTU/TCP.';
-  }
-
-  return `Проверил контекст проекта «${projectName}» и каталог ВЕЗА: критических расхождений с СП 60.13330 не обнаружено. Уточните систему (например, П1/П2), расход в м³/ч или требуемый напор ΔP в Па — подготовлю точный расчёт и рекомендации по подбору.`;
-}
-
 export const Messenger: React.FC<MessengerProps> = ({
   threads,
   projects,
@@ -484,7 +114,6 @@ export const Messenger: React.FC<MessengerProps> = ({
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const feedRef = useRef<FeedHandle | null>(null);
-  const localFeedEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<ComposerHandle | null>(null);
   const prevPropThreadRef = useRef<string>(activeThreadId);
 
@@ -518,14 +147,7 @@ export const Messenger: React.FC<MessengerProps> = ({
     () => projects.find((p) => p.id === selectedProjectId) ?? projects[0],
     [projects, selectedProjectId],
   );
-  const activeProjectName = activeProjectObj?.shortName || activeProjectObj?.name || 'Проект ОВиК';
-
-  const [localThreads, setLocalThreads] = useState<LocalThread[]>(() => loadLocalThreads(activeProjectName, me));
-  const [selectedLocalId, setSelectedLocalId] = useState<string | null>(() => {
-    if (initialSection === 'ai') return 'local-ai-calc';
-    if (initialSection === 'support') return 'local-sup-204';
-    return threads.length === 0 ? 'local-grp-ov' : null;
-  });
+  const [helperTarget, setHelperTarget] = useState<HelperTarget>('chat');
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListFilter>('all');
@@ -569,41 +191,12 @@ export const Messenger: React.FC<MessengerProps> = ({
     unreadBelow: 0,
   });
 
-  // Сохранение локальных обсуждений, групп и ИИ-диалогов в localStorage
-  // (с дебаунсом, ограничением числа сообщений и без тяжёлых base64-превью)
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const sanitized = localThreads.map((t) => ({
-          ...t,
-          messages: t.messages.slice(-200).map((m) =>
-            m.attachments?.some((a) => typeof a.preview === 'string' && a.preview.startsWith('data:'))
-              ? {
-                  ...m,
-                  attachments: m.attachments.map((a) =>
-                    typeof a.preview === 'string' && a.preview.startsWith('data:')
-                      ? { ...a, preview: undefined }
-                      : a,
-                  ),
-                }
-              : m,
-          ),
-        }));
-        window.localStorage.setItem(LOCAL_THREADS_KEY, JSON.stringify(sanitized));
-      } catch {
-        // не блокируем работу при переполнении localStorage
-      }
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [localThreads]);
-
   // Синхронизация при внешнем переключении activeThreadId из кабинета (например, из заявки)
   useEffect(() => {
     if (activeThreadId && activeThreadId !== prevPropThreadRef.current) {
       prevPropThreadRef.current = activeThreadId;
       const target = summaries.find((t) => t.id === activeThreadId) ?? threads.find((t) => t.id === activeThreadId);
       if (target) {
-        setSelectedLocalId(null);
         setActiveSection(isSupportBackendThread(target) ? 'support' : 'project');
         if (target.projectId) setSelectedProjectId(target.projectId);
         setMobileView('conv');
@@ -628,14 +221,8 @@ export const Messenger: React.FC<MessengerProps> = ({
   }, [summaries]);
 
   const backendActiveId = summaries.some((t) => t.id === activeThreadId) ? activeThreadId : (summaries[0]?.id ?? '');
-  const activeLocalThread = useMemo(
-    () => (selectedLocalId ? localThreads.find((t) => t.id === selectedLocalId) ?? null : null),
-    [selectedLocalId, localThreads],
-  );
-  const isLocalActive = activeLocalThread !== null;
-
-  const summary = !isLocalActive ? summaries.find((t) => t.id === backendActiveId) ?? null : null;
-  const full = !isLocalActive ? threads.find((t) => t.id === backendActiveId) ?? summary : null;
+  const summary = summaries.find((t) => t.id === backendActiveId) ?? null;
+  const full = threads.find((t) => t.id === backendActiveId) ?? summary;
 
   const onReadChange = useCallback(() => {
     onChanged();
@@ -646,12 +233,8 @@ export const Messenger: React.FC<MessengerProps> = ({
 
   const sync = useThreadSync(full, me, onReadChange);
   const thread = summary;
-  const closed = !isLocalActive && Boolean(sync.meta.closedAt ?? thread?.closedAt);
-  const participants = isLocalActive
-    ? activeLocalThread.participants
-    : thread?.participants ?? full?.participants ?? [];
-
-  const effectiveActiveId = isLocalActive ? activeLocalThread.id : backendActiveId;
+  const closed = Boolean(sync.meta.closedAt ?? thread?.closedAt);
+  const participants = thread?.participants ?? full?.participants ?? [];
 
   // ----- размеры -----
   useEffect(() => {
@@ -722,26 +305,11 @@ export const Messenger: React.FC<MessengerProps> = ({
     };
   }, [query]);
 
-  // Поиск внутри темы (для бэкенда и локальных тредов).
+  // Поиск внутри темы.
   useEffect(() => {
     const q = inQuery.trim();
-    if (!searchOpen || !effectiveActiveId || (q.length < 2 && !q.startsWith('#'))) {
+    if (!searchOpen || !backendActiveId || (q.length < 2 && !q.startsWith('#'))) {
       setInHits([]);
-      return undefined;
-    }
-    if (isLocalActive && activeLocalThread) {
-      const lower = q.toLowerCase();
-      const matched: ChatSearchHit[] = activeLocalThread.messages
-        .filter((m) => !m.deletedAt && m.text.toLowerCase().includes(lower))
-        .map((m) => ({
-          threadId: activeLocalThread.id,
-          messageId: m.id,
-          seq: m.seq ?? 0,
-          authorName: m.authorName,
-          snippet: m.text.slice(0, 120),
-          timestamp: m.timestamp,
-        }));
-      setInHits(matched);
       return undefined;
     }
     let cancelled = false;
@@ -754,7 +322,7 @@ export const Messenger: React.FC<MessengerProps> = ({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [inQuery, searchOpen, effectiveActiveId, isLocalActive, activeLocalThread, backendActiveId]);
+  }, [inQuery, searchOpen, backendActiveId]);
 
   // Смена темы сбрасывает временное состояние.
   useEffect(() => {
@@ -767,7 +335,7 @@ export const Messenger: React.FC<MessengerProps> = ({
     setActionsId(null);
     setConfirmDelete(null);
     setView({ atBottom: true, maxSeq: 0, unreadAbove: false, unreadBelow: 0 });
-  }, [effectiveActiveId]);
+  }, [backendActiveId]);
 
   // Предзаполнение текста (например, из расчёта).
   useEffect(() => {
@@ -775,7 +343,7 @@ export const Messenger: React.FC<MessengerProps> = ({
       composerRef.current?.setText(prefillMessage);
       onConsumePrefill?.();
     }
-  }, [prefillMessage, onConsumePrefill, effectiveActiveId]);
+  }, [prefillMessage, onConsumePrefill, backendActiveId]);
 
   const toastTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
@@ -921,276 +489,50 @@ export const Messenger: React.FC<MessengerProps> = ({
   const handleSelectSection = useCallback(
     (sec: MsgSection) => {
       setActiveSection(sec);
-      if (sec === 'project') {
-        const firstBackend = projectBackendAll.find(
-          (t) => selectedProjectId === 'all' || !t.projectId || t.projectId === selectedProjectId,
-        );
-        if (firstBackend) {
-          setSelectedLocalId(null);
-          onSelectThread(firstBackend.id);
-        } else {
-          const firstLocal = localThreads.find((t) => t.section === 'project');
-          if (firstLocal) setSelectedLocalId(firstLocal.id);
-        }
-      } else if (sec === 'support') {
-        if (supportBackendAll[0]) {
-          setSelectedLocalId(null);
-          onSelectThread(supportBackendAll[0].id);
-        } else {
-          const firstSup = localThreads.find((t) => t.section === 'support');
-          if (firstSup) setSelectedLocalId(firstSup.id);
-        }
-      } else {
-        const firstAi = localThreads.find((t) => t.section === 'ai');
-        if (firstAi) setSelectedLocalId(firstAi.id);
+      if (sec === 'ai') return;
+      const list =
+        sec === 'support'
+          ? supportBackendAll
+          : projectBackendAll.filter((t) => selectedProjectId === 'all' || t.projectId === selectedProjectId);
+      if (list[0] && !list.some((t) => t.id === backendActiveId)) onSelectThread(list[0].id);
+    },
+    [projectBackendAll, supportBackendAll, selectedProjectId, backendActiveId, onSelectThread],
+  );
+
+  const createTopic = useCallback(
+    async (title: string, kind: 'support' | 'discussion'): Promise<boolean> => {
+      const projectId = activeProjectObj?.id;
+      if (!projectId) {
+        showToast('Сначала создайте проект: тема относится к проекту.');
+        return false;
+      }
+      try {
+        const created = await createChatTopic({ projectId, title, kind });
+        setSummaries((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
+        setSelectedProjectId(projectId);
+        onSelectThread(created.id);
+        setMobileView('conv');
+        onChanged();
+        return true;
+      } catch (e) {
+        showToast(e instanceof Error && e.message ? e.message : 'Не удалось создать тему.');
+        return false;
       }
     },
-    [projectBackendAll, supportBackendAll, selectedProjectId, localThreads, onSelectThread],
-  );
-
-  const handleCreateDiscussion = useCallback(
-    (title: string, group: ProjectDiscussionGroup) => {
-      const id = `local-disc-${Date.now().toString(36)}`;
-      const nowIso = new Date().toISOString();
-      const projId = selectedProjectId !== 'all' ? selectedProjectId : activeProjectObj?.id;
-      const newThread: LocalThread = {
-        id,
-        section: 'project',
-        projectId: projId,
-        group,
-        kind: 'subthread',
-        icon: 'forum',
-        title,
-        crumb: `Проект · ${activeProjectName} › ${group}`,
-        badge: 'Новое',
-        badgeTone: 'accent',
-        preview: `${group} · только что`,
-        updatedAt: nowIso,
-        subtitle: `Обсуждение в группе «${group}»`,
-        participants: [
-          { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-          { id: 'veza-smirnov', name: 'Смирнов Игорь Владимирович', initials: 'СИ', role: 'Ведущий инженер-подборщик ВЕЗА', side: 'veza' },
-        ],
-        messages: [
-          {
-            id: `lmsg-${Date.now().toString(36)}`,
-            seq: 1,
-            sender: 'user',
-            authorId: me.id,
-            authorName: me.name,
-            authorInitials: me.initials,
-            authorRole: me.role,
-            text: `Открыто обсуждение по теме «${title}» (${group}). Коллеги, подключайтесь.`,
-            timestamp: nowIso,
-          },
-        ],
-      };
-      setLocalThreads((prev) => [newThread, ...prev]);
-      setSelectedLocalId(id);
-      setActiveSection('project');
-      setMobileView('conv');
-      showToast(`Обсуждение «${title}» создано.`);
-    },
-    [selectedProjectId, activeProjectObj?.id, activeProjectName, me, showToast],
-  );
-
-  const handleCreateSupportTicket = useCallback(
-    (title: string) => {
-      const num = 205 + localThreads.filter((t) => t.section === 'support').length;
-      const id = `local-sup-${Date.now().toString(36)}`;
-      const nowIso = new Date().toISOString();
-      const fullTitle = `#SUP-${num} · ${title}`;
-      const newThread: LocalThread = {
-        id,
-        section: 'support',
-        group: 'Обращения',
-        kind: 'support',
-        icon: 'support',
-        title: fullTitle,
-        crumb: 'Поддержка ВЕЗА › Обращения',
-        badge: 'В работе',
-        badgeTone: 'sky',
-        metaRight: 'SLA 15м',
-        preview: 'Обращение зарегистрировано · ждём ответ дежурного инженера',
-        updatedAt: nowIso,
-        subtitle: 'Служба технической поддержки ВЕЗА · SLA 15 мин',
-        participants: [
-          { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-          { id: 'veza-support-1', name: 'Морозов Алексей Викторович', initials: 'ТП', role: 'Дежурный инженер технической поддержки ВЕЗА', side: 'veza' },
-        ],
-        messages: [
-          {
-            id: `lmsg-sup-${Date.now().toString(36)}`,
-            seq: 1,
-            sender: 'veza',
-            authorId: 'veza-support-1',
-            authorName: 'Морозов Алексей Викторович',
-            authorInitials: 'ТП',
-            authorRole: 'Дежурный инженер технической поддержки ВЕЗА',
-            text: `Обращение ${fullTitle} принято в работу (SLA 15 мин). Опишите задачу или приложите расчёт / чертёж.`,
-            timestamp: nowIso,
-          },
-        ],
-      };
-      setLocalThreads((prev) => [newThread, ...prev]);
-      setSelectedLocalId(id);
-      setActiveSection('support');
-      setMobileView('conv');
-    },
-    [localThreads, me],
-  );
-
-  const handleCreateAiChat = useCallback(() => {
-    const num = localThreads.filter((t) => t.section === 'ai').length + 1;
-    const id = `local-ai-${Date.now().toString(36)}`;
-    const nowIso = new Date().toISOString();
-    const newThread: LocalThread = {
-      id,
-      section: 'ai',
-      group: 'ИИ-чат',
-      kind: 'ai',
-      icon: 'ai',
-      title: `Инженерный расчёт #${num}`,
-      crumb: 'Подручный › ИИ-чат',
-      badge: 'ИИ-ассистент',
-      badgeTone: 'accent',
-      metaRight: 'Сейчас',
-      preview: 'Готов помочь с подбором ВЕРОСА, ΔP и СП 60',
-      updatedAt: nowIso,
-      subtitle: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / СП 131 / каталог)',
-      participants: [
-        { id: me.id, name: me.name, initials: me.initials, role: me.role, side: 'designer' },
-        { id: 'veza-ai', name: 'Подручный', initials: 'П', role: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)', side: 'veza' },
-      ],
-      messages: [
-        {
-          id: `lmsg-ai-init-${Date.now().toString(36)}`,
-          seq: 1,
-          sender: 'veza',
-          authorId: 'veza-ai',
-          authorName: 'Подручный',
-          authorInitials: 'П',
-          authorRole: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)',
-          text: `Готов помочь по проекту «${activeProjectName}». Выберите быструю подсказку ниже или задайте вопрос по подбору ВЕРОСА, расходу, напору ΔP или заявке.`,
-          timestamp: nowIso,
-        },
-      ],
-    };
-    setLocalThreads((prev) => [newThread, ...prev]);
-    setSelectedLocalId(id);
-    setActiveSection('ai');
-    setMobileView('conv');
-  }, [localThreads, me, activeProjectName]);
-
-  // ----- отправка в локальный тред (группы, обсуждения, поддержка, Подручный) -----
-  const sendLocalMessage = useCallback(
-    (targetThread: LocalThread, input: SendInput) => {
-      const threadMeta = {
-        id: targetThread.id,
-        subject: targetThread.title,
-        projectId: targetThread.projectId ?? activeProjectObj?.id ?? null,
-      };
-      const enrichedAttachments = indexChatMessageAssets(input.files, input.attachments, threadMeta);
-
-      const nowIso = new Date().toISOString();
-      const nextSeq = (targetThread.messages[targetThread.messages.length - 1]?.seq ?? 0) + 1;
-      const fileAtts: ChatAttachment[] = (input.files ?? []).map((f) => ({
-        type: f.mime.startsWith('image/') ? 'image' : 'file',
-        refId: f.id,
-        label: f.name,
-        meta: f.sizeLabel,
-        mime: f.mime,
-        preview: f.preview,
-        path: '06 Переписка и вложения',
-      }));
-      const allAtts = [...(enrichedAttachments ?? []), ...fileAtts];
-
-      const replyTarget = input.replyToId
-        ? targetThread.messages.find((m) => m.id === input.replyToId)
-        : undefined;
-
-      const userMsg: SyncMessage = {
-        id: `lmsg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-        seq: nextSeq,
-        sender: 'user',
-        authorId: me.id,
-        authorName: me.name,
-        authorInitials: me.initials,
-        authorRole: me.role,
-        text: input.text,
-        timestamp: nowIso,
-        mentions: input.mentions,
-        replyToId: input.replyToId,
-        replyPreview: replyTarget
-          ? {
-              authorName: replyTarget.authorName,
-              text: replyTarget.text.slice(0, 120),
-              seq: replyTarget.seq,
-            }
-          : undefined,
-        attachments: allAtts.length > 0 ? allAtts : undefined,
-      };
-
-      const appended: SyncMessage[] = [userMsg];
-      let nextPreview = `Вы: ${input.text || allAtts[0]?.label || 'вложение'}`;
-
-      if (targetThread.section === 'ai') {
-        const projectReqs = requests.filter(
-          (r) => !activeProjectObj?.id || r.projectId === activeProjectObj.id,
-        );
-        const replyText = generateAiEngineeringReply(
-          input.text || 'Помощь по заявке и замечаниям',
-          activeProjectName,
-          projectReqs.length > 0 ? projectReqs : requests,
-        );
-        const aiMsg: SyncMessage = {
-          id: `lmsg-ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-          seq: nextSeq + 1,
-          sender: 'veza',
-          authorId: 'veza-ai',
-          authorName: 'Подручный',
-          authorInitials: 'П',
-          authorRole: 'Инженерный ИИ-помощник ВЕЗА (СП 60 / каталог)',
-          text: replyText,
-          timestamp: new Date(Date.now() + 250).toISOString(),
-        };
-        appended.push(aiMsg);
-        nextPreview = replyText.split('\n')[0];
-      }
-
-      setLocalThreads((prev) =>
-        prev.map((t) =>
-          t.id === targetThread.id
-            ? {
-                ...t,
-                messages: [...t.messages, ...appended],
-                preview: nextPreview,
-                updatedAt: nowIso,
-                metaRight: 'Сейчас',
-              }
-            : t,
-        ),
-      );
-      setReplyTo(null);
-      requestAnimationFrame(() => {
-        localFeedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      });
-    },
-    [indexChatMessageAssets, activeProjectObj?.id, activeProjectName, me, requests],
+    [activeProjectObj?.id, onSelectThread, onChanged, showToast],
   );
 
   // ----- строки ленты -----
-  const backendMessages = sync.loadedFor === backendActiveId ? sync.state.messages : [];
-  const messages = isLocalActive ? activeLocalThread.messages : backendMessages;
+  const messages = sync.loadedFor === backendActiveId ? sync.state.messages : [];
 
   const rows = useMemo(
     () =>
       buildRows(messages, {
         now,
-        unreadFromSeq: isLocalActive ? null : sync.openUnread.fromSeq,
-        unreadCount: isLocalActive ? 0 : sync.openUnread.count,
+        unreadFromSeq: sync.openUnread.fromSeq,
+        unreadCount: sync.openUnread.count,
       }),
-    [messages, now, isLocalActive, sync.openUnread.fromSeq, sync.openUnread.count],
+    [messages, now, sync.openUnread.fromSeq, sync.openUnread.count],
   );
   const scope = useMemo(() => ({ viewerId: me.id }), [me.id]);
 
@@ -1198,7 +540,6 @@ export const Messenger: React.FC<MessengerProps> = ({
 
   const onViewport = useCallback(
     (v: ViewportInfo) => {
-      if (isLocalActive) return;
       let maxSeq = 0;
       let unreadIdx = -1;
       for (let i = Math.max(0, v.first); i <= Math.min(rows.length - 1, v.last); i += 1) {
@@ -1206,22 +547,22 @@ export const Messenger: React.FC<MessengerProps> = ({
         if (r.kind === 'message' || r.kind === 'system') maxSeq = Math.max(maxSeq, r.message.seq ?? 0);
       }
       unreadIdx = rows.findIndex((r) => r.kind === 'unread');
-      const below = unreadMessages(backendMessages, maxSeq, scope).length;
+      const below = unreadMessages(messages, maxSeq, scope).length;
       setView({ atBottom: v.atBottom, maxSeq, unreadAbove: unreadIdx >= 0 && unreadIdx < v.first, unreadBelow: below });
       if (maxSeq > 0 && !document.hidden) sync.markReadUpTo(maxSeq);
     },
     // sync.markReadUpTo устойчив
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLocalActive, rows, backendMessages, scope, sync.markReadUpTo],
+    [rows, messages, scope, sync.markReadUpTo],
   );
 
   useEffect(() => {
     const on = () => {
-      if (!isLocalActive && !document.hidden && view.maxSeq > 0) sync.markReadUpTo(view.maxSeq);
+      if (!document.hidden && view.maxSeq > 0) sync.markReadUpTo(view.maxSeq);
     };
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
-  }, [isLocalActive, view.maxSeq, sync]);
+  }, [view.maxSeq, sync]);
 
   // ----- переходы -----
   const [pendingJump, setPendingJump] = useState<{ threadId: string; messageId: string; seq: number } | null>(null);
@@ -1262,7 +603,7 @@ export const Messenger: React.FC<MessengerProps> = ({
   const jumpToMessage = useCallback(
     async (id: string, seq?: number) => {
       const inList = messages.find((m) => m.id === id);
-      if (!inList && !isLocalActive && seq !== undefined) {
+      if (!inList && seq !== undefined) {
         const ok = await sync.ensureLoaded(seq);
         if (!ok) {
           showToast('Сообщение недоступно.');
@@ -1274,13 +615,12 @@ export const Messenger: React.FC<MessengerProps> = ({
       }
       setJumpKey(id);
     },
-    [messages, isLocalActive, sync, showToast],
+    [messages, sync, showToast],
   );
 
   const jumpToHit = useCallback(
     async (h: ChatSearchHit) => {
-      if (h.threadId !== effectiveActiveId) {
-        setSelectedLocalId(null);
+      if (h.threadId !== backendActiveId) {
         const target = summaries.find((t) => t.id === h.threadId);
         if (target) setActiveSection(isSupportBackendThread(target) ? 'support' : 'project');
         onSelectThread(h.threadId);
@@ -1290,20 +630,16 @@ export const Messenger: React.FC<MessengerProps> = ({
       }
       await jumpToMessage(h.messageId, h.seq);
     },
-    [effectiveActiveId, summaries, jumpToMessage, onSelectThread],
+    [backendActiveId, summaries, jumpToMessage, onSelectThread],
   );
 
   const toBottom = useCallback(async () => {
-    if (isLocalActive) {
-      localFeedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      return;
-    }
     if (sync.state.hasMoreAfter) await sync.jumpToLatest();
     feedRef.current?.scrollToBottom();
-  }, [isLocalActive, sync]);
+  }, [sync]);
 
   const openRequestByNumber = (n: number, position?: number) => {
-    const pid = isLocalActive ? activeProjectObj?.id : thread?.projectId;
+    const pid = thread?.projectId;
     const req =
       requests.find((r) => requestNumberOf(r.code) === n && (!pid || r.projectId === pid)) ??
       requests.find((r) => requestNumberOf(r.code) === n);
@@ -1333,21 +669,6 @@ export const Messenger: React.FC<MessengerProps> = ({
       composerRef.current?.focus();
     },
     onPin: async (m) => {
-      if (isLocalActive && activeLocalThread) {
-        setLocalThreads((prev) =>
-          prev.map((t) =>
-            t.id === activeLocalThread.id
-              ? {
-                  ...t,
-                  messages: t.messages.map((msg) =>
-                    msg.id === m.id ? { ...msg, pinnedAt: msg.pinnedAt ? undefined : new Date().toISOString() } : msg,
-                  ),
-                }
-              : t,
-          ),
-        );
-        return;
-      }
       const err = await sync.pin(m.id, !m.pinnedAt);
       if (err) showToast(err);
     },
@@ -1418,7 +739,7 @@ export const Messenger: React.FC<MessengerProps> = ({
   const startEditLast = () => {
     const last = [...messages]
       .reverse()
-      .find((m) => m.authorId === me.id && (isLocalActive || canEditMessage(m, me.id, clockNow())) && m.text);
+      .find((m) => m.authorId === me.id && canEditMessage(m, me.id, clockNow()) && m.text);
     if (last) actions.onEdit(last);
   };
 
@@ -1428,22 +749,6 @@ export const Messenger: React.FC<MessengerProps> = ({
     const original = messages.find((m) => m.id === id);
     setEditingId(null);
     if (!original || editText.trim() === original.text) return;
-
-    if (isLocalActive && activeLocalThread) {
-      setLocalThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeLocalThread.id
-            ? {
-                ...t,
-                messages: t.messages.map((msg) =>
-                  msg.id === id ? { ...msg, text: editText.trim(), editedAt: new Date().toISOString() } : msg,
-                ),
-              }
-            : t,
-        ),
-      );
-      return;
-    }
 
     const err = await sync.edit(id, editText);
     if (err) showToast(err);
@@ -1523,13 +828,13 @@ export const Messenger: React.FC<MessengerProps> = ({
             continued={row.continued}
             endsGroup={row.endsGroup}
             meId={me.id}
-            peerReadSeq={isLocalActive ? 999_999 : sync.meta.peerReadSeq}
+            peerReadSeq={sync.meta.peerReadSeq}
             participants={participants}
             requests={requests}
             searchQuery={searchOpen ? inQuery : ''}
             flash={flashKey === m.id}
             actionsOpen={actionsId === m.id}
-            canEdit={isLocalActive ? m.authorId === me.id && !m.deletedAt : canEditMessage(m, me.id, clockNow())}
+            canEdit={canEditMessage(m, me.id, clockNow())}
             closed={closed}
             pinnedNow={Boolean(m.pinnedAt)}
             actions={actions}
@@ -1562,45 +867,25 @@ export const Messenger: React.FC<MessengerProps> = ({
       };
 
   // ----- закреплённые -----
-  const pins = useMemo(
-    () => (isLocalActive ? activeLocalThread.messages.filter((m) => Boolean(m.pinnedAt) && !m.deletedAt) : sync.pinned),
-    [isLocalActive, activeLocalThread, sync.pinned],
-  );
+  const pins = sync.pinned;
   const pin = pins.length ? pins[Math.min(pinIdx, pins.length - 1)] : null;
 
-  const showList = !narrow || mobileView === 'list';
+  // Открытая тема показывается, только если относится к выбранной вкладке
+  const showThread = thread !== null && isSupportBackendThread(thread) === (activeSection === 'support');
+  // На узком экране без открытой темы показывать нечего, кроме списка
+  const showList = !narrow || mobileView === 'list' || (activeSection !== 'ai' && !showThread);
   const showConv = !narrow || mobileView === 'conv';
 
-  const project = isLocalActive
-    ? activeProjectObj
-    : projects.find((p) => p.id === thread?.projectId);
-  const linkedRequest = !isLocalActive && thread?.requestId
+  const project = projects.find((p) => p.id === thread?.projectId);
+  const linkedRequest = thread?.requestId
     ? requests.find((r) => r.id === thread.requestId)
     : requests.find((r) => project && r.projectId === project.id);
 
-  const headerCrumb = isLocalActive
-    ? activeLocalThread.crumb
-    : `Проект · ${project?.shortName || project?.name || 'Объект'} › ${thread?.section || 'Главные треды проекта'}`;
-  const headerTitle = isLocalActive ? activeLocalThread.title : thread?.subject ?? 'Переписка';
-  const headerSubtitle = isLocalActive
-    ? activeLocalThread.subtitle
-    : [thread?.vezaSpecialist, thread?.vezaRole, thread?.vezaPhoneExt].filter(Boolean).join(' · ');
+  const headerCrumb = `${thread?.topicKind === 'support' ? 'Поддержка' : 'Проект'} · ${project?.shortName || project?.name || 'Объект'}`;
+  const headerTitle = thread?.subject ?? 'Переписка';
+  const headerSubtitle = [thread?.vezaSpecialist, thread?.vezaRole, thread?.vezaPhoneExt].filter(Boolean).join(' · ');
 
-  const statusBadge = isLocalActive
-    ? {
-        label: activeLocalThread.badge ?? 'Активно',
-        cls:
-          activeLocalThread.badgeTone === 'amber'
-            ? 'bg-[var(--amber-soft)] text-[var(--amber-text)]'
-            : activeLocalThread.badgeTone === 'green'
-              ? 'bg-[var(--green-soft)] text-[var(--green-text)]'
-              : activeLocalThread.badgeTone === 'sky'
-                ? 'bg-[var(--sky-soft)] text-[var(--sky-text)]'
-                : activeLocalThread.badgeTone === 'accent'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'bg-[var(--side)] border border-[var(--line)] text-[var(--text-2)]',
-      }
-    : closed
+  const statusBadge = closed
       ? { label: 'Тема закрыта', cls: 'bg-[var(--side)] border border-[var(--line)] text-[var(--text-3)]' }
       : sync.meta.turn === 'designer'
         ? { label: 'Ждут вас', cls: 'bg-[var(--amber-soft)] text-[var(--amber-text)]' }
@@ -1608,9 +893,7 @@ export const Messenger: React.FC<MessengerProps> = ({
           ? { label: 'Ждём ответа ВЕЗА', cls: 'bg-[var(--sky-soft)] text-[var(--sky-text)]' }
           : { label: 'Активно', cls: 'bg-[var(--green-soft)] text-[var(--green-text)]' };
 
-  const isAiConversation = isLocalActive && activeLocalThread.section === 'ai';
-  const composerProjectId = isLocalActive ? activeLocalThread.projectId ?? activeProjectObj?.id ?? null : thread?.projectId ?? null;
-
+  const composerProjectId = thread?.projectId ?? null;
   return (
     <div
       ref={rootRef}
@@ -1630,11 +913,10 @@ export const Messenger: React.FC<MessengerProps> = ({
             onSelectSection={handleSelectSection}
             threads={projectBackendAll}
             supportBackendThreads={supportBackendAll}
-            localThreads={localThreads}
             projects={projects}
             selectedProjectId={selectedProjectId}
             onSelectProjectId={setSelectedProjectId}
-            activeId={effectiveActiveId}
+            activeId={backendActiveId}
             query={query}
             onQuery={setQuery}
             filter={filter}
@@ -1643,23 +925,55 @@ export const Messenger: React.FC<MessengerProps> = ({
             searching={globalSearching}
             meId={me.id}
             onSelectBackend={(id) => {
-              setSelectedLocalId(null);
-              onSelectThread(id);
+                    onSelectThread(id);
               setMobileView('conv');
             }}
-            onSelectLocal={(id) => {
-              setSelectedLocalId(id);
+            onCreateTopic={createTopic}
+            helperTarget={helperTarget}
+            onSelectHelper={(target) => {
+              setHelperTarget(target);
               setMobileView('conv');
             }}
-            onCreateDiscussion={handleCreateDiscussion}
-            onCreateSupportTicket={handleCreateSupportTicket}
-            onCreateAiChat={handleCreateAiChat}
             onOpenHit={(h) => void jumpToHit(h)}
           />
         </aside>
       )}
 
-      {showConv && (isLocalActive || thread) && (
+      {showConv && activeSection === 'ai' && (
+        <HelperView
+          target={helperTarget}
+          data={{
+            project: selectedProjectId === 'all' ? null : activeProjectObj ?? null,
+            projects,
+            requests,
+            files: projectFiles ?? readStoredProjectFiles(),
+          }}
+          userId={me.id}
+          narrow={narrow}
+          onBack={() => setMobileView('list')}
+          onSelect={setHelperTarget}
+          onOpenRequest={(id) => onOpenRequest(id)}
+        />
+      )}
+
+      {showConv && !narrow && activeSection !== 'ai' && !showThread && (
+        <div className="relative md:col-span-8 min-h-0 grid place-items-center p-6 text-center text-[12px] text-[var(--text-2)]">
+          <div>
+            <MessageSquare className="w-6 h-6 mx-auto mb-2 text-[var(--text-3)]" aria-hidden="true" />
+            <p className="text-[13px] font-semibold text-[var(--text)]">
+              {activeSection === 'support' ? 'Обращений пока нет' : 'Тема не выбрана'}
+            </p>
+            <p className="mt-1">
+              {activeSection === 'support'
+                ? 'Нажмите «+» слева и напишите, что случилось.'
+                : 'Выберите тему слева или создайте обсуждение.'}
+            </p>
+            {toast && <p role="status" className="mt-3 text-[var(--rose-text)]">{toast}</p>}
+          </div>
+        </div>
+      )}
+
+      {showConv && activeSection !== 'ai' && showThread && (
         <section
           aria-label={`Переписка: ${headerTitle}`}
           className={
@@ -1695,7 +1009,7 @@ export const Messenger: React.FC<MessengerProps> = ({
                   >
                     {statusBadge.label}
                   </span>
-                  {!isLocalActive && thread?.hashtag && (
+                  {thread?.hashtag && (
                     <span className="hidden sm:inline shrink-0 px-1.5 py-0.5 rounded-[4px] bg-[var(--side)] border border-[var(--line)] font-mono-tech text-[11px] leading-[14px] text-[var(--text-2)]">
                       {thread.hashtag}
                     </span>
@@ -1842,7 +1156,7 @@ export const Messenger: React.FC<MessengerProps> = ({
           )}
 
           {/* Статусы связи (для реальных тредов бэкенда) */}
-          {!isLocalActive && !sync.online && (
+          {!sync.online && (
             <div
               role="status"
               className="flex items-center gap-2 px-4 py-1.5 text-[12px] bg-[var(--amber-soft)] text-[var(--amber-text)] border-b border-[var(--line)]"
@@ -1851,7 +1165,7 @@ export const Messenger: React.FC<MessengerProps> = ({
               Нет связи. Сообщения уйдут, когда она появится.
             </div>
           )}
-          {!isLocalActive && sync.online && sync.pollError && (
+          {sync.online && sync.pollError && (
             <div
               role="status"
               className="flex items-center gap-2 px-4 py-1.5 text-[12px] bg-[var(--amber-soft)] text-[var(--amber-text)] border-b border-[var(--line)]"
@@ -1863,22 +1177,7 @@ export const Messenger: React.FC<MessengerProps> = ({
 
           {/* Лента сообщений */}
           <div className="relative flex-1 min-h-0 bg-[var(--surface)]">
-            {isLocalActive ? (
-              <div className="absolute inset-0 overflow-y-auto pane-scroll pb-4">
-                {rows.length === 0 ? (
-                  <div className="h-full grid place-items-center p-6 text-center text-[12px] text-[var(--text-2)]">
-                    <div>
-                      <MessageSquare className="w-6 h-6 mx-auto mb-2 text-[var(--text-3)]" aria-hidden="true" />
-                      <p className="text-[13px] font-semibold text-[var(--text)]">В этом обсуждении пока тихо</p>
-                      <p className="mt-1">Напишите первое сообщение или прикрепите файл проекта.</p>
-                    </div>
-                  </div>
-                ) : (
-                  rows.map((row) => <div key={row.key}>{renderRow(row)}</div>)
-                )}
-                <div ref={localFeedEndRef} />
-              </div>
-            ) : sync.loadError && messages.length === 0 ? (
+            {sync.loadError && messages.length === 0 ? (
               <div className="h-full grid place-items-center p-6 text-center">
                 <div>
                   <p className="text-[13px] font-semibold text-[var(--text)]">Не удалось загрузить переписку</p>
@@ -1916,7 +1215,7 @@ export const Messenger: React.FC<MessengerProps> = ({
               />
             )}
 
-            {!isLocalActive && view.unreadAbove && (
+            {view.unreadAbove && (
               <button
                 type="button"
                 onClick={() => feedRef.current?.scrollToKey('unread', 'start')}
@@ -1926,7 +1225,7 @@ export const Messenger: React.FC<MessengerProps> = ({
               </button>
             )}
 
-            {!isLocalActive && !view.atBottom && messages.length > 0 && (
+            {!view.atBottom && messages.length > 0 && (
               <button
                 type="button"
                 onClick={() => void toBottom()}
@@ -1976,21 +1275,6 @@ export const Messenger: React.FC<MessengerProps> = ({
                       onClick={async () => {
                         const m = confirmDelete;
                         setConfirmDelete(null);
-                        if (isLocalActive && activeLocalThread) {
-                          setLocalThreads((prev) =>
-                            prev.map((t) =>
-                              t.id === activeLocalThread.id
-                                ? {
-                                    ...t,
-                                    messages: t.messages.map((msg) =>
-                                      msg.id === m.id ? { ...msg, deletedAt: new Date().toISOString() } : msg,
-                                    ),
-                                  }
-                                : t,
-                            ),
-                          );
-                          return;
-                        }
                         const err = await sync.remove(m.id);
                         if (err) showToast(err);
                       }}
@@ -2010,26 +1294,6 @@ export const Messenger: React.FC<MessengerProps> = ({
             )}
           </div>
 
-          {/* Панель быстрых инженерных подсказок для «Подручного» (Stitch Screen 8) */}
-          {isAiConversation && activeLocalThread && (
-            <div className="px-3 sm:px-4 pt-2.5 pb-1.5 border-t border-[var(--line)] bg-[var(--side)] flex items-center gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-2)] mr-1">
-                <Sparkles className="w-3 h-3 text-[var(--accent-text)]" aria-hidden="true" />
-                Быстрые подсказки:
-              </span>
-              {AI_QUICK_PROMPTS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => sendLocalMessage(activeLocalThread, { text: chip })}
-                  className="h-6 px-2.5 rounded-full border border-[var(--line-2)] bg-[var(--surface)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] text-[11px] font-medium text-[var(--text)] cursor-pointer transition-colors"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-          )}
-
           {closed ? (
             <p className="px-4 py-3 text-[12px] text-[var(--text-2)] border-t border-[var(--line)] bg-[var(--side)]">
               Тема закрыта: новые сообщения в неё не добавляются.
@@ -2037,7 +1301,7 @@ export const Messenger: React.FC<MessengerProps> = ({
           ) : (
             <Composer
               ref={composerRef}
-              threadId={effectiveActiveId}
+              threadId={backendActiveId}
               projectId={composerProjectId}
               projectFiles={projectFiles}
               participants={participants}
@@ -2045,7 +1309,6 @@ export const Messenger: React.FC<MessengerProps> = ({
                 composerProjectId ? requests.filter((r) => r.projectId === composerProjectId) : requests
               }
               meId={me.id}
-              isAiMode={isAiConversation}
               replyTo={
                 replyTo
                   ? {
@@ -2058,10 +1321,6 @@ export const Messenger: React.FC<MessengerProps> = ({
               editing={editingId !== null}
               onCancelReply={() => setReplyTo(null)}
               onSend={(input) => {
-                if (isLocalActive && activeLocalThread) {
-                  sendLocalMessage(activeLocalThread, input);
-                  return;
-                }
                 const threadMeta = thread
                   ? {
                       id: thread.id,

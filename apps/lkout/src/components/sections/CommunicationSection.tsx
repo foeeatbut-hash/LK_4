@@ -1,4 +1,4 @@
-// Раздел «Сообщения»: переписка проектировщика с ВЕЗА, проектные обсуждения и Подручный.
+// Раздел «Сообщения»: переписка проектировщика с ВЕЗА, обращения в поддержку и Помощник.
 // Сам мессенджер — в components/messenger; здесь точка входа для кабинета.
 import React from 'react';
 import { Messenger } from '../messenger/Messenger';
@@ -28,7 +28,7 @@ export interface CommunicationSectionProps {
   projectFiles?: ProjectFileRecord[];
   /** Опциональный колбэк при автоиндексации вложений из чата в виртуальный диск проекта. */
   onProjectFilesChange?: (next: ProjectFileRecord[]) => void;
-  /** Опциональный начальный раздел сообщений (Поддержка / Проект / Подручный). */
+  /** Опциональный начальный раздел сообщений (Поддержка / Проект / Помощник). */
   initialSection?: MsgSection;
   /** Опциональный активный проект кабинета. */
   activeProjectId?: string;

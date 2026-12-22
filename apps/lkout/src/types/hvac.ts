@@ -276,6 +276,8 @@ export interface ChatThread {
   requestId?: string;
   section?: 'ОВиК' | 'КИПиА' | 'Холод' | 'ДУ' | 'Менеджер' | 'КП';
   subject: string;
+  /** Тема, которую создал проектировщик: обращение в поддержку или обсуждение. У общей темы и темы заявки пусто. */
+  topicKind?: 'support' | 'discussion';
   vezaSpecialist: string;
   vezaRole: string;
   vezaPhoneExt: string;

@@ -705,7 +705,10 @@ export async function handleStaffRequests(
     item.turn = 'designer';
     const text = askText;
     if (text) {
-      let thread = db.threads.find((t) => t.projectId === item.projectId);
+      // Вопрос по заявке — в тему заявки, а не в обращение или обсуждение проектировщика
+      let thread =
+        db.threads.find((t) => t.requestId === item.id) ??
+        db.threads.find((t) => t.projectId === item.projectId && !t.requestId && !t.topicKind);
       if (!thread) {
         thread = {
           id: `thr-${item.projectId}`,

@@ -3,62 +3,27 @@ import {
   AtSign,
   Building2,
   ClipboardList,
-  Cpu,
-  Gauge,
   Headphones,
+  HelpCircle,
   Megaphone,
-  MessageCircle,
   MessageSquare,
-  MessagesSquare,
   Plus,
   Search,
-  Terminal,
-  Wind,
   X,
 } from 'lucide-react';
 import type { ChatThread, HvacProject } from '../../types/hvac';
 import type { ChatSearchHit } from '../../api/chat';
 import { formatRelativeTimeRu } from '../../utils/timeFormat';
 import { highlightParts } from '../../utils/chatView';
+import { HelperNav, type HelperTarget } from './Helper';
 
 export type MsgSection = 'support' | 'project' | 'ai';
 export type ListFilter = 'all' | 'unread' | 'turn';
-export type ProjectDiscussionGroup =
-  | 'Треды и чаты'
-  | 'Инженеры ОВ'
-  | 'Инженеры КИПиА'
-  | 'Теплоснабжение и ХОВС';
-
-export const PROJECT_DISCUSSION_GROUPS: ProjectDiscussionGroup[] = [
-  'Треды и чаты',
-  'Инженеры ОВ',
-  'Инженеры КИПиА',
-  'Теплоснабжение и ХОВС',
-];
-
-export interface LocalThreadSummary {
-  id: string;
-  section: MsgSection;
-  projectId?: string;
-  group: string;
-  kind: 'group' | 'subthread' | 'support' | 'ai';
-  icon?: 'air' | 'cpu' | 'valve' | 'forum' | 'chat' | 'support' | 'ai';
-  title: string;
-  crumb: string;
-  badge?: string;
-  badgeTone?: 'amber' | 'green' | 'sky' | 'accent' | 'neutral';
-  metaRight?: string;
-  preview: string;
-  updatedAt: string;
-  unreadCount?: number;
-}
-
 interface Props {
   activeSection: MsgSection;
   onSelectSection: (section: MsgSection) => void;
   threads: ChatThread[];
   supportBackendThreads: ChatThread[];
-  localThreads: LocalThreadSummary[];
   projects: HvacProject[];
   selectedProjectId: string;
   onSelectProjectId: (projectId: string) => void;
@@ -70,10 +35,10 @@ interface Props {
   hits: ChatSearchHit[];
   searching: boolean;
   onSelectBackend: (id: string) => void;
-  onSelectLocal: (id: string) => void;
-  onCreateDiscussion: (title: string, group: ProjectDiscussionGroup) => void;
-  onCreateSupportTicket: (title: string) => void;
-  onCreateAiChat: () => void;
+  /** Создаёт тему на сервере; `false` — не вышло, введённое остаётся в форме. */
+  onCreateTopic: (title: string, kind: 'support' | 'discussion') => Promise<boolean>;
+  helperTarget: HelperTarget;
+  onSelectHelper: (target: HelperTarget) => void;
   onOpenHit: (hit: ChatSearchHit) => void;
   meId: string;
 }
@@ -98,52 +63,11 @@ function Highlight({ text, q }: { text: string; q: string }) {
   );
 }
 
-function badgeToneClass(tone?: LocalThreadSummary['badgeTone']): string {
-  switch (tone) {
-    case 'amber':
-      return 'bg-[var(--amber-soft)] text-[var(--amber-text)]';
-    case 'green':
-      return 'bg-[var(--green-soft)] text-[var(--green-text)]';
-    case 'sky':
-      return 'bg-[var(--sky-soft)] text-[var(--sky-text)]';
-    case 'accent':
-      return 'bg-[var(--accent-soft)] text-[var(--accent-text)]';
-    default:
-      return 'bg-[var(--side)] border border-[var(--line)] text-[var(--text-2)]';
-  }
-}
-
-function LocalIcon({ icon, active }: { icon?: LocalThreadSummary['icon']; active: boolean }) {
-  const cls = 'w-3.5 h-3.5 mt-0.5 shrink-0';
-  switch (icon) {
-    case 'air':
-      return <Wind className={`${cls} text-[var(--accent-text)]`} aria-hidden="true" />;
-    case 'cpu':
-      return <Cpu className={`${cls} text-[var(--sky-text)]`} aria-hidden="true" />;
-    case 'valve':
-      return <Gauge className={`${cls} text-[var(--text-2)]`} aria-hidden="true" />;
-    case 'ai':
-      return <Terminal className={`${cls} text-[var(--accent-text)]`} aria-hidden="true" />;
-    case 'support':
-      return <Headphones className={`${cls} text-[var(--sky-text)]`} aria-hidden="true" />;
-    case 'chat':
-      return <MessageCircle className={`${cls} text-[var(--text-2)]`} aria-hidden="true" />;
-    default:
-      return (
-        <MessagesSquare
-          className={`${cls} ${active ? 'text-[var(--accent-text)]' : 'text-[var(--amber-text)]'}`}
-          aria-hidden="true"
-        />
-      );
-  }
-}
-
 export const ThreadList: React.FC<Props> = ({
   activeSection,
   onSelectSection,
   threads,
   supportBackendThreads,
-  localThreads,
   projects,
   selectedProjectId,
   onSelectProjectId,
@@ -155,16 +79,15 @@ export const ThreadList: React.FC<Props> = ({
   hits,
   searching,
   onSelectBackend,
-  onSelectLocal,
-  onCreateDiscussion,
-  onCreateSupportTicket,
-  onCreateAiChat,
+  onCreateTopic,
+  helperTarget,
+  onSelectHelper,
   onOpenHit,
   meId,
 }) => {
   const [newFormOpen, setNewFormOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newGroup, setNewGroup] = useState<ProjectDiscussionGroup>('Треды и чаты');
+  const [creating, setCreating] = useState(false);
 
   const [newSupportOpen, setNewSupportOpen] = useState(false);
   const [newSupportTitle, setNewSupportTitle] = useState('');
@@ -205,43 +128,6 @@ export const ThreadList: React.FC<Props> = ({
       .sort((a, b) => Number(Boolean(a.closedAt)) - Number(Boolean(b.closedAt)) || stamp(b) - stamp(a));
   }, [threads, selectedProjectId, filter, q, projects]);
 
-  const matchesLocalQuery = (item: LocalThreadSummary) => {
-    if (!q) return true;
-    return `${item.title} ${item.group} ${item.crumb} ${item.preview} ${item.badge ?? ''}`.toLowerCase().includes(q);
-  };
-
-  const projectGroups = useMemo(
-    () =>
-      localThreads.filter(
-        (t) =>
-          t.section === 'project' &&
-          t.kind === 'group' &&
-          (selectedProjectId === 'all' || !t.projectId || t.projectId === selectedProjectId) &&
-          matchesLocalQuery(t),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [localThreads, selectedProjectId, q],
-  );
-
-  const projectSubthreads = useMemo(
-    () =>
-      localThreads.filter(
-        (t) =>
-          t.section === 'project' &&
-          t.kind === 'subthread' &&
-          (selectedProjectId === 'all' || !t.projectId || t.projectId === selectedProjectId) &&
-          matchesLocalQuery(t),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [localThreads, selectedProjectId, q],
-  );
-
-  const supportLocals = useMemo(
-    () => localThreads.filter((t) => t.section === 'support' && matchesLocalQuery(t)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [localThreads, q],
-  );
-
   const filteredSupportBackend = useMemo(() => {
     if (!q) return supportBackendThreads;
     return supportBackendThreads.filter((t) => {
@@ -250,35 +136,27 @@ export const ThreadList: React.FC<Props> = ({
     });
   }, [supportBackendThreads, q]);
 
-  const aiLocals = useMemo(
-    () => localThreads.filter((t) => t.section === 'ai' && matchesLocalQuery(t)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [localThreads, q],
-  );
-
   const activeProject = projects.find((p) => p.id === selectedProjectId);
   const activeProjectLabel =
     selectedProjectId === 'all'
       ? 'Все проекты'
       : activeProject?.shortName || activeProject?.name || projects[0]?.shortName || projects[0]?.name || 'Проект ОВиК';
 
-  const handleSubmitDiscussion = (e: React.FormEvent) => {
+  const submitTopic = async (e: React.FormEvent, kind: 'support' | 'discussion') => {
     e.preventDefault();
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
-    onCreateDiscussion(trimmed, newGroup);
-    setNewTitle('');
-    setNewGroup('Треды и чаты');
-    setNewFormOpen(false);
-  };
-
-  const handleSubmitSupport = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newSupportTitle.trim();
-    if (!trimmed) return;
-    onCreateSupportTicket(trimmed);
-    setNewSupportTitle('');
-    setNewSupportOpen(false);
+    const title = (kind === 'support' ? newSupportTitle : newTitle).trim();
+    if (!title || creating) return;
+    setCreating(true);
+    const ok = await onCreateTopic(title, kind);
+    setCreating(false);
+    if (!ok) return;
+    if (kind === 'support') {
+      setNewSupportTitle('');
+      setNewSupportOpen(false);
+    } else {
+      setNewTitle('');
+      setNewFormOpen(false);
+    }
   };
 
   const renderBackendItem = (t: ChatThread, idx: number) => {
@@ -393,49 +271,6 @@ export const ThreadList: React.FC<Props> = ({
     );
   };
 
-  const renderLocalItem = (item: LocalThreadSummary) => {
-    const active = item.id === activeId;
-    return (
-      <li key={item.id}>
-        <button
-          type="button"
-          onClick={() => onSelectLocal(item.id)}
-          aria-current={active ? 'true' : undefined}
-          className={`w-full text-left rounded-[6px] p-2 flex flex-col gap-0.5 cursor-pointer transition-colors ${
-            active
-              ? 'border border-[var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,33,25,0.04)]'
-              : 'border border-transparent hover:bg-[var(--hover)]'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <span className="min-w-0 flex-1 flex items-start gap-1.5">
-              <LocalIcon icon={item.icon} active={active} />
-              <span className="min-w-0 flex-1 text-[13px] leading-snug font-semibold text-[var(--text)] line-clamp-2">
-                <Highlight text={item.title} q={q} />
-              </span>
-            </span>
-
-            {item.badge ? (
-              <span
-                className={`shrink-0 px-1.5 py-0.5 rounded-[4px] text-[10px] leading-[14px] font-semibold ${badgeToneClass(item.badgeTone)}`}
-              >
-                {item.badge}
-              </span>
-            ) : item.metaRight ? (
-              <span className="shrink-0 text-[11px] font-mono-tech tabular-nums text-[var(--text-2)] mt-0.5">
-                {item.metaRight}
-              </span>
-            ) : null}
-          </div>
-
-          <span className="pl-5 text-[12px] leading-4 text-[var(--text-2)] truncate">
-            <Highlight text={item.preview} q={q} />
-          </span>
-        </button>
-      </li>
-    );
-  };
-
   const sections: Array<{
     id: MsgSection;
     label: string;
@@ -444,12 +279,12 @@ export const ThreadList: React.FC<Props> = ({
   }> = [
     { id: 'support', label: 'Поддержка', Icon: Headphones, badge: supportUnread },
     { id: 'project', label: 'Проект', Icon: Building2, badge: projectCounts.badge },
-    { id: 'ai', label: 'Подручный', Icon: Terminal },
+    { id: 'ai', label: 'Помощник', Icon: HelpCircle },
   ];
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-[var(--side)]">
-      {/* 3 главных раздела: Поддержка / Проект / Подручный + поиск (Stitch Screen 8) */}
+      {/* 3 главных раздела: Поддержка / Проект / Помощник + поиск (Stitch Screen 8) */}
       <div className="p-2.5 border-b border-[var(--line)] bg-[var(--surface)] flex flex-col gap-2">
         <div
           role="tablist"
@@ -486,14 +321,14 @@ export const ThreadList: React.FC<Props> = ({
         <div className="relative flex items-center">
           <Search className="w-3.5 h-3.5 absolute left-2.5 text-[var(--text-2)] pointer-events-none" aria-hidden="true" />
           <label htmlFor="chat-list-search" className="sr-only">
-            Поиск по тредам, группам, людям
+            {activeSection === 'ai' ? 'Поиск по статьям' : 'Поиск по темам и людям'}
           </label>
           <input
             id="chat-list-search"
             type="search"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-            placeholder="Поиск по тредам, группам, людям..."
+            placeholder={activeSection === 'ai' ? 'Поиск по статьям…' : 'Поиск по темам и людям…'}
             className="w-full h-7 pl-8 pr-7 text-[12px] bg-[var(--side)] text-[var(--text)] border border-[var(--line-2)] rounded-[6px] focus:outline-none focus:border-[var(--accent)] placeholder:text-[var(--text-3)]"
           />
           {query && (
@@ -548,7 +383,7 @@ export const ThreadList: React.FC<Props> = ({
           {/* Инлайн-форма создания обсуждения */}
           {newFormOpen && (
             <form
-              onSubmit={handleSubmitDiscussion}
+              onSubmit={(e) => void submitTopic(e, 'discussion')}
               className="rounded-[6px] border border-[var(--accent)]/40 bg-[var(--surface)] p-2 flex flex-col gap-2"
             >
               <input
@@ -559,22 +394,10 @@ export const ThreadList: React.FC<Props> = ({
                 placeholder="Тема обсуждения (например, Баланс В1–В6)..."
                 className="h-7 px-2 rounded-[5px] border border-[var(--line-2)] bg-[var(--side)] text-[var(--text)] text-[12px] focus:outline-none focus:border-[var(--accent)] placeholder:text-[var(--text-3)]"
               />
-              <div className="flex items-center gap-1.5">
-                <select
-                  aria-label="Группа обсуждения"
-                  value={newGroup}
-                  onChange={(e) => setNewGroup(e.target.value as ProjectDiscussionGroup)}
-                  className="flex-1 min-w-0 h-7 px-2 rounded-[5px] border border-[var(--line-2)] bg-[var(--side)] text-[var(--text)] text-[11px] font-medium focus:outline-none focus:border-[var(--accent)]"
-                >
-                  {PROJECT_DISCUSSION_GROUPS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-center justify-end gap-1.5">
                 <button
                   type="submit"
-                  disabled={!newTitle.trim()}
+                  disabled={!newTitle.trim() || creating}
                   className="h-7 px-2.5 rounded-[5px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-45 text-[var(--accent-on)] text-[11px] font-semibold cursor-pointer shrink-0"
                 >
                   Создать
@@ -636,32 +459,6 @@ export const ThreadList: React.FC<Props> = ({
             )}
           </section>
 
-          {/* Проектные группы (Инженеры ОВ, КИПиА, Теплоснабжение и ХОВС) */}
-          {projectGroups.length > 0 && (
-            <section aria-label="Проектные группы" className="flex flex-col gap-1">
-              <div className="px-2 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[var(--text-2)]">Проектные группы</span>
-                <span className="font-mono-tech tabular-nums text-[11px] text-[var(--text-2)]">
-                  {projectGroups.length}
-                </span>
-              </div>
-              <ul className="flex flex-col gap-1">{projectGroups.map(renderLocalItem)}</ul>
-            </section>
-          )}
-
-          {/* Треды и чаты внутри проекта (созданные обсуждения и личные чаты) */}
-          {projectSubthreads.length > 0 && (
-            <section aria-label="Треды и чаты внутри проекта" className="flex flex-col gap-1">
-              <div className="px-2 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[var(--text-2)]">Треды и чаты внутри проекта</span>
-                <span className="font-mono-tech tabular-nums text-[11px] text-[var(--text-2)]">
-                  {projectSubthreads.length}
-                </span>
-              </div>
-              <ul className="flex flex-col gap-1">{projectSubthreads.map(renderLocalItem)}</ul>
-            </section>
-          )}
-
           {/* Глобальные результаты поиска по сообщениям */}
           {q.length >= 2 && (
             <section aria-label="Найдено в сообщениях" className="flex flex-col gap-1">
@@ -710,14 +507,12 @@ export const ThreadList: React.FC<Props> = ({
           <div className="px-1.5 flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--text-2)]">Служба поддержки ВЕЗА</span>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--green-soft)] text-[var(--green-text)] text-[10px] leading-[14px] font-semibold font-mono-tech tabular-nums">
-                SLA 15 мин
-              </span>
               <button
                 type="button"
                 onClick={() => setNewSupportOpen((o) => !o)}
                 className="h-6 px-1.5 rounded-[5px] border border-[var(--line-2)] bg-[var(--surface)] hover:bg-[var(--hover)] text-[var(--text)] inline-flex items-center gap-0.5 text-[11px] font-medium cursor-pointer"
                 title="Новое обращение в поддержку"
+                aria-label="Новое обращение в поддержку"
               >
                 <Plus className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -726,7 +521,7 @@ export const ThreadList: React.FC<Props> = ({
 
           {newSupportOpen && (
             <form
-              onSubmit={handleSubmitSupport}
+              onSubmit={(e) => void submitTopic(e, 'support')}
               className="rounded-[6px] border border-[var(--accent)]/40 bg-[var(--surface)] p-2 flex flex-col gap-2"
             >
               <input
@@ -750,7 +545,7 @@ export const ThreadList: React.FC<Props> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={!newSupportTitle.trim()}
+                  disabled={!newSupportTitle.trim() || creating}
                   className="h-7 px-2.5 rounded-[5px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-45 text-[var(--accent-on)] text-[11px] font-semibold cursor-pointer"
                 >
                   Создать
@@ -763,41 +558,16 @@ export const ThreadList: React.FC<Props> = ({
             <ul className="flex flex-col gap-1">{filteredSupportBackend.map((t, i) => renderBackendItem(t, i))}</ul>
           )}
 
-          <ul className="flex flex-col gap-1">{supportLocals.map(renderLocalItem)}</ul>
-
-          {filteredSupportBackend.length === 0 && supportLocals.length === 0 && (
-            <p className="px-2 py-3 text-[12px] text-[var(--text-3)] text-center">Обращений по запросу не найдено.</p>
+          {filteredSupportBackend.length === 0 && (
+            <p className="px-2 py-3 text-[12px] text-[var(--text-3)] text-center">
+              {q ? 'Обращений по запросу не найдено.' : 'Обращений пока нет. Новое — кнопкой «+».'}
+            </p>
           )}
         </nav>
       )}
 
-      {/* Раздел 3: ПОДРУЧНЫЙ (ИИ-ассистент ВЕЗА) */}
-      {activeSection === 'ai' && (
-        <nav aria-label="ИИ-ассистент Подручный" className="flex-1 overflow-y-auto pane-scroll p-2.5 flex flex-col gap-2">
-          <div className="px-1.5 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[var(--text-2)]">ИИ-ассистент Подручный</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-text)] text-[10px] leading-[14px] font-semibold">
-                СП 60 · ВЕЗА
-              </span>
-              <button
-                type="button"
-                onClick={onCreateAiChat}
-                className="h-6 px-1.5 rounded-[5px] border border-[var(--line-2)] bg-[var(--surface)] hover:bg-[var(--hover)] text-[var(--text)] inline-flex items-center gap-0.5 text-[11px] font-medium cursor-pointer"
-                title="Новый диалог с Подручным"
-              >
-                <Plus className="w-3 h-3" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <ul className="flex flex-col gap-1">{aiLocals.map(renderLocalItem)}</ul>
-
-          {aiLocals.length === 0 && (
-            <p className="px-2 py-3 text-[12px] text-[var(--text-3)] text-center">Диалогов по запросу не найдено.</p>
-          )}
-        </nav>
-      )}
+      {/* Раздел 3: ПОМОЩНИК */}
+      {activeSection === 'ai' && <HelperNav query={query} target={helperTarget} onSelect={onSelectHelper} />}
     </div>
   );
 };

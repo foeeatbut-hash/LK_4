@@ -27,6 +27,7 @@ import type {
 } from '../types/hvac';
 import type { UserProfile } from '../types/domain';
 import { ApiError } from './client';
+import { newId } from './ids';
 import { hashtagKey, requestNumberOf } from '../utils/chatView';
 import type { MockDbState } from './mockDb';
 import { getDb as _getTypingDb } from './mockDb';
@@ -341,7 +342,7 @@ export function ensureChatTopics(db: MockDbState, user: UserProfile): void {
   for (const project of db.projects) {
     if (project.archived || !can(user, 'project:read', project)) continue;
     const label = project.shortName || project.name;
-    if (!db.threads.some((t) => t.projectId === project.id && !t.requestId)) {
+    if (!db.threads.some((t) => t.projectId === project.id && !t.requestId && !t.topicKind)) {
       db.threads.push({
         id: `thread-${project.id}`,
         projectId: project.id,
@@ -377,6 +378,52 @@ export function ensureChatTopics(db: MockDbState, user: UserProfile): void {
       rev: 0,
     });
   }
+}
+
+const MAX_TOPIC_TITLE = 120;
+const MAX_TOPICS_PER_PROJECT = 100;
+
+/** Новая тема от проектировщика: обращение в поддержку или обсуждение в проекте. */
+export function createChatTopic(
+  db: MockDbState,
+  user: UserProfile,
+  input: { projectId: string; title: string; kind: 'support' | 'discussion' },
+): ChatThread {
+  const project = projectOf(db, String(input?.projectId ?? ''));
+  if (!project || !can(user, 'project:read', project)) {
+    throw new ApiError('FORBIDDEN', 'Нет доступа к этому проекту.');
+  }
+  if (project.archived) throw new ApiError('VALIDATION', 'Проект в архиве: новую тему создать нельзя.');
+  if (!canWriteChat(db, user, project)) {
+    throw new ApiError('FORBIDDEN', 'У вашей роли нет прав на запись в переписку.');
+  }
+  if (input.kind !== 'support' && input.kind !== 'discussion') {
+    throw new ApiError('VALIDATION', 'Неизвестный вид темы.');
+  }
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title) throw new ApiError('VALIDATION', 'Введите название темы.');
+  if (title.length > MAX_TOPIC_TITLE) {
+    throw new ApiError('VALIDATION', `Название темы длиннее ${MAX_TOPIC_TITLE} знаков.`);
+  }
+  if (db.threads.filter((t) => t.projectId === project.id && t.topicKind).length >= MAX_TOPICS_PER_PROJECT) {
+    throw new ApiError('VALIDATION', 'В проекте слишком много тем. Продолжите одну из прежних.');
+  }
+  const thread: ChatThread = {
+    id: newId('thread'),
+    projectId: project.id,
+    topicKind: input.kind,
+    subject: title,
+    vezaSpecialist: input.kind === 'support' ? 'Поддержка ВЕЗА' : 'Инженер ВЕЗА',
+    vezaRole: '',
+    vezaPhoneExt: '',
+    unreadCount: 0,
+    updatedAt: new Date().toISOString(),
+    turn: 'none',
+    messages: [],
+    rev: 0,
+  };
+  db.threads.push(thread);
+  return threadForViewer(db, thread, user, SUMMARY_WINDOW);
 }
 
 // ---------- запись ----------
