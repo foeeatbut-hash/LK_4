@@ -1,54 +1,90 @@
 name: veza
+# Перед первым запуском: ./init.sh (создаёт .env со случайными паролями).
+# Без сертификата: LKIN — порт 80, кабинет — 8080. С сертификатом в certs/ (fullchain.pem,
+# privkey.pem): 443 и 8443. Выбирает nginx/select-config.sh при запуске nginx.
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:17}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Заполните .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Запустите ./init.sh}
       POSTGRES_DB: ${POSTGRES_DB:-veza_lk}
-    volumes: [pgdata:/var/lib/postgresql/data]
+      LKIN_PG_USER: ${LKIN_PG_USER:-lkin_app}
+      LKIN_PG_PASSWORD: ${LKIN_PG_PASSWORD:?Запустите ./init.sh}
+      LKOUT_PG_USER: ${LKOUT_PG_USER:-lkout_app}
+      LKOUT_PG_PASSWORD: ${LKOUT_PG_PASSWORD:?Запустите ./init.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      # -h: временный сервер, который создаёт роли при первом запуске, по сети не отвечает
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     networks: [internal]
   lkin:
-    build: { context: .., dockerfile: apps/lkin/Dockerfile }
+    build:
+      context: ..
+      dockerfile: apps/lkin/Dockerfile
+      args: { NODE_IMAGE: "${NODE_IMAGE:-node:22-bookworm-slim}" }
     restart: unless-stopped
-    depends_on: [postgres]
-    env_file:
-      - .env
+    depends_on: { postgres: { condition: service_healthy } }
+    env_file: [.env]
+    # Адреса и папки внутри контейнеров свои: значения .env рассчитаны на установку без Docker
     environment:
-      PORT: ${LKIN_PORT:-3100}
-      DATABASE_URL: ${LKIN_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkin}
-      LKOUT_DATABASE_URL: ${LKOUT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkout}
-      LKIN_URL: http://lkin:${LKIN_PORT:-3100}
-      LKOUT_URL: http://lkout:${LKOUT_PORT:-3000}
+      PORT: 3100
+      LKIN_PORT: 3100
+      FLUX_LISTEN_HOST: 0.0.0.0
+      LKIN_DATA_DIR: /data
+      LKIN_DB: postgres
+      DATABASE_URL: postgresql://${LKIN_PG_USER:-lkin_app}:${LKIN_PG_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkin
+      FLUX_TRUST_PROXY: loopback,uniquelocal
+      LKOUT_SERVICE_URL: http://lkout:3001
     volumes: [lkin-data:/data]
     networks: [internal]
   lkout:
-    build: { context: .., dockerfile: apps/lkout/Dockerfile }
+    build:
+      context: ..
+      dockerfile: apps/lkout/Dockerfile
+      args: { NODE_IMAGE: "${NODE_IMAGE:-node:22-bookworm-slim}" }
     restart: unless-stopped
-    depends_on: [postgres]
-    env_file:
-      - .env
+    depends_on: { postgres: { condition: service_healthy } }
+    env_file: [.env]
     environment:
-      PORT: ${LKOUT_PORT:-3000}
-      DATABASE_URL: ${LKOUT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkout}
-      LKOUT_DATABASE_URL: ${LKOUT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkout}
-      LKIN_URL: http://lkin:${LKIN_PORT:-3100}
-      LKOUT_URL: http://lkout:${LKOUT_PORT:-3000}
+      PORT: 3000
+      LKOUT_PORT: 3000
+      LK_HOST: 0.0.0.0
+      LKOUT_INTERNAL_HOST: 0.0.0.0
+      LKOUT_INTERNAL_PORT: 3001
+      LK_DATA_DIR: /data
+      LKOUT_DB: postgres
+      LKOUT_DATABASE_URL: postgresql://${LKOUT_PG_USER:-lkout_app}:${LKOUT_PG_PASSWORD}@postgres:5432/${POSTGRES_DB:-veza_lk}?schema=lkout
+      TRUST_PROXY: 1
+      LKIN_SERVICE_URL: http://lkin:3100
     volumes: [lkout-data:/data]
     networks: [internal]
   nginx:
     image: ${NGINX_IMAGE:-nginx:1.27}
     restart: unless-stopped
     depends_on: [lkin, lkout]
-    ports: ["80:80", "443:443"]
+    # Через sh: на диске, где нет признака «исполняемый», nginx сам сценарий пропустил бы
+    entrypoint: ["/bin/sh", "-c", "sh /etc/nginx/select-config.sh && exec nginx -g 'daemon off;'"]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${CABINET_HTTP_PORT:-8080}:8080"
+      - "${CABINET_HTTPS_PORT:-8443}:8443"
     volumes:
-      - ./nginx/lk.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/select-config.sh:/etc/nginx/select-config.sh:ro
+      - ./nginx/templates:/etc/nginx/lk-templates:ro
       - ./certs:/etc/nginx/certs:ro
-    networks: [internal, public]
+    networks: [internal]
 networks:
   internal:
-  public:
+    # Своя подсеть: служебные запросы LKIN и LKOUT друг к другу пускает SERVICE_PEERS (172.16.0.0/12)
+    ipam: { config: [{ subnet: "${LK_SUBNET:-172.28.40.0/24}" }] }
 volumes:
   pgdata:
   lkin-data:

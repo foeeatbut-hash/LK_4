@@ -30,7 +30,7 @@ import {
 import { fileBytes } from './fileChunks.js';
 import { ensureOfficeRevisionTable, immutableOfficeFileError, isIssuedOfficeFile } from '../officeRevisions.js';
 import { isArchivedProject, isExternalDesigner, isInternalFolderName, projectFolderName } from '../explorerNames.js';
-import { eraseFile, eraseFolderTree } from '../projectFolders.js';
+import { eraseFile, eraseFolderTree, trashedAncestors } from '../projectFolders.js';
 import { saveVersionBefore, trimVersions, ensureVersionTable } from '../fileVersions.js';
 import { catalogEntries, catalogRead, CATALOG_SECTIONS, type CatalogEntry } from '../explorerCatalog.js';
 import { moveUndo, rememberUndo, takeUndo, undoStateOf } from '../explorerUndo.js';
@@ -636,12 +636,14 @@ async function recycleRestore(c: Ctx, ids: string[]) {
     const { file, folder } = await recycleTarget(c, id);
     if (file) {
       const parent = await c.prisma.folder.findUnique({ where: { id: file.folderId } });
-      if (parent?.deletedAt) throw new Refusal('EINVAL', 'Сначала восстановите папку, в которой лежал файл.');
+      const inBin = await trashedAncestors(c.prisma, file.folderId);
+      if (inBin.length) throw new Refusal('EINVAL', `Сначала восстановите папку «${inBin[inBin.length - 1].name}», в которой лежал файл.`);
       const name = await freeName(c, { projectId: parent.projectId, folder: parent }, file.name);
       await c.prisma.fileNode.update({ where: { id: file.id }, data: { deletedAt: null, deletedById: null, name } });
     } else {
       const parent = folder!.parentId ? await c.prisma.folder.findUnique({ where: { id: folder!.parentId } }) : null;
-      if (parent?.deletedAt) throw new Refusal('EINVAL', 'Сначала восстановите папку, в которой лежала эта папка.');
+      const inBin = await trashedAncestors(c.prisma, folder!.parentId);
+      if (inBin.length) throw new Refusal('EINVAL', `Сначала восстановите папку «${inBin[inBin.length - 1].name}», в которой лежала эта папка.`);
       const name = await freeName(c, { projectId: folder!.projectId, folder: parent }, folder!.name);
       await c.prisma.folder.update({ where: { id: folder!.id }, data: { deletedAt: null, deletedById: null, name } });
     }

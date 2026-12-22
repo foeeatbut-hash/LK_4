@@ -52,6 +52,7 @@ import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
 import { ensureRemoteSchema } from './server/schema-sync.js';
+import { preparePostgresSchema } from './server/postgresSchema.js';
 import { ensureSchemaColumns as ensureLocalSchema } from './server/localSchema.js';
 import { registerNoteRoutes } from './server/routes/notes.js';
 import { registerChatRoutes } from './server/routes/chat.js';
@@ -343,12 +344,13 @@ interface AppConfig {
  *   LKIN_DB=sqlite (по умолчанию) — файл SQLite: LKIN_SQLITE_PATH или
  *     database.sqlite в папке данных;
  *   LKIN_DB=postgres — общий PostgreSQL по DATABASE_URL
- *     (postgresql://ПОЛЬЗОВАТЕЛЬ:ПАРОЛЬ@СЕРВЕР:5432/БАЗА).
+ *     (postgresql://ПОЛЬЗОВАТЕЛЬ:ПАРОЛЬ@СЕРВЕР:5432/БАЗА, своя схема — ?schema=ИМЯ).
  * Без LKIN_DB движок определяется по DATABASE_URL: postgresql://… — PostgreSQL.
  */
 function readDatabaseEnv(): AppConfig {
   const kind = String(process.env.LKIN_DB || '').trim().toLowerCase();
-  const url = String(process.env.DATABASE_URL || '').trim();
+  // LKIN_DATABASE_URL — имя из общего файла настроек сервера (deploy/env.example), где рядом лежит адрес кабинета
+  const url = String(process.env.DATABASE_URL || process.env.LKIN_DATABASE_URL || '').trim();
   const mysql = kind ? ['mysql','mariadb'].includes(kind) : /^(mysql|mariadb):/i.test(url);
   if (mysql) {
     if (!/^(mysql|mariadb):/i.test(url)) throw new Error('Для MySQL нужен адрес общей базы.');
@@ -475,6 +477,7 @@ startupDatabaseReady = (async () => {
         await prisma.$queryRawUnsafe('SELECT id FROM TagHistory LIMIT 0');
         await prepareChangeFeed(prisma, logInit);
       } else {
+        await preparePostgresSchema(prisma, startupDbUrl);
         await syncRemoteSchema(prisma, startupDbUrl);
       }
     } else {
@@ -972,7 +975,7 @@ const serviceRuntime = registerServiceRoutes(app, {
   log: logInit,
 });
 const portalClient = createPortalClient({
-  baseUrl: process.env.LKOUT_INTERNAL_URL || process.env.LKOUT_URL || 'http://127.0.0.1:3001',
+  baseUrl: process.env.LKOUT_INTERNAL_URL || process.env.LKOUT_SERVICE_URL || process.env.LKOUT_URL || 'http://127.0.0.1:3001',
   keyStore: serviceRuntime.keyStore,
 });
 const catalogSnapshots = createCatalogSnapshotManager({ dataDir: appDataDir(), outbox: serviceRuntime.outbox, log: logInit });

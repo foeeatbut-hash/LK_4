@@ -63,7 +63,8 @@ export default function Popover({ anchor, onClose, align = 'left', children, lab
       const below = vh - a.bottom - GAP;
       const above = a.top - GAP;
       const up = box.height > below && above > below;
-      const top = up ? Math.max(EDGE, a.top - GAP - box.height) : a.bottom + GAP;
+      // Не помещается ни там, ни там — прижимаем к нижнему краю: последние пункты должны нажиматься
+      const top = up ? Math.max(EDGE, a.top - GAP - box.height) : Math.max(EDGE, Math.min(a.bottom + GAP, vh - box.height - EDGE));
 
       const want = align === 'right' ? a.right - box.width : a.left;
       const left = Math.max(EDGE, Math.min(want, vw - box.width - EDGE));

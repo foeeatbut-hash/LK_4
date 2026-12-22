@@ -25,11 +25,12 @@ if [ ! -d "$TARGET" ]; then
   mkdir -p "$TARGET"
   tar -xzf "$ARC" -C "$TARGET"
 fi
+for f in apps/lkin/dist/server.cjs apps/lkin/node_modules apps/lkout/dist apps/lkout/node_modules; do
+  [ -e "$TARGET/$f" ] || { echo "В $TARGET нет $f: архив не собран (deploy/README.md, «Собрать архив»)" >&2; exit 1; }
+done
 systemctl stop lkout lkin || true
 ln -sfn "$TARGET" "$ROOT/current"
-if [ -f "$TARGET/apps/lkin/prisma/schema.postgresql.prisma" ]; then
-  (cd "$TARGET/apps/lkin" && DATABASE_URL="$LKIN_DATABASE_URL" npx prisma migrate deploy --schema=prisma/schema.postgresql.prisma)
-fi
+# Структуру базы PostgreSQL LKIN дополняет сам при запуске (server/schema-sync.ts)
 systemctl start lkin lkout
 wait_health || rollback
 echo "Обновление до $VER завершено успешно."

@@ -87,6 +87,23 @@ const overdue = (s?: string | null) => !!s && new Date(s).getTime() < Date.now()
 const tagsOf = (it: Item): string[] => { try { const t = JSON.parse(it.equipmentTags || '[]'); return Array.isArray(t) ? t : []; } catch { return []; } };
 
 /** `onOffice` — открыть документ строки в панели «Офис» справа (DocflowScreen). */
+const inputCls = 'w-full mt-0.5 px-2.5 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500';
+
+// Поле и заголовок раздела — на уровне файла: компонент, объявленный внутри окна,
+// на каждой букве создаётся заново, и поле теряет фокус после первого знака
+function TextField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
+  return (
+    <div>
+      <label className="fx-label block">{label}</label>
+      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={inputCls} />
+    </div>
+  );
+}
+
+function Sect({ title }: { title: string }) {
+  return <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-850 text-xs font-medium text-emerald-500">{title}</div>;
+}
+
 export default function VdrPanel({ onOffice }: { onOffice?: (row: { id: string; title: string }) => void } = {}) {
   const user = useStore(s => s.user);
   const activeProject = useStore(s => s.activeProject);
@@ -710,14 +727,15 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
     } finally { setArchiving(''); }
   };
 
-  const issueRevision = async () => {
-    if (!revDialog || isNew) return;
+  // Вид выпуска приходит аргументом: «Утвердить» меняет его и сразу отправляет, а состояние окна обновится только к следующей отрисовке
+  const issueRevision = async (kind = revDialog) => {
+    if (!kind || isNew) return;
     const seenRevisionBefore = seen.current.revision;
     setBusy(true);
     try {
       setRefusal(null);
       const result = await sendVdr(`/api/vdr/items/${item.id}/issue-revision`, 'POST',
-        { kind: revDialog, place: revPlace, description: revDesc, expectedRevision: seen.current.revision });
+        { kind, place: revPlace, description: revDesc, expectedRevision: seen.current.revision });
       if (result.kind !== 'ok') { setRevDialog(null); refuseWrite(result, 'Не удалось выпустить ревизию'); return; }
       const d = result.data;
       const was = base.current;
@@ -725,7 +743,7 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
       setRevDialog(null); setRevPlace(''); setRevDesc('');
       addToast(`Ревизия ${d.item.revision}`, 'success');
       // Новая ревизия начата: файл прежней выпущенной — копией в «Архив ревизий» (ничего не удаляется)
-      if ((revDialog === 'next' || revDialog === 'certify') && archive) {
+      if ((kind === 'next' || kind === 'certify') && archive) {
         const done = await archive();
         addToast('error' in done ? `Архив ревизии ${seenRevisionBefore} не сделан: ${done.error}` : `Ревизия ${seenRevisionBefore} — в архиве ревизий: ${done.relativePath}`, 'error' in done ? 'info' : 'success');
       }
@@ -734,15 +752,8 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
     } finally { setBusy(false); }
   };
 
-  const inputCls = 'w-full mt-0.5 px-2.5 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500';
-  const F = ({ label, k, ph }: { label: string; k: keyof Item; ph?: string }) => (
-    <div>
-      <label className="fx-label block">{label}</label>
-      <input value={String(f[k] ?? '')} onChange={e => setF(s => ({ ...s, [k]: e.target.value }))} placeholder={ph} className={inputCls} />
-    </div>
-  );
-  const Sect = ({ title }: { title: string }) => (
-    <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-850 text-xs font-medium text-emerald-500">{title}</div>
+  const field = (label: string, k: keyof Item, ph?: string) => (
+    <TextField label={label} value={String(f[k] ?? '')} onChange={v => setF(s => ({ ...s, [k]: v }))} placeholder={ph} />
   );
 
   return (
@@ -769,9 +780,9 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
 
           <Sect title="Документ" />
           <div className="grid grid-cols-2 gap-2.5">
-            <F label="№ подрядчика" k="contractorNo" />
-            <F label="№ заказчика" k="ownerNo" />
-            <F label="№ поставщика" k="vendorNo" />
+            {field('№ подрядчика', 'contractorNo')}
+            {field('№ заказчика', 'ownerNo')}
+            {field('№ поставщика', 'vendorNo')}
             <div>
               <label className="fx-label block">Тип (VDR-код)</label>
               <input list="vdr-types" value={f.vdrCode} onChange={e => setF(s => ({ ...s, vdrCode: e.target.value }))} className={inputCls} />
@@ -780,10 +791,10 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
               </datalist>
             </div>
           </div>
-          <F label="Наименование (рус)" k="titleRu" />
-          <F label="Наименование (англ)" k="titleEn" />
+          {field('Наименование (рус)', 'titleRu')}
+          {field('Наименование (англ)', 'titleEn')}
           <div className="grid grid-cols-3 gap-2.5">
-            <F label="Ревизия" k="revision" />
+            {field('Ревизия', 'revision')}
             <div>
               <label className="fx-label block">Причина</label>
               <select value={f.reasonForIssue} onChange={e => setF(s => ({ ...s, reasonForIssue: e.target.value }))} className={inputCls + ' cursor-pointer'}>
@@ -792,7 +803,7 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
                 {f.reasonForIssue && !reasons.find((r: any) => r.code === f.reasonForIssue) && <option value={f.reasonForIssue}>{f.reasonForIssue}</option>}
               </select>
             </div>
-            <F label="Язык" k="language" />
+            {field('Язык', 'language')}
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -916,10 +927,10 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
               <div className="flex items-center justify-end gap-2">
                 <button type="button" onClick={() => setRevDialog(null)} className="px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer">Отмена</button>
                 {revDialog === 'next' && /^[A-Za-zА-Яа-я]$/.test(f.revision) && (
-                  <button type="button" onClick={() => { setRevDialog('certify'); setTimeout(issueRevision, 0); }} disabled={busy}
+                  <button type="button" onClick={() => void issueRevision('certify')} disabled={busy}
                     className="fx-btn fx-btn-sm">Утвердить (→0)</button>
                 )}
-                <button type="button" onClick={issueRevision} disabled={busy || !canIssue} className="fx-btn fx-btn-primary fx-btn-sm">{revDialog === 'next' ? 'Открыть' : 'Выполнить'}</button>
+                <button type="button" onClick={() => void issueRevision()} disabled={busy || !canIssue} className="fx-btn fx-btn-primary fx-btn-sm">{revDialog === 'next' ? 'Открыть' : 'Выполнить'}</button>
               </div>
             </div>
           </div>
@@ -983,12 +994,8 @@ function RegisterSettings({ register, standards, users, onClose, onChanged }: {
     } finally { setBusy(false); }
   };
 
-  const inputCls = 'w-full mt-0.5 px-2.5 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500';
-  const F = ({ label, k }: { label: string; k: string }) => (
-    <div>
-      <label className="fx-label block">{label}</label>
-      <input value={String(f[k] ?? '')} onChange={e => setF((s: any) => ({ ...s, [k]: e.target.value }))} className={inputCls} />
-    </div>
+  const field = (label: string, k: string) => (
+    <TextField label={label} value={String(f[k] ?? '')} onChange={v => setF((s: any) => ({ ...s, [k]: v }))} />
   );
 
   /**
@@ -999,7 +1006,7 @@ function RegisterSettings({ register, standards, users, onClose, onChanged }: {
    * быть. Выбор сотрудника — то, по чему титул документа возьмёт его подпись
    * (§42); без выбора остаётся ровно то, что было, — строка.
    */
-  const Signer = ({ label, k, kId }: { label: string; k: string; kId: string }) => {
+  const signer = (label: string, k: string, kId: string) => {
     const chosen = users.find((u) => u.id === f[kId]);
     return (
       <div>
@@ -1039,7 +1046,7 @@ function RegisterSettings({ register, standards, users, onClose, onChanged }: {
           <button type="button" title="Закрыть реквизиты" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <F label="Название реестра" k="name" />
+          {field('Название реестра', 'name')}
           <div>
             <label className="fx-label block" title="Действует, пока у проекта нет своих настроек документооборота">Шаблон (без настроек проекта)</label>
             <select value={f.standardId || ''} onChange={e => setF((s: any) => ({ ...s, standardId: e.target.value || null }))} className={inputCls + ' cursor-pointer'}>
@@ -1047,17 +1054,17 @@ function RegisterSettings({ register, standards, users, onClose, onChanged }: {
               {standards.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
-          <F label="Подрядчик" k="contractor" />
-          <F label="Заказчик" k="owner" />
-          <F label="№ проекта подрядчика" k="contractorProjectNo" />
-          <F label="№ проекта заказчика" k="ownerProjectNo" />
-          <F label="Поставщик" k="vendor" />
-          <F label="Заказ (PO)" k="poNumber" />
-          <F label="Заявка на материалы (MR)" k="materialRequisition" />
-          <F label="Название оборудования" k="equipmentTitle" />
-          <F label="№ ВДР (подрядчик)" k="contractorDocNo" />
-          <F label="№ ВДР (заказчик)" k="ownerDocNo" />
-          <F label="№ ВДР (поставщик)" k="vendorDocNo" />
+          {field('Подрядчик', 'contractor')}
+          {field('Заказчик', 'owner')}
+          {field('№ проекта подрядчика', 'contractorProjectNo')}
+          {field('№ проекта заказчика', 'ownerProjectNo')}
+          {field('Поставщик', 'vendor')}
+          {field('Заказ (PO)', 'poNumber')}
+          {field('Заявка на материалы (MR)', 'materialRequisition')}
+          {field('Название оборудования', 'equipmentTitle')}
+          {field('№ ВДР (подрядчик)', 'contractorDocNo')}
+          {field('№ ВДР (заказчик)', 'ownerDocNo')}
+          {field('№ ВДР (поставщик)', 'vendorDocNo')}
           <div>
             <label className="fx-label block">Менеджер (уведомления «готово»)</label>
             <select value={f.managerId || ''} onChange={e => setF((s: any) => ({ ...s, managerId: e.target.value || null }))} className={inputCls + ' cursor-pointer'}>
@@ -1065,9 +1072,9 @@ function RegisterSettings({ register, standards, users, onClose, onChanged }: {
               {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </div>
-          <Signer label="Разработал" k="preparedBy" kId="preparedById" />
-          <Signer label="Проверил" k="checkedBy" kId="checkedById" />
-          <Signer label="Утвердил" k="approvedBy" kId="approvedById" />
+          {signer('Разработал', 'preparedBy', 'preparedById')}
+          {signer('Проверил', 'checkedBy', 'checkedById')}
+          {signer('Утвердил', 'approvedBy', 'approvedById')}
         </div>
 
         <div className="pt-2 border-t border-slate-100 dark:border-slate-850">

@@ -13,7 +13,7 @@ import { badVersion } from '../equipmentStale.js';
 import { editChangedText } from '../../src/lib/refusalTexts.js';
 import { isExternalDesigner, withoutInternal } from '../explorerNames.js';
 import { DELETE_RIGHT_TEXT, hasFeature, projectWriteRefusal } from '../fileWriteGuard.js';
-import { eraseFile, eraseFolderTree } from '../projectFolders.js';
+import { eraseFile, eraseFolderTree, trashedAncestors } from '../projectFolders.js';
 import { copyFileContent } from '../fileContentCopy.js';
 
 // Кто и какой файл видит — server/fileAccess.ts: одно правило и для списка, и
@@ -403,12 +403,10 @@ app.post('/api/files/:id/restore', async (req: Request, res: Response) => {
       model: 'fileNode', id: req.params.id, expectedVersion, goneNoun: 'file',
       staleMessage: (current) => editChangedText('file', current?.name),
       build: () => ({ data: { deletedAt: null, deletedById: null } }),
-      // Если папка файла тоже в корзине — возвращаем и её, иначе файл
+      // Если папка файла или любая папка выше тоже в корзине — возвращаем и её, иначе файл
       // «восстановится» в невидимое место. В той же транзакции: вернулся файл — вернулась и папка.
       after: async (db, _before, file) => {
-        if (!file.folderId) return;
-        const folder = await db.folder.findUnique({ where: { id: file.folderId } });
-        if (folder && (folder as any).deletedAt) {
+        for (const folder of await trashedAncestors(db, file.folderId)) {
           await db.folder.update({ where: { id: folder.id }, data: { deletedAt: null, deletedById: null } });
         }
       },
@@ -427,7 +425,12 @@ app.post('/api/folders/:id/restore', async (req: Request, res: Response) => {
     if (!(await canAccessFolder(prisma, (req as any).authUser, req.params.id))) {
       return res.status(404).json({ error: FOLDER_NOT_FOUND });
     }
-    await prisma.folder.update({ where: { id: req.params.id }, data: { deletedAt: null, deletedById: null } });
+    // Папки выше, если они тоже в корзине, возвращаются вместе с этой: иначе её не видно и она сотрётся с ними
+    await prisma.$transaction(async (tx: any) => {
+      for (const folder of await trashedAncestors(tx, req.params.id)) {
+        await tx.folder.update({ where: { id: folder.id }, data: { deletedAt: null, deletedById: null } });
+      }
+    });
     res.json({ success: true });
   } catch (err: any) { res.status(500).json({ error: err.message }); }
 });

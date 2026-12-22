@@ -20,7 +20,7 @@ import {
   DEFAULT_TAG_POLICY, extractCandidates, tagPolicyOf, validateTag, type TagPolicy,
 } from '../../equipment/tagPolicy.js';
 
-const TABLES: TableSpec[] = [{
+export const TABLES: TableSpec[] = [{
   table: 'ProjectTagPolicy',
   cols: [
     { name: 'id', kind: 'text', pk: true, indexed: true },

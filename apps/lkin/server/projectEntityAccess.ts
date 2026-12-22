@@ -1,10 +1,10 @@
 import type { Express } from 'express';
-import { getPrisma } from './context.js';
+import { getPrisma, withProjectScope } from './context.js';
 import { canSeeProject } from './routes/members.js';
-import { isAdminActor, projectIdsOfRequest } from './projectAccess.js';
+import { isAdminActor, malformedIdField, projectIdsOfRequest } from './projectAccess.js';
 
 /** Проект определяется серверной записью, а не присланным рядом projectId. */
-export type ProjectEntity = 'tag' | 'component' | 'system' | 'monoblock' | 'folder' | 'file' | 'constructor' | 'importBatch' | 'historyBatch' | 'chatGroup' | 'vdrRegister' | 'vdrItem';
+export type ProjectEntity = 'tag' | 'component' | 'system' | 'monoblock' | 'folder' | 'file' | 'constructor' | 'importBatch' | 'historyBatch' | 'chatGroup' | 'vdrRegister' | 'vdrItem' | 'selectionList' | 'selectionBatch' | 'dictionaryItem';
 export interface EntityRef { kind: ProjectEntity; id: string }
 const SAFE_ID = (id: unknown): id is string => typeof id === 'string' && !!id.trim() && id.length <= 200;
 
@@ -27,6 +27,10 @@ export function entityRefsOfRequest(path: string, body: any = {}, query: any = {
     // ВДР: реестр и строка принадлежат проекту, а адрес несёт только их id
     [/^\/api\/vdr\/registers\/([^/]+)(?:\/|$)/i, 'vdrRegister'],
     [/^\/api\/vdr\/items\/([^/]+)(?:\/|$)/i, 'vdrItem'],
+    // Конструктор: ведомость и партия применения; справочники проекта — пункт
+    [/^\/api\/builder\/lists\/([^/]+)(?:\/|$)/i, 'selectionList'],
+    [/^\/api\/builder\/batches\/([^/]+)(?:\/|$)/i, 'selectionBatch'],
+    [/^\/api\/dictionaries\/items\/([^/]+)(?:\/|$)/i, 'dictionaryItem'],
   ];
   const reserved = new Set(['new', 'copy', 'chunk-size', 'bulk-metadata', 'generate', 'by-tag']);
   for (const [pattern, kind] of paths) {
@@ -70,6 +74,13 @@ export async function projectsOfEntity(prisma: any, ref: EntityRef): Promise<str
     }
     case 'vdrRegister': { const row = await prisma.docRegister.findUnique({ where, select: { projectId: true } }); rows = row ? [row.projectId] : []; break; }
     case 'vdrItem': { const row = await prisma.docRegisterItem.findUnique({ where, select: { projectId: true } }); rows = row ? [row.projectId] : []; break; }
+    case 'selectionList': { const row = await prisma.selectionList.findUnique({ where, select: { projectId: true } }); rows = row ? [row.projectId] : []; break; }
+    case 'selectionBatch': { const row = await prisma.selectionBatch.findUnique({ where, select: { projectId: true } }); rows = row ? [row.projectId] : []; break; }
+    case 'dictionaryItem': {
+      const item = await prisma.dictionaryItem.findUnique({ where, select: { dictionaryId: true } });
+      const row = item ? await prisma.dictionary.findUnique({ where: { id: item.dictionaryId }, select: { projectId: true } }) : null;
+      rows = row ? [row.projectId] : []; break;
+    }
     case 'system': { const row = await prisma.equipmentSystem.findUnique({ where, select: { projectId: true } }); rows = row ? [row.projectId] : []; break; }
     case 'component': { const row = await prisma.componentElement.findUnique({ where, select: { monoblock: { select: { system: { select: { projectId: true } } } } } }); rows = row ? [row.monoblock.system.projectId] : []; break; }
     case 'monoblock': { const row = await prisma.monoblock.findUnique({ where, select: { system: { select: { projectId: true } } } }); rows = row ? [row.system.projectId] : []; break; }
@@ -90,10 +101,13 @@ export function registerProjectEntityGuard(app: Express): void {
     const path = req.baseUrl + req.path;
     if (/^\/api\/projects\/[^/]+\/(?:members|access-request)\/?$/i.test(path)) return next();
     try {
+      const bad = malformedIdField(req.query, req.body);
+      if (bad) return res.status(400).json({ error: `Поле «${bad}»: ожидается номер, а не список.` });
       const projectIds = new Set(projectIdsOfRequest(path, req.query, req.body));
       for (const ref of entityRefsOfRequest(path, req.body, req.query)) for (const pid of await projectsOfEntity(getPrisma(), ref)) projectIds.add(pid);
       for (const pid of projectIds) if (!(await canSeeProject(actor.id, pid, false))) return res.status(403).json({ error: 'Нет доступа к данным проекта. Попросите добавить вас в состав.' });
-      next();
+      // «Проект по умолчанию» выбирает уже обработчик (resolveProjectId): ему нужно знать, кто спрашивает
+      withProjectScope((pid) => canSeeProject(actor.id, pid, false), () => next());
     } catch (_) { res.status(403).json({ error: 'Не удалось проверить доступ к данным проекта' }); }
   });
 }

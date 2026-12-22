@@ -395,10 +395,13 @@ export default function ChatManagement() {
   const peerOnline = !!activePeer && onlineIds.includes(activePeer.id);
   const peerSeen = activePeer ? (lastSeenMap[activePeer.id] ?? null) : null;
 
+  // Открытый разговор на текущий момент: загрузка файла длится дольше, чем он остаётся открытым
+  const activeKeyRef = useRef<string | null>(null);
   // Загрузка кусками до 500 МБ, доля и итог скачивания — в useChatFiles
   const chatFiles = useChatFiles();
   const handleFileChange = async (file: File) => {
-    const uploaded = await chatFiles.upload(file);
+    const key = activeKeyRef.current;
+    const uploaded = await chatFiles.upload(file, () => activeKeyRef.current === key);
     if (uploaded) setStagedAttachments(prev => [...prev, { fileName: uploaded.fileName, filePath: uploaded.filePath, fileSize: uploaded.fileSize }]);
   };
 
@@ -408,6 +411,7 @@ export default function ChatManagement() {
   // ── M1: ключ разговора, черновик, прочтение, «печатает», темы, закреплённые ──
   const activeTopicId = useChatStore((s) => s.activeTopicId);
   const activeKey = activeType === 'DIRECT' ? (activeReceiverId ? `from=${activeReceiverId}` : null) : (activeGroupId ? `group=${activeGroupId}` : null);
+  activeKeyRef.current = activeKey;
   const activeRow = chatIndex.find((row) => row.id === activeKey) || null;
   const isSaved = !!user && activeReceiverId === user.id;
   const activeTitle = isSaved ? 'Избранное' : activePeer?.name || activeGroup?.name || '';
@@ -418,6 +422,12 @@ export default function ChatManagement() {
   useReadMarker(messages, activeKey, activeTopicId, () => void refreshChatIndex());
   const typingNames = useTyping(activeKey, messageText, !!editingMessage || isSaved);
   const currentTopic = topics.find((t) => t.id === activeTopicId) || null;
+  // Начатое в одном разговоре (правка, ответ, вложения) не переходит в другой:
+  // иначе текст затирал сообщение прежнего чата, а файл уходил не тому человеку
+  React.useEffect(() => {
+    setEditingMessage(null); setReplyTarget(null); setStagedAttachments([]);
+    setSelectedElementId(null); setSelectedElementName(null);
+  }, [activeKey]);
   React.useEffect(() => {
     setRightMode('info'); setThreadRootId(null); setSelectMode(false); setSelectedIds([]); setReplyQuote(null); setTopics([]); setPins([]);
     if (activeGroupId) loadTopics(activeGroupId).then((b) => setTopics(b.topics || [])).catch(() => setTopics([]));
@@ -461,6 +471,7 @@ export default function ChatManagement() {
     }
 
     setIsSendingMessage(true);
+    const sentFrom = activeKey;
     try {
       let sentMessage: ChatMessage | null = null;
       if (editingMessage) {
@@ -482,10 +493,13 @@ export default function ChatManagement() {
         draft.clear();
       }
 
-      setMessageText(editingMessage ? draft.current() : '');
-      setStagedAttachments([]);
-      setSelectedElementId(null);
-      setSelectedElementName(null);
+      // Пока сообщение уходило, могли открыть другой разговор: набранное там не стираем
+      if (activeKeyRef.current === sentFrom) {
+        setMessageText(editingMessage ? draft.current() : '');
+        setStagedAttachments([]);
+        setSelectedElementId(null);
+        setSelectedElementName(null);
+      }
       void refreshChatIndex();
 
       // Режим F: вопрос адресован Flux Guide. Ответ строит СЕРВЕР (права всех
@@ -872,7 +886,9 @@ export default function ChatManagement() {
     try {
       addToast('Заливка снимка на сетевой сервер...', 'info');
       // Превращение холста в файл — в src/lib/chatDrawing.ts
+      const key = activeKeyRef.current;
       const uploaded = await canvasAttachment(canvasRef.current, uploadFile);
+      if (activeKeyRef.current !== key) { addToast('Снимок не прикреплён: открыт другой разговор', 'info'); return; }
       setStagedAttachments(prev => [...prev, uploaded]);
       setIsAnnotating(false);
       setScreenshotData(null);

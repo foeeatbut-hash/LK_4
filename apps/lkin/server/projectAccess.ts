@@ -56,18 +56,46 @@ export function hiddenProjectIds(rows: Array<{ projectId: string; userId: string
 }
 
 /**
- * Какие проекты назвал запрос: адрес `/api/projects/<id>/…`, `?projectId=` и
+ * Какие проекты назвал запрос: адрес `/api/projects/<id>/…` (и такие же адреса
+ * Оборудования и Помощника), `?projectId=` и
  * поле `projectId` в теле. Проверка доступа, повешенная на каждый маршрут по
  * отдельности, теряется на новых маршрутах; общий слой смотрит на сам запрос.
  */
 export function projectIdsOfRequest(path: string, query: any, body: any): string[] {
   const ids = new Set<string>();
-  const m = /^\/api\/projects\/([^/]+)(?:\/|$)/i.exec(path);
+  const m = /^\/api\/(?:projects|equipment\/projects|guide\/project)\/([^/]+)(?:\/|$)/i.exec(path);
   if (m) { try { ids.add(decodeURIComponent(m[1])); } catch (_) { ids.add(m[1]); } }
   const q = query?.projectId;
   if (typeof q === 'string') ids.add(q);
   for (const b of [body?.projectId, body?.linkedProjectId]) if (typeof b === 'string') ids.add(b);
   return [...ids].filter(isRealProjectId);
+}
+
+/**
+ * Поля, в которых запрос называет проект или запись проекта. Значение — только
+ * строка: Express превращает `?projectId[]=X` в массив, а `String(['X'])` в
+ * обработчике снова даёт «X». Такой запрос проходил мимо стража и читал закрытый
+ * проект, поэтому список или объект вместо номера — отказ, а не «номера нет».
+ */
+const ID_FIELDS = [
+  'projectId', 'linkedProjectId', 'tagId', 'componentId', 'elementId', 'linkedElementId', 'parentElementId',
+  'systemId', 'monoblockId', 'folderId', 'targetFolderId', 'fileId', 'sourceFileId', 'groupId', 'toGroupId',
+  'registerId', 'itemId', 'batchId',
+];
+/** Списки номеров: каждый элемент — строка */
+const ID_LISTS = ['mainTagIds', 'additionalTagIds', 'tagIds', 'fileIds', 'folderIds', 'ids'];
+
+/** Имя поля, в котором вместо номера прислали список или объект; '' — запрос в порядке */
+export function malformedIdField(query: any, body: any): string {
+  const nested = (v: unknown) => typeof v === 'object' && v !== null;
+  for (const source of [query, body]) {
+    if (!source || typeof source !== 'object') continue;
+    for (const key of ID_FIELDS) if (nested(source[key])) return key;
+    for (const key of ID_LISTS) if (Array.isArray(source[key]) && source[key].some(nested)) return key;
+  }
+  // Массовая правка тегов: номера лежат внутри строк
+  if (Array.isArray(body?.updates) && body.updates.some((u: any) => nested(u?.id))) return 'updates';
+  return '';
 }
 
 /**
@@ -184,6 +212,12 @@ export function globalWriteRule(key: string): GlobalWriteRule {
 export const bookmarksProjectOf = (key: string): string => {
   const id = key.replace(/^browser_bookmarks_/, '');
   return isRealProjectId(id) ? id : '';
+};
+
+/** Проект, которому принадлежит настройка; '' — настройка не проектная */
+export const settingProjectOf = (key: string): string => {
+  const m = /^(?:browser_bookmarks_|browser_project_key:|project_placed_elements:|project_off_elements:|e3_profile:|e3_layout:)(.+)$/.exec(key);
+  return m && isRealProjectId(m[1]) ? m[1] : '';
 };
 
 export type SettingScope =

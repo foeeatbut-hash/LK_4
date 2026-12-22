@@ -1,6 +1,7 @@
 import { dialectOf, type Dialect } from './ddl';
 import { validateDatabaseUri } from '../shared/databaseUri';
 import { mariaDatabaseOptions } from '../shared/companyDatabase';
+import { postgresOptions, schemaOfUrl } from './postgresSchema';
 import { mariaDbSchemaCoordinator, postgresSchemaCoordinator, registerSchemaClient } from './schemaRuntime';
 
 interface ClientDependencies {
@@ -27,9 +28,10 @@ export function buildDatabaseClient(mode: string, url: string, deps: ClientDepen
     }
     const { PrismaClient } = deps.load('@prisma/client-pg');
     const { PrismaPg } = deps.load('@prisma/adapter-pg');
-    const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+    const options = postgresOptions(url);
+    const client = new PrismaClient({ adapter: new PrismaPg(options, { schema: schemaOfUrl(url) }) });
     registerSchemaClient(client, dialect, postgresSchemaCoordinator(async () => {
-      const connection = new (deps.load('pg').Client)({ connectionString: url });
+      const connection = new (deps.load('pg').Client)(options);
       try { await connection.connect(); return connection; }
       catch (error) { await connection.end(); throw error; }
     }));

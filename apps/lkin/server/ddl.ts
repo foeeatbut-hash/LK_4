@@ -158,6 +158,10 @@ export const supportsConditionalUniqueIndex = (d: Dialect): boolean =>
 export const isDuplicateIndex = (message: string): boolean =>
   /duplicate key name|already exists|ER_DUP_KEYNAME/i.test(String(message || ''));
 
+/** Пользователю базы не дали прав менять структуру (общая MySQL/MariaDB: только чтение и запись строк) */
+export const isDdlDenied = (e: any): boolean =>
+  ['ER_TABLEACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR'].includes(e?.code) || /command denied to user|permission denied|must be owner/i.test(String(e?.message || ''));
+
 /**
  * Добавить недостающую колонку в уже существующую таблицу.
  *
@@ -219,6 +223,7 @@ export async function ensureTables(prisma: any, specs: TableSpec[], log?: (m: st
 async function prepareTables(prisma: any, d: Dialect, specs: TableSpec[], log: ((m: string) => void) | undefined, strict: boolean): Promise<string> {
   const schema = await inspectSchema(prisma, d, specs);
   const changedIndexes: TableSpec[] = [];
+  const denied = new Set<string>();
   const matches = (actual: SchemaIndex | undefined, expected: IndexSpec) => {
     const columns = d === 'mysql' && expected.where ? expected.cols.map(col => conditionalColumnName(expected.name, col)) : expected.cols;
     return !!actual && actual.valid && actual.unique === !!expected.unique
@@ -260,6 +265,8 @@ async function prepareTables(prisma: any, d: Dialect, specs: TableSpec[], log: (
         if (!matches(existing, idx)) return `Индекс ${idx.name} не соответствует требуемому ограничению`;
         continue;
       }
+      // Тот же индекс под другим именем: таблицу создал скрипт по схеме Prisma, и второй такой же не нужен
+      if ([...current.indexes.values()].some(index => matches(index, idx))) continue;
       if (d === 'mysql' && idx.where) {
         if (!idx.unique) return `Условный индекс ${idx.name} должен быть уникальным`;
         for (const col of idx.cols) {
@@ -280,7 +287,11 @@ async function prepareTables(prisma: any, d: Dialect, specs: TableSpec[], log: (
       } catch (e: any) {
         if (!isDuplicateIndex(e?.message)) {
           const msg = `Индекс ${idx.name} не создан: ${e?.message || e}`;
-          log?.(msg); return msg;
+          log?.(msg);
+          // Обычный индекс только ускоряет чтение: у пользователя общей базы может не быть прав на него, и раздел
+          // от этого не закрываем. Уникальный держит правило данных, без него работать нельзя
+          if (!idx.unique && isDdlDenied(e)) { denied.add(idx.name); continue; }
+          return msg;
         } else {
           const reread = (await inspectSchema(prisma, d, [spec])).get(spec.table)?.indexes.get(idx.name);
           if (!matches(reread, idx)) return `Индекс ${idx.name} не соответствует требуемому ограничению`;
@@ -293,6 +304,7 @@ async function prepareTables(prisma: any, d: Dialect, specs: TableSpec[], log: (
   if (changedIndexes.length) {
     const verified = await inspectSchema(prisma, d, changedIndexes);
     for (const spec of changedIndexes) for (const index of spec.indexes || []) {
+      if (denied.has(index.name) || [...(verified.get(spec.table)?.indexes.values() || [])].some(other => matches(other, index))) continue;
       if (!matches(verified.get(spec.table)?.indexes.get(index.name), index)) return `Индекс ${index.name} не соответствует требуемому ограничению`;
     }
   }

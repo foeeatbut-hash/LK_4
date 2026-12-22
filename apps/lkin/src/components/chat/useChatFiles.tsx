@@ -17,11 +17,13 @@ export function useChatFiles() {
   const [uploading, setUploading] = React.useState<{ name: string; percent: number } | null>(null);
   const [saved, setSaved] = React.useState<SavedDownload | null>(null);
 
-  /** Загрузить вложение кусками; ошибку не глотает — она показывается тостом */
-  const upload = React.useCallback(async (file: File): Promise<ChatUploaded | null> => {
+  /** Загрузить вложение кусками; ошибку не глотает — она показывается тостом.
+   *  stillHere: пока файл загружался, могли открыть другой разговор, туда он не прикрепляется */
+  const upload = React.useCallback(async (file: File, stillHere: () => boolean = () => true): Promise<ChatUploaded | null> => {
     setUploading({ name: file.name, percent: 0 });
     try {
       const done = await uploadChatFile(file, (share) => setUploading({ name: file.name, percent: Math.round(share * 100) }));
+      if (!stillHere()) { addToast(`Файл «${file.name}» не прикреплён: открыт другой разговор`, 'info'); return null; }
       addToast(`Файл «${file.name}» прикреплён`, 'success');
       return done;
     } catch (error: any) {
