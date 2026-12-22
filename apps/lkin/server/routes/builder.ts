@@ -24,7 +24,7 @@ const txt = (name: string, extra: Partial<Col> = {}): Col => ({ name, kind: 'tex
 const long = (name: string, def = '{}'): Col => ({ name, kind: 'longtext', def });
 const time = (name: string, now = true): Col => ({ name, kind: 'time', ...(now ? { notNull: true, def: 'now' } : {}) });
 
-const TABLES: TableSpec[] = [
+export const TABLES: TableSpec[] = [
   {
     table: 'SelectionList',
     cols: [
