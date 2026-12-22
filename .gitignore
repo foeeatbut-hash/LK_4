@@ -17,3 +17,6 @@ deploy/backups/
 
 # Снимок каталога — часть пакета подбора, собирается сценарием и хранится в репозитории
 !packages/selection/data/
+
+# Включает журнал проверки (packages/core/journal)
+/journal.on

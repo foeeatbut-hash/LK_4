@@ -5,7 +5,7 @@ import 'express-async-errors';
 import { ensureUserProfileSchema } from './server/userProfileSchema.js';
 import { withVersionBump } from './server/versionBump.js';
 import { prepareChangeFeed, runWithActor, withChangeFeed } from './server/changeFeed.js';
-import { traceRequest, traceDatabase, traceSockets, recordServerError } from './server/diagnostics.js';
+import { journalRequest, traceRequest, traceDatabase, traceSockets, recordServerError } from './server/diagnostics.js';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { PrismaClient } from '@prisma/client-sqlite';
@@ -649,6 +649,7 @@ app.use((req: Request, _res: Response, next) => {
   next();
 });
 const cookieAuth = createCookieAuth(authSecret);
+app.use(journalRequest);
 app.use(cookieAuth.middleware);
 app.use(traceRequest);
 // Порт из окружения, но по умолчанию тот же: программа и её оболочка ждут

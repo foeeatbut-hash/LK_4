@@ -36,6 +36,7 @@ import { eventLog } from '../src/api/events';
 import { createEmptyDbState, getDb, replaceDb, type MockDbState } from '../src/api/mockDb';
 import { configureRuntime } from '../src/api/runtime';
 import { isVezaStaff } from '../src/api/permissions';
+import { createJournal } from '../../../packages/core/journal/server';
 import { RPC_NAMES } from '../src/api/rpcNames';
 import type { AuditEvent, UserProfile } from '../src/types/domain';
 import type { EventEnvelope } from '@veza/core';
@@ -1978,7 +1979,11 @@ function handleInternalRequest(req: IncomingMessage, res: ServerResponse): void 
 
 const internalServer = INTERNAL_PORT > 0 ? createServer(handleInternalRequest) : null;
 
+// Журнал проверки: работает, только если в корне проекта лежит journal.on
+const journal = createJournal('lkout');
+
 const server = createServer((req, res) => {
+  if (journal.handle(req, res)) return;
   let url: URL;
   try {
     url = new URL(req.url ?? '/', 'http://localhost');
