@@ -1080,7 +1080,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                   : 'text-[var(--text)]'
               }`}
             >
-              {activeDue ? `до ${activeDue}` : formatRelativeTimeRu(req.updatedAt)}
+              {activeDue ? `до ${activeDue}` : 'не назначен'}
             </div>
           </div>
           <div>
@@ -2342,7 +2342,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono-tech text-[11px] tabular-nums text-[var(--text-3)] shrink-0">
                       <Clock className="w-3 h-3" aria-hidden="true" />
-                      {due ? `SLA ${due}` : formatRelativeTimeRu(req.updatedAt)}
+                      {due ? `SLA ${due}` : `изменена ${formatRelativeTimeRu(req.updatedAt)}`}
                     </span>
                   </div>
                 </button>

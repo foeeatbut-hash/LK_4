@@ -209,7 +209,8 @@ export default function RequestsScreen() {
             tabs={tabs.map((t) => ({ ...t, count: t.id === 'queue' ? queueItems.length : t.id === 'messages' && waitingMessages > 0 ? waitingMessages : undefined }))}
           />
         </div>
-        <button type="button" onClick={() => (tab === 'messages' ? setMessagesTick((n) => n + 1) : tab === 'all' ? void loadAll() : void loadQueue())} className="fx-btn fx-btn-sm mb-1 shrink-0"><RefreshCw className="w-3.5 h-3.5 mr-1" />Обновить</button>
+        {/* У «Доступа» и «Сводки» своя кнопка обновления */}
+        {tab !== 'access' && tab !== 'summary' && <button type="button" onClick={() => (tab === 'messages' ? setMessagesTick((n) => n + 1) : tab === 'all' ? void loadAll() : void loadQueue())} className="fx-btn fx-btn-sm mb-1 shrink-0"><RefreshCw className="w-3.5 h-3.5 mr-1" />Обновить</button>}
       </div>
 
       {offlineMsg && (

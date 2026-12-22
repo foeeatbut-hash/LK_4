@@ -104,6 +104,13 @@ export function roleByCode(code: string, roles?: Role[]): Role {
     || { id: code, code, name: code, description: '', color: 'slate', icon: 'user', level: 90, isSystem: false, sortOrder: 999 };
 }
 
+/** Уровень доступа или должность словами: кодов вроде MANAGER на экране быть не должно. */
+export function roleTitleOf(code: string | undefined): string {
+  if (code === 'OWNER') return 'Владелец';
+  if (code === 'ADMIN') return 'Администратор';
+  return code ? roleByCode(code).name : '';
+}
+
 /** Владелец Flux: ему доступно всё; уровни доступа и полномочия администраторов назначает только он. */
 export function isOwner(user: { role?: string } | null | undefined): boolean {
   return user?.role === 'OWNER';

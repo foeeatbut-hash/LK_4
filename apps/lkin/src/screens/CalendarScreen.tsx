@@ -204,7 +204,7 @@ export default function CalendarScreen() {
           ))}
 
           <div className="mt-auto pt-3 text-2xs text-slate-400 dark:text-slate-500 leading-relaxed">
-            Сроки ВДР приходят из реестра и здесь только показываются — двигать их надо в Менеджменте.
+            Сроки ВДР приходят из реестра и здесь только показываются — двигать их надо в Документообороте.
           </div>
         </aside>
 

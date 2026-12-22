@@ -1,3 +1,4 @@
+import { roleTitleOf } from '../../lib/roles';
 import React from 'react';
 import { Avatar } from '../ui';
 import { BellOff, Bell, CornerDownRight, Download, ExternalLink, Link as LinkIcon, Paperclip, Pin, Radio, Search, Users, X } from 'lucide-react';
@@ -61,7 +62,7 @@ export default function ChatInfoPanel({
   const mobileWidth = sidebarHiddenOnMobile
     ? 'w-[min(20rem,100%)] @[700px]:w-[min(20rem,calc(100%-16rem))] @[900px]:w-[min(20rem,calc(100%-20rem))]'
     : 'w-[min(20rem,calc(100%-14rem))] @[700px]:w-[min(20rem,calc(100%-16rem))] @[900px]:w-[min(20rem,calc(100%-20rem))]';
-  const kindLabel = peer ? (peer.id === conversationId && title === 'Избранное' ? 'Видите только вы' : `${peer.role.replace('ENGINEER_', '')} · таб. ${peer.symbol}`)
+  const kindLabel = peer ? (peer.id === conversationId && title === 'Избранное' ? 'Видите только вы' : `${roleTitleOf(peer.role)} · таб. ${peer.symbol}`)
     : group?.type === 'PROJECT' ? `Группа проекта · ${group.members?.length ?? 0} участников` : group?.type === 'CHANNEL' ? 'Канал' : `Группа · ${group?.members?.length ?? 0} участников`;
 
   return (
@@ -104,7 +105,7 @@ export default function ChatInfoPanel({
             : current === 'links' ? <LinksTab conversationId={conversationId} conversationType={conversationType} onJumpTo={onJumpTo} onShareClick={onShareClick} />
             : current === 'pins' ? <PinsTab conversationId={conversationId} conversationType={conversationType} onJumpTo={onJumpTo} version={pinsVersion} />
             : <div className="flex-1 p-2 space-y-1">
-              {(group?.members || []).map((member) => <div key={member.id} className="fx-li h-10"><Avatar name={member.name} online={onlineIds.includes(member.id)} /><span className="min-w-0 flex-1"><span className="block truncate">{member.name}{group?.ownerId === member.id ? ' · владелец' : ''}</span><span className={`block truncate text-xs ${onlineIds.includes(member.id) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>{member.role.replace('ENGINEER_', '')} · {onlineIds.includes(member.id) ? 'в сети' : 'не в сети'}</span></span></div>)}
+              {(group?.members || []).map((member) => <div key={member.id} className="fx-li h-10"><Avatar name={member.name} online={onlineIds.includes(member.id)} /><span className="min-w-0 flex-1"><span className="block truncate">{member.name}{group?.ownerId === member.id ? ' · владелец' : ''}</span><span className={`block truncate text-xs ${onlineIds.includes(member.id) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>{roleTitleOf(member.role)} · {onlineIds.includes(member.id) ? 'в сети' : 'не в сети'}</span></span></div>)}
               {!group?.members?.length && <p className="p-2 text-xs text-slate-500 dark:text-slate-400">Состав группы недоступен.</p>}
             </div>}
         </>}

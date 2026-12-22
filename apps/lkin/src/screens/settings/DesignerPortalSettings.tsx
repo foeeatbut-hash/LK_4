@@ -87,7 +87,7 @@ export default function DesignerPortalSettings() {
         <h3 className="fx-group-title">Политика проверки</h3>
         <SettingRow title="Режим проверки" desc="Полная или по риску.">
           <Seg label="Режим проверки" value={draft.verification.mode} onChange={(mode) => setDraft((p) => ({ ...p, verification: { ...p.verification, mode: mode as VerificationMode } }))}
-            options={[{ value: 'full', label: 'Полная (full)' }, { value: 'risk', label: 'По риску (risk)' }]} />
+            options={[{ value: 'full', label: 'Полная' }, { value: 'risk', label: 'По риску' }]} />
         </SettingRow>
         <div className="py-2 space-y-1">
           {ALWAYS_CHECK_KEYS.map((key) => (

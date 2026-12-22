@@ -53,7 +53,7 @@ export default function E3SolutionsTab({ rights, projectId, jump, done }: { righ
           : part === 'io' ? <E3IoPanel state={state} rights={rights} jump={pass} />
           : part === 'dictionary' ? <E3DictionaryPanel state={state} rights={rights} />
           : part === 'classmap' ? <E3ClassMapPanel state={state} rights={rights} />
-          : projectId ? <E3SelectionPanel key={projectId} book={book} projectId={projectId} jump={pass} /> : <NoProject what="подбора решений" />}
+          : projectId ? <E3SelectionPanel key={projectId} book={book} projectId={projectId} jump={pass} /> : <NoProject what="Типовые решения" />}
       </div>
     </div>
   );

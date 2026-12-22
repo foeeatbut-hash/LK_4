@@ -567,7 +567,7 @@ export const NewProjectWizardModal: React.FC<NewProjectWizardModalProps> = ({
               ? stagedSystems.map((s) =>
                   s.airflowM3h ? `${s.tag} (${s.airflowM3h.value} м³/ч)` : s.tag,
                 )
-              : ['П1 (проектируется)'],
+              : [],
           description:
             description.trim() ||
             `Объект (${buildingType.toLowerCase()}), г. ${trimmedCity}.`,

@@ -321,8 +321,8 @@ export default function ProjectsManagement() {
         <div className="flex-1 min-w-[320px] overflow-y-auto">
           {selectedProject ? (
             <div className="max-w-3xl px-6 py-3">
-              <div className="flex items-start gap-3 pb-3">
-                <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-start gap-3 pb-3">
+                <div className="min-w-[220px] flex-1">
                   <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white truncate" title={selectedProject.name}>{selectedProject.name}</h2>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {isWorking && <Status tone="emerald">Выбран для работы</Status>}

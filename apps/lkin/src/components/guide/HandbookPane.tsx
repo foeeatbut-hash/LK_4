@@ -148,7 +148,7 @@ export function HandbookPane({ params, setParams, query }: { params: URLSearchPa
                     <div key={g.id} className="flex flex-col gap-1.5">
                       <span className="text-2xs font-semibold text-slate-400">{g.title}</span>
                       <div className="flex flex-wrap gap-1.5">
-                        {openArticles.filter((a) => a.group === 'sections' && a.route).map((a) => (
+                        {openArticles.filter((a) => a.group === 'sections' && a.route && !a.id.startsWith('office-')).map((a) => (
                           <button key={a.id} type="button" onClick={() => open(a.id)}
                             className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-800
                                        text-slate-700 dark:text-slate-300 hover:border-emerald-600/60 hover:bg-emerald-600/5 cursor-pointer"

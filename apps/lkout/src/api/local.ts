@@ -577,7 +577,7 @@ export async function createProjectWithData(
           )
         : Array.isArray(pInput.systemsSummary) && pInput.systemsSummary.length > 0
           ? pInput.systemsSummary
-          : ['П1 (проектируется)'];
+          : [];
 
     const safeInput = pickMutableProjectFields(pInput);
     const created: HvacProject = {

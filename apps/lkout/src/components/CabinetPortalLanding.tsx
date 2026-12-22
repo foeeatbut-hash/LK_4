@@ -8,12 +8,9 @@ import {
   Moon,
   SlidersHorizontal,
   Sun,
-  Wind,
-  X,
 } from 'lucide-react';
 import type { CabinetNavigationIntent, ThemeMode } from '../types/hvac';
 import { AppVersionBadge } from './AppVersionBadge';
-import { VortexLoader } from './VortexLoader';
 
 export interface CabinetPortalLandingProps {
   draftCount: number;
@@ -136,7 +133,6 @@ export const CabinetPortalLanding: React.FC<CabinetPortalLandingProps> = ({
   onEnterAccount,
   onOpenAuth,
 }) => {
-  const [previewLoaderOpen, setPreviewLoaderOpen] = useState(false);
 
   const handlePrimaryEntry = () => {
     if (authenticated) {
@@ -210,15 +206,6 @@ export const CabinetPortalLanding: React.FC<CabinetPortalLandingProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setPreviewLoaderOpen(true)}
-            className="hidden sm:inline-flex h-8 px-3 rounded border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--hover)] text-[var(--accent-text)] items-center gap-1.5 text-xs font-medium cursor-pointer"
-          >
-            <Wind className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Окно загрузки</span>
-          </button>
-
           <button
             type="button"
             onClick={() => onChangeTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -428,14 +415,6 @@ export const CabinetPortalLanding: React.FC<CabinetPortalLandingProps> = ({
                 <span>{authenticated ? 'Продолжить работу' : 'Войти или зарегистрироваться'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => setPreviewLoaderOpen(true)}
-                className="h-8 rounded-md border border-[var(--line)] bg-[var(--surface)]/75 hover:bg-[var(--hover)] text-[var(--accent-text)] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer"
-              >
-                <Wind className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Посмотреть окно загрузки (вихревая турбина)</span>
-              </button>
             </div>
           </aside>
         </section>
@@ -534,56 +513,6 @@ export const CabinetPortalLanding: React.FC<CabinetPortalLandingProps> = ({
           </div>
         </div>
       </footer>
-
-      {/* Демо-просмотр окна воздушной загрузки (вихревая турбина) */}
-      {previewLoaderOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Предпросмотр окна загрузки ВЕЗА LKOUT"
-          onClick={() => setPreviewLoaderOpen(false)}
-          className="fixed inset-0 z-50 bg-[var(--desk)]/85 backdrop-blur-2xl flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex flex-col items-center gap-3 w-full max-w-sm"
-          >
-            <button
-              type="button"
-              onClick={() => setPreviewLoaderOpen(false)}
-              aria-label="Закрыть предпросмотр"
-              className="absolute -top-2 -right-2 z-10 w-8 h-8 rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] inline-flex items-center justify-center shadow-md cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <VortexLoader
-              fullScreen={false}
-              title="Вход в кабинет…"
-              subtitle={userLabel || 'engineer@veza-ovik.ru'}
-            />
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPreviewLoaderOpen(false)}
-                className="h-8 px-3 rounded border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--hover)] text-xs font-medium text-[var(--text-2)] cursor-pointer"
-              >
-                Закрыть
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewLoaderOpen(false);
-                  handlePrimaryEntry();
-                }}
-                className="h-8 px-3.5 rounded bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>Войти</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

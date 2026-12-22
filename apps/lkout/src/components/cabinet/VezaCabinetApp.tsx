@@ -3489,7 +3489,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
               role="dialog"
               aria-label="Уведомления"
               aria-hidden={!notifOpen}
-              className={`absolute bottom-[calc(100%+10px)] right-0 w-[340px] max-w-[calc(100vw-24px)] z-40 rounded-xl border border-[var(--line-2)]/85 bg-[var(--surface)]/88 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_20px_48px_-12px_rgba(12,24,18,0.24)] ring-1 ring-inset ring-white/60 dark:ring-white/10 overflow-hidden origin-bottom-right transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute bottom-[calc(100%+10px)] right-0 w-[340px] max-w-[calc(100vw-24px)] z-40 rounded-xl border border-[var(--line-2)]/85 bg-[var(--surface)] shadow-[0_20px_48px_-12px_rgba(12,24,18,0.24)] ring-1 ring-inset ring-white/60 dark:ring-white/10 overflow-hidden origin-bottom-right transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 notifOpen
                   ? 'dock-open opacity-100 visible pointer-events-auto translate-y-0 scale-100'
                   : 'dock-closed opacity-0 invisible pointer-events-none translate-y-2 scale-[0.94]'

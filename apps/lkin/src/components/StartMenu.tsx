@@ -233,7 +233,7 @@ export default function StartMenu({ onClose: closeNow, displayId }: { onClose: (
         /* Область наведения ужата до значка с подписью: раньше плитка была
            блоком с отступом в 12 пикселей со всех сторон, и шесть таких в ряд
            смотрелись стеной. Воздух теперь МЕЖДУ плитками, а не внутри них */
-        className={`flex flex-col items-center gap-1.5 px-1 py-1.5 rounded-lg cursor-pointer min-w-0
+        className={`flex flex-col items-center gap-1.5 px-0 py-1.5 rounded-lg cursor-pointer min-w-0
                    text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-850
                    transition-colors ${active ? 'bg-slate-100 dark:bg-slate-850' : ''}`}
       >
@@ -246,7 +246,8 @@ export default function StartMenu({ onClose: closeNow, displayId }: { onClose: (
         >
           <AppIcon path={path} size={TILE_ICON} />
         </span>
-        <span className="text-xs leading-tight text-center w-full line-clamp-2 break-words">{title}</span>
+        {/* Длинное слово («Документооборот») не рвётся посреди: оно стоит одной строкой */}
+        <span className={`text-xs leading-tight text-center ${/^\S{14,}$/.test(title) ? 'whitespace-nowrap tracking-tight' : 'w-full line-clamp-2 break-words'}`}>{title}</span>
       </button>
     );
   };

@@ -363,7 +363,7 @@ export default function Dashboard() {
               <h1 className="text-[22px] leading-[1.15] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white truncate">
                 {activeProject.name}
               </h1>
-              <div className="mt-1 data text-2xs text-slate-400 truncate">шифр {activeProject.id}</div>
+              <div className="mt-1 data text-2xs text-slate-400 truncate">{(activeProject as any).code ? `код ${(activeProject as any).code}` : 'код не задан'}</div>
             </>
           ) : (
             <>

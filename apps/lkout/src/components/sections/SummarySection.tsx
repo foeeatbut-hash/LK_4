@@ -447,7 +447,7 @@ export const SummarySection: React.FC<SummarySectionProps> = ({
             <div className="min-w-0">
               <div className="text-[11px] font-semibold text-[var(--text-2)]">4 · Переписка и согласование</div>
               <div className="text-[13px] font-semibold text-[var(--text)] font-mono-tech tabular-nums truncate mt-0.5">
-                {scopedThreads.length} тем · {unreadMessagesCount} новых
+                {scopedThreads.length} {pluralRu(scopedThreads.length, 'тема', 'темы', 'тем')} · {unreadMessagesCount} {pluralRu(unreadMessagesCount, 'новое', 'новых', 'новых')}
               </div>
             </div>
             <span

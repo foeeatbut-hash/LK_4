@@ -14,6 +14,7 @@ export {
   ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3FluxAppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, BrowserAppIcon, CalendarAppIcon,
   ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon,
+  RequestsAppIcon, SelectionAppIcon,
 } from './AppIcons';
 
 /** Малые метки занимают разные нижние углы и не закрывают рисунок документа. */
