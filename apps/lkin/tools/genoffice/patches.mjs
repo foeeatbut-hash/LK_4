@@ -59,7 +59,7 @@ export const PATCHES = [
     prior: "    const list = name.startsWith('_') || /^FLUX(?:_|$)/i.test(name) ? hidden : names\n",
     replace: "    const list = name.startsWith('_') || /^FLUX_[0-9a-f]{32}$/i.test(name) || /^FLUX(?:ROW|TABLE)_/i.test(name) ? hidden : names\n",
   },
-  // GenOffice 0.14.1121 preserves table paragraph bookmarks natively, including hidden names.
+  // GenOffice (since 0.14.1121) preserves table paragraph bookmarks natively, including hidden names.
   {
     id: 'flux-sheet-copy-session-import',
     file: 'apps/sheets/src/main/sheets-main.ts',
@@ -79,6 +79,14 @@ export const PATCHES = [
     find: '    const loadSettings = () => void window.desktopApi.getAiSettings().then(setAiSettingsState)',
     prior: '    const loadSettings = () => void window.desktopApi.getAiSettings().then(setAiSettingsState).catch(() => {}) // Flux: скрытые внешние сервисы отключены',
     replace: '    const loadSettings = () => { if (!(window as any).__fluxNoGenOfficeAI) void window.desktopApi.getAiSettings().then(setAiSettingsState).catch(() => {}) } // Flux: GenOffice AI providers disabled',
+  },
+  {
+    // В GenOffice 0.15.259 счётчик слов в русском и итальянском словарях
+    // перепутан местами: внизу Блокнота было «0 parole · 0 caratteri».
+    id: 'flux-markdown-ru-word-count',
+    file: 'apps/markdown/src/renderer/i18n/strings.ts',
+    find: "    zoom: 'Масштаб',\n    statusWords: '{n} parole',\n    statusChars: '{n} caratteri',\n",
+    replace: "    zoom: 'Масштаб',\n    statusWords: 'Слов: {n}',\n    statusChars: 'Знаков: {n}',\n",
   },
   { id: 'flux-markdown-insert-data', file: 'apps/markdown/src/renderer/App.tsx', find: "  const editorRef = useRef<Editor | null>(null)\n", replace: "  const editorRef = useRef<Editor | null>(null)\n  // Flux: \u0432\u0441\u0442\u0430\u0432\u043a\u0430 \u0434\u0430\u043d\u043d\u044b\u0445 \u0432 \u0437\u0430\u043c\u0435\u0442\u043a\u0443 \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u043e \u044f\u0432\u043d\u043e\u043c\u0443 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044e \u0432 \u043f\u0430\u043d\u0435\u043b\u0438.\n  useEffect(() => {\n    const receive = (event: MessageEvent) => {\n      if (event.source !== window.parent || !['null', 'file://', window.location.origin].includes(event.origin)) return\n      const m = event.data\n      if (m?.flux !== 'office' || !['fluxInsertText', 'fluxInsertTable'].includes(m.event)) return\n      try {\n        const ed = editorRef.current\n        if (!ed || !ed.isEditable) throw new Error('\u0417\u0430\u043c\u0435\u0442\u043a\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u0430 \u0434\u043b\u044f \u043f\u0440\u0430\u0432\u043a\u0438')\n        const rows = m.payload?.rows\n        const content = m.event === 'fluxInsertText' ? { type: 'text', text: String(m.payload || '') } : {\n          type: 'table', content: rows.map((row: any[], at: number) => ({ type: 'tableRow', content: row.map(value => ({ type: at === 0 ? 'tableHeader' : 'tableCell', content: [{ type: 'paragraph', content: String(value ?? '') ? [{ type: 'text', text: String(value) }] : [] }] })) }))\n        }\n        const ok = ed.chain().focus().insertContent(content).run()\n        window.parent.postMessage({ flux: 'office', op: 'flux:table-inserted', payload: { ok } }, window.location.origin === 'null' || window.location.origin === 'file://' ? '*' : window.location.origin)\n      } catch (err: any) {\n        window.parent.postMessage({ flux: 'office', op: 'flux:table-inserted', payload: { ok: false, error: err.message } }, window.location.origin === 'null' || window.location.origin === 'file://' ? '*' : window.location.origin)\n      }\n    }\n    window.addEventListener('message', receive)\n    return () => window.removeEventListener('message', receive)\n  }, [])\n" },
   {

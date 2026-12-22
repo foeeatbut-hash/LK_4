@@ -79,12 +79,16 @@
   /** Открытая вещь: путь «flux://note/<id>» или «flux://file/<id>» и её текст */
   var opened = null;
 
+  // Вид редактора выбирается по расширению пути: без .md открывается голый
+  // исходный текст без ленты. Во Flux сюда приходят только заметки и файлы .md
+  var editorPath = function (path) { return String(path || '') + '.md'; };
+
   var api = {
     consumePending: function () {
       return ask('open').then(function (r) {
         if (!r) return null;
-        opened = { path: r.path, text: String(r.text || '') };
-        return r.path;
+        opened = { path: editorPath(r.path), text: String(r.text || '') };
+        return opened.path;
       });
     },
     consumeHeadlessExport: function () { return Promise.resolve(null); },
@@ -110,6 +114,22 @@
     onCloseSaveRequest: on('closeSave'),
     sendCloseSaveResult: function (ok) { tell('closeSaveResult', ok === true); },
     onFileRenamed: never,
+    // Файл меняет только само окно Flux: событий с диска не будет
+    onFileChangedOnDisk: never,
+    ackFileChangedOnDisk: function () {},
+
+    // Ссылки [[…]] и граф ходят по папке заметок на диске; во Flux заметки в
+    // базе, папки нет — списки пустые. Без этих ответов Блокнот не открывался
+    openSourcePath: function () { return Promise.resolve('refused'); },
+    resolveWikiLinks: function () { return Promise.resolve({}); },
+    rememberWikiFragment: function () { return Promise.resolve(); },
+    takeWikiFragment: function () { return Promise.resolve(''); },
+    listWikiNotes: function () { return Promise.resolve([]); },
+    createWikiNote: function () { return Promise.resolve({ ok: false }); },
+    wikiHeads: function () { return Promise.resolve([]); },
+    wikiBacklinks: function () { return Promise.resolve([]); },
+    wikiTags: function () { return Promise.resolve([]); },
+    wikiGraph: function () { return Promise.resolve({ nodes: [], edges: [], truncated: false, totalNotes: 0 }); },
 
     // Картинки: в заметку, а не в папку рядом
     pickImage: function () { return Promise.resolve(null); },
@@ -149,6 +169,16 @@
     onLanguageChanged: never,
     getTheme: function () { return ask('theme'); },
     onThemeChanged: on('theme'),
+    getDocumentTheme: function () { return Promise.resolve('follow'); },
+    onDocumentThemeChanged: never,
+    getMarkdownTheme: function () { return Promise.resolve('default'); },
+    setMarkdownTheme: function (theme) { return Promise.resolve(theme); },
+    // Свои темы редактор берёт из папки на диске; у Flux её нет
+    listUserThemes: function () { return Promise.resolve([]); },
+    readUserTheme: function () { return Promise.resolve(null); },
+    onUserThemesChanged: never,
+    getMarkdownPageSize: function () { return Promise.resolve('auto'); },
+    setMarkdownPageSize: function (size) { return Promise.resolve(size); },
     // Автосохранение редактора включено; чаще его сохраняет окно Flux (3 с тишины)
     getAutoSaveDefault: function () { return Promise.resolve({ on: true, updatedAt: 1 }); },
     onAutoSaveDefaultChanged: never,
@@ -159,6 +189,12 @@
 
     // Всё, что ходит наружу, — отказ
     getAiSettings: function () { return Promise.resolve({}); },
+    onAiSettingsChanged: never,
+    skillsList: function () { return Promise.resolve([]); },
+    // Хранилища картинок в интернете: не настраиваются и не вызываются
+    getImageHost: function () { return Promise.resolve(null); },
+    setImageHost: function () { return Promise.resolve(null); },
+    uploadImage: function () { return Promise.resolve({ ok: false, error: OFF }); },
     aiGskStatus: function () { return Promise.resolve({ loggedIn: false }); },
     aiStream: function () { return Promise.reject(new Error(OFF)); },
     aiStreamCancel: function () { return Promise.resolve(); },
@@ -190,7 +226,11 @@
     '.ribbon-group:has(.ai-entry)+.ribbon-sep{display:none!important}' +
     // «Сохранить как» не нужен: заметка одна, копию делает «Выгрузить»; имя
     // вещи и так в заголовке окна Flux, а в строке состояния был бы её номер
-    '.qa-save-as,.status-file{display:none!important}';
+    '.qa-save-as,.status-file{display:none!important}' +
+    // Связи заметок, метки и граф читают папку на диске: во Flux её нет
+    '.ribbon-group:has([aria-label="Обратные ссылки"]),.ribbon-group:has([aria-label="Обратные ссылки"])+.rb-sep{display:none!important}' +
+    // Хранилище картинок в интернете и пометка «скрыть от ИИ» во Flux отключены
+    'button[aria-label^="Правый клик по выделению скрывает"],button[aria-label="Настройки хостинга изображений"]{display:none!important}';
   (document.head || document.documentElement).appendChild(css);
 
   var aiLabel = /\b(?:ai|gsk|genspark|copilot|ask\s*ai)\b|(?:^|[^\p{L}\p{N}_])ИИ(?:$|[^\p{L}\p{N}_])|искусственн[\p{L}\p{N}_]*\s+интеллект/iu;

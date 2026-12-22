@@ -36,6 +36,8 @@
   var listeners = {};
   /** Последнее значение события: подписавшийся позже узнаёт его сразу */
   var last = {};
+  var HELD = { insertTable: true, insertText: true };
+  var held = [];
 
   /** Запрос окну Flux; ответ приходит сообщением с тем же номером */
   function ask(op, payload, transfer) {
@@ -59,6 +61,14 @@
     }
     if (!m.event) return;
     last[m.event] = m.payload;
+    // Панель может послать вставку сразу после hello, пока редактор ещё
+    // загружается и не подписался: команда ждёт подписчика, а не теряется.
+    // Ждёт меньше, чем окно Flux ждёт ответа, — после отказа вставки не будет
+    if (HELD[m.event] && !(listeners[m.event] || []).length) {
+      held.push({ event: m.event, payload: m.payload, until: Date.now() + 7000 });
+      if (held.length > 16) held.shift();
+      return;
+    }
     (listeners[m.event] || []).forEach(function (fn) { try { fn(m.payload); } catch (_) {} });
   });
 
@@ -76,6 +86,11 @@
     return function (fn) {
       var call = map ? function (p) { map(p).then(fn); } : fn;
       (listeners[event] = listeners[event] || []).push(call);
+      if (HELD[event]) {
+        var due = held.filter(function (x) { return x.event === event; });
+        held = held.filter(function (x) { return x.event !== event; });
+        due.forEach(function (x) { if (x.until > Date.now()) { try { call(x.payload); } catch (_) {} } });
+      }
       if (sticky && Object.prototype.hasOwnProperty.call(last, event)) { try { call(last[event]); } catch (_) {} }
       return function () { listeners[event] = (listeners[event] || []).filter(function (x) { return x !== call; }); };
     };
@@ -121,6 +136,15 @@
     onThemeChanged: on('theme'),
     onLanguageChanged: on('language'),
     getAutoSaveDefault: function () { return Promise.resolve(false); },
+    // Свои сочетания клавиш и списки оболочки: у Flux их нет, но редактор ждёт
+    // пустой набор — на null Документ не открывал ни одного файла
+    getKeyOverrides: function () { return Promise.resolve({}); },
+    setKeyOverrides: function () { return Promise.resolve({}); },
+    getDocumentTheme: function () { return Promise.resolve('follow'); },
+    listTemplates: function () { return Promise.resolve([]); },
+    listThemes: function () { return Promise.resolve([]); },
+    listPrinters: function () { return Promise.resolve([]); },
+    listDocsTabs: function () { return Promise.resolve([]); },
     // Закрытие окна Flux: окно спрашивает, есть ли несохранённое, редактор
     // отвечает; при «да» окно просит сохранить и ждёт итога
     onCloseCheck: on('closeCheck'),
@@ -144,10 +168,12 @@
         if (typeof key === 'symbol' || key === 'then') return undefined;
         if (name === 'desktop' && Object.prototype.hasOwnProperty.call(known, key)) return known[key];
         var k = String(key);
+        // Подписки: вернуть отписку, событий не будет. Раньше проверки ИИ: на
+        // onAiSettingsChanged редактор ждёт функцию отписки, а не обещание, —
+        // с 0.15.259 он переподписывается на ходу и на обещании падает целиком
+        if (/^on[A-Z]/.test(k)) return function () { return function () {}; };
         // ИИ и всё, что ходит наружу, — «недоступно»
         if (/(^|[A-Z])(ai|gsk|genspark|copilot|assistant|webSearch|imageSearch|fetchImage|generateImage)/i.test(k)) return function () { return Promise.resolve(OFF); };
-        // Подписки: вернуть отписку, событий не будет
-        if (/^on[A-Z]/.test(k)) return function () { return function () {}; };
         return function () { return Promise.resolve(null); };
       },
     });
@@ -165,6 +191,8 @@
     '.ai-dock{display:none!important}' +
     '.ribbon-group:has(.ai-entry){display:none!important}' +
     '.ribbon-group:has(.ai-entry)+.ribbon-sep{display:none!important}' +
+    // В 0.15 общий цвет вкладок перебивает белую подпись синей кнопки «Файл»
+    '.ribbon-tab.ribbon-tab-file{color:#fff}' +
     // Курсор соавтора (y-prosemirror): тонкая черта его цвета и имя над
     // строкой. Без этого подпись вставала блоком во всю ширину, ломала
     // строку, и Home/End вели не туда

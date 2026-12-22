@@ -27,6 +27,7 @@
  * старше уже применённого.
  */
 import type { Socket } from 'socket.io';
+import { serialQueue } from './serialQueue.js';
 import { SHARE_WRITE_GUARD, type ShareWriteGuard } from './fileSharing.js';
 import { createHash } from 'node:crypto';
 import { officeHub, type OfficeRoomHub } from './officeRooms.js';
@@ -159,6 +160,7 @@ export function setupOfficeSheetCollab(
     } catch (e: any) { reply({ error: `Журнал общей книги не прочитан: ${e?.message || e}` }); }
   });
 
+  const inOrder = serialQueue();
   /** Правка участника: номер по порядку, в журнал, остальным */
   socket.on('office:x-op', async (payload: { fileId: string; key: string; op: unknown }, ack?: (r: any) => void) => {
     const { fileId, key, op } = payload;
@@ -173,8 +175,11 @@ export function setupOfficeSheetCollab(
     if (!guard) return reply({ error: 'Правка не принята: права не проверены, откройте книгу заново' });
     const clean = cleanOp(op);
     if (!clean) return reply({ error: 'Правка не принята' });
-    try { reply(await shared.push(id, String(key || ''), clean, socket.id, guard)); }
-    catch (e: any) { reply({ error: `Правка не записана в общую базу: ${e?.message || e}` }); }
+    // Номер в журнале правки одного окна получают в том порядке, в каком он их прислал
+    await inOrder(async () => {
+      try { reply(await shared.push(id, String(key || ''), clean, socket.id, guard)); }
+      catch (e: any) { reply({ error: `Правка не записана в общую базу: ${e?.message || e}` }); }
+    });
   });
 
   return { gone: () => {} };

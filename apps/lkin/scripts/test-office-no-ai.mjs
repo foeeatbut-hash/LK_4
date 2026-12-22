@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const read = (path) => readFileSync(path, 'utf8')
@@ -44,7 +44,10 @@ const compiled = [
 ].filter(existsSync);
 const docsAssetDir = 'public/genoffice/docs/assets';
 if (existsSync(docsAssetDir)) {
-  compiled.push(...readdirSync(docsAssetDir).filter((name) => /^index-.*\.js$/.test(name)).map((name) => `${docsAssetDir}/${name}`));
+  // Имя index-* носят и подгружаемые части чужих библиотек (в 0.15.259 — pinyin):
+  // проверяется тот файл, с которого страница Документа начинается.
+  const page = read('public/genoffice/docs/index.html')
+  compiled.push(...[...page.matchAll(/<script[^>]+src="\.\/(assets\/index-[^"]+\.js)"/g)].map((match) => `public/genoffice/docs/${match[1]}`));
 }
 if (compiled.length) {
   assert.equal(compiled.length, 5, 'GenOffice assets are only partially rebuilt');
