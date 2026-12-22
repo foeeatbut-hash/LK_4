@@ -74,7 +74,8 @@ log "4. Проверка типов (после сборки: клиенты pri
 if [ -z "${SKIP_TYPES:-}" ]; then
   for d in packages/core packages/selection apps/lkout apps/lkin; do
     echo "tsc: $d"
-    (cd "$SRC/$d" && npx tsc --noEmit)
+    # LKIN нужно около 2,6 ГБ, а предел Node по умолчанию на машинах с 8 ГБ памяти — 2 ГБ
+    (cd "$SRC/$d" && NODE_OPTIONS="--max-old-space-size=4096" npx tsc --noEmit)
   done
 else
   echo "пропущено (SKIP_TYPES)"
