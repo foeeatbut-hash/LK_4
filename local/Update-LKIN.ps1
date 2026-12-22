@@ -3,10 +3,17 @@ param([ValidateSet('Prepare','Notify','BuildOnly','Stage','Claim')][string]$Acti
 $ErrorActionPreference='Stop'
 $updater=$PSCommandPath
 . (Join-Path $PSScriptRoot 'lk.ps1') status lkin
+# Кнопка в окне запускает установленную копию этого файла (S22), и «папка рядом» для неё — рабочая
+# копия, а не исходники: собиралась бы снова старая версия. Папку исходников передаёт lkin-start.cjs.
+if ($env:LK_UPDATE_SOURCE) {
+  if (!(Test-Path -LiteralPath (Join-Path $env:LK_UPDATE_SOURCE 'apps\lkin\package.json'))) { throw "Папка исходников недоступна: $env:LK_UPDATE_SOURCE" }
+  $SourceRoot=(Resolve-Path -LiteralPath $env:LK_UPDATE_SOURCE).Path.TrimEnd('\')
+}
 $updates=Join-Path $LocalRoot 'updates-lkin'
 Ensure-Dir $updates
 $pending=Join-Path $updates 'ready.json'
 $running=Join-Path $updates 'active.txt'
+$cabinet=Join-Path $updates 'lkout.txt'
 $normal=$RunRoot
 function Lock-Update {
   try { return [IO.File]::Open((Join-Path $updates 'update.lock'),'OpenOrCreate','ReadWrite','None') }
@@ -16,6 +23,13 @@ function Active-Slot {
   if (!(Test-Path -LiteralPath $running)) { return 'base' }
   $value=[IO.File]::ReadAllText($running).Trim()
   if ($value -cnotin @('A','B','base')) { throw 'Повреждена запись активной сборки.' }
+  return $value
+}
+# Из какой сборки запущен кабинет LKOUT (меняется вместе с LKIN)
+function Cabinet-Slot {
+  if (!(Test-Path -LiteralPath $cabinet)) { return 'base' }
+  $value=[IO.File]::ReadAllText($cabinet).Trim()
+  if ($value -cnotin @('A','B')) { return 'base' }
   return $value
 }
 function Run-Path([string]$slot) {
@@ -37,18 +51,52 @@ function Check-Build($root) {
   foreach($part in @('index.html','server.cjs')) {
     if ((Get-Item -LiteralPath (Join-Path $dist $part)).Length -le 0) { throw "Пустой файл $part" }
   }
-  return ((Get-FileHash (Join-Path $dist 'server.cjs')).Hash + (Get-FileHash (Join-Path $dist 'index.html')).Hash)
+  $out=Join-Path $root 'apps\lkout'
+  $sum=''
+  foreach($file in @((Join-Path $dist 'server.cjs'),(Join-Path $dist 'index.html'),(Join-Path $out 'dist\index.html'),(Join-Path $out 'server\index.ts'))) {
+    if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Пустой файл $file" }
+    $sum+=(Get-FileHash -LiteralPath $file).Hash
+  }
+  return $sum
+}
+# Перезапуск кабинета из указанной сборки. Остановленный кабинет не запускаем.
+# Новая сборка не поднялась — возвращаем прежнюю и сообщаем об ошибке: LKIN тогда тоже остаётся прежним.
+function Restart-Cabinet([string]$slot) {
+  if (!((Test-PortOpen $AppInfo.lkout.Port) -and (Test-IsOurs 'lkout'))) { return }
+  # Переменные LKIN, доставшиеся от его сервера, кабинету не нужны
+  foreach($v in @('LKIN_DATA_DIR','LKIN_DB','LKIN_PORT','LKIN_TEST_PROFILES','FLUX_LISTEN_HOST','LKOUT_URL')) { Remove-Item ("Env:$v") -ErrorAction SilentlyContinue }
+  $before=Cabinet-Slot
+  $RunRoot=Run-Path $before
+  Stop-App 'lkout'
+  for($i=0;$i -lt 40 -and (Test-PortOpen $AppInfo.lkout.Port);$i++){Start-Sleep -Milliseconds 250}
+  try {
+    $RunRoot=Run-Path $slot
+    Start-App 'lkout'
+    Save-Flag $cabinet $slot
+  } catch {
+    $problem=$_.Exception.Message
+    $RunRoot=Run-Path $before
+    if ($before -ne $slot -and !(Test-PortOpen $AppInfo.lkout.Port)) { Start-App 'lkout' }
+    throw "Новая сборка кабинета не запустилась. $problem"
+  }
 }
 function Prepare-Release {
   $guard=Lock-Update
   try {
     $old=Active-Slot
     $slot=if($old -eq 'A'){'B'}else{'A'}
+    # Кабинет может ещё работать из папки, куда пойдёт сборка: берём другую, а если её занимает
+    # LKIN — сначала переводим кабинет на сборку LKIN.
+    if ((Cabinet-Slot) -eq $slot -and (Test-PortOpen $AppInfo.lkout.Port)) {
+      if ($old -eq 'base') { $slot=if($slot -eq 'A'){'B'}else{'A'} } else { Restart-Cabinet $old }
+    }
     $RunRoot=Run-Path $slot
     $StateRoot=Join-Path $updates "$slot\state"
     $LogRoot=Join-Path $updates "$slot\logs"
     $DataRoot=Join-Path $updates "$slot\empty"
     $ForceBuild=$true
+    # Для Build-App (lk.ps1): без Git обновление собирается, только если редакторов Офиса нет и сейчас
+    $CurrentHasOffice=Test-Path -LiteralPath (Join-Path (Run-Path $old) 'apps\lkin\public\genoffice\SOURCE.txt')
     if ($Action -eq 'BuildOnly' -and (Test-Path -LiteralPath $pending)) { throw 'Сначала примените уже подготовленную версию.' }
     if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending }
     # Исключаем слияние старой и новой сборки при синхронизации.
@@ -61,7 +109,7 @@ function Prepare-Release {
     if ((Test-Path $engine) -and (Test-Path $oldLock) -and ((Get-FileHash $oldLock).Hash -eq (Get-FileHash $newLock).Hash)) {
       $env:PRISMA_SCHEMA_ENGINE_BINARY=$engine
     }
-    Prepare-Apps @('lkin')
+    Prepare-Apps @('lkin','lkout')
     $appDir=Join-Path $RunRoot 'apps\lkin'
     Invoke-Logged $appDir 'node --check dist/server.cjs' 'syntax'
     foreach($test in @('test-e3-unitr','test-unitr-roundtrip','test-verosa-transfer')) {
@@ -83,6 +131,7 @@ function Apply-Release($expected) {
     if (!$info -or $expected -ne $info.id -or $info.previous -ne (Active-Slot) -or $info.slot -eq $info.previous) { throw 'Версия изменилась. Повторите выбор.' }
     $RunRoot=Run-Path $info.slot
     if ((Check-Build $RunRoot) -ne $info.digest) { throw 'Сборка изменилась. Подготовьте её повторно.' }
+    Restart-Cabinet $info.slot
     $port=$AppInfo.lkin.Port
     $wasOpen=Test-PortOpen $port
     if ($wasOpen) {
@@ -188,6 +237,7 @@ if ($Action -eq 'Claim') {
     $info=Read-Ready
     if (!$info -or $info.id -ne $ReleaseId -or $info.previous -ne (Active-Slot) -or $info.slot -notin @('A','B') -or $info.slot -eq $info.previous) {throw 'Сборка устарела.'}
     if ((Check-Build (Run-Path $info.slot)) -ne $info.digest) { throw 'Сборка изменилась.' }
+    Restart-Cabinet $info.slot
     Save-Flag $running $info.slot
     Remove-Item -LiteralPath $pending
   } finally { $guard.Dispose() }

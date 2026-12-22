@@ -93,7 +93,13 @@ for (const rel of ['Как запустить.md', 'README.md', 'docs/README.md'
 // 7. Запуск на Windows (Z1): понятная причина сбоя копирования и честная сборка Офиса
 check('lk.ps1: журнал копирования sync.log и строки ERROR robocopy', ps.includes("'sync.log'") && ps.includes('(ERROR|ОШИБКА)'));
 check('lk.ps1: без Git или Rust сборка LKIN без шага Офиса (--ignore-scripts)', ps.includes("'npm run build --ignore-scripts'") && /Get-Command git/.test(ps) && /Get-Command cargo/.test(ps));
-check('lk.ps1: сборка обновления (updates-lkin) шаг Офиса не пропускает', ps.includes("$RunRoot -notlike '*\\updates-lkin\\*'"));
+check('lk.ps1: обновление пропускает шаг Офиса, только если редакторов нет и в работающем LKIN',
+  ps.includes("$updating = $RunRoot -like '*\\updates-lkin\\*'") && ps.includes('$keepOffice = $updating -and ($CurrentHasOffice -ne $false)') && ps.includes("$Name -eq 'lkin' -and -not $keepOffice"));
+const updater = read('local/Update-LKIN.ps1');
+check('Update-LKIN.ps1: новый код берётся из папки исходников, а не из рабочей копии',
+  updater.includes('$env:LK_UPDATE_SOURCE') && /env\.LK_UPDATE_SOURCE=source/.test(read('apps/lkin/scripts/lkin-start.cjs')));
+check('Update-LKIN.ps1: LKIN и LKOUT собираются и перезапускаются вместе',
+  updater.includes("Prepare-Apps @('lkin','lkout')") && (updater.match(/Restart-Cabinet \$info\.slot/g) || []).length === 2);
 check('lk.ps1: зависшая загрузка Git обрывается (GIT_HTTP_LOW_SPEED_*)', ps.includes('GIT_HTTP_LOW_SPEED_TIME'));
 check('lk.ps1: предупреждение «Редакторы не обновлены» выводится в окно', ps.includes("-match 'Редакторы не обновлены'"));
 check('build.mjs prepare по-прежнему пишет «Редакторы не обновлены» и не роняет сборку',

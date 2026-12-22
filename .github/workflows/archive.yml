@@ -35,3 +35,31 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Обновление кнопкой из LKIN: сборка обоих приложений рядом с рабочей копией, без Git в PATH
+      # (как на рабочем компьютере), затем замена работающего кабинета. LKIN в сборке CI без Офиса.
+      - name: Обновление из программы
+        shell: powershell
+        env:
+          LK_LOCAL_ROOT: ${{ runner.temp }}\LK_Cache
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:LK_LOCAL_ROOT
+          foreach ($d in @('public\genoffice', 'genoffice-server')) { Remove-Item -LiteralPath "$root\run\apps\lkin\$d" -Recurse -Force -ErrorAction SilentlyContinue }
+          $env:Path = (($env:Path -split ';') | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'git.exe')) }) -join ';'
+          if (Get-Command git -ErrorAction SilentlyContinue) { throw 'Git is still in PATH' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 start lkout
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $before = (Invoke-RestMethod http://127.0.0.1:3000/api/health).boot
+          $env:LK_UPDATE_SOURCE = (Get-Location).Path
+          Add-Content -LiteralPath apps\lkout\index.html -Value '<!-- update-check -->' -Encoding UTF8
+          $script = "$root\run\local\Update-LKIN.ps1"
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script Stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ready = Get-Content -Raw "$root\updates-lkin\ready.json" | ConvertFrom-Json
+          if (-not (Select-String -LiteralPath "$root\updates-lkin\$($ready.slot)\run\apps\lkout\index.html" -Pattern 'update-check' -Quiet)) { throw 'Old sources were built' }
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script Claim $ready.id
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $after = (Invoke-RestMethod http://127.0.0.1:3000/api/health).boot
+          if (-not $after -or $after -eq $before) { throw 'LKOUT was not restarted' }
+          if ((Get-Content -Raw "$root\updates-lkin\active.txt").Trim() -ne $ready.slot) { throw 'New build is not active' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 stop

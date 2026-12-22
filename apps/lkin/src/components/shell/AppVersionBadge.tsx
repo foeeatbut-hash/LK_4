@@ -2,6 +2,12 @@ import React from 'react';
 import { RefreshCw, ArrowUpCircle, AlertCircle } from 'lucide-react';
 
 type Status={state:string;id:string;instance:string};
+// Обновление подтверждено в этой вкладке: когда сборка готова, перезапуск идёт без второго нажатия
+const AUTO='lk-update-auto';
+const auto={
+  get:()=>{try{return sessionStorage.getItem(AUTO)==='1'}catch{return false}},
+  set:(on:boolean)=>{try{if(on)sessionStorage.setItem(AUTO,'1');else sessionStorage.removeItem(AUTO)}catch{/* хранилище закрыто: останется кнопка «Обновить» */}},
+};
 async function request(action:string,status?:Status){
   const response=await fetch('/api/local/update',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action,instance:status?.instance,id:status?.id}),signal:AbortSignal.timeout(5000)});
@@ -23,21 +29,33 @@ function LocalUpdate(){
     const interval=setInterval(refresh,5000);
     return ()=>{mounted=false;clearInterval(interval)};
   },[local,waiting]);
+  React.useEffect(()=>{
+    if(!info||waiting||!auto.get())return;
+    if(info.state==='ready'){auto.set(false);void apply(info)}
+    else if(info.state==='error'||info.state==='changed')auto.set(false);
+  },[info,waiting]);
   if(!local||!info)return null;
   const ready=info.state==='ready', busy=waiting||['building','switching'].includes(info.state);
   const error=failed||info.state==='error';
-  const title=waiting?'Перезапуск LKIN…':info.state==='building'?'Готовится обновление…':
+  const title=waiting?'Перезапуск LKIN…':info.state==='building'?'Готовится обновление LKIN и LKOUT. Перезапуск — сам, когда сборка будет готова':
     info.state==='switching'?'Перезапуск…':ready?'Перезапустить и обновить':
-    error?'Обновление не удалось. Повторить сборку':info.state==='changed'?'Код изменён. Нажмите, чтобы подготовить обновление':'Подготовить обновление LKIN';
+    error?'Обновление не удалось. Повторить сборку':info.state==='changed'?'Код изменён. Обновить LKIN и LKOUT':'Обновить LKIN и LKOUT';
   async function click(){
     if(!info||busy)return;
-    if(ready&&!window.confirm('Сохраните документы во всех окнах LKIN. Перезапустить и обновить сейчас?'))return;
+    if(!window.confirm(ready?'Сохраните документы во всех окнах LKIN и LKOUT. Перезапустить и обновить сейчас?':
+      'Обновить LKIN и LKOUT? Сборка займёт несколько минут, работать можно. Потом обе программы сами перезапустятся, без второго вопроса: к этому времени сохраните документы.'))return;
+    if(ready){await apply(info);return}
+    setFailed(false);
+    try{await request('prepare',info);auto.set(true);setInfo({...info,state:'building'})}
+    catch{setFailed(true)}
+  }
+  async function apply(info:Status){
     setFailed(false);
     try{
-      await request(ready?'apply':'prepare',info);
-      if(!ready){setInfo({...info,state:'building'});return}
+      await request('apply',info);
       setWaiting(true);
-      const end=Date.now()+155000;
+      // Сначала перезапускается LKOUT, потом LKIN: с возвратом прежней сборки это до пяти минут
+      const end=Date.now()+300000;
       while(Date.now()<end){
         await new Promise(resolve=>setTimeout(resolve,1200));
         const h=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(3000)}).then(r=>r.json()).catch(()=>null);

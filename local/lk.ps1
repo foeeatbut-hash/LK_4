@@ -285,9 +285,13 @@ function Build-App([string]$Name) {
   $log = Join-Path $LogRoot ('build-' + $Name + '.log')
   $commandLine = 'npm run build'
   $office = $false
-  # Сборка обновления (Update-LKIN.ps1, папка updates-lkin\A|B) не трогается: там без редакторов
-  # Офиса сборка должна падать (build.mjs), чтобы не подменить работающий LKIN сборкой без Офиса.
-  if ($Name -eq 'lkin' -and $RunRoot -notlike '*\updates-lkin\*') {
+  # Сборка обновления (Update-LKIN.ps1, папка updates-lkin\A|B): если в работающем LKIN редакторы
+  # Офиса есть, без них сборка должна падать (build.mjs), чтобы не подменить его сборкой без Офиса.
+  # Если их и сейчас нет, терять нечего: собираем так же, как при обычном запуске.
+  # $CurrentHasOffice задаёт Prepare-Release; не задан — считаем, что редакторы есть.
+  $updating = $RunRoot -like '*\updates-lkin\*'
+  $keepOffice = $updating -and ($CurrentHasOffice -ne $false)
+  if ($Name -eq 'lkin' -and -not $keepOffice) {
     # Перед сборкой LKIN (prebuild) собираются редакторы Офиса: нужны Git, доступ к GitHub и npm,
     # для Таблицы — Rust (cargo), если её движок ещё не собран в кэше. Без Git или без Rust сборка
     # редакторов всё равно не удастся (это не ошибка: LKIN работает и без них), но с Git она сначала
@@ -499,6 +503,11 @@ function Start-App([string]$Name) {
   $dir = Join-Path $RunRoot $info.Dir
   if ($Name -eq 'lkin' -and $RunRoot -eq (Join-Path $LocalRoot 'run')) {
     $flag = Join-Path $LocalRoot 'updates-lkin\active.txt'
+    if (Test-Path -LiteralPath $flag) { Set-Content -LiteralPath $flag -Value 'base' -Encoding ASCII }
+  }
+  # То же для кабинета: обновление из LKIN запоминает, из какой папки он работает
+  if ($Name -eq 'lkout' -and $RunRoot -eq (Join-Path $LocalRoot 'run')) {
+    $flag = Join-Path $LocalRoot 'updates-lkin\lkout.txt'
     if (Test-Path -LiteralPath $flag) { Set-Content -LiteralPath $flag -Value 'base' -Encoding ASCII }
   }
   $data = Join-Path $DataRoot $Name

@@ -1784,6 +1784,8 @@ const DB_SWITCH = dbSwitchAvailability({ env: process.env, host: HOST, trustProx
 /** Токен экземпляра: окно входа берёт его из /api/health; после переключения он меняется, как у LK-in после перезапуска. */
 let dbSwitchInstance = DB_SWITCH.enabled ? randomUUID() : '';
 let dbSwitchBusy = false;
+/** Меняется при каждом запуске: по нему открытая на этом компьютере страница узнаёт об обновлении. */
+const SERVER_BOOT_ID = randomUUID();
 
 const dbSwitchHost: DbSwitchHost = {
   pause(paused) {
@@ -1994,6 +1996,7 @@ const server = createServer((req, res) => {
       dbSwitch: dbSwitchHealth(),
       version: APP_VERSION_INFO.version,
       versionLabel: APP_VERSION_INFO.versionLabel,
+      boot: SERVER_BOOT_ID,
     });
     return;
   }

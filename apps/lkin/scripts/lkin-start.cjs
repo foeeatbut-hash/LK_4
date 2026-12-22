@@ -44,6 +44,8 @@ function runUpdater(mode,id=''){
   return new Promise(resolve=>{
     const env={...base,LK_LOCAL_ROOT:cache};
     delete env.DATABASE_URL;
+    // Откуда брать новый код: сам скрипт запускается из установленной копии (ниже)
+    env.LK_UPDATE_SOURCE=source;
     // S22: скрипт обновления берётся из установленной копии, а не из папки исходников,
     // куда может писать кто угодно с доступом к общей папке; копии нет (первая установка) —
     // из исходников, как раньше
@@ -79,7 +81,7 @@ function monitor(){
     source=fs.readFileSync(path.join(cache,'state','last-source.txt'),'utf8').replace(/^\uFEFF/,'').trim();
     if(!path.isAbsolute(source)){source='';return;}
     watcher=fs.watch(source,{recursive:true,persistent:false},(_,name)=>{
-      if(!name||! /^(apps[\\/]lkin|packages|local)[\\/]/i.test(name)||
+      if(!name||! /^(apps[\\/](?:lkin|lkout)|packages|local)[\\/]/i.test(name)||
         /(^|[\\/])(node_modules|dist|data|prisma-clients|\.git|\.tmp\.driveupload|\.tmp\.drivedownload)[\\/]/i.test(name)||
         !/\.(tsx?|jsx?|css|json|prisma|html|svg|cjs|mjs|ps1)$/i.test(name))return;
       revision++;
