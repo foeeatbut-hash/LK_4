@@ -52,6 +52,8 @@ import { win32 as win } from 'node:path';
 import { listenHost } from '../security.js';
 
 const folderKey = 'explorer_network_folders_v1';
+/** Отказ «адрес не разрешён»: администратору окно предлагает разрешить его тут же */
+const NOT_ALLOWED = 'share-not-allowed';
 /**
  * Разрешённые сетевые папки (S25). Наших адресов в коде больше нет: по умолчанию
  * список пуст, а адреса задаёт администратор в настройках Проводника
@@ -122,8 +124,8 @@ function registerNetworkFolders(app:Express) {
         if(index>=0){folders.splice(index,1);await upsertSetting(folderKey,id,JSON.stringify(folders));}
         return res.json({folders});
       }
-      if(!shares.length)return res.status(400).json({error:'Сетевые папки не настроены. Разрешённые адреса задаёт администратор в настройках Проводника.'});
-      if(!allowedRoot(root,shares))return res.status(400).json({error:'Укажите путь внутри разрешённой папки — '+shares.join(', ')});
+      if(!shares.length)return res.status(400).json({code:NOT_ALLOWED,error:'Сетевые папки не настроены: администратор ещё не разрешил ни одного адреса.'});
+      if(!allowedRoot(root,shares))return res.status(400).json({code:NOT_ALLOWED,error:'Укажите путь внутри разрешённой папки — '+shares.join(', ')});
       if(action==='add'){
         if(index<0){
           if(folders.length>=50)return res.status(400).json({error:'Можно сохранить до 50 папок.'});

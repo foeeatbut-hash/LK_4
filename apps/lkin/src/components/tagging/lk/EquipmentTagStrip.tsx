@@ -17,15 +17,18 @@ export default function EquipmentTagStrip({ projectId, systemId }: { projectId: 
   const user = useStore((s) => s.user);
   const navigate = useNavigate();
   const [data, setData] = React.useState<SystemTags | null>(null);
+  const [failed, setFailed] = React.useState(false);
   const allowed = can(user as never, 'tagging.view');
   React.useEffect(() => {
     let off = false;
-    setData(null);
+    setData(null); setFailed(false);
     if (!allowed || !projectId || !systemId) return;
-    call<SystemTags>('GET', `${lk(projectId)}/system-tags?systemId=${encodeURIComponent(systemId)}`).then((r) => { if (!off) setData(r); }).catch(() => undefined);
+    call<SystemTags>('GET', `${lk(projectId)}/system-tags?systemId=${encodeURIComponent(systemId)}`).then((r) => { if (!off) setData(r); }).catch(() => { if (!off) setFailed(true); });
     return () => { off = true; };
   }, [projectId, systemId, allowed]);
-  if (!allowed || !data) return null;
+  if (!allowed || failed) return null;
+  // Место под плашку занято сразу: иначе карточка установки съезжает вниз, когда приходит ответ
+  if (!data) return <div className="flex items-center px-3 py-2 border-b border-[var(--flux-line)]" aria-hidden="true"><span className="fx-btn fx-btn-sm invisible">&nbsp;</span></div>;
   const view = systemTagsText(data);
   return (
     <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--flux-line)]" data-testid="equipment-tag-strip">

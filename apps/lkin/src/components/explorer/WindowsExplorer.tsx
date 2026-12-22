@@ -71,7 +71,7 @@ export default function WindowsExplorer() {
   const initial = React.useRef<Place | null>(params.get('root') ? placeForRef({ rootId: params.get('root')!, relativePath: params.get('path') || '', ...(params.get('draft') ? { draftId: params.get('draft')! } : {}) }, catalog) : params.get('computer') === '1' ? COMPUTER : params.get('network') === '1' ? NETWORK : null);
   const tabs = useExplorerTabs({ startAt: initial.current, storageKey: paneId ? `explorer.tabs.v1:${paneId}` : undefined, onLastClosed: () => { if (paneId.startsWith('win:')) useWindowStore.getState().close(paneId.slice(4)); else tabs.go(HOME); } });
   const [homeMenu,setHomeMenu]=React.useState<{x:number;y:number;items:ContextMenuItem[]}|null>(null);
-  const net=useNetwork(tabs.activeId,user?.id);
+  const net=useNetwork(tabs.activeId,user?.id,user?.role==='OWNER'||user?.role==='ADMIN');
   const place = tabs.place;
   const ref = place.ref || null;
   const rootId = ref?.rootId || '';

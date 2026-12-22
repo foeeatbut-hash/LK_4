@@ -884,7 +884,7 @@ export default function Equipment() {
       <PositionTree
         title={categories.find(c => c.id === activeCat)?.label || activeCat}
         units={sourceFilteredSystems as any}
-        loading={loading}
+        loading={loading || systemsLoadedFor !== pid}
         conflicts={totalConflicts}
         expanded={expanded}
         selectedUnitId={selectedUnitId}

@@ -60,6 +60,8 @@ export default function EquipmentXmlSourcePanel(props: { projectId: string; tag?
   const [scanChoices, setScanChoices] = useState<ScanChoice[]>([]);
   const [scanWarnings, setScanWarnings] = useState<string[]>([]);
   const [scanChoiceId, setScanChoiceId] = useState('');
+  // Ответ про источник ещё в пути: до него нельзя говорить «не привязан»
+  const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -106,6 +108,8 @@ export default function EquipmentXmlSourcePanel(props: { projectId: string; tag?
       }
     } catch (error: any) {
       if (generation === loadGenerationRef.current) setMessage(error?.message || 'Не удалось прочитать источник XML');
+    } finally {
+      if (generation === loadGenerationRef.current) setLoaded(true);
     }
   }, [projectId, tag?.id, tag?.identifier, elementId, targetType, systemId]);
 
@@ -484,10 +488,10 @@ export default function EquipmentXmlSourcePanel(props: { projectId: string; tag?
     <section className="shrink-0 border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/30">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Link2 className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-        <span className="font-medium text-slate-700 dark:text-slate-300">{source ? `Источник: ${source.lastImportedRevision || 'XML'} · ${source.boundIdentifier || source.selectedRule?.kind === 'selected-name' && source.selectedRule.fileName || 'выбранный XML'}` : tag ? `XML для тега ${tag.identifier} не привязан` : 'XML для позиции не привязан'}</span>
+        <span className="font-medium text-slate-700 dark:text-slate-300">{source ? `Источник: ${source.lastImportedRevision || 'XML'} · ${source.boundIdentifier || source.selectedRule?.kind === 'selected-name' && source.selectedRule.fileName || 'выбранный XML'}` : !loaded ? 'Источник XML…' : tag ? `XML для тега ${tag.identifier} не привязан` : 'XML для позиции не привязан'}</span>
         {source && sourceUnavailable && <span className="text-amber-700 dark:text-amber-300">· Источник недоступен</span>}
         {source && <span className="text-slate-500 dark:text-slate-400">· {activeCandidate && isOpen(activeCandidate.status) ? `${statusText[activeCandidate.status]} ${activeCandidate.revision}` : `ревизия ${source.lastImportedRevision || '—'}`}</span>}
-        <button type="button" onClick={() => setExpanded(value => !value)} className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800" aria-expanded={expanded}>{source ? 'Подробнее' : 'Связать'} <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button>
+        <button type="button" onClick={() => setExpanded(value => !value)} disabled={!loaded && !source} className="inline-flex items-center gap-1 rounded px-1.5 py-1 disabled:invisible text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800" aria-expanded={expanded}>{source ? 'Подробнее' : 'Связать'} <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button>
         {source && canManage && <button type="button" onClick={() => void check(true)} disabled={busy} className="inline-flex items-center gap-1 rounded px-2 py-1 text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"><RefreshCw className="h-3 w-3" />Проверить</button>}
         {message && <span className="min-w-0 basis-full text-slate-500 dark:text-slate-400" role="status">{message}</span>}
         {refusal && <div data-plan-refusal className="min-w-0 basis-full max-h-56 overflow-auto"><ConflictNotice message={refusal.message} groups={refusal.groups} /></div>}
