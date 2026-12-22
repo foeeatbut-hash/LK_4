@@ -8,7 +8,9 @@ const enabled = process.platform === 'win32' && base.LKIN_DB === 'sqlite'
   && base.FLUX_LISTEN_HOST === '127.0.0.1' && !!base.LKIN_DATA_DIR;
 const file = path.join(base.LKIN_DATA_DIR || '.', 'connection.dpapi');
 const port = Number(base.LKIN_PORT || base.PORT || 3000);
-const server = path.resolve('dist/server.cjs');
+// Запуск без сборки (local/lk.ps1): сервер исполняется из исходников рабочей копии, страницы отдаёт Vite.
+const home = process.cwd();
+const live = base.LKIN_LIVE === '1';
 function protect(input, decrypt) {
   const op = decrypt ? 'Unprotect' : 'Protect';
   const script = 'Add-Type -AssemblyName System.Security; $ErrorActionPreference="Stop";' +
@@ -68,10 +70,10 @@ async function prepare(){
   clearTimeout(scheduled);
   const before=revision;candidate=null;publish('building');
   try {
-    if(!await runUpdater('Stage'))throw Error();
+    if(!await runUpdater(live?'Live':'Stage'))throw Error();
     if(before!==revision){publish('changed');return;}
     const info=JSON.parse(fs.readFileSync(path.join(slots,'ready.json'),'utf8').replace(/^\uFEFF/,''));
-    if(!/^[a-f0-9-]{36}$/i.test(info.id)||!['A','B'].includes(info.slot))throw Error();
+    if(!/^[a-f0-9-]{36}$/i.test(info.id)||!(live?info.live===true:['A','B'].includes(info.slot)))throw Error();
     candidate=info;publish('ready');
   }catch{publish('error')}
 }
@@ -107,7 +109,10 @@ function start(url, previous, trial = false, remember = false) {
       env.LKIN_DB='mysql'; env.DATABASE_URL=url; env.LKIN_TEST_PROFILES='0';
     } else delete env.DATABASE_URL;
   }
-  const child = fork(path.join(activeDir,"dist/server.cjs"),[],{cwd:activeDir,env,stdio:['inherit','inherit','inherit','ipc']});
+  // DISABLE_HMR: перенос файлов не меняет открытую страницу, новый код виден только после перезапуска
+  if (live) env.DISABLE_HMR = 'true';
+  const child = fork(path.join(activeDir,live?'server.ts':'dist/server.cjs'),[],
+    {cwd:activeDir,env,execArgv:live?['--import','tsx']:[],stdio:['inherit','inherit','inherit','ipc']});
   currentChild=child;
   let updating=false;
   let switching = false, next, probing = false, persist = false;
@@ -138,6 +143,8 @@ function start(url, previous, trial = false, remember = false) {
       if(msg.action==='apply'&&buildState==='ready'&&candidate&&candidate.id===msg.id){
         updating=true;publish('switching');
         const info=candidate;
+        // Без сборки порядок другой: файлы на месте, остальное — когда LKIN остановлен (выход ниже)
+        if(live){applying={live:info.id};child.kill();return}
         if(!await runUpdater('Claim',info.id)){updating=false;candidate=null;publish('error');return}
         applying={old:activeDir,slot:info.previous};
         activeDir=path.join(slots,info.slot,'run','apps','lkin');
@@ -153,7 +160,16 @@ function start(url, previous, trial = false, remember = false) {
   });
   child.once('exit',code=>{
     clearInterval(timer);
-    if(updating && applying)start(url,'');
+    if(updating && applying?.live){
+      const id=applying.live;
+      // Не получилось — всё равно поднимаем LKIN, иначе повторить обновление будет негде
+      void runUpdater('LiveClaim',id).then(ok=>{
+        candidate=null;applying=ok?{old:home,slot:'base'}:null;
+        if(!ok)publish('error');
+        start(url,'');
+      });
+    }
+    else if(updating && applying)start(url,'');
     else if(applying){
       activeDir=applying.old;rollbackFlag(applying.slot);applying=null;candidate=null;
       publish('error');start(url,'');

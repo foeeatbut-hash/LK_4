@@ -63,3 +63,20 @@ jobs:
           if (-not $after -or $after -eq $before) { throw 'LKOUT was not restarted' }
           if ((Get-Content -Raw "$root\updates-lkin\active.txt").Trim() -ne $ready.slot) { throw 'New build is not active' }
           powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 stop
+      # Обычный запуск на рабочем компьютере: LKIN из исходников, кнопка «Обновить» только переносит файлы и перезапускает
+      - name: Запуск и обновление без сборки
+        shell: powershell
+        env:
+          LK_LOCAL_ROOT: ${{ runner.temp }}\LK_Cache
+        run: |
+          $ErrorActionPreference = 'Stop'
+          powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 start
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node apps\lkin\scripts\test-live-update.cjs (Get-Location).Path
+          $code = $LASTEXITCODE
+          foreach ($log in @('server-lkin', 'office-lkin')) {
+            Write-Host "--- $log"
+            Get-Content -LiteralPath "$env:LK_LOCAL_ROOT\logs\$log.log" -Encoding UTF8 -Tail 60 -ErrorAction SilentlyContinue
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 stop
+          exit $code

@@ -100,6 +100,10 @@ check('Update-LKIN.ps1: новый код берётся из папки исх�
   updater.includes('$env:LK_UPDATE_SOURCE') && /env\.LK_UPDATE_SOURCE=source/.test(read('apps/lkin/scripts/lkin-start.cjs')));
 check('Update-LKIN.ps1: LKIN и LKOUT собираются и перезапускаются вместе',
   updater.includes("Prepare-Apps @('lkin','lkout')") && (updater.match(/Restart-Cabinet \$info\.slot/g) || []).length === 2);
+check('Запуск без сборки: lk.ps1 включает LKIN_LIVE только в обычной рабочей копии, полная сборка — при первой установке',
+  ps.includes("if (Test-Live) { $env:LKIN_LIVE = '1' }") && ps.includes("$RunRoot -eq (Join-Path $LocalRoot 'run')) -and ($Command -ne 'build')") && ps.includes("'dist\\server.cjs'))) { Build-App 'lkin' }"));
+check('Обновление без сборки: файлы — до перезапуска (Live), остальное — когда LKIN остановлен (LiveClaim)',
+  /runUpdater\(live\?'Live':'Stage'\)/.test(read('apps/lkin/scripts/lkin-start.cjs')) && updater.includes("'Live','LiveClaim'") && updater.includes('Update-Office -Ahead'));
 check('lk.ps1: зависшая загрузка Git обрывается (GIT_HTTP_LOW_SPEED_*)', ps.includes('GIT_HTTP_LOW_SPEED_TIME'));
 check('lk.ps1: предупреждение «Редакторы не обновлены» выводится в окно', ps.includes("-match 'Редакторы не обновлены'"));
 check('build.mjs prepare по-прежнему пишет «Редакторы не обновлены» и не роняет сборку',

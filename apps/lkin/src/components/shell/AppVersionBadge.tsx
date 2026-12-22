@@ -37,13 +37,13 @@ function LocalUpdate(){
   if(!local||!info)return null;
   const ready=info.state==='ready', busy=waiting||['building','switching'].includes(info.state);
   const error=failed||info.state==='error';
-  const title=waiting?'Перезапуск LKIN…':info.state==='building'?'Готовится обновление LKIN и LKOUT. Перезапуск — сам, когда сборка будет готова':
+  const title=waiting?'Перезапуск LKIN…':info.state==='building'?'Готовится обновление LKIN и LKOUT. Перезапуск — сам, когда всё будет готово':
     info.state==='switching'?'Перезапуск…':ready?'Перезапустить и обновить':
-    error?'Обновление не удалось. Повторить сборку':info.state==='changed'?'Код изменён. Обновить LKIN и LKOUT':'Обновить LKIN и LKOUT';
+    error?'Обновление не удалось. Повторить':info.state==='changed'?'Код изменён. Обновить LKIN и LKOUT':'Обновить LKIN и LKOUT';
   async function click(){
     if(!info||busy)return;
     if(!window.confirm(ready?'Сохраните документы во всех окнах LKIN и LKOUT. Перезапустить и обновить сейчас?':
-      'Обновить LKIN и LKOUT? Сборка займёт несколько минут, работать можно. Потом обе программы сами перезапустятся, без второго вопроса: к этому времени сохраните документы.'))return;
+      'Обновить LKIN и LKOUT? Сохраните документы: обе программы перезапустятся сами, без второго вопроса. Обычно это меньше минуты.'))return;
     if(ready){await apply(info);return}
     setFailed(false);
     try{await request('prepare',info);auto.set(true);setInfo({...info,state:'building'})}

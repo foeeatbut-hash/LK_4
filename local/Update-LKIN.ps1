@@ -1,5 +1,5 @@
 ﻿# Windows PowerShell 5.1. Работающая копия и данные не участвуют в сборке.
-param([ValidateSet('Prepare','Notify','BuildOnly','Stage','Claim')][string]$Action='Prepare',[string]$ReleaseId='')
+param([ValidateSet('Prepare','Notify','BuildOnly','Stage','Claim','Live','LiveClaim')][string]$Action='Prepare',[string]$ReleaseId='')
 $ErrorActionPreference='Stop'
 $updater=$PSCommandPath
 . (Join-Path $PSScriptRoot 'lk.ps1') status lkin
@@ -72,7 +72,7 @@ function Check-Build($root) {
 function Restart-Cabinet([string]$slot) {
   if (!((Test-PortOpen $AppInfo.lkout.Port) -and (Test-IsOurs 'lkout'))) { return }
   # Переменные LKIN, доставшиеся от его сервера, кабинету не нужны
-  foreach($v in @('LKIN_DATA_DIR','LKIN_DB','LKIN_PORT','LKIN_TEST_PROFILES','FLUX_LISTEN_HOST','LKOUT_URL')) { Remove-Item ("Env:$v") -ErrorAction SilentlyContinue }
+  foreach($v in @('LKIN_DATA_DIR','LKIN_DB','LKIN_PORT','LKIN_TEST_PROFILES','LKIN_LIVE','FLUX_LISTEN_HOST','LKOUT_URL')) { Remove-Item ("Env:$v") -ErrorAction SilentlyContinue }
   $before=Cabinet-Slot
   $RunRoot=Run-Path $before
   Stop-App 'lkout'
@@ -239,6 +239,50 @@ function Show-Update {
     [Windows.Forms.Application]::Run()
   } finally { $tray.Visible=$false;$timer.Dispose();$watch.Dispose();if($pulse){$pulse.Dispose()};if($dark){$dark.Dispose()};if($bright){$bright.Dispose()};$tray.Dispose();$menu.Dispose() }
 }
+# Обновление без сборки (LKIN_LIVE, lkin-start.cjs). Live: перенести изменённые файлы и проверить, что
+# код сервера читается; работающий LKIN при этом не трогается. LiveClaim: LKIN уже остановлен —
+# зависимости, клиенты базы и редакторы Офиса, если они изменились, и перезапуск кабинета.
+function Prepare-LiveUpdate {
+  $guard=Lock-Update
+  try {
+    if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending }
+    Sync-Sources
+    $same=$true
+    foreach($d in ($PackageDirs+@('apps\lkin','apps\lkout'))) {
+      $hash=(Get-FileHash -LiteralPath (Join-Path $RunRoot "$d\package-lock.json") -Algorithm SHA256).Hash
+      if ((Read-Stamp (($d -replace '[\\/]','_')+'.lock')) -ne $hash) { $same=$false }
+    }
+    # С новыми зависимостями проверять рано: их ещё нет
+    if ($same) {
+      Invoke-Logged (Join-Path $RunRoot 'apps\lkin') 'npx --no-install esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=.cache/check-server.cjs' 'check-lkin'
+      Build-App 'lkout'
+    }
+    Update-Office -Ahead
+    $info=@{slot='base'; previous='base'; live=$true; id=[guid]::NewGuid().ToString(); time=(Get-Date -Format 'dd.MM HH:mm')}
+    Save-Flag $pending ($info|ConvertTo-Json -Compress)
+    Write-Step 'Новые файлы перенесены. Осталось перезапустить программы.'
+  } finally { $guard.Dispose() }
+}
+function Complete-LiveUpdate($expected) {
+  $guard=Lock-Update
+  try {
+    $info=Read-Ready
+    if (!$info -or !$info.live -or $info.id -ne $expected) { throw 'Обновление устарело.' }
+    Remove-Item -LiteralPath $pending
+    foreach($v in @('LKIN_DATA_DIR','LKIN_DB','LKIN_PORT','LKIN_TEST_PROFILES','LKIN_LIVE','FLUX_LISTEN_HOST','LKOUT_URL')) { Remove-Item ("Env:$v") -ErrorAction SilentlyContinue }
+    $open=(Test-PortOpen $AppInfo.lkout.Port) -and (Test-IsOurs 'lkout')
+    if ($open) {
+      $RunRoot=Run-Path (Cabinet-Slot)
+      Stop-App 'lkout'
+      $RunRoot=$normal
+      for($i=0;$i -lt 40 -and (Test-PortOpen $AppInfo.lkout.Port);$i++){Start-Sleep -Milliseconds 250}
+    }
+    try { Prepare-Apps @('lkin','lkout') }
+    finally { if ($open) { Start-App 'lkout' } }
+  } finally { $guard.Dispose() }
+}
+if ($Action -eq 'Live') { Prepare-LiveUpdate; return }
+if ($Action -eq 'LiveClaim') { Complete-LiveUpdate $ReleaseId; return }
 if ($Action -eq 'Claim') {
   $guard=Lock-Update
   try {
