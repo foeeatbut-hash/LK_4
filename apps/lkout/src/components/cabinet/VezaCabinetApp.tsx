@@ -206,6 +206,16 @@ interface SectionMeta {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 }
 
+/** Как часто открытый экран подтягивает изменения других людей */
+const LIVE_RELOAD_MS = 15_000;
+
+/** Человек печатает или заполняет окно с формой */
+function isEditingNow(): boolean {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return true;
+  return document.querySelector('[aria-modal="true"]') !== null;
+}
+
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const TOP_BAR_SECTIONS: SectionMeta[] = [
@@ -782,9 +792,14 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
   const reloadSeqRef = useRef(0);
   const lastSilentReloadAtRef = useRef(0);
 
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  /** background — опрос по таймеру: без сообщений об ошибке и без перерисовки, если ничего не изменилось */
   const reloadCabinet = useCallback(
-    async (silent = false) => {
+    async (silent = false, background = false) => {
       const seq = ++reloadSeqRef.current;
+      const before = dataRef.current;
       if (silent) {
         lastSilentReloadAtRef.current = Date.now();
       } else {
@@ -794,6 +809,11 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
       try {
         const next = await fetchCabinetBootstrap();
         if (seq !== reloadSeqRef.current) return;
+        if (background) {
+          // Пока шёл запрос, человек сохранил своё или начал печатать: ответ уже старый
+          if (dataRef.current !== before || dirtyRef.current.size > 0 || isEditingNow()) return;
+          if (JSON.stringify(next) === JSON.stringify(before)) return;
+        }
         setData(next);
 
         const nextWithFiles = next as CabinetBootstrapData & {
@@ -846,7 +866,7 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
               ? err.message
               : 'Не удалось загрузить данные кабинета.',
           );
-        } else {
+        } else if (!background) {
           showActionError(err);
         }
       } finally {
@@ -861,22 +881,30 @@ export const VezaCabinetApp: React.FC<VezaCabinetAppProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Изменения других людей (ответ инженера, сообщение) подтягиваются,
-  // когда пользователь возвращается во вкладку кабинета.
+  // Изменения других людей (ответ инженера, сообщение) подтягиваются раз в
+  // 15 секунд на открытом экране и сразу, когда человек вернулся во вкладку.
+  // Пока он печатает или открыто окно с формой, данные под руками не меняются.
   const reloadRef = useRef(reloadCabinet);
   reloadRef.current = reloadCabinet;
   useEffect(() => {
-    const onVisible = () => {
+    const refresh = (background: boolean) => {
       if (document.visibilityState !== 'visible') return;
       if (dirtyRef.current.size > 0) return;
       const now = Date.now();
       if (now - lastSilentReloadAtRef.current < 2000) return;
       lastSilentReloadAtRef.current = now;
-      void reloadRef.current(true);
+      void reloadRef.current(true, background);
     };
+    const onVisible = () => refresh(false);
+    const onTick = () => {
+      // Первая загрузка ещё не прошла: опрос не должен её перебить
+      if (dataRef.current && !isEditingNow()) refresh(true);
+    };
+    const timer = window.setInterval(onTick, LIVE_RELOAD_MS);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
+      window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
