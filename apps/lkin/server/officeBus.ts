@@ -36,6 +36,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { getPrisma, onDatabaseSwapped } from './context.js';
+import { postgresOptions } from './postgresSchema.js';
 import { ensureTables, getDialect, type Dialect, type TableSpec } from './ddl.js';
 import { ensureSharing, checkShareWrite, type ShareWriteGuard } from './fileSharing.js';
 
@@ -654,7 +655,7 @@ export class OfficeBus {
     let Client: any;
     // Клиент pg ставится вместе с адаптером Prisma; нет его — работает опрос
     try { Client = require('pg').Client; } catch (_) { return; }
-    const client = new Client({ connectionString: url });
+    const client = new Client(postgresOptions(url));
     this.listener = client;
     const retry = () => {
       if (this.listener !== client) return;

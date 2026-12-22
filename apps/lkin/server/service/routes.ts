@@ -24,7 +24,7 @@ export function registerServiceRoutes(
     log?: (msg: string) => void;
   },
 ): LkinServiceRuntime {
-  const lkoutUrl = (options.lkoutUrl || process.env.LKOUT_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+  const lkoutUrl = (options.lkoutUrl || process.env.LKOUT_SERVICE_URL || process.env.LKOUT_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
   const log = options.log ?? ((m: string) => console.log(m));
   const keyStore = createServiceKeyStore(options.dataDir);
   const client = createServiceClient(lkoutUrl, 'lkin_to_lkout', keyStore);

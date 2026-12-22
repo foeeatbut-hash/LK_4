@@ -61,6 +61,10 @@ console.log('Выбор и создание драйвера');
   const pgUri = 'postgresql://demo:p%40ss%5E%24@db.example.test:5432/flux';
   const pg = buildDatabaseClient('REMOTE', pgUri, pgDeps);
   eq('REMOTE PostgreSQL получает connectionString целиком', pg.options.adapter.options, { connectionString: pgUri });
+  const own = buildDatabaseClient('REMOTE', `${pgUri}?schema=lkin`, { ...pgDeps, selectDialect: () => {} });
+  eq('?schema= становится search_path каждого соединения', own.options.adapter.options.options, '-c search_path="lkin"');
+  throws('?schema= с посторонними знаками отклонён', () => buildDatabaseClient('REMOTE', `${pgUri}?schema=a%22%3Bdrop`, { ...pgDeps, selectDialect: () => {} }), 'имя схемы');
+  pgCalls.length = 2;
   eq('PostgreSQL модули выбраны', pgCalls, ['@prisma/client-pg', '@prisma/adapter-pg']);
   eq('запрошенный PostgreSQL диалект установлен', dialects[0], 'postgresql');
 

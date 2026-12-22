@@ -9,6 +9,8 @@ COPY apps/lkin/package.json apps/lkin/package-lock.json ./
 COPY apps/lkin/vendor ./vendor
 COPY apps/lkin/prisma-clients ./prisma-clients
 RUN npm ci --ignore-scripts && npm rebuild better-sqlite3
+# Общие пакеты собираются из исходников вместе с LKIN (tsconfig: @veza/core, @veza/selection)
+COPY packages /repo/packages
 COPY apps/lkin ./
 # Сборка: каталоги, prisma generate, интерфейс, dist/server.cjs
 RUN npm run build
