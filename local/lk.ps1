@@ -278,25 +278,33 @@ function Install-Deps([string]$RelDir) {
   }
 }
 
-# Git есть внутри GitHub Desktop, но не виден в PATH. Берём его, если отдельного Git нет:
-# он нужен для редакторов Офиса. Выбираем самую новую установленную версию.
-function Use-DesktopGit {
-  if (Get-Command git -ErrorAction SilentlyContinue) { return }
-  if (-not $env:LOCALAPPDATA) { return }
-  $desktop = Join-Path $env:LOCALAPPDATA 'GitHubDesktop'
-  $cmd = Get-ChildItem -Path (Join-Path $desktop 'app-*\resources\app\git\cmd\git.exe') -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if ($cmd) { $env:PATH = $cmd.DirectoryName + ';' + $env:PATH }
+# Git и Rust для редакторов Офиса часто есть, но не в PATH: Git — внутри GitHub Desktop,
+# cargo — в %USERPROFILE%\.cargo\bin. Нужны и обычной сборке, и сборке обновления.
+function Add-OfficeTools {
+  if ($env:USERPROFILE -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    $cargoHome = Join-Path $env:USERPROFILE '.cargo\bin'
+    if (Test-Path -LiteralPath (Join-Path $cargoHome 'cargo.exe')) { $env:Path = $cargoHome + ';' + $env:Path }
+  }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    $dirs = @("$env:ProgramFiles\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd")
+    # Папка GitHub Desktop меняется с каждой его версией — берём самую новую
+    $dirs += @(Get-ChildItem -Path "$env:LOCALAPPDATA\GitHubDesktop" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue |
+      Sort-Object { if ($_.Name -match '^app-(\d+\.\d+\.\d+)') { [version]$Matches[1] } else { [version]'0.0.0' } } -Descending |
+      ForEach-Object { Join-Path $_.FullName 'resources\app\git\cmd' })
+    foreach ($d in $dirs) {
+      if (Test-Path -LiteralPath (Join-Path $d 'git.exe')) { $env:Path = $d + ';' + $env:Path; break }
+    }
+  }
 }
 
 function Build-App([string]$Name) {
-  if ($Name -eq 'lkin') { Use-DesktopGit }
   $dir = Join-Path $RunRoot $AppInfo[$Name].Dir
   $marker = Join-Path $StateRoot ($Name + '.built')
   if (-not $ForceBuild -and (Test-Path -LiteralPath $marker) -and (Test-Path -LiteralPath (Join-Path $dir 'dist'))) { return }
   $log = Join-Path $LogRoot ('build-' + $Name + '.log')
   $commandLine = 'npm run build'
   $office = $false
+  if ($Name -eq 'lkin') { Add-OfficeTools }
   # Сборка обновления (Update-LKIN.ps1, папка updates-lkin\A|B): если в работающем LKIN редакторы
   # Офиса есть, без них сборка должна падать (build.mjs), чтобы не подменить его сборкой без Офиса.
   # Если их и сейчас нет, терять нечего: собираем так же, как при обычном запуске.
@@ -308,11 +316,7 @@ function Build-App([string]$Name) {
     # для Таблицы — Rust (cargo), если её движок ещё не собран в кэше. Без Git или без Rust сборка
     # редакторов всё равно не удастся (это не ошибка: LKIN работает и без них), но с Git она сначала
     # долго качает и собирает остальное. Поэтому без них шаг Офиса пропускаем сразу.
-    # rustup кладёт cargo в %USERPROFILE%\.cargo\bin; окно, открытое до установки, этого пути не знает.
-    if ($env:USERPROFILE -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-      $cargoHome = Join-Path $env:USERPROFILE '.cargo\bin'
-      if (Test-Path -LiteralPath (Join-Path $cargoHome 'cargo.exe')) { $env:Path = $cargoHome + ';' + $env:Path }
-    }
+    # Где искать Git и cargo вне PATH — Add-OfficeTools.
     $hasGit = [bool](Get-Command git -ErrorAction SilentlyContinue)
     $hasCargo = [bool](Get-Command cargo -ErrorAction SilentlyContinue)
     $hasEngine = $false

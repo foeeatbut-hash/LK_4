@@ -8,6 +8,14 @@ $updater=$PSCommandPath
 if ($env:LK_UPDATE_SOURCE) {
   if (!(Test-Path -LiteralPath (Join-Path $env:LK_UPDATE_SOURCE 'apps\lkin\package.json'))) { throw "Папка исходников недоступна: $env:LK_UPDATE_SOURCE" }
   $SourceRoot=(Resolve-Path -LiteralPath $env:LK_UPDATE_SOURCE).Path.TrimEnd('\')
+} elseif (($SourceRoot+'\').StartsWith($LocalRoot.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+  # Окно прежней версии папку не передаёт: берём ту, из которой LKIN запускали последний раз
+  $lastSource=Join-Path $StateRoot 'last-source.txt'
+  $from=if(Test-Path -LiteralPath $lastSource){(Get-Content -LiteralPath $lastSource -Raw -Encoding UTF8).Trim().TrimEnd('\')}else{''}
+  if (!$from -or ![IO.Path]::IsPathRooted($from) -or !(Test-Path -LiteralPath (Join-Path $from 'apps\lkin\package.json'))) {
+    throw 'Не найдена папка исходников LKIN. Запустите ЗАПУСК.cmd из неё один раз.'
+  }
+  $SourceRoot=$from
 }
 $updates=Join-Path $LocalRoot 'updates-lkin'
 Ensure-Dir $updates

@@ -36,7 +36,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # Обновление кнопкой из LKIN: сборка обоих приложений рядом с рабочей копией, без Git в PATH
-      # (как на рабочем компьютере), затем замена работающего кабинета. LKIN в сборке CI без Офиса.
+      # (на рабочем компьютере он есть только внутри GitHub Desktop: ищет Add-OfficeTools), затем замена работающего кабинета. LKIN в сборке CI без Офиса.
       - name: Обновление из программы
         shell: powershell
         env:
