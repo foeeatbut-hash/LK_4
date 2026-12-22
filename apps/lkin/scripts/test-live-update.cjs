@@ -16,15 +16,16 @@ function check(ok, name) {
 
 async function main() {
   check((await text(LKIN + '/')).includes('/@vite/client'), 'LKIN работает из исходников, без сборки');
-  const login = await fetch(LKIN + '/api/login', {
+  const signIn = async () => (await fetch(LKIN + '/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ symbol: 'test.owner', password: 'Test-Profile-2026' }),
-  }).then((r) => r.json());
-  check(!!login.token, 'вход тестовым профилем');
+  }).then((r) => r.json())).token;
+  let token = await signIn();
+  check(!!token, 'вход тестовым профилем');
   const update = async (action, status) => {
     const r = await fetch(LKIN + '/api/local/update', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: LKIN, Authorization: `Bearer ${login.token}` },
+      headers: { 'Content-Type': 'application/json', Origin: LKIN, Authorization: `Bearer ${token}` },
       body: JSON.stringify({ action, instance: status?.instance, id: status?.id }),
     });
     if (!r.ok) throw Error(`${action}: ${r.status}`);
@@ -57,6 +58,8 @@ async function main() {
   }
   check(health?.ok && health.instance !== before.instance, `LKIN перезапустился за ${Math.round((Date.now() - applied) / 1000)} с`);
   await wait(1500);
+  // Вход владельца живёт, пока живёт процесс (server/authSessions.ts): после перезапуска он входит заново
+  token = await signIn();
   check((await update('status')).state === 'idle', 'обновление закончено без ошибки');
   check((await text(LKIN + '/src/main.tsx')).includes(mark), 'открывается новый код');
   const after = (await json(LKOUT + '/api/health')).boot;
