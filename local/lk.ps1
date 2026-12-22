@@ -278,7 +278,19 @@ function Install-Deps([string]$RelDir) {
   }
 }
 
+# Git есть внутри GitHub Desktop, но не виден в PATH. Берём его, если отдельного Git нет:
+# он нужен для редакторов Офиса. Выбираем самую новую установленную версию.
+function Use-DesktopGit {
+  if (Get-Command git -ErrorAction SilentlyContinue) { return }
+  if (-not $env:LOCALAPPDATA) { return }
+  $desktop = Join-Path $env:LOCALAPPDATA 'GitHubDesktop'
+  $cmd = Get-ChildItem -Path (Join-Path $desktop 'app-*\resources\app\git\cmd\git.exe') -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($cmd) { $env:PATH = $cmd.DirectoryName + ';' + $env:PATH }
+}
+
 function Build-App([string]$Name) {
+  if ($Name -eq 'lkin') { Use-DesktopGit }
   $dir = Join-Path $RunRoot $AppInfo[$Name].Dir
   $marker = Join-Path $StateRoot ($Name + '.built')
   if (-not $ForceBuild -and (Test-Path -LiteralPath $marker) -and (Test-Path -LiteralPath (Join-Path $dir 'dist'))) { return }
