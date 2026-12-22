@@ -47,6 +47,12 @@ async function main() {
     if (['ready', 'error'].includes(state.state)) break;
   }
   check(state.state === 'ready', `подготовка: ${state.state}, ${Math.round((Date.now() - started) / 1000)} с`);
+  // Событие без изменения файла (его прочитали, сменилось время доступа) готовое обновление не сбрасывает
+  const touched = path.join(source, 'apps/lkin/src/main.tsx');
+  fs.utimesSync(touched, new Date(), fs.statSync(touched).mtime);
+  await wait(2000);
+  state = await update('status');
+  check(state.state === 'ready', `обращение к файлу не сбросило обновление: ${state.state}`);
   check((await json(LKIN + '/api/health')).instance === before.instance, 'до нажатия LKIN не перезапускался');
 
   const applied = Date.now();

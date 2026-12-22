@@ -64,14 +64,24 @@ function queueBuild(){
   clearTimeout(scheduled);
   scheduled=setTimeout(()=>void prepare(),60000);scheduled.unref();
 }
+// Без сборки «код изменён» решает сравнение с рабочей копией, а не само событие: Windows присылает
+// события с опозданием и при простом чтении файла, и готовое обновление сбрасывалось бы зря.
+// Правило то же, что у переноса файлов (robocopy /FFT): размер и время до двух секунд.
+const touched=new Set();
+function sameAsRunning(name){
+  const stat=file=>{try{return fs.statSync(file)}catch{return null}};
+  const a=stat(path.join(source,name)),b=stat(path.join(home,'..','..',name));
+  if(!a||!b)return !a&&!b;
+  return a.size===b.size&&Math.abs(a.mtimeMs-b.mtimeMs)<=2000;
+}
 async function prepare(){
   if(!source)return publish('error');
   if(['building','switching'].includes(buildState)){queueBuild();return;}
   clearTimeout(scheduled);
-  const before=revision;candidate=null;publish('building');
+  const before=revision;candidate=null;touched.clear();publish('building');
   try {
     if(!await runUpdater(live?'Live':'Stage'))throw Error();
-    if(before!==revision){publish('changed');return;}
+    if(live?[...touched].some(name=>!sameAsRunning(name)):before!==revision){publish('changed');return;}
     const info=JSON.parse(fs.readFileSync(path.join(slots,'ready.json'),'utf8').replace(/^\uFEFF/,''));
     if(!/^[a-f0-9-]{36}$/i.test(info.id)||!(live?info.live===true:['A','B'].includes(info.slot)))throw Error();
     candidate=info;publish('ready');
@@ -86,6 +96,10 @@ function monitor(){
       if(!name||! /^(apps[\\/](?:lkin|lkout)|packages|local)[\\/]/i.test(name)||
         /(^|[\\/])(node_modules|dist|data|prisma-clients|\.git|\.tmp\.driveupload|\.tmp\.drivedownload)[\\/]/i.test(name)||
         !/\.(tsx?|jsx?|css|json|prisma|html|svg|cjs|mjs|ps1)$/i.test(name))return;
+      if(live){
+        if(buildState==='building')touched.add(name);
+        else if(sameAsRunning(name))return;
+      }
       revision++;
       // S22: изменение исходников только отмечается («код изменён»); сборку запускает
       // человек кнопкой в окне (действие prepare), а не сама программа через 60 с
