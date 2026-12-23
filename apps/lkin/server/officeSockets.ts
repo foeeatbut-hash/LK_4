@@ -14,6 +14,7 @@ import { isCollaborativeFile } from './routes/officeFiles.js';
 import { fileBytes } from './routes/fileChunks.js';
 import { getPrisma } from './context.js';
 import { attachIo } from './officeIo.js';
+import { serialQueue } from './serialQueue.js';
 import { shareOf, shareAllows, SHARE_WRITE_GUARD } from './fileSharing.js';
 import { canReadFile, canWriteFile } from './fileAccess.js';
 
@@ -52,7 +53,7 @@ export function setupOfficeSockets(io: Server, socket: Socket, deps: OfficeSocke
   const mutations = new Set(['office:y', 'office:x-op', 'office:take', 'office:saved', 'office:save-request']);
   // Роль участника, записанная при входе, устаревает после отзыва. Проверка
   // каждого пакета и периодическая сверка работают и между разными серверами.
-  socket.use(async ([event, payload, ...tail], next) => {
+  const checkPacket = async ([event, payload, ...tail]: any[], next: (err?: Error) => void): Promise<void> => {
     // fileId не строкой (массив, число, объект) — отказ. Раньше такой пакет шёл
     // мимо проверки, а обработчики делали String(['<id>']) === '<id>' и принимали
     // правку по флагу «может писать», выставленному при входе: сотрудник, у
@@ -96,6 +97,14 @@ export function setupOfficeSockets(io: Server, socket: Socket, deps: OfficeSocke
       if (typeof ack === 'function') ack({ error: err?.message || 'Доступ к файлу отозван', accessRevoked: true });
       next(err instanceof Error ? err : new Error('Доступ к файлу отозван'));
     }
+  };
+  // Правки Таблицы проверяются строго по очереди. Одно действие шлёт их парой
+  // («убрать имя» и «задать имя»): если проверка первой ждала базу, вторая
+  // обгоняла её, получала меньший номер, и у соавтора имя диапазона пропадало
+  const inOrder = serialQueue();
+  socket.use((packet, next) => {
+    if (packet[0] === 'office:x-op') void inOrder(() => checkPacket(packet, next));
+    else void checkPacket(packet, next);
   });
   function forget(fileId: string): void { fresh.delete(freshKey(fileId, true)); fresh.delete(freshKey(fileId, false)); }
   let checking = false;

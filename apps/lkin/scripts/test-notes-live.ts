@@ -77,10 +77,11 @@ const noteOf = async (id: string) => (await call('GET', `/api/notes/${id}`)).jso
     const frame = () => page.locator(FRAME).last().contentFrame();
 
     console.log('1. Новая заметка');
-    const before = new Set(((await call('GET', '/api/notes')).json?.notes || []).map((n: any) => n.id));
+    // Своя — по названию: рядом может идти второй прогон под тем же сотрудником
+    const mine = async () => ((await call('GET', '/api/notes')).json?.notes || []).find((n: any) => String(n.title || '').includes(`новой ${stamp}`));
     await page.goto(`${BASE}/#/notes?new=${encodeURIComponent(`__проба новой ${stamp}`)}`, { waitUntil: 'domcontentloaded' });
-    const made = await until(async () => ((await call('GET', '/api/notes')).json?.notes || []).some((n: any) => !before.has(n.id)), 15000);
-    const fresh = ((await call('GET', '/api/notes')).json?.notes || []).find((n: any) => !before.has(n.id));
+    const made = await until(async () => !!(await mine()), 15000);
+    const fresh = await mine();
     if (fresh) notes.push(fresh.id);
     ok('заметка заведена', made && !!fresh);
     ok('редактор Markdown открылся', await frame().locator('.ProseMirror').first().waitFor({ timeout: 25000 }).then(() => true).catch(() => false));
@@ -128,6 +129,9 @@ const noteOf = async (id: string) => (await call('GET', `/api/notes/${id}`)).jso
     await page.goto(`${BASE}/#/notes?file=${md.id}`, { waitUntil: 'domcontentloaded' });
     ok('.md открылся в Блокноте', await frame().locator('h1', { hasText: 'Записка' }).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false));
     const markdownEditor = frame().locator('.ProseMirror').first();
+    // Как человек: щелчок в строку. Фокус без щелчка и Ctrl+End в тот же миг редактор
+    // откатывает к своему курсору — в начало файла
+    await frame().locator('.ProseMirror p', { hasText: 'Первая строка' }).first().click();
     await markdownEditor.press('Control+End');
     await markdownEditor.press('Enter');
     await markdownEditor.pressSequentially('Вторая строка', { delay: 10 });

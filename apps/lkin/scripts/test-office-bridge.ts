@@ -100,6 +100,16 @@ const ok = (n: string, c: boolean, d?: unknown) =>
   const save = posted.find((p) => p.m.op === 'save');
   ok('сохранение несёт путь файла', save?.m?.payload?.path === 'flux://file/abc' && save?.m?.payload?.auto === true, save?.m);
 
+  // GenOffice 0.15: подписка с «Ai» в имени отвечала обещанием вместо отписки, и Документ падал при открытии
+  ok('подписка на настройки ИИ возвращает отписку, а не обещание', typeof d.onAiSettingsChanged(() => {}) === 'function');
+  const keys = await d.getKeyOverrides();
+  ok('свои сочетания клавиш — пустой набор, а не null', !!keys && typeof keys === 'object' && Object.keys(keys).length === 0, keys);
+  onMsg({ source: parent, origin: 'http://localhost:3000', data: { flux: 'office', event: 'insertTable', payload: { id: 'early' } } });
+  const tables: any[] = [];
+  d.onFluxEvent('insertTable', (v: any) => tables.push(v));
+  onMsg({ source: parent, origin: 'http://localhost:3000', data: { flux: 'office', event: 'insertTable', payload: { id: 'ready' } } });
+  ok('ранняя вставка таблицы дожидается Документа и выполняется один раз', tables.map((t) => t?.id).join() === 'early,ready', tables);
+
   // Окно сказало «только просмотр» раньше, чем редактор подписался
   onMsg({ source: parent, origin: 'http://localhost:3000', data: { flux: 'office', event: 'readOnly', payload: true } });
   let ro: unknown = null;
@@ -110,13 +120,43 @@ const ok = (n: string, c: boolean, d?: unknown) =>
   onMsg({ source: parent, origin: 'http://localhost:3000', data: { flux: 'office', event: 'readOnly', payload: false } });
   ok('своё окно — меняет', ro === false);
 
+  console.log('\n4а. Мост Блокнота');
+  const mdPosted: any[] = [];
+  const mdParent = { postMessage: (m: any) => mdPosted.push(m) };
+  let mdMsg: (e: any) => void = () => {};
+  const mdWin: any = {
+    location: { origin: 'http://localhost:3000' }, parent: mdParent,
+    addEventListener: (t: string, fn: any) => { if (t === 'message') mdMsg = fn; },
+  };
+  mdWin.window = mdWin;
+  const mdMade: any[] = [];
+  vm.runInContext(readFileSync('tools/genoffice/md-bridge.js', 'utf8'), vm.createContext({
+    window: mdWin, localStorage: { setItem: () => {} }, Blob, URL,
+    Node: { ELEMENT_NODE: 1 }, MutationObserver: class { observe() {} },
+    document: {
+      head: { appendChild: () => {} }, documentElement: { nodeType: 1, matches: () => false, querySelectorAll: () => [], appendChild: () => {} },
+      createElement: () => { const el = {}; mdMade.push(el); return el; }, addEventListener: () => {}, querySelectorAll: () => [],
+    },
+  }));
+  const md = mdWin.markdownApi;
+  const pending = md.consumePending();
+  const openAsk = mdPosted.find((m) => m.op === 'open');
+  mdMsg({ source: mdParent, origin: 'http://localhost:3000', data: { flux: 'office', reply: openAsk?.id, result: { path: 'flux://note/7', text: 'x' } } });
+  ok('заметка открывается как .md, а не голым исходным текстом', await pending === 'flux://note/7.md');
+  ok('подписки Блокнота возвращают отписку',
+    ['onAiSettingsChanged', 'onFileChangedOnDisk', 'onUserThemesChanged', 'onDocumentThemeChanged'].every((k) => typeof md[k](() => {}) === 'function'));
+  ok('списки Блокнота — массивы',
+    (await Promise.all(['listUserThemes', 'listWikiNotes', 'wikiBacklinks', 'wikiTags', 'skillsList'].map((k) => md[k]()))).every((v) => Array.isArray(v)));
+  ok('картинка в интернет не отправляется', (await md.uploadImage())?.ok === false);
+  ok('пометка «скрыть от ИИ» и хранилища картинок скрыты', mdMade.some((el) => /скрывает/.test(el.textContent) && /хостинга/.test(el.textContent)), mdMade);
+
   console.log('\n5. Сборка');
   const build = readFileSync('tools/genoffice/build.mjs', 'utf8');
   const csp = (build.match(/const CSP = ([\s\S]*?);\n/) || [])[1] || '';
   ok('коммит GenOffice закреплён', /const COMMIT = '[0-9a-f]{40}'/.test(build));
   ok('внешние соединения запрещены', /connect-src 'self' file: blob: data:/.test(csp) && !/https?:/.test(csp), csp);
   ok('мост ставится в <head> до скриптов редактора', /replace\(\/<head>\/i/.test(build) && /flux-bridge\.js/.test(build));
-  ok('LICENSE и NOTICE едут с редактором', /'LICENSE', 'NOTICE'/.test(build));
+  ok('LICENSE и NOTICE едут с редактором', /'LICENSE', 'NOTICE', 'LICENSE-LUCIDE.txt', 'LICENSE-LOBE-ICONS.txt'/.test(build));
   ok('каталог ee/ не берётся', !/['"`]ee\//.test(build));
   const { PATCHES, verifyTableBookmarks } = await import('../tools/genoffice/patches.mjs' as any);
   ok('правки GenOffice: режим просмотра встроен в защиту документа',
@@ -173,6 +213,11 @@ const ok = (n: string, c: boolean, d?: unknown) =>
     Node: { ELEMENT_NODE: 1 }, MutationObserver: TestMutationObserver, Date: RendererDate,
   });
   vm.runInContext(runnableShim, rendererContext);
+  // Сокет привозит байты голым ArrayBuffer без length; PDF сверяет длину куска и отказывался открывать файл
+  const revived = vm.runInContext('reviveBytes({ chunk: new ArrayBuffer(5), size: 5 })', rendererContext);
+  const whole = vm.runInContext('reviveBytes(new ArrayBuffer(3))', rendererContext);
+  ok('куски файла приходят в PDF байтами с длиной, целый файл — как был',
+    revived.chunk.length === 5 && revived.size === 5 && whole.byteLength === 3 && whole.length === undefined);
   rendererMessage?.({ source: rendererParent, origin: 'http://localhost:3000', data: {
     flux: 'office', event: 'ipc', payload: { channel: 'flux:insert-table', args: [{ id: 'early', payload: { rows: [['Тег'], ['AHU-1']] } }] },
   } });

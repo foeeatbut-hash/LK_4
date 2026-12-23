@@ -73,12 +73,22 @@ function post(msg) {
   if (parentWin && parentWin !== window) parentWin.postMessage({ flux: 'office', ...msg }, target);
 }
 
+// Electron отдаёт Uint8Array как есть, а сокет Flux привозит вместо него голый
+// ArrayBuffer без length. PDF читает файл кусками и сверяет длину куска: без
+// этого любой PDF «изменился во время открытия». Сам ответ-ArrayBuffer
+// (pdf:read-file) редактор и ждёт таким, поэтому правятся только поля ответа.
+const reviveBytes = (result) => {
+  if (!result || typeof result !== 'object' || result instanceof ArrayBuffer || ArrayBuffer.isView(result)) return result;
+  for (const key of Object.keys(result)) if (result[key] instanceof ArrayBuffer) result[key] = new Uint8Array(result[key]);
+  return result;
+};
+
 export const ipcRenderer = {
   invoke(channel, ...args) {
     if (isAiChannel(channel)) return Promise.resolve(aiDisabled());
     const p = new Promise((resolve, reject) => {
       const id = ++seq;
-      waiting.set(id, { resolve, reject });
+      waiting.set(id, { resolve: (result) => resolve(reviveBytes(result)), reject });
       post({ id, op: 'ipc', payload: { channel, args } });
     });
     // Ordinary retained Saves keep the live workbook, so collaboration can resume immediately.

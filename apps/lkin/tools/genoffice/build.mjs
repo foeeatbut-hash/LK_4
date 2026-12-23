@@ -36,8 +36,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 
 /** Проверенный коммит GenOffice. Менять — только с повтором проверки на бланках */
-const COMMIT = 'b3344adeef67bcfd9a33e332ebf7174806729749';
-const RELEASE = 'v0.14.1121';
+const COMMIT = '960718a89977ae4a0116eb53945bea574f68a446';
+const RELEASE = 'v0.15.259';
 const automatic = ['bundle','prepare'].includes(process.argv[2]);
 const cache = join(root, '.cache', 'office', COMMIT.slice(0,12));
 const output = automatic ? join(cache,'output') : root;
@@ -181,7 +181,8 @@ async function buildOne(which, src) {
 
   const base = join(output, 'public', 'genoffice');
   for (const b of ['flux-bridge.js', 'md-bridge.js']) cpSync(join(here, b), join(base, b));
-  for (const f of ['LICENSE', 'NOTICE']) if (existsSync(join(src, f))) cpSync(join(src, f), join(base, f));
+  // Значки Lucide и Lobe встроены в редакторы, на их лицензии ссылается NOTICE
+  for (const f of ['LICENSE', 'NOTICE', 'LICENSE-LUCIDE.txt', 'LICENSE-LOBE-ICONS.txt']) if (existsSync(join(src, f))) cpSync(join(src, f), join(base, f));
   writeFileSync(join(base, 'SOURCE.txt'), `GenOffice ${RELEASE} ${REPO}\nкоммит ${COMMIT}\nлицензия Apache-2.0 (LICENSE, NOTICE)\n`);
   console.log(`Flux Office: «${which}» собран в ${out}`);
 }
