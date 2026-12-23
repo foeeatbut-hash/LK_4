@@ -73,8 +73,13 @@ export default function BackupSection({ isAdmin, mayRun = isAdmin, addToast }: a
   const backups = status?.backups || [];
 
   return (
-    <SectionShell title="Резервные копии" desc="Ежедневный архив: база, файлы Проводника и данные проектов.">
+    <SectionShell title="Резервные копии" desc={status?.databaseIncluded === false ? 'Ежедневный архив: файлы Проводника и данные проектов в Excel.' : 'Ежедневный архив: база, файлы Проводника и данные проектов.'}>
       <div className="space-y-5">
+        {status?.databaseIncluded === false && (
+          <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
+            Общая база в этот архив не входит. Её копию делает сервер базы: спросите администратора, настроено ли копирование.
+          </div>
+        )}
         {/* Статус и ручной запуск */}
         <div className="fx-set-group space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">

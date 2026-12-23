@@ -11,6 +11,7 @@
  */
 import React from 'react';
 import { X, Trash2, Link2, Users, Bell, Repeat, Lock, TriangleAlert } from 'lucide-react';
+import { useWindowStore } from '../../store/windowStore';
 import { useStore } from '../../store/store';
 import { useCalendarStore } from '../../store/calendarStore';
 import { useToastStore } from '../../store/toastStore';
@@ -147,9 +148,9 @@ export default function EventDialog({ draft, onClose }: { draft: Draft; onClose:
                 иначе о сроке появилось бы два мнения — реестра и календаря.
               </p>
             </div>
-            <button type="button" onClick={() => { onClose(); window.location.hash = ''; }}
+            <button type="button" onClick={() => { onClose(); useWindowStore.getState().open('/docflow'); }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white cursor-pointer hover:bg-emerald-700">
-              Открыть в Менеджменте
+              Открыть Документооборот
             </button>
           </div>
         ) : (

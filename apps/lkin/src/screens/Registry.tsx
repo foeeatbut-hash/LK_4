@@ -2034,7 +2034,7 @@ export default function Registry() {
 
   if (!activeProject) {
     return (
-      <NoProject what="Реестр тегов" />
+      <NoProject what="Теги" />
     );
   }
 

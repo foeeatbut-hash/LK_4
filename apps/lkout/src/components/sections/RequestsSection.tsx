@@ -1080,7 +1080,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                   : 'text-[var(--text)]'
               }`}
             >
-              {activeDue ? `до ${activeDue}` : formatRelativeTimeRu(req.updatedAt)}
+              {activeDue ? `до ${activeDue}` : 'не назначен'}
             </div>
           </div>
           <div>
@@ -1308,7 +1308,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                           <td className="px-3 py-2 font-mono-tech text-[12px] tabular-nums text-right text-[var(--text-2)] whitespace-nowrap">
                             {item.quantity} шт.
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap">
+                          <td className="px-3 py-2 min-w-[160px]">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${
                                 report.isCompleteForExact
@@ -1479,7 +1479,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                                     e.target.value as RequestFieldState,
                                   )
                                 }
-                                className="h-5 px-1 text-[10px] rounded-[4px] border border-[var(--line)] bg-[var(--side)] text-[var(--text-2)]"
+                                className="h-5 px-1 min-w-0 flex-1 max-w-[92px] text-ellipsis text-[10px] rounded-[4px] border border-[var(--line)] bg-[var(--side)] text-[var(--text-2)]"
                               >
                                 {(Object.keys(REQUEST_FIELD_STATE_META) as RequestFieldState[]).map(
                                   (stKey) => (
@@ -2342,7 +2342,7 @@ export const RequestsSection: React.FC<RequestsSectionProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono-tech text-[11px] tabular-nums text-[var(--text-3)] shrink-0">
                       <Clock className="w-3 h-3" aria-hidden="true" />
-                      {due ? `SLA ${due}` : formatRelativeTimeRu(req.updatedAt)}
+                      {due ? `SLA ${due}` : `изменена ${formatRelativeTimeRu(req.updatedAt)}`}
                     </span>
                   </div>
                 </button>

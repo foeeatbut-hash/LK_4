@@ -75,6 +75,15 @@ export function moveRect(r: Rect, dx: number, dy: number, area: Area): Rect {
   };
 }
 
+/**
+ * Откуда вести развёрнутое окно, когда его потянули за заголовок: прежний
+ * размер, а место — под курсором, на той же доле ширины заголовка.
+ */
+export function unmaximizeAt(win: Rect, size: Rect, px: number): Rect {
+  const share = win.w > 0 ? clamp((px - win.x) / win.w, 0, 1) : 0.5;
+  return { x: Math.round(px - size.w * share), y: win.y, w: size.w, h: size.h };
+}
+
 export type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 /**
@@ -146,7 +155,7 @@ export function topWindow(list: WinState[]): WinState | null {
 
 /**
  * Стол изменился (окно программы стало у́же, монитор другой): вжимаем окна
- * обратно. Развёрнутые остаются развёрнутыми, остальные ужимаются, но не
+ * обратно целиком: половина окна за краем — это спрятанные кнопки. Развёрнутые остаются развёрнутыми, остальные ужимаются, но не
  * меньше наименьшего размера — потерять окно за краем нельзя.
  */
 export function refit(list: WinState[], area: Area): WinState[] {
@@ -158,8 +167,8 @@ export function refit(list: WinState[], area: Area): WinState[] {
       ...w,
       w: width,
       h: height,
-      x: Math.round(clamp(w.x, KEEP_VISIBLE - width, Math.max(0, area.w - KEEP_VISIBLE))),
-      y: Math.round(clamp(w.y, 0, Math.max(0, area.h - 34))),
+      x: Math.round(clamp(w.x, 0, Math.max(0, area.w - width))),
+      y: Math.round(clamp(w.y, 0, Math.max(0, area.h - height))),
     };
   });
 }

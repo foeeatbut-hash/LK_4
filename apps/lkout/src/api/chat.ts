@@ -27,6 +27,7 @@ import type {
 } from '../types/hvac';
 import type { UserProfile } from '../types/domain';
 import { ApiError } from './client';
+import { newId } from './ids';
 import { hashtagKey, requestNumberOf } from '../utils/chatView';
 import type { MockDbState } from './mockDb';
 import { getDb as _getTypingDb } from './mockDb';
@@ -118,7 +119,7 @@ function requireThread(db: MockDbState, user: UserProfile, threadId: string): Ch
   if (!canSeeThread(db, user, thread)) {
     throw new ApiError('FORBIDDEN', 'Нет доступа к этому проекту.');
   }
-  prepare(thread);
+  prepareThread(thread);
   return thread;
 }
 
@@ -139,7 +140,7 @@ function requireChatWrite(db: MockDbState, user: UserProfile, threadId: string):
 }
 
 /** Достраивает `seq`/`rev` у данных старого вида; повторный вызов ничего не меняет. */
-function prepare(thread: ChatThread): void {
+export function prepareThread(thread: ChatThread): void {
   repairLegacy(thread);
   const n = normalizeMessages(thread.messages);
   if (n.messages !== thread.messages) thread.messages = n.messages;
@@ -297,7 +298,7 @@ export function threadForViewer(
   user: UserProfile,
   window: number = SUMMARY_WINDOW,
 ): ChatThread {
-  prepare(thread);
+  prepareThread(thread);
   const visible = visibleMessages(thread, user);
   const slice = selectPage(visible as Array<ChatMessage & { seq: number; rev: number }>, { limit: window });
   const byId = new Map(visible.map((m) => [m.id, m]));
@@ -341,7 +342,7 @@ export function ensureChatTopics(db: MockDbState, user: UserProfile): void {
   for (const project of db.projects) {
     if (project.archived || !can(user, 'project:read', project)) continue;
     const label = project.shortName || project.name;
-    if (!db.threads.some((t) => t.projectId === project.id && !t.requestId)) {
+    if (!db.threads.some((t) => t.projectId === project.id && !t.requestId && !t.topicKind)) {
       db.threads.push({
         id: `thread-${project.id}`,
         projectId: project.id,
@@ -379,6 +380,52 @@ export function ensureChatTopics(db: MockDbState, user: UserProfile): void {
   }
 }
 
+const MAX_TOPIC_TITLE = 120;
+const MAX_TOPICS_PER_PROJECT = 100;
+
+/** Новая тема от проектировщика: обращение в поддержку или обсуждение в проекте. */
+export function createChatTopic(
+  db: MockDbState,
+  user: UserProfile,
+  input: { projectId: string; title: string; kind: 'support' | 'discussion' },
+): ChatThread {
+  const project = projectOf(db, String(input?.projectId ?? ''));
+  if (!project || !can(user, 'project:read', project)) {
+    throw new ApiError('FORBIDDEN', 'Нет доступа к этому проекту.');
+  }
+  if (project.archived) throw new ApiError('VALIDATION', 'Проект в архиве: новую тему создать нельзя.');
+  if (!canWriteChat(db, user, project)) {
+    throw new ApiError('FORBIDDEN', 'У вашей роли нет прав на запись в переписку.');
+  }
+  if (input.kind !== 'support' && input.kind !== 'discussion') {
+    throw new ApiError('VALIDATION', 'Неизвестный вид темы.');
+  }
+  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  if (!title) throw new ApiError('VALIDATION', 'Введите название темы.');
+  if (title.length > MAX_TOPIC_TITLE) {
+    throw new ApiError('VALIDATION', `Название темы длиннее ${MAX_TOPIC_TITLE} знаков.`);
+  }
+  if (db.threads.filter((t) => t.projectId === project.id && t.topicKind).length >= MAX_TOPICS_PER_PROJECT) {
+    throw new ApiError('VALIDATION', 'В проекте слишком много тем. Продолжите одну из прежних.');
+  }
+  const thread: ChatThread = {
+    id: newId('thread'),
+    projectId: project.id,
+    topicKind: input.kind,
+    subject: title,
+    vezaSpecialist: input.kind === 'support' ? 'Поддержка ВЕЗА' : 'Инженер ВЕЗА',
+    vezaRole: '',
+    vezaPhoneExt: '',
+    unreadCount: 0,
+    updatedAt: new Date().toISOString(),
+    turn: 'none',
+    messages: [],
+    rev: 0,
+  };
+  db.threads.push(thread);
+  return threadForViewer(db, thread, user, SUMMARY_WINDOW);
+}
+
 // ---------- запись ----------
 
 function bumpRev(thread: ChatThread): number {
@@ -391,7 +438,7 @@ export function appendThreadMessage(
   thread: ChatThread,
   partial: Omit<ChatMessage, 'id' | 'seq' | 'rev'> & { id?: string },
 ): ChatMessage {
-  prepare(thread);
+  prepareThread(thread);
   const seq = lastSeqOf(thread.messages) + 1;
   const rev = bumpRev(thread);
   const msg: ChatMessage = { ...partial, id: partial.id ?? `${thread.id}#${seq}`, seq, rev };
@@ -799,7 +846,7 @@ export function markChatRead(
 
 /** Прочитать тему целиком (уведомление, «прочитать всё»). */
 export function markAllRead(db: MockDbState, user: UserProfile, thread: ChatThread): void {
-  prepare(thread);
+  prepareThread(thread);
   const last = lastSeqOf(visibleMessages(thread, user));
   thread.readMarkers ??= {};
   thread.readMarkers[user.id] = advanceReadMarker(thread.readMarkers[user.id] ?? 0, last, last);
@@ -829,7 +876,7 @@ export function searchChatMessages(
   const hits: ChatSearchHit[] = [];
   const lower = q.toLowerCase();
   for (const thread of threads) {
-    prepare(thread);
+    prepareThread(thread);
     for (const m of visibleMessages(thread, user)) {
       if (m.deletedAt || m.kind === 'system') continue;
       let found = false;

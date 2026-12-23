@@ -54,6 +54,25 @@ test('R18: синхронизация по catalog.published, 304 и работ�
   }
 });
 
+test('каталог: LK-in ещё не поднялся — служба повторяет сама, а не ждёт час', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lkout-cat-'));
+  let calls = 0;
+  const client = { serviceCall: async () => { calls += 1; if (calls < 3) throw new Error('fetch failed'); return { ok: false, status: 304 }; } };
+  const sync = new CatalogSyncService({ dataDir: dir, client: client as never, retryMs: 10, log: () => {} });
+  try {
+    assert.equal(await sync.syncNow(), false);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(calls, 1, 'разовый вызов без запущенной службы повторов не оставляет');
+    sync.start();
+    for (let i = 0; i < 100 && calls < 3; i += 1) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(calls, 3, 'после удачного ответа повторы прекращаются');
+  } finally {
+    sync.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('R18: правила позиций (неотправленная, отправленная, принятая, снята с каталога)', () => {
   const input = { airflowM3h: 5000, pressurePa: 200 };
   const v1 = PROGRAMS['air-valve'].select(input, CATALOG_SNAPSHOT).variants[0]!;

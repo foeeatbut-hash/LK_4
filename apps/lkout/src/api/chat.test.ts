@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ApiError,
+  createChatTopic,
   deleteChatMessage,
   editChatMessage,
   fetchCabinetBootstrap,
@@ -279,4 +280,23 @@ test('старые данные без seq/rev получают их по вре
   const page = await fetchChatMessages('thread-north-gate', {});
   assert.equal(page.messages[0].seq, 1);
   assert.ok(page.rev >= 1);
+});
+
+test('обращение в поддержку и обсуждение — настоящие темы на сервере', async () => {
+  const boot = await fetchCabinetBootstrap();
+  const projectId = boot.projects.find((p) => !p.archived)!.id;
+  const before = boot.threads.length;
+  const support = await createChatTopic({ projectId, title: '  Не открывается файл ', kind: 'support' });
+  assert.equal(support.subject, 'Не открывается файл');
+  assert.equal(support.topicKind, 'support');
+  assert.equal(support.messages.length, 0, 'за сотрудника ничего не написано');
+  await postChatMessage(support.id, { text: 'Проверьте, пожалуйста' });
+  const after = await fetchCabinetBootstrap();
+  assert.equal(after.threads.length, before + 1);
+  assert.equal(after.threads.find((t) => t.id === support.id)?.messages.at(-1)?.text, 'Проверьте, пожалуйста');
+  assert.ok(after.threads.some((t) => t.projectId === projectId && !t.requestId && !t.topicKind), 'общая тема проекта осталась');
+
+  assert.equal(await code(createChatTopic({ projectId, title: '   ', kind: 'support' })), 'VALIDATION');
+  assert.equal(await code(createChatTopic({ projectId: 'нет-такого', title: 'Тема', kind: 'discussion' })), 'FORBIDDEN');
+  assert.equal(await code(createChatTopic({ projectId, title: 'Тема', kind: 'other' as 'support' })), 'VALIDATION');
 });

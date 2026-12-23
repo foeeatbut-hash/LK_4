@@ -10,8 +10,11 @@
 
   Рабочая копия C:\LK_Cache\run — зеркало исходников без созданного установкой.
   Перед каждым запуском в неё переносятся только изменённые файлы; зависимости
-  ставятся заново, только если изменился package-lock.json; сборка — только
-  если изменились файлы приложения.
+  ставятся заново, только если изменился package-lock.json.
+
+  LKIN работает прямо из рабочей копии, без сборки (Prepare-Live). Полная сборка
+  нужна при первой установке и при смене редакторов Офиса. Собрать и запускать
+  сборку, как на сервере: переменная окружения LK_FULL_BUILD=1.
 
   lk.ps1 open lkout|lkin    подготовить, запустить и открыть в браузере
   lk.ps1 start [lkout|lkin] подготовить и запустить без браузера (без имени — оба)
@@ -73,6 +76,8 @@ $ForceInstall = $Force -and $Command -eq 'install'
 $ForceBuild = $Force -and $Command -eq 'build'
 # Приложения, пересобранные в этом запуске: работающий сервер с ними перезапускается.
 $script:Rebuilt = @()
+# Приложения, чьи исходники изменились в этом запуске.
+$script:Changed = @()
 
 # Если в системе задан NODE_ENV=production, npm ci пропустит dev-зависимости и сборка упадёт;
 # тестовые профили входа тоже выключились бы. Для локального запуска переменная не нужна.
@@ -250,6 +255,7 @@ function Sync-Sources {
   foreach ($name in $AppInfo.Keys) {
     $mine = @($relChanged | Where-Object { $_ -match ('(^|\\)apps\\' + $name + '\\') }).Count -gt 0
     if ($mine -or $shared) {
+      $script:Changed += $name
       $marker = Join-Path $StateRoot ($name + '.built')
       if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
     }
@@ -278,6 +284,25 @@ function Install-Deps([string]$RelDir) {
   }
 }
 
+# Git и Rust для редакторов Офиса часто есть, но не в PATH: Git — внутри GitHub Desktop,
+# cargo — в %USERPROFILE%\.cargo\bin. Нужны и обычной сборке, и сборке обновления.
+function Add-OfficeTools {
+  if ($env:USERPROFILE -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    $cargoHome = Join-Path $env:USERPROFILE '.cargo\bin'
+    if (Test-Path -LiteralPath (Join-Path $cargoHome 'cargo.exe')) { $env:Path = $cargoHome + ';' + $env:Path }
+  }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    $dirs = @("$env:ProgramFiles\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd")
+    # Папка GitHub Desktop меняется с каждой его версией — берём самую новую
+    $dirs += @(Get-ChildItem -Path "$env:LOCALAPPDATA\GitHubDesktop" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue |
+      Sort-Object { if ($_.Name -match '^app-(\d+\.\d+\.\d+)') { [version]$Matches[1] } else { [version]'0.0.0' } } -Descending |
+      ForEach-Object { Join-Path $_.FullName 'resources\app\git\cmd' })
+    foreach ($d in $dirs) {
+      if (Test-Path -LiteralPath (Join-Path $d 'git.exe')) { $env:Path = $d + ';' + $env:Path; break }
+    }
+  }
+}
+
 function Build-App([string]$Name) {
   $dir = Join-Path $RunRoot $AppInfo[$Name].Dir
   $marker = Join-Path $StateRoot ($Name + '.built')
@@ -285,18 +310,19 @@ function Build-App([string]$Name) {
   $log = Join-Path $LogRoot ('build-' + $Name + '.log')
   $commandLine = 'npm run build'
   $office = $false
-  # Сборка обновления (Update-LKIN.ps1, папка updates-lkin\A|B) не трогается: там без редакторов
-  # Офиса сборка должна падать (build.mjs), чтобы не подменить работающий LKIN сборкой без Офиса.
-  if ($Name -eq 'lkin' -and $RunRoot -notlike '*\updates-lkin\*') {
+  if ($Name -eq 'lkin') { Add-OfficeTools }
+  # Сборка обновления (Update-LKIN.ps1, папка updates-lkin\A|B): если в работающем LKIN редакторы
+  # Офиса есть, без них сборка должна падать (build.mjs), чтобы не подменить его сборкой без Офиса.
+  # Если их и сейчас нет, терять нечего: собираем так же, как при обычном запуске.
+  # $CurrentHasOffice задаёт Prepare-Release; не задан — считаем, что редакторы есть.
+  $updating = $RunRoot -like '*\updates-lkin\*'
+  $keepOffice = $updating -and ($CurrentHasOffice -ne $false)
+  if ($Name -eq 'lkin' -and -not $keepOffice) {
     # Перед сборкой LKIN (prebuild) собираются редакторы Офиса: нужны Git, доступ к GitHub и npm,
     # для Таблицы — Rust (cargo), если её движок ещё не собран в кэше. Без Git или без Rust сборка
     # редакторов всё равно не удастся (это не ошибка: LKIN работает и без них), но с Git она сначала
     # долго качает и собирает остальное. Поэтому без них шаг Офиса пропускаем сразу.
-    # rustup кладёт cargo в %USERPROFILE%\.cargo\bin; окно, открытое до установки, этого пути не знает.
-    if ($env:USERPROFILE -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-      $cargoHome = Join-Path $env:USERPROFILE '.cargo\bin'
-      if (Test-Path -LiteralPath (Join-Path $cargoHome 'cargo.exe')) { $env:Path = $cargoHome + ';' + $env:Path }
-    }
+    # Где искать Git и cargo вне PATH — Add-OfficeTools.
     $hasGit = [bool](Get-Command git -ErrorAction SilentlyContinue)
     $hasCargo = [bool](Get-Command cargo -ErrorAction SilentlyContinue)
     $hasEngine = $false
@@ -336,6 +362,89 @@ function Build-App([string]$Name) {
         "Причина — в конце журнала $log, что поставить — «Как запустить.md», раздел 8.") -ForegroundColor Yellow
     }
   }
+}
+
+# LKIN без сборки: сервер исполняется из исходников рабочей копии (tsx), страницы отдаёт Vite.
+# Только в обычной рабочей копии: сборки обновления (updates-lkin\A|B) остаются сборками.
+function Test-Live {
+  return ($RunRoot -eq (Join-Path $LocalRoot 'run')) -and ($Command -ne 'build') -and ($env:LK_FULL_BUILD -ne '1')
+}
+
+function Get-TreeHash([string[]]$Paths) {
+  $sum = ''
+  foreach ($path in $Paths) {
+    foreach ($file in @(Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue | Sort-Object FullName)) {
+      $sum += $file.FullName.Substring($RunRoot.Length) + (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    }
+  }
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($sum)
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try { return [BitConverter]::ToString($sha.ComputeHash($bytes)) } finally { $sha.Dispose() }
+}
+
+function Read-Stamp([string]$Name) {
+  $file = Join-Path $StateRoot $Name
+  if (-not (Test-Path -LiteralPath $file)) { return '' }
+  return ([IO.File]::ReadAllText($file)).Trim()
+}
+
+# Клиенты базы (prisma generate) — только если изменилась схема; секунды.
+function Update-Clients {
+  $dir = Join-Path $RunRoot $AppInfo.lkin.Dir
+  $key = Get-TreeHash @((Join-Path $dir 'prisma'))
+  $ready = Test-Path -LiteralPath (Join-Path $dir 'prisma-clients\client-sqlite\index.js')
+  if ($ready -and (Read-Stamp 'lkin.prisma') -eq $key) { return }
+  Write-Step 'Схема базы изменилась: обновляются клиенты базы'
+  Invoke-Logged $dir 'npm run generate:all' 'generate-lkin'
+  Set-Content -LiteralPath (Join-Path $StateRoot 'lkin.prisma') -Value $key -Encoding ASCII
+}
+
+# Редакторы Офиса — только если изменилась папка tools\genoffice; взятые из кэша ставятся за секунды.
+# -Ahead: LKIN открыт (кнопка «Обновить»). Долгая часть идёт заранее, занятые им файлы заменит
+# второй вызов, уже после остановки.
+function Update-Office([switch]$Ahead) {
+  $dir = Join-Path $RunRoot $AppInfo.lkin.Dir
+  $stamp = Join-Path $StateRoot 'lkin.office'
+  Add-OfficeTools
+  $git = [bool](Get-Command git -ErrorAction SilentlyContinue)
+  $cargo = [bool](Get-Command cargo -ErrorAction SilentlyContinue)
+  # Git или Rust поставили позже — попробовать ещё раз
+  $key = (Get-TreeHash @((Join-Path $dir 'tools\genoffice'))) + " git=$git cargo=$cargo"
+  if ((Read-Stamp 'lkin.office') -eq $key) { return }
+  $cached = @(Get-ChildItem -Path (Join-Path $dir '.cache\office\*\complete') -ErrorAction SilentlyContinue).Count -gt 0
+  if (-not $cached -and -not ($git -and $cargo)) {
+    Write-Host '  Редакторы Офиса не собираются: нет Git или Rust. LKIN работает и без них — «Как запустить.md», раздел 8.' -ForegroundColor Yellow
+    Set-Content -LiteralPath $stamp -Value $key -Encoding ASCII
+    return
+  }
+  Write-Step 'Проверка редакторов Офиса (если вышла их новая версия — до 40 минут)'
+  $since = Get-Date
+  $env:GIT_HTTP_LOW_SPEED_LIMIT = '1000'
+  $env:GIT_HTTP_LOW_SPEED_TIME = '60'
+  $problem = ''
+  try { Invoke-Logged $dir 'node tools/genoffice/build.mjs bundle' 'office-lkin' }
+  catch { $problem = $_.Exception.Message }
+  finally {
+    Remove-Item Env:GIT_HTTP_LOW_SPEED_LIMIT -ErrorAction SilentlyContinue
+    Remove-Item Env:GIT_HTTP_LOW_SPEED_TIME -ErrorAction SilentlyContinue
+  }
+  if ($problem) {
+    $fresh = @(Get-ChildItem -Path (Join-Path $dir '.cache\office\*\complete') -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $since }).Count -gt 0
+    # Собрано, но файлы держит открытый LKIN: отметку не ставим, их заменит второй вызов
+    if ($Ahead -and $fresh) { return }
+    Write-Host "  Редакторы Офиса не обновились, работают прежние. Причина — в журнале $(Join-Path $LogRoot 'office-lkin.log'). Повторить: local\lk.ps1 build lkin -Force" -ForegroundColor Yellow
+  }
+  Set-Content -LiteralPath $stamp -Value $key -Encoding ASCII
+}
+
+# Подготовка LKIN к запуску без сборки. Первая установка — полная сборка, как раньше.
+function Prepare-Live {
+  $dir = Join-Path $RunRoot $AppInfo.lkin.Dir
+  if (-not (Test-Path -LiteralPath (Join-Path $dir 'dist\server.cjs'))) { Build-App 'lkin' }
+  Update-Office
+  Update-Clients
+  Invoke-Logged $dir 'node scripts/assemble-catalog-manuals.cjs' 'catalog-lkin'
+  if ($script:Changed -contains 'lkin') { $script:Rebuilt += 'lkin' }
 }
 
 # Автобэкап общей локальной БД при смене папки версии (например, LK_1 -> LK_2).
@@ -429,7 +538,7 @@ function Prepare-Apps([string[]]$Names) {
   Sync-Sources
   foreach ($p in $PackageDirs) { Install-Deps $p }
   foreach ($n in $Names) { Install-Deps $AppInfo[$n].Dir }
-  foreach ($n in $Names) { Build-App $n }
+  foreach ($n in $Names) { if ($n -eq 'lkin' -and (Test-Live)) { Prepare-Live } else { Build-App $n } }
   foreach ($n in $Names) { Ensure-Dir (Join-Path $DataRoot $n) }
 }
 
@@ -483,7 +592,7 @@ function Start-App([string]$Name) {
       # Работающий LKIN не перезапускается сам (в нём могут быть открытые документы), а новая сборка
       # начнёт работать только после перезапуска — говорим об этом прямо.
       if ($script:Rebuilt -contains $Name) {
-        Write-Host "  Работает прежняя сборка LKIN. Чтобы открылась новая, сохраните документы, затем СТОП.cmd и снова ЗАПУСК.cmd." -ForegroundColor Yellow
+        Write-Host "  Работает прежняя версия LKIN. Чтобы открылась новая, сохраните документы и нажмите «Обновить» рядом с номером версии (или СТОП.cmd и снова ЗАПУСК.cmd)." -ForegroundColor Yellow
       }
       return
     }
@@ -499,6 +608,11 @@ function Start-App([string]$Name) {
   $dir = Join-Path $RunRoot $info.Dir
   if ($Name -eq 'lkin' -and $RunRoot -eq (Join-Path $LocalRoot 'run')) {
     $flag = Join-Path $LocalRoot 'updates-lkin\active.txt'
+    if (Test-Path -LiteralPath $flag) { Set-Content -LiteralPath $flag -Value 'base' -Encoding ASCII }
+  }
+  # То же для кабинета: обновление из LKIN запоминает, из какой папки он работает
+  if ($Name -eq 'lkout' -and $RunRoot -eq (Join-Path $LocalRoot 'run')) {
+    $flag = Join-Path $LocalRoot 'updates-lkin\lkout.txt'
     if (Test-Path -LiteralPath $flag) { Set-Content -LiteralPath $flag -Value 'base' -Encoding ASCII }
   }
   $data = Join-Path $DataRoot $Name
@@ -520,6 +634,7 @@ function Start-App([string]$Name) {
     $env:LKIN_DATA_DIR = $data
     $env:LKIN_DB = 'sqlite'
     $env:LKIN_TEST_PROFILES = '1'
+    if (Test-Live) { $env:LKIN_LIVE = '1' }
     # Только этот компьютер: без запроса брандмауэра и без входа из сети.
     $env:FLUX_LISTEN_HOST = '127.0.0.1'
     $env:LKOUT_URL = "http://127.0.0.1:$($AppInfo.lkout.Port)"
@@ -528,7 +643,7 @@ function Start-App([string]$Name) {
   try {
     $p = Start-Process -FilePath 'cmd.exe' -WorkingDirectory $dir -ArgumentList "/d /c `"chcp 65001 >nul && npm.cmd start > `"$log`" 2>&1`"" -WindowStyle Hidden -PassThru
   } finally {
-    foreach ($v in @('PORT', 'SERVICE_KEYS_FILE', 'LK_DATA_DIR', 'LK_HOST', 'LK_PUBLIC_URL', 'APP_URL', 'LKIN_URL', 'LKOUT_TEST_PROFILES', 'LKIN_DATA_DIR', 'LKIN_DB', 'LKIN_TEST_PROFILES', 'FLUX_LISTEN_HOST', 'LKOUT_URL')) {
+    foreach ($v in @('PORT', 'SERVICE_KEYS_FILE', 'LK_DATA_DIR', 'LK_HOST', 'LK_PUBLIC_URL', 'APP_URL', 'LKIN_URL', 'LKOUT_TEST_PROFILES', 'LKIN_DATA_DIR', 'LKIN_DB', 'LKIN_TEST_PROFILES', 'LKIN_LIVE', 'FLUX_LISTEN_HOST', 'LKOUT_URL')) {
       Remove-Item ("Env:$v") -ErrorAction SilentlyContinue
     }
   }

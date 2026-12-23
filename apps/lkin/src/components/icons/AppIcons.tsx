@@ -133,6 +133,31 @@ export function DocflowAppIcon(props: FluxAppIconProps) {
   );
 }
 
+/** Заявки (`/requests`): лист заявки во входящем лотке */
+export function RequestsAppIcon(props: FluxAppIconProps) {
+  return (
+    <SvgBox {...props}>
+      <path d="M8.5 4.5h11l4 4V20h-15z" fill="#f8fafc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M19.5 4.5v4h4M11.5 11h8M11.5 14h6" stroke="#64748b" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 18h6.5l2 3h7l2-3H28v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#7cc7bb" stroke="#0f766e" strokeWidth="1.2" strokeLinejoin="round" />
+    </SvgBox>
+  );
+}
+
+/** Подбор (`/selection`): вентилятор под лупой */
+export function SelectionAppIcon(props: FluxAppIconProps) {
+  return (
+    <SvgBox {...props}>
+      <path d="M20.5 20.5l7 7" stroke="#a6761b" strokeWidth="3.4" strokeLinecap="round" />
+      <circle cx="13.5" cy="13.5" r="9.5" fill="#e9f1f7" stroke="#475569" strokeWidth="1.4" />
+      {[0, 120, 240].map((a) => (
+        <path key={a} transform={`rotate(${a} 13.5 13.5)`} d="M13.5 12c-2.6-1.4-2.8-4.6-.2-5.7 2.4-.6 3.6 2.6.2 5.7z" fill="#10b981" stroke="#0f766e" strokeWidth="0.9" strokeLinejoin="round" />
+      ))}
+      <circle cx="13.5" cy="13.5" r="1.7" fill="#f8fafc" stroke="#475569" strokeWidth="1.1" />
+    </SvgBox>
+  );
+}
+
 /** 7. Конструктор (`/builder`) */
 export function BuilderAppIcon(props: FluxAppIconProps) {
   return (
@@ -412,6 +437,8 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/directory': DirectoryAppIcon,
   '/management': ManagementAppIcon,
   '/docflow': DocflowAppIcon,
+  '/requests': RequestsAppIcon,
+  '/selection': SelectionAppIcon,
   '/builder': BuilderAppIcon,
   '/catalog': CatalogAppIcon,
   '/e3flux': E3FluxAppIcon,

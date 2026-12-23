@@ -26,6 +26,7 @@ import type { RequestHandler, Request } from 'express';
 import { appDataDir } from './dataDir.js';
 import { FileWriter } from '../diagnostics/node/writer';
 import { monitorRuntime } from '../diagnostics/node/runtime';
+import { createJournal } from '../../../packages/core/journal/server';
 import { newTraceId, reasonText, routeName, safeError, safeName } from '../diagnostics/event';
 
 /** Куда пишем: FLUX_DIAGNOSTICS_DIR или logs/diagnostics в папке данных сервера. */
@@ -69,6 +70,13 @@ export async function closeServerDiagnostics(): Promise<void> {
 
 interface Context { trace: string; interaction: string; startedAt: number }
 const context = new AsyncLocalStorage<Context>();
+
+/** Журнал проверки (packages/core/journal): работает, только если рядом лежит journal.on. */
+export const journal = createJournal('lkin');
+export const journalRequest: RequestHandler = (req, res, next) => { if (!journal.handle(req, res)) next(); };
+const JOURNAL_WRITES = /^(create|update|upsert|delete)/;
+/** Служебные таблицы и почта: записи о них в журнал проверки не идут. */
+const JOURNAL_SKIP = /session|mail|receipt|changefeed|presence|actionlog|appsetting/i;
 
 /** Метка нынешнего запроса — для тех, кто пишет свои события внутри обработчика. */
 export function currentTrace(): Context | undefined {
@@ -209,6 +217,9 @@ export function traceDatabase<T>(client: T): T {
           const store = context.getStore();
           try {
             const result = await query(args);
+            if (journal.on && JOURNAL_WRITES.test(operation) && !JOURNAL_SKIP.test(model || '')) {
+              journal.data({ model, operation, args, result, ms: Math.round(performance.now() - start) });
+            }
             try {
               serverDiagnostics().record('db.op', {
                 trace: store?.trace, interaction: store?.interaction,
@@ -221,6 +232,7 @@ export function traceDatabase<T>(client: T): T {
             } catch (_) { /* запись не влияет на результат операции */ }
             return result;
           } catch (error: any) {
+            if (journal.on) journal.data({ model: model || 'raw', operation, failed: safeError(error) });
             try {
               // Сообщение драйвера содержит SQL и значения — берём только код
               serverDiagnostics().record('db.op', {

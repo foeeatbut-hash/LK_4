@@ -577,7 +577,7 @@ export async function createProjectWithData(
           )
         : Array.isArray(pInput.systemsSummary) && pInput.systemsSummary.length > 0
           ? pInput.systemsSummary
-          : ['П1 (проектируется)'];
+          : [];
 
     const safeInput = pickMutableProjectFields(pInput);
     const created: HvacProject = {
@@ -1711,6 +1711,17 @@ export async function markChatRead(
   return runMockRequest('прочтение диалога', () => {
     const db = getDb();
     return clone(chat.markChatRead(db, resolveUser(actor), threadId, upToSeq, Date.now()));
+  });
+}
+
+/** Проектировщик открывает обращение в поддержку или обсуждение в проекте. */
+export async function createChatTopic(
+  input: Parameters<typeof chat.createChatTopic>[2],
+  actor?: UserProfile,
+): Promise<ChatThread> {
+  return runMockRequest('создание темы', () => {
+    const db = getDb();
+    return clone(chat.createChatTopic(db, resolveUser(actor), input));
   });
 }
 

@@ -34,6 +34,10 @@ export interface FloatingFrameProps {
   hidden?: boolean;
 }
 
+/** Сколько курсор стоит у кромки, прежде чем панелька выедет, и сколько она ждёт после ухода, мс */
+const SHOW_DELAY = 250;
+const HIDE_DELAY = 1500;
+
 export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceVisible = false, hidden = false }: FloatingFrameProps) {
   const lane = getLane();
   const [near, setNear] = React.useState(false);
@@ -46,7 +50,13 @@ export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceV
       return raw === null ? null : Number(raw);
     } catch (_) { return null; }
   });
-  const hideTimer = React.useRef<any>(null);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  const stay = () => { clearTimeout(timer.current); setNear(true); };
+  const leave = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNear(false), HIDE_DELAY);
+  };
 
   // Панелька больше не выпрыгивает на каждую внутреннюю ошибку. Раньше она
   // так показывала счётчик — а счётчик показывал человеку то, чего он не
@@ -60,6 +70,34 @@ export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceV
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // Полоска-приманка у самой кромки — место, а не элемент: слой поверх экрана
+  // перехватывал бы нажатия у заголовка развёрнутого окна. Показываем не на
+  // пролёте, а когда курсор задержался, и не посреди перетаскивания
+  const panel = React.useRef<HTMLDivElement>(null);
+  const lure = React.useRef({ left: 0, right: 0, bottom: 0 });
+  React.useEffect(() => {
+    if (hidden) return;
+    let inside = false;
+    const onMove = (e: MouseEvent) => {
+      // Над самой панелькой распоряжаются её собственные наведение и уход
+      if (panel.current?.contains(e.target as Node)) { inside = false; return; }
+      const { left: l, right: r, bottom: b } = lure.current;
+      const over = e.buttons === 0 && e.clientX >= l && e.clientX <= r && e.clientY <= b;
+      if (over === inside) return;
+      inside = over;
+      clearTimeout(timer.current);
+      timer.current = over ? setTimeout(() => setNear(true), SHOW_DELAY) : setTimeout(() => setNear(false), HIDE_DELAY);
+    };
+    // Курсор ушёл вверх за страницу — движений больше не будет
+    const onOut = () => { inside = false; leave(); };
+    window.addEventListener('mousemove', onMove);
+    document.documentElement.addEventListener('mouseleave', onOut);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onOut);
+    };
+  }, [hidden]);
+
   // Отдельные окна рисуют себя сами: у стикера своя шапка, у пульта захвата
   // её нет вовсе — он и так 306×150 без рамок
   if (hidden) return null;
@@ -70,6 +108,7 @@ export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceV
   const left = Math.round(
     lane.x + (x === null ? Math.max(8, (lane.w - WIDTH) / 2) : Math.min(Math.max(8, x), Math.max(8, lane.w - WIDTH - 8))),
   );
+  lure.current = { left, right: left + WIDTH, bottom: lane.y + FRAME_LURE };
   // Пока открыта панель обращения, верхняя панель остаётся: панель встаёт под её
   // кнопкой, и если бы оболочка уехала вверх через полторы секунды, под
   // обращением остался бы пустой промежуток, а кнопку закрытия было бы не достать
@@ -105,16 +144,8 @@ export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceV
 
   return (
     <>
-      {/* Полоска-приманка у самой кромки: мышь упирается в край экрана и
-          вызывает панельку, не целясь */}
       <div
-        aria-hidden
-        onMouseEnter={() => { clearTimeout(hideTimer.current); setNear(true); }}
-        style={{ zIndex: Z.frame, left, top: lane.y, width: WIDTH, height: FRAME_LURE }}
-        className="fixed top-0"
-      />
-
-      <div
+        ref={panel}
         role="toolbar"
         aria-label={ariaLabel}
         style={{
@@ -127,7 +158,8 @@ export default function FloatingFrame({ label, ariaLabel, getLane, extra, forceV
           transition: 'top 160ms ease',
           WebkitAppRegion: 'drag',
         } as React.CSSProperties}
-        onMouseEnter={() => { clearTimeout(hideTimer.current); setNear(true); }}
+        onMouseEnter={stay}
+        onMouseLeave={leave}
         className="fixed flex items-center gap-0.5 pl-1 pr-1 rounded-xl select-none
                    bg-slate-900/95 border border-slate-700 shadow-2xl"
       >

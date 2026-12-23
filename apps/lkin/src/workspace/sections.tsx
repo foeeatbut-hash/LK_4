@@ -20,6 +20,7 @@ import {
   ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3FluxAppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, CalendarAppIcon,
   ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon, TaggingAppIcon,
+  RequestsAppIcon, SelectionAppIcon,
 } from '../components/icons/AppIcons';
 
 const ModuleHost = lazy(() => import('../screens/ModuleHost'));
@@ -150,8 +151,8 @@ export interface SectionDef {
 
 export const SECTIONS: SectionDef[] = [
   { path: '/', title: 'Главная', icon: HomeAppIcon, scope: 'mixed', scroll: 'auto', pad: true, Component: Dashboard },
-  { path: '/requests', title: 'Заявки', icon: DocflowAppIcon, scope: 'global', scroll: 'fixed', pad: false, feature: 'requests.view', Component: RequestsScreen },
-  { path: '/selection', title: 'Подбор', icon: CatalogAppIcon, scope: 'global', scroll: 'fixed', pad: false, feature: 'selection.use', Component: SelectionScreen },
+  { path: '/requests', title: 'Заявки', icon: RequestsAppIcon, scope: 'global', scroll: 'fixed', pad: false, feature: 'requests.view', Component: RequestsScreen },
+  { path: '/selection', title: 'Подбор', icon: SelectionAppIcon, scope: 'global', scroll: 'fixed', pad: false, feature: 'selection.use', Component: SelectionScreen },
   { path: '/projects', title: 'Проекты', icon: ProjectsAppIcon, scope: 'global', scroll: 'fixed', pad: false, Component: ProjectsManagement },
   { path: '/registry', title: 'Теги', icon: RegistryAppIcon, scope: 'project', scroll: 'fixed', pad: false, pinned: true, Component: Registry },
   // Тегирование — правила присвоения тегов: схемы, справочники, версии и миграции. Теги по ним будут создаваться в «Тегах»

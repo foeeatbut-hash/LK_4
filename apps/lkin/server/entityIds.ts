@@ -51,6 +51,22 @@ async function standalone<T>(db: any, operation: (tx: any) => Promise<T>, option
   throw last;
 }
 
+/**
+ * Транзакция, которая сама выдаёт ID (`inTransaction: true`). На общей базе параллельные записи
+ * спорят за один счётчик, и проигравшая обрывается целиком — повторяем её всю с короткой
+ * случайной паузой. `operation` может выполниться несколько раз: вне транзакции ничего не копить.
+ */
+export async function withEntityIds<T>(db: any, operation: (tx: any) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await db.$transaction(operation, { maxWait: 15000, timeout: 30000 });
+    } catch (error) {
+      if (!shouldRetry(error) || attempt === RETRIES - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * Math.min(200, 20 * (attempt + 1))));
+    }
+  }
+}
+
 /** Выделить следующий ID; переданный транзакционный клиент сохраняет запись счётчика вместе с создаваемой сущностью. */
 async function allocate(
   db: any,

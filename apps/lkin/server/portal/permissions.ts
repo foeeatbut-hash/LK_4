@@ -105,7 +105,8 @@ export function requiredPermissionForPortalRoute(method: string, subPath: string
   }
   if (
     m === 'POST' &&
-    (/^requests\/[^/]+\/(accept|ask|publish)$/.test(p) || /^positions\/[^/]+\/(take|decide)$/.test(p))
+    (/^requests\/[^/]+\/(accept|ask|publish)$/.test(p) || /^positions\/[^/]+\/(take|decide)$/.test(p) ||
+      /^threads\/[^/]+\/(reply|read)$/.test(p))
   ) {
     return 'requests.work';
   }

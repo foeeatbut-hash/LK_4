@@ -26,6 +26,14 @@ import {
   normalizePositionStatus,
   type StaffPositionRecord,
 } from './positions';
+import {
+  attachmentFileId,
+  extractAttachments,
+  isExternalLinkAttachment,
+  sendChatFile,
+  type RawChatFile,
+  type RawChatMsg,
+} from './chatFiles';
 import { publishNextResultVersion } from './results';
 
 export interface StaffRequestRecord extends SelectionRequest {
@@ -352,45 +360,6 @@ export async function handleStaffRequests(
   }
 
   // GET /api/staff/requests/:id/files и /api/staff/requests/:id/files/:fileId (4.1, BUG-27)
-  type RawChatAttachment = {
-    id?: string;
-    fileId?: string;
-    refId?: string;
-    type?: string;
-    name?: string;
-    label?: string;
-    mime?: string;
-    size?: number;
-    storageKind?: 'file' | 'external_link';
-    externalUrl?: string;
-    externalProvider?: string;
-    declaredSizeLabel?: string;
-    accessNote?: string;
-    linkStatus?: string;
-  };
-  type RawChatFile = {
-    name?: string;
-    mime?: string;
-    size?: number;
-    dataBase64?: string;
-    base64?: string;
-    dataUrl?: string;
-  };
-  type RawChatMsg = {
-    deletedAt?: string;
-    timestamp?: string;
-    createdAt?: string;
-    senderName?: string;
-    authorName?: string;
-    attachment?: RawChatAttachment;
-    attachments?: RawChatAttachment[];
-  };
-  const extractAttachments = (msg: RawChatMsg): RawChatAttachment[] =>
-    Array.isArray(msg.attachments) ? msg.attachments : msg.attachment ? [msg.attachment] : [];
-  const attachmentFileId = (a: RawChatAttachment): string | undefined => a.refId || a.fileId || a.id;
-  const isExternalLinkAttachment = (a: RawChatAttachment): boolean =>
-    a.type === 'external_link' || a.storageKind === 'external_link' || Boolean(a.externalUrl);
-
   const filesListMatch = url.pathname.match(/^\/api\/staff\/requests\/([^/]+)\/files$/);
   if (filesListMatch && req.method === 'GET') {
     const reqId = safeDecode(filesListMatch[1]);
@@ -477,64 +446,7 @@ export async function handleStaffRequests(
       return;
     }
     const threads = (db.threads ?? []).filter((th) => th.projectId === item.projectId);
-    let ownsFile = false;
-    let matchedAtt: RawChatAttachment | undefined;
-    let fallbackName = fileId;
-    let fallbackMime = 'application/octet-stream';
-    for (const th of threads) {
-      for (const rawMsg of th.messages ?? []) {
-        const msg = rawMsg as unknown as RawChatMsg;
-        if (msg.deletedAt) continue;
-        const atts = extractAttachments(msg);
-        const hit = atts.find((a) => attachmentFileId(a) === fileId);
-        if (hit) {
-          ownsFile = true;
-          matchedAtt = hit;
-          if (hit.label || hit.name) fallbackName = hit.label || hit.name!;
-          if (hit.mime) fallbackMime = hit.mime;
-          break;
-        }
-      }
-      if (ownsFile) break;
-    }
-    if (!ownsFile) {
-      sendStaffJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Файл заявки не найден.' });
-      return;
-    }
-    if (matchedAtt && isExternalLinkAttachment(matchedAtt)) {
-      sendStaffJson(res, 422, {
-        ok: false,
-        code: 'EXTERNAL_LINK',
-        message: 'Вложение является внешней облачной ссылкой и недоступно для бинарного скачивания.',
-        externalUrl: matchedAtt.externalUrl,
-      });
-      return;
-    }
-    const chatFiles = (db as unknown as { chatFiles?: Record<string, RawChatFile> }).chatFiles ?? {};
-    const stored = chatFiles[fileId];
-    if (!stored) {
-      sendStaffJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Файл заявки не найден.' });
-      return;
-    }
-    const raw = stored.dataBase64 || stored.base64 || (stored.dataUrl ? stored.dataUrl.replace(/^data:[^;]+;base64,/, '') : '');
-    if (!raw) {
-      sendStaffJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Содержимое файла заявки отсутствует.' });
-      return;
-    }
-    const buf = Buffer.from(raw, 'base64');
-    const safeName = (stored.name || fallbackName).replace(/[\r\n"\\/]/g, '_');
-    const encodedName = encodeURIComponent(stored.name || fallbackName);
-    const rawMime = stored.mime || fallbackMime;
-    const mime = typeof rawMime === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(rawMime) ? rawMime : 'application/octet-stream';
-    res.writeHead(200, {
-      'Content-Type': mime,
-      'Content-Length': String(buf.length),
-      'Content-Disposition': `attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`,
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "sandbox; default-src 'none'",
-      'Cache-Control': 'no-store',
-    });
-    res.end(buf);
+    sendChatFile(res, threads, fileId);
     return;
   }
 
@@ -705,7 +617,10 @@ export async function handleStaffRequests(
     item.turn = 'designer';
     const text = askText;
     if (text) {
-      let thread = db.threads.find((t) => t.projectId === item.projectId);
+      // Вопрос по заявке — в тему заявки, а не в обращение или обсуждение проектировщика
+      let thread =
+        db.threads.find((t) => t.requestId === item.id) ??
+        db.threads.find((t) => t.projectId === item.projectId && !t.requestId && !t.topicKind);
       if (!thread) {
         thread = {
           id: `thr-${item.projectId}`,

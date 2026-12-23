@@ -25,6 +25,8 @@ export default function RecordOrigin({ model, id, className = '' }: {
   }, [key, model, id]);
   // Ответ другой записи (человек переключился быстрее запроса) не показывается
   const text = shown && shown.key === key ? createdByText(shown.origin) : '';
+  // Пока ответ в пути, пустая строка держит место: иначе карточка ниже прыгает при каждом выборе
+  if (key && shown?.key !== key) return <p className={`fx-hint m-0 ${className}`.trim()} aria-hidden="true">&nbsp;</p>;
   if (!text) return null;
   return <p className={`fx-hint m-0 ${className}`.trim()} data-record-origin>{text}</p>;
 }

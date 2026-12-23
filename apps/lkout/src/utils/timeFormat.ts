@@ -84,6 +84,9 @@ export function shortProjectName(name: string, max = 28): string {
   const clean = name.trim().replace(/\s+/g, ' ');
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max + 1);
+  // Объекты различает имя в кавычках: «Производственно-складской…» одинаков у всех складов
+  const quoted = clean.match(/«[^«»]+»/);
+  if (quoted && !cut.includes(quoted[0]) && quoted[0].length <= max) return quoted[0];
   const space = cut.lastIndexOf(' ');
   const base = space >= Math.floor(max / 2) ? cut.slice(0, space) : clean.slice(0, max);
   return base.replace(/[\s,;:·—–-]+$/, '');

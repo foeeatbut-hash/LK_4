@@ -36,6 +36,7 @@ import { eventLog } from '../src/api/events';
 import { createEmptyDbState, getDb, replaceDb, type MockDbState } from '../src/api/mockDb';
 import { configureRuntime } from '../src/api/runtime';
 import { isVezaStaff } from '../src/api/permissions';
+import { createJournal } from '../../../packages/core/journal/server';
 import { RPC_NAMES } from '../src/api/rpcNames';
 import type { AuditEvent, UserProfile } from '../src/types/domain';
 import type { EventEnvelope } from '@veza/core';
@@ -877,7 +878,21 @@ async function handleRpc(req: IncomingMessage, res: ServerResponse, name: string
     const threadId = typeof args[0] === 'string' ? args[0] : '';
     const thr = getDb().threads.find((t) => t.id === threadId);
     if (thr?.projectId) {
-      onDesignerRepliedToThread(thr.projectId, session.userId, staffCtx);
+      // Обращение в поддержку или обсуждение — не ответ на вопрос инженера по заявке
+      if (!thr.topicKind) onDesignerRepliedToThread(thr.projectId, session.userId, staffCtx);
+      const sent = outcome.value as { messages?: Array<{ id: string }>; duplicate?: boolean } | undefined;
+      if (!sent?.duplicate) {
+        // LKIN обновит список сообщений у сотрудников сразу; текст в событие не кладём
+        serviceOutbox.enqueue({
+          type: 'message.sent',
+          actor: { id: session.userId, role: 'designer' },
+          at: new Date().toISOString(),
+          projectId: thr.projectId,
+          subject: { kind: 'message', id: sent?.messages?.at(-1)?.id ?? thr.id },
+          visibility: 'all',
+          payload: { threadId: thr.id },
+        });
+      }
       if (name === 'postChatMessage') {
         const postInput = args[1] as { files?: Array<{ name?: string; mime?: string; dataBase64?: string }> } | undefined;
         const files = Array.isArray(postInput?.files) ? postInput.files : [];
@@ -1784,6 +1799,8 @@ const DB_SWITCH = dbSwitchAvailability({ env: process.env, host: HOST, trustProx
 /** Токен экземпляра: окно входа берёт его из /api/health; после переключения он меняется, как у LK-in после перезапуска. */
 let dbSwitchInstance = DB_SWITCH.enabled ? randomUUID() : '';
 let dbSwitchBusy = false;
+/** Меняется при каждом запуске: по нему открытая на этом компьютере страница узнаёт об обновлении. */
+const SERVER_BOOT_ID = randomUUID();
 
 const dbSwitchHost: DbSwitchHost = {
   pause(paused) {
@@ -1962,7 +1979,11 @@ function handleInternalRequest(req: IncomingMessage, res: ServerResponse): void 
 
 const internalServer = INTERNAL_PORT > 0 ? createServer(handleInternalRequest) : null;
 
+// Журнал проверки: работает, только если в корне проекта лежит journal.on
+const journal = createJournal('lkout');
+
 const server = createServer((req, res) => {
+  if (journal.handle(req, res)) return;
   let url: URL;
   try {
     url = new URL(req.url ?? '/', 'http://localhost');
@@ -1994,6 +2015,7 @@ const server = createServer((req, res) => {
       dbSwitch: dbSwitchHealth(),
       version: APP_VERSION_INFO.version,
       versionLabel: APP_VERSION_INFO.versionLabel,
+      boot: SERVER_BOOT_ID,
     });
     return;
   }

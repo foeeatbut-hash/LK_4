@@ -35,5 +35,6 @@ test('shortProjectName режет по границе слова', () => {
   assert.equal(shortProjectName('Бизнес-центр «Север», корп. 2'), 'Бизнес-центр «Север», корп.');
   assert.equal(shortProjectName('ЖК Северный'), 'ЖК Северный');
   assert.equal(shortProjectName('Складской комплекс «Восток» очень длинное название', 28), 'Складской комплекс «Восток»');
+  assert.equal(shortProjectName('Производственно-складской комплекс «Северный парк», корпус 1'), '«Северный парк»');
   assert.equal(shortProjectName('Абракадабраабракадабраабракадабра', 10), 'Абракадабр');
 });

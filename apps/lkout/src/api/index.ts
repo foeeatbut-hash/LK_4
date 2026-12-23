@@ -63,6 +63,7 @@ export const pinChatMessage: Fn<'pinChatMessage'> = (...args) => rpc('pinChatMes
 export const markChatRead: Fn<'markChatRead'> = (...args) => rpc('markChatRead', args);
 export const searchChat: Fn<'searchChat'> = (...args) => rpc('searchChat', args);
 export const fetchChatFile: Fn<'fetchChatFile'> = (...args) => rpc('fetchChatFile', args);
+export const createChatTopic: Fn<'createChatTopic'> = (...args) => rpc('createChatTopic', args);
 export const fetchChatThreads: Fn<'fetchChatThreads'> = (...args) => rpc('fetchChatThreads', args);
 export const markNotificationRead: Fn<'markNotificationRead'> = (...args) => rpc('markNotificationRead', args);
 export const dismissNotification: Fn<'dismissNotification'> = (...args) => rpc('dismissNotification', args);

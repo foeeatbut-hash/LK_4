@@ -34,7 +34,7 @@ export default function ProjectFormModal({ title = 'Новый проект', in
     <Dialog title={title} width="max-w-lg" onClose={onClose} busy={busy}
       footer={<>
         <Btn size="lg" onClick={onClose} disabled={busy}>Отмена</Btn>
-        <Btn size="lg" tone="primary" type="submit" form="project-create-form" disabled={busy}>{busy ? 'Сохранение…' : 'Создать'}</Btn>
+        <Btn size="lg" tone="primary" type="submit" form="project-create-form" disabled={busy || !draft.name.trim()} title={draft.name.trim() ? undefined : 'Укажите название проекта'}>{busy ? 'Сохранение…' : 'Создать'}</Btn>
       </>}>
       <form id="project-create-form" onSubmit={submit} className="@container">
         <ProjectFields value={draft} onChange={setDraft} disabled={busy} />

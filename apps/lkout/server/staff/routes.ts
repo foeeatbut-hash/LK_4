@@ -8,6 +8,7 @@ import { handleStaffRequests } from './requests';
 import { handleStaffPositions } from './positions';
 import { handleStaffAccessRoute, handleStaffRepLinksRoute } from './access';
 import { handleStaffSettings } from './settings';
+import { handleStaffThreads } from './threads';
 
 export async function handleStaffRoutes(
   req: IncomingMessage,
@@ -37,6 +38,10 @@ export async function handleStaffRoutes(
   }
   if (url.pathname === '/api/staff/requests' || url.pathname.startsWith('/api/staff/requests/')) {
     await handleStaffRequests(req, res, url, actor, ctx);
+    return true;
+  }
+  if (url.pathname === '/api/staff/threads' || url.pathname.startsWith('/api/staff/threads/')) {
+    await handleStaffThreads(req, res, url, actor, ctx);
     return true;
   }
   if (url.pathname.startsWith('/api/staff/positions/')) {

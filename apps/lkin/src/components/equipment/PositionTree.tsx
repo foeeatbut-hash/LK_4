@@ -293,7 +293,9 @@ export default function PositionTree({
         </div>
       )}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {units.length === 0 ? (
+        {units.length === 0 && loading ? (
+          <div className="blank" role="status"><div className="blank-title">Загружаю оборудование…</div></div>
+        ) : units.length === 0 ? (
           <div className="blank">
             <div className="blank-title">Категория пуста</div>
             <div className="blank-text">Оборудование появится после импорта расчёта или бланка. Кнопка «Загрузить документы» — справа в шапке раздела.</div>

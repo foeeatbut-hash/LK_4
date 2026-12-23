@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 import { useModalStore } from '../store/modalStore';
-import { dataService, Project } from '../services/dataService';
+import { dataService, Project, WriteRefusal } from '../services/dataService';
 import { can } from '../lib/permissions';
 import ProjectFields, { draftOf, emptyProject, trimmed, type ProjectDraft } from '../components/ProjectFields';
 import ProjectFormModal from '../components/ProjectFormModal';
@@ -130,7 +130,14 @@ export default function ProjectsManagement() {
 
   const handleCreateProject = async (data: import('../services/dataService').ProjectInput) => {
     try {
-      const proj = await dataService.createProject(data, user?.id);
+      let proj: Project;
+      try {
+        proj = await dataService.createProject(data, user?.id);
+      } catch (err) {
+        if (!(err instanceof WriteRefusal) || err.body?.code !== 'PROJECT_CODE_TAKEN') throw err;
+        if (!await openConfirm('Код проекта уже занят', `${err.message} С кода начинаются теги, и у двух проектов они совпадут.`, { confirmLabel: 'Всё равно создать' })) return;
+        proj = await dataService.createProject(data, user?.id, true);
+      }
       addToast('Проект успешно создан', 'success');
       await dataService.createLog({
         userName: user?.name || '',
@@ -314,8 +321,8 @@ export default function ProjectsManagement() {
         <div className="flex-1 min-w-[320px] overflow-y-auto">
           {selectedProject ? (
             <div className="max-w-3xl px-6 py-3">
-              <div className="flex items-start gap-3 pb-3">
-                <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-start gap-3 pb-3">
+                <div className="min-w-[220px] flex-1">
                   <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white truncate" title={selectedProject.name}>{selectedProject.name}</h2>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {isWorking && <Status tone="emerald">Выбран для работы</Status>}

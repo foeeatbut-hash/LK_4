@@ -10,7 +10,7 @@ export const RPC_NAMES = [
   'detachCalculationFromChain', 'createRequestDraft', 'updateRequest', 'deleteRequest',
   'sendMessage', 'markThreadRead', 'postChatMessage', 'fetchChatMessages',
   'editChatMessage', 'deleteChatMessage', 'pinChatMessage', 'markChatRead', 'searchChat',
-  'fetchChatFile', 'fetchChatThreads', 'markNotificationRead', 'dismissNotification',
+  'fetchChatFile', 'fetchChatThreads', 'createChatTopic', 'markNotificationRead', 'dismissNotification',
   'markAllNotificationsRead', 'listVisibleEvents', 'createRequirementFromCalc',
   'acceptSelectionVariant', 'updatePositionAccessories', 'reopenStaleRequirement',
   'splitPartialRequestSubmission',

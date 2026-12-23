@@ -36,6 +36,21 @@ export interface EquipmentCatalogChoice extends Component {
   parsedValues?: ValveValues;
   status?: FamilyStatus;
 }
+/**
+ * Подбор и общий каталог на один прочитанный справочник. Объект справочника свой у
+ * каждого запроса, поэтому память живёт столько же и устареть не может. Без неё
+ * «Оборудование» перечитывало весь каталог из базы на каждую привязанную позицию.
+ */
+const matchMemo = new WeakMap<object, Map<string, EquipmentCatalogChoice[]>>();
+const commonMemo = new WeakMap<object, Promise<EquipmentCatalog>>();
+function commonCatalogOf(prisma: any, all: EquipmentCatalog, projectId: string): Promise<EquipmentCatalog> {
+  // Своих семейств у проекта нет: действующий каталог и есть общий
+  if (!all.hasProjectCatalog) return Promise.resolve(all);
+  let common = commonMemo.get(all);
+  if (!common) { common = catalogForProject(prisma, projectId, 'common'); commonMemo.set(all, common); }
+  return common;
+}
+
 export function matchesFor(el: any, catalog: EquipmentCatalog | Component[]): EquipmentCatalogChoice[] {
   const params = sourceGroups(el.specs).flatMap(g => g.params);
   const code = modelOf(el.specs) || params.find(p => /^(марка|модель|тип привода)$/i.test(p.key))?.value || '';
@@ -44,10 +59,16 @@ export function matchesFor(el: any, catalog: EquipmentCatalog | Component[]): Eq
   const allowedCodes = catalogCodesForEquipment(el.equipClass || el.equipType || el.role);
   const classCode = (classId: string) => !Array.isArray(catalog) ? catalog.classes.find(item => item.id === classId)?.code || '' : '';
   if (!code) return [];
+  let memo = matchMemo.get(catalog);
+  if (!memo) { memo = new Map(); matchMemo.set(catalog, memo); }
+  const memoKey = JSON.stringify([code, maker, kind, allowedCodes]);
+  const known = memo.get(memoKey);
+  if (known) return known;
+  const remember = (choices: EquipmentCatalogChoice[]) => { memo!.set(memoKey, choices); return choices; };
   const components = Array.isArray(catalog) ? catalog : catalog.components;
   const componentChoices = matchComponent(components, code, maker, kind).filter(c => !allowedCodes.length || (Array.isArray(catalog) ? true : allowedCodes.includes(classCode(c.classId)))).map(c => ({ ...c, sourceType: 'component' as const,
     sourceRevision: !Array.isArray(catalog) ? publishedRevision(catalog.meta?.[c.id]?.updatedAt, catalogRevision(c)) : catalogRevision(c) }));
-  if (Array.isArray(catalog)) return componentChoices;
+  if (Array.isArray(catalog)) return remember(componentChoices);
   const makerRecord = maker ? catalog.manufacturers.find(m => [m.name, m.shortName].some(n => manufacturerKey(n) === manufacturerKey(maker))) : undefined;
   const familyMatches = maker && !makerRecord ? [] : matchPublishedFamily(catalog.families, code, makerRecord?.id).filter(item => familyMatchesEquipment(el, item.family, catalog));
   const familyChoices = familyMatches.map(({ family, values }) => ({
@@ -55,7 +76,7 @@ export function matchesFor(el: any, catalog: EquipmentCatalog | Component[]): Eq
     specs: familySpecs(family, values), sourceType: 'family' as const, parsedValues: values,
     sourceRevision: publishedRevision(catalog.meta?.[family.id]?.updatedAt, catalogRevision(family)), status: family.status,
   } as EquipmentCatalogChoice));
-  return [...componentChoices, ...familyChoices];
+  return remember([...componentChoices, ...familyChoices]);
 }
 
 export interface CatalogPreviewChange {
@@ -230,7 +251,7 @@ export async function sourceInfo(el: any, models?: EquipmentCatalog | Component[
   if (binding?.snapshot) {
     const bindingSource = (binding as any).catalogueSource;
     const bindingCatalog = bindingSource === 'common' && (!Array.isArray(all) && all.projectId)
-      ? await catalogForProject(prisma, all.projectId, 'common') : all;
+      ? await commonCatalogOf(prisma, all, all.projectId) : all;
     const current = Array.isArray(bindingCatalog) ? bindingCatalog.find(c => c.id === binding.modelId) : binding.sourceType === 'family'
       ? bindingCatalog.families.find(c => c.id === binding.modelId) : bindingCatalog.components.find(c => c.id === binding.modelId);
     if (!current) warnings.push('Модель удалена из каталога. Используется сохранённый снимок.');

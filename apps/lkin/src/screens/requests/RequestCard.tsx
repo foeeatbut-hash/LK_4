@@ -125,7 +125,7 @@ type ValidatedExternalLink =
   | { ok: true; url: string; hostname: string; provider: ExternalCloudProvider; trusted: boolean }
   | { ok: false; error: string };
 
-function validateExternalHttpsUrl(raw?: string): ValidatedExternalLink {
+export function validateExternalHttpsUrl(raw?: string): ValidatedExternalLink {
   const trimmed = String(raw || '').trim();
   if (!trimmed) return { ok: false, error: 'Ссылка не указана.' };
 

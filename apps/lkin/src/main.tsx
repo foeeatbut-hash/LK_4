@@ -4,7 +4,7 @@ import { initializeAuthToken, getAuthSessionKey } from './config/env'; // дол
 import { restoreStartupUser } from './lib/startupAuth';
 import { startDiagnostics } from './lib/diagnostics';
 import { registerEmergencySave } from './lib/emergencySave';
-import React, {StrictMode, Component, ErrorInfo, ReactNode} from 'react';
+import React, {Component, ErrorInfo, ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import App from './App.tsx';
@@ -181,13 +181,13 @@ async function mountAuthenticatedApp() {
     const rootEl = document.getElementById('root');
     if (!rootEl) throw new Error('Корневой элемент #root не найден в документе');
     createRoot(rootEl).render(
-      <StrictMode>
-        <MotionConfig reducedMotion="user">
-          <RootErrorBoundary>
-            <><App /><PwaUpdateToast /></>
-          </RootErrorBoundary>
-        </MotionConfig>
-      </StrictMode>,
+      // Без StrictMode: при работе без сборки он запускал каждый эффект дважды,
+      // и окна отправляли серверу по два одинаковых запроса
+      <MotionConfig reducedMotion="user">
+        <RootErrorBoundary>
+          <><App /><PwaUpdateToast /></>
+        </RootErrorBoundary>
+      </MotionConfig>,
     );
   } catch (mountErr: any) {
     // Если даже монтирование упало — показываем текст напрямую, без React

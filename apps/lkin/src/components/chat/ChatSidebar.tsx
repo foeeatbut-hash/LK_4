@@ -1,3 +1,4 @@
+import { roleTitleOf } from '../../lib/roles';
 import React from 'react';
 import { Avatar, IconBtn } from '../ui';
 import { Archive, AtSign, BellOff, FileText, MessageSquare, MoreHorizontal, Pencil, Pin, Plus, Radio, Search, Users } from 'lucide-react';
@@ -174,7 +175,7 @@ export default function ChatSidebar(props: Props) {
     </div>
 
     {section === 'chats' && !query.trim() && <div className="shrink-0 flex items-stretch border-b border-slate-200 dark:border-slate-800 px-1">
-      <div className="fx-tabs flex-1 overflow-x-auto" role="tablist" aria-label="Папки">
+      <div className="fx-tabs flex-1 flex-wrap" role="tablist" aria-label="Папки">
         {tabs.map((t) => { const n = folderUnread(rows, t.id, folders); return <button key={t.id} type="button" role="tab" aria-selected={folder === t.id} onClick={() => setFolder(t.id)}
           className={`fx-tab h-9 px-2 ${folder === t.id ? 'is-on' : ''}`}>{t.name}{n > 0 && <span className="fx-badge">{n > 99 ? '99+' : n}</span>}</button>; })}
       </div>
@@ -205,7 +206,7 @@ function Employees({ users, currentUserId, query, onlineIds, activeKey, onOpenDi
   const people = matchUsers(users, currentUserId, '').filter((person) => employeeMatchesQuery(person as ChatUser & { department?: string }, query));
   if (!people.length) return <p className="px-2 py-2 text-xs text-slate-500 dark:text-slate-400">Сотрудники по запросу не найдены.</p>;
   return <>{people.map((person) => <button key={person.id} type="button" onClick={() => onOpenDirect(person.id)} aria-current={activeKey === `from=${person.id}` || undefined} className="fx-li h-10 w-full text-left">
-    <Avatar name={person.name} online={onlineIds.includes(person.id)} /><span className="min-w-0 flex-1"><span className="block truncate leading-5">{person.name}</span><span className="block truncate text-xs leading-4 text-slate-500 dark:text-slate-400">{person.symbol} · {person.role.replace('ENGINEER_', '')}</span></span>
+    <Avatar name={person.name} online={onlineIds.includes(person.id)} /><span className="min-w-0 flex-1"><span className="block truncate leading-5">{person.name}</span><span className="block truncate text-xs leading-4 text-slate-500 dark:text-slate-400">{person.symbol} · {roleTitleOf(person.role)}</span></span>
   </button>)}</>;
 }
 

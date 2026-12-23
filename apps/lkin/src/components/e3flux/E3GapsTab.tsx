@@ -65,7 +65,7 @@ export default function E3GapsTab({ gaps, ready, error, hasProject, loadedAt, on
           <span className={`ml-auto text-xs ${muted}`}>{loadedAt ? `Обновлено ${new Date(loadedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
         </Toolbar>
         <div className="min-h-0 flex-1 overflow-auto">
-          {part === 'project' && !hasProject ? <NoProject what="пробелов по позициям" />
+          {part === 'project' && !hasProject ? <NoProject what="Нет данных" />
             : !shown.length ? <div className="p-4"><Empty title={gaps.length ? 'Ничего не найдено' : 'Данных хватает'} text={gaps.length ? 'Измените поиск или отбор.' : 'Справочник, каталог и позиции проекта не просят ничего добавить.'} /></div> : (
               <table className="fx-table text-left">
                 <thead><tr><th>Состояние</th><th>Что</th><th>Где</th><th>Почему</th><th><span className="sr-only">Ссылка</span></th></tr></thead>

@@ -519,7 +519,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
                 <div>
                   <p className="text-[var(--text-3)]">Куратор / менеджер ВЕЗА</p>
                   <p className="font-semibold text-[var(--text)] mt-0.5">
-                    {currentUser.assignedManagerName || 'Внутренняя команда ВЕЗА'}
+                    {currentUser.assignedManagerName || 'не назначен'}
                   </p>
                 </div>
                 {currentUser.referralSource && (

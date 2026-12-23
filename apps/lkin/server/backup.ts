@@ -439,7 +439,8 @@ export function initBackups(deps: BackupDeps) {
       const settings = await loadSettings();
       const base = resolveBaseDir(settings);
       const list = await listBackups(base);
-      res.json({ settings, dir: base, running, backups: list });
+      // Общую базу (MySQL, PostgreSQL) архив не копирует: экран обязан сказать это прямо
+      res.json({ settings, dir: base, running, backups: list, databaseIncluded: !!getDbPath() });
     } catch (e: any) { res.status(500).json({ error: e?.message }); }
   });
 

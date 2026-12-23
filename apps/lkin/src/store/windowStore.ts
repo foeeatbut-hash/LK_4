@@ -13,7 +13,7 @@ import { mayClose } from '../lib/closeGuard';
 import { resolveSectionPath, resolveSectionHref } from '../lib/sectionAliases';
 import {
   initialRect, MIN_W, MIN_H, moveRect, resizeRect, snapRect, toggleMaximize, raise, topWindow,
-  refit, tile, type Area, type Edge, type SnapZone, type WinState,
+  refit, tile, type Area, type Edge, type Rect, type SnapZone, type WinState,
 } from '../lib/windows';
 import { shareRect } from '../lib/layouts';
 import { clampDesk, deskName, reindexWindows, safeDesks, stepDesk } from '../lib/desks';
@@ -85,8 +85,9 @@ interface WindowState {
   minimize: (id: string) => void;
   restore: (id: string) => void;
   maximize: (id: string) => void;
-  move: (id: string, dx: number, dy: number) => void;
-  resize: (id: string, edge: Edge, dx: number, dy: number) => void;
+  /** `from` — место в начале жеста: сдвиг считается от него, и у предела окно не отстаёт от курсора */
+  move: (id: string, dx: number, dy: number, from?: Rect) => void;
+  resize: (id: string, edge: Edge, dx: number, dy: number, from?: Rect) => void;
   setSnapping: (zone: SnapZone, displayId?: number | null) => void;
   applySnap: (id: string, zone: SnapZone) => void;
   tileAll: () => void;
@@ -342,15 +343,15 @@ export const useWindowStore = create<WindowState>((set, get) => {
       return { ...w, ...display.workArea, maximized: true, restore: { x: w.x, y: w.y, w: w.w, h: w.h } };
     })); },
 
-    move: (id, dx, dy) => update((list) => list.map((w) => {
+    move: (id, dx, dy, from) => update((list) => list.map((w) => {
       if (w.id !== id) return w;
       // Тащим развёрнутое — оно «отклеивается» и возвращает прежний размер
       const base = w.maximized && w.restore ? { ...w, ...w.restore, maximized: false, restore: null } : w;
-      return { ...base, ...moveRect(base, dx, dy, get().area) };
+      return { ...base, ...moveRect(from ?? base, dx, dy, get().area) };
     })),
 
-    resize: (id, edge, dx, dy) => update((list) => list.map((w) => (
-      w.id === id ? { ...w, ...resizeRect(w, edge, dx, dy, get().area), maximized: false } : w
+    resize: (id, edge, dx, dy, from) => update((list) => list.map((w) => (
+      w.id === id ? { ...w, ...resizeRect(from ?? w, edge, dx, dy, get().area), maximized: false } : w
     ))),
 
     setSnapping: (zone, displayId = null) => { if (get().snapping !== zone || get().snappingDisplayId !== displayId) set({ snapping: zone, snappingDisplayId: displayId }); },

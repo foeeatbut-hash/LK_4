@@ -16,6 +16,8 @@ import type { EquipmentPosition } from '../src/types/domain';
 import type { ServiceClient } from './service/client';
 
 export const CATALOG_SYNC_INTERVAL_MS = 60 * 60 * 1000;
+/** LK-out запускается раньше LK-in: до первой удачной связи пробуем чаще, а не ждём час */
+export const CATALOG_RETRY_MS = 30 * 1000;
 
 export interface ReconcilePositionRecord extends EquipmentPosition {
   programId?: ProgramId;
@@ -105,22 +107,26 @@ export class CatalogSyncService {
   private readonly filePath: string;
   private readonly client: ServiceClient;
   private readonly intervalMs: number;
+  private readonly retryMs: number;
   private readonly onUpdated?: (state: CatalogSyncState) => void;
   private readonly log: (msg: string) => void;
   private active: CatalogSyncState;
   private timer: NodeJS.Timeout | null = null;
+  private retry: NodeJS.Timeout | null = null;
   private syncing: Promise<boolean> | null = null;
 
   constructor(options: {
     dataDir: string;
     client: ServiceClient;
     intervalMs?: number;
+    retryMs?: number;
     onUpdated?: (state: CatalogSyncState) => void;
     log?: (msg: string) => void;
   }) {
     this.filePath = path.join(options.dataDir, 'catalog-snapshot.json');
     this.client = options.client;
     this.intervalMs = options.intervalMs ?? CATALOG_SYNC_INTERVAL_MS;
+    this.retryMs = options.retryMs ?? CATALOG_RETRY_MS;
     this.onUpdated = options.onUpdated;
     this.log = options.log ?? ((m: string) => console.log(m));
     this.active = this.loadFromDisk() ?? {
@@ -178,8 +184,16 @@ export class CatalogSyncService {
       return true;
     } catch (err) {
       this.log(`[Каталог] Синхронизация не удалась (${this.active.edition}): ${err instanceof Error ? err.message : String(err)}`);
+      this.retrySoon();
       return false;
     }
+  }
+
+  /** Только пока служба запущена: разовый вызов syncNow() повторов за собой не оставляет */
+  private retrySoon(): void {
+    if (!this.timer || this.retry) return;
+    this.retry = setTimeout(() => { this.retry = null; void this.syncNow(); }, this.retryMs);
+    this.retry.unref();
   }
 
   async handleEvent(envelope: EventEnvelope): Promise<boolean> {
@@ -191,12 +205,13 @@ export class CatalogSyncService {
 
   start(): void {
     if (this.timer) return;
-    void this.syncNow();
     this.timer = setInterval(() => { void this.syncNow(); }, this.intervalMs);
     this.timer.unref();
+    void this.syncNow();
   }
 
   stop(): void {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this.retry) { clearTimeout(this.retry); this.retry = null; }
   }
 }

@@ -116,10 +116,6 @@ interface Props {
   editor: React.ReactNode;
 }
 
-function isAiMessage(m: Pick<SyncMessage, 'authorName' | 'authorInitials'> & { authorId?: string }): boolean {
-  return Boolean(m.authorId && m.authorId.startsWith('veza-ai')) || m.authorName === 'Подручный';
-}
-
 function initialsOf(m: Pick<SyncMessage, 'authorName' | 'authorInitials'>): string {
   return (
     m.authorInitials ||
@@ -140,13 +136,10 @@ export const Avatar: React.FC<{
   mine?: boolean;
   size?: number;
 }> = ({ message, mine = false, size = 32 }) => {
-  const ai = isAiMessage(message);
   const veza = message.sender === 'veza';
   const toneCls = mine
     ? 'bg-[var(--accent)] text-[var(--accent-on)] border-transparent'
-    : ai
-      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent)]'
-      : veza
+    : veza
         ? 'bg-[var(--sky-soft)] text-[var(--sky-text)] border-[var(--line)]'
         : 'bg-[var(--amber-soft)] text-[var(--amber-text)] border-[var(--line)]';
   return (
@@ -155,7 +148,7 @@ export const Avatar: React.FC<{
       style={{ width: size, height: size }}
       className={`grid place-items-center shrink-0 rounded-full text-[11px] font-semibold border ${toneCls}`}
     >
-      {ai ? 'П' : initialsOf(message)}
+      {initialsOf(message)}
     </span>
   );
 };
@@ -529,7 +522,6 @@ export const MessageItem: React.FC<Props> = ({
   editor,
 }) => {
   const mine = m.authorId === meId;
-  const ai = isAiMessage(m);
   const pending = m.pending;
   const deleted = Boolean(m.deletedAt);
   const atts = attachmentsOf(m);
@@ -625,12 +617,6 @@ export const MessageItem: React.FC<Props> = ({
                     >
                       {m.authorName}
                     </span>
-                    {ai && (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-text)] text-[10px] leading-[14px] font-semibold shrink-0">
-                        <Terminal className="w-2.5 h-2.5" aria-hidden="true" />
-                        ИИ
-                      </span>
-                    )}
                   </div>
                   {m.authorRole && (
                     <span

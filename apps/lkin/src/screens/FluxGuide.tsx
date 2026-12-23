@@ -148,7 +148,8 @@ export default function FluxGuide() {
       {/* Шапка: проект + режимные действия. Свернуть/закрыть — рамка окна Flux */}
       <div className="fx-head h-11 shrink-0 flex items-center gap-2 px-3 min-w-0">
         <BookOpen className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
-        <span className="text-[15px] font-semibold text-slate-900 dark:text-white leading-5">Помощник</span>
+        {/* В узкой панели имя уже стоит на рамке окна, а место нужно вкладкам */}
+        <span className="hidden @[560px]:inline text-[15px] font-semibold text-slate-900 dark:text-white leading-5">Помощник</span>
         {/* Вкладки «Справочник» и «Чат» (решение владельца 19.12); кнопка режима у строки ввода — то же переключение */}
         <Tabs label="Помощник" value={mode} onChange={(v) => switchMode(v)}
           tabs={[{ value: 'handbook', label: 'Справочник', title: 'Статьи о программах' }, { value: 'questions', label: 'Чат', title: 'Спросить своими словами' }]} />

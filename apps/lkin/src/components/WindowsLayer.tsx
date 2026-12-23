@@ -15,7 +15,7 @@ import { SECTIONS, isKnownSection, sectionForPath } from '../workspace/sections'
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useWindowStore } from '../store/windowStore';
 import { useWindowTitleStore } from '../store/windowTitleStore';
-import { MIN_W, snapZoneAt, type Edge, type SnapZone, type WinState } from '../lib/windows';
+import { MIN_W, snapZoneAt, unmaximizeAt, type Edge, type Rect, type SnapZone, type WinState } from '../lib/windows';
 import { layoutsFor, otherShares, panelSpot, shareStyle, type Layout, type Share } from '../lib/layouts';
 import SnapPanel, { PANEL_W, panelHeight } from './SnapPanel';
 import SnapAssist from './SnapAssist';
@@ -95,14 +95,23 @@ function WindowFrame({
     const frame = frameRef.current;
     stopMotion(frame);
     if (!edge) frame?.setAttribute('data-dragging', '');
-    let last = { x: e.clientX, y: e.clientY };
+    // Сдвиг — от начала жеста, а не от прошлого кадра: иначе после упора в
+    // наименьший размер или в край окно отстаёт от курсора на весь перебег
+    const start = { x: e.clientX, y: e.clientY };
+    let from: Rect = { x: win.x, y: win.y, w: win.w, h: win.h };
+    let moved = false;
 
     const onMove = (ev: PointerEvent) => {
-      const dx = ev.clientX - last.x;
-      const dy = ev.clientY - last.y;
-      last = { x: ev.clientX, y: ev.clientY };
-      if (edge) { st.getState().resize(win.id, edge, dx, dy); return; }
-      st.getState().move(win.id, dx, dy);
+      const dx = ev.clientX - start.x;
+      const dy = ev.clientY - start.y;
+      if (!moved && !dx && !dy) return;
+      if (!moved && !edge && win.maximized && win.restore) {
+        const desk = el.closest('[data-desk]')?.getBoundingClientRect();
+        from = unmaximizeAt(win, win.restore, start.x - (desk?.left ?? 0));
+      }
+      moved = true;
+      if (edge) { st.getState().resize(win.id, edge, dx, dy, from); return; }
+      st.getState().move(win.id, dx, dy, from);
       // Подсветка считается от курсора, а не от края окна: человек целится
       // курсором, и попадание должно совпадать с тем, что он видит
       const box = el.closest('[data-desk]')?.getBoundingClientRect();

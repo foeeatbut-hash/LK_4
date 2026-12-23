@@ -7,7 +7,7 @@
  */
 import {
   initialRect, moveRect, resizeRect, snapZoneAt, snapRect, toggleMaximize,
-  raise, topWindow, refit, tile, MIN_W, MIN_H, SNAP_EDGE,
+  unmaximizeAt, raise, topWindow, refit, tile, MIN_W, MIN_H, SNAP_EDGE,
   type WinState, type Rect,
 } from '../src/lib/windows';
 import { clampDesk, deskName, reindexWindows, safeDesks, stepDesk } from '../src/lib/desks';
@@ -107,6 +107,14 @@ console.log('Разворот');
   check('без запомненного места не падает', inside(lost), lost);
 }
 
+console.log('Развёрнутое потянули за заголовок');
+{
+  const big = { x: 0, y: 0, w: 1400, h: 800 };
+  const r = unmaximizeAt(big, { x: 300, y: 200, w: 800, h: 500 }, 1050);
+  check('окно под курсором на той же доле заголовка', r.x === 1050 - 600 && r.y === 0, r);
+  check('размер прежний', r.w === 800 && r.h === 500, r);
+}
+
 console.log('Порядок наложения');
 {
   const list = [win({ id: 'a', z: 1 }), win({ id: 'b', z: 2 }), win({ id: 'c', z: 3 })];
@@ -127,6 +135,8 @@ console.log('Стол изменился');
   const r = refit([win({ x: 900, y: 700 })], narrow)[0];
   check('окно вернулось на видимое место', r.x < narrow.w && r.y < narrow.h, r);
   check('размер ужат, но не меньше наименьшего', r.w >= MIN_W && r.h >= MIN_H, r);
+  const hung = refit([win({ x: 600, y: 300, w: 640, h: 400 })], narrow)[0];
+  check('окно целиком внутри: ни правый, ни нижний край не спрятан', hung.x + hung.w <= narrow.w && hung.y + hung.h <= narrow.h, hung);
   const max = refit([win({ maximized: true })], narrow)[0];
   check('развёрнутое подстроилось под новый стол', max.w === narrow.w && max.h === narrow.h, max);
   const tiny = refit([win()], { w: 200, h: 150 })[0];

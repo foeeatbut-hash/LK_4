@@ -85,7 +85,6 @@ interface Props {
   replyTo: { id: string; authorName: string; text: string } | null;
   editing: boolean;
   placeholder?: string;
-  isAiMode?: boolean;
   onCancelReply: () => void;
   onSend: (input: SendInput) => void;
   onEditLast: () => void;
@@ -154,7 +153,6 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     replyTo,
     editing,
     placeholder,
-    isAiMode = false,
     onCancelReply,
     onSend,
     onEditLast,
@@ -511,10 +509,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const listId = `chat-suggest-${threadId}`;
   const hasPendingChips = files.length > 0 || diskFiles.length > 0 || cloudLinks.length > 0 || reqAtt !== null;
   const effectivePlaceholder =
-    placeholder ??
-    (isAiMode
-      ? 'Спросить Подручного ВЕЗА (СП 60, ВЕРОСА, подбор, расход/ΔP)...'
-      : 'Написать сообщение (@упоминание, #система, #заявка)...');
+    placeholder ?? 'Написать сообщение (@упоминание, #система, #заявка)...';
 
   return (
     <div className="border-t border-[var(--line)] bg-[var(--side)] px-3 sm:px-4 py-2.5 relative">

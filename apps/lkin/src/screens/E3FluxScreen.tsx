@@ -61,11 +61,11 @@ export default function E3FluxScreen() {
       ]} />
     </SectionHead>
     <div className="min-h-0 flex-1">
-      {tab === 'project' ? (project ? <E3ProjectTable key={project.id} projectId={project.id} projectName={project.name} onOpenBook={() => pick('book')} say={say} jump={{ jump, done }} /> : <NoProject what="атрибутов E3" />)
+      {tab === 'project' ? (project ? <E3ProjectTable key={project.id} projectId={project.id} projectName={project.name} onOpenBook={() => pick('book')} say={say} jump={{ jump, done }} /> : <NoProject what="Атрибуты проекта" />)
         : tab === 'book' ? <div className="h-full p-3"><E3AttributesPanel rights={rights} jump={{ jump, done }} /></div>
         : tab === 'solutions' ? <E3SolutionsTab rights={rights} projectId={project?.id || ''} jump={jump} done={done} />
         : tab === 'gaps' ? <E3GapsTab gaps={gapsData.gaps} ready={gapsData.ready} error={gapsData.error} hasProject={!!project} loadedAt={gapsData.loadedAt} onOpen={open} />
-        : project ? <E3SchemeTab key={project.id} projectId={project.id} focusId={focus} onOpenProfile={() => pick('solutions')} /> : <NoProject what="схемы E3" />}
+        : project ? <E3SchemeTab key={project.id} projectId={project.id} focusId={focus} onOpenProfile={() => pick('solutions')} /> : <NoProject what="Схема" />}
     </div>
   </div></SectionErrorBoundary>;
 }

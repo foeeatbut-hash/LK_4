@@ -71,9 +71,9 @@ export async function ensureTaggingDemo(projectId: string, force = false): Promi
   return { schemes: nSchemes, items: nItems };
 }
 
-/** При запуске сервера: один раз заводит демо-проект PDH2 */
+/** Демо-проект PDH2 — только по просьбе (LKIN_TAGGING_DEMO=1): в рабочей базе выдуманному проекту не место */
 export async function seedTaggingDemoOnce(log: (m: string) => void): Promise<void> {
-  if (process.env.LKIN_TAGGING_DEMO === '0') return;
+  if (process.env.LKIN_TAGGING_DEMO !== '1') return;
   const db = getPrisma();
   if (await db.appSetting.findFirst({ where: { key: 'tagging.demoSeeded', userId: null } })) return;
   let project = await db.project.findFirst({ where: { code: 'PDH2', system: false } });

@@ -32,19 +32,19 @@ export function ProjectSelector() {
   const filtered = projects.filter((p) => !q || `${p.name} ${p.code || ''} ${p.customer || ''}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div ref={boxRef} className="relative min-w-0">
+    <div ref={boxRef} className="relative min-w-0 shrink-0">
       <button type="button" onClick={() => setOpen((v) => !v)}
         title={current ? `Проект: ${current.name}${current.code ? ` (${current.code})` : ''}` : 'Выбрать проект'}
-        aria-expanded={open}
+        aria-expanded={open} aria-label={`Проект: ${projectName || 'не выбран'}`}
         className="flex items-center gap-1.5 max-w-[260px] px-2.5 py-1.5 rounded-lg text-xs font-semibold
                    bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800
                    text-slate-700 dark:text-dark-text-main cursor-pointer min-w-0">
         <FolderKanban className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
-        <span className="truncate">{projectName || 'Проект не выбран'}</span>
+        <span className="truncate hidden @[560px]:inline">{projectName || 'Проект не выбран'}</span>
         <ChevronDown className="w-3 h-3 shrink-0 text-slate-400" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-30 w-[300px] max-w-[86vw] rounded-xl border border-slate-200 dark:border-slate-700
+        <div className="absolute -right-20 @[560px]:right-auto @[560px]:left-0 top-full mt-1.5 z-30 w-[300px] max-w-[86vw] rounded-xl border border-slate-200 dark:border-slate-700
                         bg-white dark:bg-slate-900 shadow-sm p-2 flex flex-col gap-1.5">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
@@ -66,7 +66,7 @@ export function ProjectSelector() {
                 }`}>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-semibold text-slate-800 dark:text-dark-text-main truncate">{p.name}</span>
-                  <span className="block text-2xs text-slate-400 truncate">{p.code ? `Код ${p.code} · ` : ''}{p.customer || ''}</span>
+                  <span className="block text-2xs text-slate-400 truncate">{[p.code && `Код ${p.code}`, p.customer].filter(Boolean).join(' · ')}</span>
                 </span>
                 {p.id === projectId && <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />}
               </button>

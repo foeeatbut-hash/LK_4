@@ -140,9 +140,7 @@ export default function DictionaryEditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: "__tag_presets_config__",
-          items: [
-            { code: "3700", nameRu: "Проект 3700" }
-          ]
+          items: []
         })
       });
       return res.ok;
