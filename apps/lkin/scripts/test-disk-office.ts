@@ -63,8 +63,9 @@ const code = async (fn: () => Promise<unknown>): Promise<string> => { try { awai
   const owner = Buffer.alloc(165);
   owner.writeUInt16LE(6, 54); owner.write('Иванов', 56, 'utf16le');
   writeFileSync(note, owner);
-  eq('видно, кто держит файл', await s.outsideLock(a.path), { by: 'Иванов', program: 'Word' });
-  eq('занятый файл не пишется', await code(() => s.saveDisk(a.path, three, s.sha256(one))), 'BUSY');
+  // Вне Windows занятость видна только по пометке; в самой Windows решает занятость файла, она проверена ниже
+  eq('видно, кто держит файл', await s.outsideLock(a.path, { platform: 'linux' }), { by: 'Иванов', program: 'Word' });
+  eq('занятый файл не пишется', await code(() => s.saveDisk(a.path, three, s.sha256(one), { platform: 'linux' })), 'BUSY');
   eq('в Windows забытая пометка записи не мешает', await s.outsideLock(a.path, { platform: 'win32' }), null);
   rmSync(note);
   eq('имена пометок Word', [s.ownerNames('Отчёт за год.docx')[0], s.ownerNames('Письмо12.docx')[0], s.ownerNames('Акт.docx')[0]], ['~$чёт за год.docx', '~$сьмо12.docx', '~$Акт.docx']);
@@ -110,7 +111,10 @@ const code = async (fn: () => Promise<unknown>): Promise<string> => { try { awai
     const script = `$f=[IO.File]::Open($env:LKIN_HOLD,'Open','ReadWrite','Read');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()`;
     const word = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, LKIN_HOLD: a.path }, stdio: ['pipe', 'pipe', 'inherit'] });
     await new Promise((r) => word.stdout.once('data', r));
-    eq('занятость видна', !!(await s.outsideLock(a.path)), true);
+    writeFileSync(note, owner);
+    eq('занятость видна, и видно, кто держит', await s.outsideLock(a.path), { by: 'Иванов', program: 'Word' });
+    rmSync(note);
+    eq('без пометки занятость тоже видна', !!(await s.outsideLock(a.path)), true);
     eq('занятый файл открывается на просмотр', (await s.readDisk(a.path)).equals(was), true);
     eq('в занятый файл не пишем', await code(() => s.saveDisk(a.path, two, s.sha256(was))), 'BUSY');
     eq('он не изменён', readFileSync(a.path).equals(was), true);
