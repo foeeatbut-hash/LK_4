@@ -41,7 +41,8 @@ console.log('2. Запрет из карточки сотрудника сохр
 {
   const saved = cleanUserPermissions({ 'builder.edit': { enabled: false, until: null }, 'files.upload': { enabled: false, until: null } });
   ok('снятая галочка открытого права — явный запрет', saved['builder.edit']?.enabled === false, saved);
-  ok('снятая галочка обычного права — просто нет записи', !('files.upload' in saved), saved);
+  ok('снятая галочка обычного права — тоже явный запрет: иначе право вернёт должность', saved['files.upload']?.enabled === false, saved);
+  ok('личный запрет сильнее права от должности', !can(user({ 'files.upload': { enabled: true, until: null } }, saved), 'files.upload'));
   ok('личный запрет сильнее роли', !can(user({ 'builder.edit': { enabled: true, until: null } }, saved), 'builder.edit'));
   ok('выданный лично Каталог работает', can(user({}, cleanUserPermissions({ 'catalog.manage': { enabled: true, until: null } })), 'catalog.manage'));
 }

@@ -240,7 +240,7 @@ export async function undoBatch(prisma: any, actorId: string, token: string): Pr
     if (claim.count !== 1) throw new DepartmentError(409, 'Партию уже отменяют');
     const reverse: BatchUser[] = [];
     for (const u of batch.users) {
-      const done = await tx.user.updateMany({ where: { id: u.id, departmentId: u.to }, data: { departmentId: u.from } });
+      const done = await tx.user.updateMany({ where: { id: u.id, departmentId: u.to }, data: { departmentId: u.from, version: { increment: 1 } } });
       if (done.count !== 1) throw new DepartmentError(409, 'Подразделение сотрудника уже изменили после перевода; отмена не выполнена');
       reverse.push({ id: u.id, from: u.to, to: u.from });
     }
@@ -297,7 +297,7 @@ export async function applyAssign(prisma: any, actor: { id: string; role: string
     const users: BatchUser[] = [];
     for (const m of moves) {
       // Условие «был здесь» ловит гонку: если человека успели перевести, не перезаписываем молча
-      const done = await tx.user.updateMany({ where: { id: m.userId, departmentId: m.fromId }, data: { departmentId } });
+      const done = await tx.user.updateMany({ where: { id: m.userId, departmentId: m.fromId }, data: { departmentId, version: { increment: 1 } } });
       if (done.count !== 1) throw new DepartmentError(409, `«${m.name}» уже переведён другим администратором. Повторите предпросмотр.`);
       users.push({ id: m.userId, from: m.fromId, to: departmentId });
     }
@@ -340,7 +340,7 @@ export async function archiveDepartment(prisma: any, actor: { id: string; role: 
     await tx.department.updateMany({ where: { id: { in: live }, archivedAt: null }, data: { archivedAt: stamp } });
     const users: BatchUser[] = [];
     for (const p of people) {
-      const done = await tx.user.updateMany({ where: { id: p.id, departmentId: p.departmentId }, data: { departmentId: target.id } });
+      const done = await tx.user.updateMany({ where: { id: p.id, departmentId: p.departmentId }, data: { departmentId: target.id, version: { increment: 1 } } });
       if (done.count !== 1) throw new DepartmentError(409, 'Состав подразделения изменился. Повторите действие.');
       users.push({ id: p.id, from: p.departmentId, to: target.id });
     }

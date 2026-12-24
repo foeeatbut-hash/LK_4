@@ -54,6 +54,18 @@ export async function copyAsTable(rows: Record<string, any>[], columns?: string[
     if (nav?.clipboard?.writeText) { await nav.clipboard.writeText(text); return true; }
   } catch (_) { /* ниже — запасной путь */ }
 
+  return copyBySelection(text);
+}
+
+/** Положить в буфер обычный текст; `false` — буфер отказал */
+export async function copyPlainText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch (_) { /* ниже — запасной путь */ }
+  return copyBySelection(text);
+}
+
+function copyBySelection(text: string): boolean {
   // Запасной путь для окружений без разрешения на буфер: скрытое поле и
   // старая команда копирования. Работает и в Electron, и в браузере.
   try {

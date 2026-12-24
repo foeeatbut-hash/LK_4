@@ -126,6 +126,13 @@ async function scenario(server: string) {
     const codes = tags.map((r) => r.json?.tag?.identifier);
     check('30 тегов с двух компьютеров получили 30 разных номеров подряд', new Set(codes).size === 30 && codes.includes('V-030'), tags.filter((r) => r.status >= 300).map((r) => r.text).slice(0, 2).concat(codes.slice(0, 5)));
 
+    const shared = tags[0].json?.tag?.id;
+    const merged = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? a : b).api('PUT', `/api/tags/${shared}`, { metadata: { [`k${i}`]: i } })));
+    const kept = JSON.parse((await base.exec(`SELECT metadata FROM Tag WHERE id='${shared}'`))[0]?.metadata || '{}');
+    // Отказ честен, молчаливая потеря — нет: что принято, то лежит в базе
+    const lost = merged.map((r, i) => (r.status < 300 && kept[`k${i}`] !== i ? i : -1)).filter((i) => i >= 0);
+    check('одновременные правки одного тега не затирают друг друга', !lost.length && merged.filter((r) => r.status < 300).length >= 10, { lost, codes: merged.map((r) => r.status) });
+
     await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? a : b).api('POST', '/api/settings/live_probe', { value: String(i), global: true })));
     const settings = await base.exec("SELECT COUNT(*) AS n FROM AppSetting WHERE `key`='live_probe'");
     check('общая настройка не раздвоилась', Number(settings[0].n) === 1, settings);

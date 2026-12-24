@@ -26,6 +26,7 @@ import { registerTagRoutes } from '../server/routes/tags.js';
 import { registerTagProcurementRoutes } from '../server/routes/tagProcurement.js';
 import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
 import { setPrisma, setBroadcaster } from '../server/context.js';
+import { withVersionBump } from '../server/versionBump.js';
 import { recordChangeSets, createdSet, isTransactionClient, inTagTransaction, TAG_SOURCE } from '../server/tagHistory.js';
 
 const require = createRequire(import.meta.url);
@@ -50,7 +51,7 @@ async function main() {
   try {
     const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
     await bootstrapLocalDatabase(dbPath, prisma, schema, () => {});
-    setPrisma(prisma);
+    setPrisma(withVersionBump(prisma));
     setBroadcaster(() => {});
     await prisma.project.create({ data: { id: 'p1', name: 'История' } });
 

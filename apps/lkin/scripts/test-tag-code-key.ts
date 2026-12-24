@@ -30,6 +30,7 @@ import { setPrisma, setBroadcaster } from '../server/context.js';
 import { tagCodeKey, backfillTagCodeKeys, tagCodeRepeats, isCodeKeyViolation, withCodeKey } from '../server/tagCodeKey.js';
 import { tagCodeKey as tagCodeKeyOfWrite } from '../server/tagWrite.js';
 import { identityKeyOf } from '../equipment/tagPolicy.js';
+import { withVersionBump } from '../server/versionBump.js';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
@@ -63,7 +64,7 @@ async function main() {
   try {
     const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
     await bootstrapLocalDatabase(dbPath, prisma, schema, () => {});
-    setPrisma(prisma);
+    setPrisma(withVersionBump(prisma));
     setBroadcaster(() => {});
     for (const id of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) await prisma.project.create({ data: { id, name: `Проект ${id}` } });
 
