@@ -34,6 +34,10 @@ model User {
   signatureHeightMm Int           @default(8)
   hideOnline        Boolean       @default(false)
   lastLoginAt       DateTime?
+  mustChangePassword Boolean      @default(false) // Пароль временный (выдал администратор): до своего пароля вход пускает только к его смене
+  tempPasswordUntil DateTime? // До какого времени действует временный пароль; null — пароль постоянный
+  dismissedAt       DateTime? // Уволен: вход закрыт, в обычном списке не показывается, его записи остаются
+  version           Int           @default(1) // Растёт при каждой правке профиля администратором: два администратора не затирают правки друг друга
   createdAt         DateTime      @default(now())
   createdFiles      FileNode[]    @relation("FileCreator")
   updatedFiles      FileNode[]    @relation("FileUpdater")

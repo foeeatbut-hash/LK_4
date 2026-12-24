@@ -1,5 +1,7 @@
+import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Btn, Input, Status, Switch } from '../ui';
-import { FEATURES, ADMIN_FEATURES, OPEN_BY_DEFAULT, entryOf, adminEntryOf, type PermMap } from '../../lib/permissions';
+import { FEATURES, FEATURE_GROUPS, ADMIN_FEATURES, entryOf, adminEntryOf, type FeatureDef, type PermMap } from '../../lib/permissions';
 import type { AccessLevel } from '../../../shared/positions';
 
 /** Дата и время для input[type=datetime-local] */
@@ -23,26 +25,29 @@ interface Props {
 }
 
 /**
- * Права доступа в карточке сотрудника.
- * Сотруднику — рабочие функции строками с переключателем; администратору
- * рабочие функции доступны все, а его полномочия (admin.*) выдаёт только
- * владелец, поэтому блок полномочий виден и меняется только при уровне
- * «Администратор» и только владельцем.
+ * Доступ к программам в карточке сотрудника.
+ *
+ * Права собраны по программам. Переключатель показывает то, что действует на
+ * самом деле: должность, умолчание и личное вместе. Личная запись появляется,
+ * только когда решение расходится с должностью, — тогда выключенное право
+ * действительно закрыто, даже если должность его даёт.
+ *
+ * Администратору рабочие функции доступны все; его полномочия (admin.*) выдаёт
+ * и видит только владелец.
  */
 export default function PermissionRows({ level, isOwner, perms, setPerms, positionPerms, disabled }: Props) {
-  const toggle = (feature: string, enabled: boolean) =>
-    setPerms((prev) => ({ ...prev, [feature]: { enabled, until: prev[feature]?.until ?? null } }));
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const setUntil = (feature: string, value: string) =>
-    setPerms((prev) => ({ ...prev, [feature]: { enabled: prev[feature]?.enabled ?? true, until: value ? new Date(value).toISOString() : null } }));
+    setPerms((prev) => ({ ...prev, [feature]: { enabled: true, until: value ? new Date(value).toISOString() : null } }));
 
   if (level === 'ADMIN') {
+    const toggle = (feature: string, enabled: boolean) => setPerms((prev) => ({ ...prev, [feature]: { enabled, until: null } }));
     return (
       <div>
-        <div className="fx-label mt-2 mb-1">Права доступа</div>
-        <Status tone="slate">Рабочие функции доступны администратору</Status>
-        <p className="fx-hint mt-2">Административные полномочия назначает владелец лично. Должность не даёт права выдавать обновления или менять подключение к базе.</p>
+        <Status tone="slate">Рабочие программы доступны администратору полностью</Status>
+        <p className="fx-hint mt-2">Полномочия администратора назначает владелец.</p>
         {isOwner && ADMIN_FEATURES.map((feature) => {
-          // «Управление проектами» открыто, пока владелец явно его не снял (S8)
+          // Часть полномочий открыта, пока владелец явно их не снял (ADMIN_OPEN_BY_DEFAULT)
           const entry = adminEntryOf(perms, feature.id);
           return <div key={feature.id} className="fx-set-row items-start">
             <div className="fx-set-text">{feature.label}<div className="fx-set-desc">{feature.desc}</div>
@@ -55,49 +60,71 @@ export default function PermissionRows({ level, isOwner, perms, setPerms, positi
     );
   }
 
+  const byPosition = (id: string) => !!entryOf(positionPerms, id)?.enabled;
+  const active = (id: string) => !!entryOf({ ...positionPerms, ...perms }, id)?.enabled;
+  const apply = (features: FeatureDef[], on: boolean) => setPerms((prev) => {
+    const next = { ...prev };
+    for (const f of features) {
+      if (on === byPosition(f.id)) delete next[f.id];
+      else if (!on || !next[f.id]?.enabled) next[f.id] = { enabled: on, until: null };
+    }
+    return next;
+  });
+  const fold = (group: string) => setOpened((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(group)) next.add(group);
+    return next;
+  });
+
   return (
     <div>
-      <div className="fx-label mt-2 mb-1">Права доступа</div>
-      {FEATURES.map((f) => {
-        const e = perms[f.id];
-        // Право, открытое по умолчанию, переключатель показывает таким,
-        // каким оно действует (должности, умолчание, личное); снятие пишет запрет
-        const open = OPEN_BY_DEFAULT.includes(f.id);
-        const on = open ? !!entryOf({ ...positionPerms, ...perms }, f.id)?.enabled : !!e?.enabled;
-        const isExpired = !!e?.until && new Date(e.until).getTime() < Date.now();
-        // Что уже дают должности: иначе админ выдаёт лично то, что у человека
-        // и так есть, и потом не понимает, почему снятие галочки ничего не изменило
-        const fromPosition = !!positionPerms[f.id]?.enabled;
+      {FEATURE_GROUPS.map((group) => {
+        const features = FEATURES.filter((f) => f.group === group);
+        const on = features.filter((f) => active(f.id)).length;
+        const open = opened.has(group);
         return (
-          <div key={f.id} className="fx-set-row items-start">
-            <div className="fx-set-text">
-              <span className="inline-flex items-center gap-2 flex-wrap">
-                {f.label}
-                <span className="text-xs text-slate-400">{f.group}</span>
-                {fromPosition && !on && <Status tone="sky">уже даёт должность</Status>}
-                {f.risky && <Status tone="amber">осторожно</Status>}
-                {open && e && !e.enabled && <Status tone="rose">запрещено лично</Status>}
-                {on && isExpired && <Status tone="rose">истекло</Status>}
-              </span>
-              <div className="fx-set-desc">
-                {f.desc}
-                {open && !e && on && ' У всех по умолчанию — выключите, чтобы запретить.'}
-              </div>
-              {on && (
-                <span className="flex items-center gap-2 flex-wrap mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  действует до
-                  <Input type="datetime-local" value={toDateTimeInput(e?.until)} onChange={(ev) => setUntil(f.id, ev.target.value)} disabled={disabled} className="w-auto" />
-                  {e?.until
-                    ? <Btn size="sm" tone="ghost" onClick={() => setUntil(f.id, '')}>бессрочно</Btn>
-                    : <span>бессрочно</span>}
-                </span>
-              )}
+          <section key={group} data-permission-group={group}>
+            <div className="fx-set-row">
+              <button type="button" aria-expanded={open} onClick={() => fold(group)} className="fx-set-text flex items-center gap-2 text-left cursor-pointer">
+                <ChevronRight className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+                <span>{group}</span>
+                <span className="fx-set-desc tabular-nums">{on === 0 ? 'закрыто' : on === features.length ? 'полный доступ' : `${on} из ${features.length}`}</span>
+              </button>
+              {/* Включить всё разом нельзя, если среди прав есть опасные: их выдают по одному */}
+              <Switch checked={on > 0} label={`${group}: ${on > 0 ? 'закрыть всё' : 'открыть обычные права'}`} disabled={disabled}
+                onChange={(value) => { apply(value ? features.filter((f) => !f.risky) : features, value); if (value) setOpened((prev) => new Set(prev).add(group)); }} />
             </div>
-            <Switch checked={on} onChange={(v) => toggle(f.id, v)} label={f.label} disabled={disabled} />
-          </div>
+            {open && features.map((f) => {
+              const entry = perms[f.id];
+              const enabled = active(f.id);
+              const until = entryOf({ ...positionPerms, ...perms }, f.id)?.until;
+              const expired = !!until && new Date(until).getTime() < Date.now();
+              return (
+                <div key={f.id} className="fx-set-row items-start pl-6">
+                  <div className="fx-set-text">
+                    <span className="inline-flex items-center gap-2 flex-wrap">
+                      {f.label}
+                      {f.risky && <Status tone="amber">осторожно</Status>}
+                      {!entry && enabled && positionPerms[f.id]?.enabled && <Status tone="sky">по должности</Status>}
+                      {entry && !entry.enabled && byPosition(f.id) && <Status tone="rose">запрещено лично</Status>}
+                      {enabled && expired && <Status tone="rose">истекло</Status>}
+                    </span>
+                    <div className="fx-set-desc">{f.desc}</div>
+                    {enabled && (
+                      <span className="flex items-center gap-2 flex-wrap mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        действует до
+                        <Input type="datetime-local" aria-label={`${f.label}: действует до`} value={toDateTimeInput(until)} onChange={(ev) => setUntil(f.id, ev.target.value)} disabled={disabled} className="w-auto" />
+                        {until ? <Btn size="sm" tone="ghost" onClick={() => setUntil(f.id, '')}>бессрочно</Btn> : <span>бессрочно</span>}
+                      </span>
+                    )}
+                  </div>
+                  <Switch checked={enabled} onChange={(value) => apply([f], value)} label={f.label} disabled={disabled} />
+                </div>
+              );
+            })}
+          </section>
         );
       })}
-      <p className="fx-hint mt-1.5">Административные полномочия назначает только владелец Flux.</p>
     </div>
   );
 }
