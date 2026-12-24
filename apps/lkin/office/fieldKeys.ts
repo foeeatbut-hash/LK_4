@@ -7,7 +7,8 @@
  * сервер бы не узнал — и тихо оставил в документе старое значение.
  *
  * Ключ поля — строка вида:
- *   project.code            — поле проекта (name, code, customer, contractor, description, status);
+ *   project.code            — поле карточки проекта, перечень кодов в shared/projectCard.ts;
+ *   project.tempMin.unit    — единица числового поля; project.own.<код> — своё поле отдела;
  *   doc.name                — имя файла; doc.code / doc.revision / doc.title — из строки ВДР этого файла;
  *   tag[AHU-1].brand        — поле тега; путь — тот же, что у Конструктора (resolveValue):
  *   tag[AHU-1].param:Группа|Ключ, el[П1].name, el[П1].param:Группа|Ключ;
@@ -23,12 +24,12 @@
  *     Движок Таблицы хранит имена и пишет их обратно, в том числе новые.
  */
 
+import { parseProjectPath } from '../shared/projectCard.js';
+
 /** Роли подписей: «Разработал», «Проверил», «Утвердил» */
 export const SIGN_ROLES = ['prepared', 'checked', 'approved'] as const;
 export type SignRole = typeof SIGN_ROLES[number];
 export const SIGN_TITLES: Record<SignRole, string> = { prepared: 'Разработал', checked: 'Проверил', approved: 'Утвердил' };
-
-export const PROJECT_FIELDS = ['name', 'code', 'customer', 'contractor', 'description', 'status'] as const;
 
 export type FieldRef =
   | { kind: 'project'; path: string }
@@ -50,8 +51,8 @@ export function keyAllowed(key: string): boolean {
 export function parseKey(key: string): FieldRef | null {
   const k = String(key || '');
   if (k === 'today' || k === 'year') return { kind: k };
-  let m = /^project\.([a-z]+)$/.exec(k);
-  if (m) return (PROJECT_FIELDS as readonly string[]).includes(m[1]) ? { kind: 'project', path: m[1] } : null;
+  let m = /^project\.([A-Za-z0-9.]+)$/.exec(k);
+  if (m) return parseProjectPath(m[1]) ? { kind: 'project', path: m[1] } : null;
   m = /^doc\.([a-z]+)$/.exec(k);
   if (m) return { kind: 'doc', path: m[1] };
   m = /^sign\.([a-z]+)\.(name|date)$/.exec(k);

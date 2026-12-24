@@ -36,11 +36,12 @@ import { isGenOfficeAIChannel, OFFICE_HOST_ALLOWED, type HostApp } from './offic
 
 export type { HostApp } from './officeHostPolicy.js';
 
-interface Host {
+export interface Host {
   start: (resources: string) => void;
   requestCopy?: (id: number, target: string) => Promise<boolean>;
-  open: (path: string) => number;
-  invoke: (id: number, channel: string, args: unknown[], saveTarget?: string) => Promise<any>;
+  open: (path: string, dataDir?: string) => number;
+  /** commit — записать сохранённое по месту; не вышло — сеанс книги остаётся прежним */
+  invoke: (id: number, channel: string, args: unknown[], saveTarget?: string, commit?: () => Promise<void>) => Promise<any>;
   send: (id: number, channel: string, args: unknown[]) => void;
   onSend: (fn: (id: number, channel: string, args: unknown[]) => void) => void;
   close: (id: number) => void;
@@ -97,7 +98,12 @@ function __dirname_safe(): string {
   try { return typeof __dirname === 'string' ? __dirname : process.cwd(); } catch { return process.cwd(); }
 }
 
-function host(app: HostApp): Host {
+/** Окна других хозяев (файлы на диске компьютера, server/diskOffice/sockets.ts) слушают те же редакторы */
+type Sink = (id: number, channel: string, args: unknown[]) => void;
+const sinks = new Set<Sink>();
+export const onHostSend = (fn: Sink): void => { sinks.add(fn); };
+
+export function host(app: HostApp): Host {
   const have = hosts.get(app);
   if (have) return have;
   const dir = hostDir();
@@ -110,12 +116,13 @@ function host(app: HostApp): Host {
     if (isGenOfficeAIChannel(channel)) return;
     const s = sessions.get(id);
     if (s && io) io.to(s.socketId).emit('office:ipc-event', { session: id, channel, args });
+    else for (const fn of sinks) fn(id, channel, args);
   });
   hosts.set(app, h);
   return h;
 }
 
-const safeName = (name: string) => (name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 180);
+export const safeName = (name: string) => (name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 180);
 
 async function closeSession(id: number): Promise<void> {
   const s = sessions.get(id);

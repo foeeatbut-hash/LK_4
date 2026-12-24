@@ -31,14 +31,14 @@ import { getMeta } from '../feedback/feedbackApi';
 import Taskbar from './Taskbar';
 import WindowsLayer from './WindowsLayer';
 import { BAR_H } from '../lib/metrics';
-import ProjectSwitcher from './ProjectSwitcher';
 import ContextMenu, { MenuItem } from './ContextMenu';
-import { useWorkspaceStore, rememberSectionUse } from '../store/workspaceStore';
+import { rememberSectionUse } from '../store/workspaceStore';
 import { useTranslateStore } from '../store/translateStore';
 import QuickTranslate from './translate/QuickTranslate';
 import { useModalStore } from '../store/modalStore';
 
 import { useShallow } from 'zustand/react/shallow';
+import { isSecondScreen } from '../lib/shell';
 // Диалоги программы вместо системных окон Windows
 const { openAlert } = useModalStore.getState();
 
@@ -120,10 +120,8 @@ export default function Layout() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  // Вход пользователя: восстанавливаем его сохранённую раскладку рабочего стола
-  // и сообщаем Flux Guide, кто вошёл, — его списки хранятся по пользователю
+  // Сообщаем Flux Guide, кто вошёл, — его списки хранятся по пользователю
   React.useEffect(() => {
-    useWorkspaceStore.getState().bindUser(user?.id || null);
     if (user) hydrateGuideUser(user.id);
   }, [user?.id, user?.name]);
 
@@ -143,6 +141,8 @@ export default function Layout() {
    * почти никогда.
    */
   React.useEffect(() => {
+    // Напоминает и звенит главный экран: второй повторил бы то же самое рядом
+    if (isSecondScreen) return;
     const st = useReminderStore.getState();
     const show = (r: { id: string; text: string; href?: string }) => {
       useShellNotifyStore.getState().push({
@@ -163,6 +163,7 @@ export default function Layout() {
    * настройках: тихий режим обязан молчать, иначе он ничего не значит.
    */
   React.useEffect(() => {
+    if (isSecondScreen) return;
     onFreshNotifications(async (list) => {
       const push = useShellNotifyStore.getState().push;
       // Состояние окна спрашиваем один раз на пачку: между двумя уведомлениями
@@ -191,6 +192,7 @@ export default function Layout() {
    * часа и дольше, и чаще проверять нечего
    */
   React.useEffect(() => {
+    if (isSecondScreen) return;
     const t = setInterval(() => {
       const due = useShellNotifyStore.getState().releaseDue();
       if (!due.length) return;
@@ -285,6 +287,7 @@ export default function Layout() {
    * иначе еженедельная планёрка звонила бы каждые тридцать секунд.
    */
   React.useEffect(() => {
+    if (isSecondScreen) return;
     const tick = async () => {
       const cal = useCalendarStore.getState();
       const now = Date.now();
@@ -536,7 +539,7 @@ export default function Layout() {
       <InsightDrawer />
       <CommandBar />
 
-      <NotifyToasts onOpen={(route) => navigate(route)} />
+      {!isSecondScreen && <NotifyToasts onOpen={(route) => navigate(route)} />}
 
       {/* Alt+T над выделенным текстом — перевод рядом с ним, без ухода в
           программу-переводчик. Живёт в оболочке, потому что выделить текст

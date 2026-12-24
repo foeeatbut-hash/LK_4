@@ -12,7 +12,7 @@ import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
-  Settings, Database, Terminal, Bell, Briefcase, Fan, Tag, Archive, ShieldCheck, PenLine, Languages, Globe, Puzzle, KeyRound,
+  Settings, Database, Terminal, Bell, Briefcase, Fan, Tag, Archive, ShieldCheck, PenLine, Languages, Globe, Puzzle, KeyRound, ArrowUpCircle, FolderKanban,
 } from 'lucide-react';
 import { isOwner } from '../lib/roles';
 import { canAdmin } from '../lib/permissions';
@@ -21,8 +21,10 @@ import { useAppContext } from '../store/policyStore';
 import { SectionHead } from '../components/ui';
 import ManagementSection from '../components/settings/ManagementSection';
 import BackupSection from '../components/settings/BackupSection';
+import ReleaseSection from '../release/ReleaseSection';
 import EquipmentSection from '../components/settings/EquipmentSection';
 import TagsSection from '../components/settings/TagsSection';
+import ProjectParamsSection from '../components/settings/ProjectParamsSection';
 import DatabaseSection from '../components/settings/DatabaseSection';
 
 import { useShallow } from 'zustand/react/shallow';
@@ -32,7 +34,7 @@ import { canSeeSettingsSection, settingsSectionFromQuery } from '../lib/settings
 // Windows/iOS), содержимое выбранной категории справа. Сюда перенесены
 // настройки из профиля и из отдельных разделов.
 
-type SectionId = 'general' | 'signature' | 'password' | 'management' | 'equipment' | 'tags' | 'notifications' | 'translate' | 'database' | 'backup' | 'logs' | 'tagrules' | 'designer-portal';
+type SectionId = 'general' | 'signature' | 'password' | 'management' | 'equipment' | 'tags' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'tagrules' | 'designer-portal' | 'project-params';
 
 // Настройки делятся ровно так же, как остальные данные программы (см.
 // src/lib/projectScope.ts): часть общая для всей программы, часть — своя у
@@ -66,6 +68,7 @@ const SECTIONS: Array<{
   { id: 'translate', label: 'Переводчик', icon: Languages, desc: 'Чем переводим', scope: 'global' },
   { id: 'database', label: 'База данных', icon: Database, desc: 'Подключение сервера к БД', scope: 'global', ownerOnly: true },
   { id: 'backup', label: 'Резервные копии', icon: Archive, desc: 'Ежедневный архив данных', scope: 'global' },
+  { id: 'update', label: 'Обновление', icon: ArrowUpCircle, desc: 'Версия программы', scope: 'global' },
   // Раньше пункт звался «Crash-логи»: сотруднику это ни о чём не говорит, а
   // теперь он сюда заходит не за файлами, а чтобы сообщить о сбое
   { id: 'logs', label: 'Ошибки и сбои', icon: Terminal, desc: 'Сообщить о сбое', scope: 'global' },
@@ -74,6 +77,8 @@ const SECTIONS: Array<{
   // отнимал бы право, которым его двигают
   // Владельцу лист виден всегда: включить платформу больше некому
   // Своё в каждом проекте
+  // Чего не хватает среди готовых полей карточки: название и значение задаёт администратор
+  { id: 'project-params', label: 'Параметры проекта', icon: FolderKanban, desc: 'Название и значение', scope: 'project', adminFeature: 'admin.projects.manage' },
   // Правила тегов: алфавит и приставки. Своё в каждом проекте — в одном
   // заказчик требует кириллицу, в другом её запрещает, и общее правило
   // сделало бы половину проектов неработающими
@@ -179,6 +184,7 @@ export default function SettingsScreen() {
         {displayedSection === 'signature' && <SignatureSection />}
         {displayedSection === 'password' && <PasswordSection />}
         {displayedSection === 'management' && <ManagementSection isAdmin={isAdmin} addToast={addToast} />}
+        {displayedSection === 'project-params' && <ProjectParamsSection />}
         {displayedSection === 'equipment' && <EquipmentSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'tags' && <TagsSection addToast={addToast} />}
         {displayedSection === 'notifications' && (
@@ -194,6 +200,7 @@ export default function SettingsScreen() {
         )}
         {displayedSection === 'database' && <DatabaseSection />}
         {displayedSection === 'backup' && <BackupSection isAdmin={isAdmin} mayRun={canAdmin(user, 'admin.backup.run')} addToast={addToast} />}
+        {displayedSection === 'update' && <ReleaseSection />}
         {displayedSection === 'logs' && <LogsSection addLog={addLog} />}
         {displayedSection === 'tagrules' && <TagRules addToast={addToast} />}
       </div>

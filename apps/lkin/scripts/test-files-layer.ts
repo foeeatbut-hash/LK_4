@@ -7,7 +7,7 @@ import {
   CREATE_KINDS, DEFAULT_NAME, createEntry, createdMessage, createTitle, finalName, isCreated, validateName, type BridgeRequest,
 } from '../src/components/files/createEntry';
 import { EXPLORER_KEYS, keyAvailable, matchKey } from '../src/components/files/explorerKeys';
-import { copyName, makeClip, pasteClip, trashEntries, trashQuestion } from '../src/components/files/fileOps';
+import { copyName, makeClip, pasteClip, trashQuestion } from '../src/components/files/fileOps';
 import { EMPTY_SELECTION, applyClick, applyMove, reconcileSelection, selectAll } from '../src/components/files/useSelection';
 import { changeTouches, folderKey } from '../src/components/files/useFolder';
 import type { WindowsFileEntry, WindowsFileRef, WindowsFilesRequest } from '../src/lib/windowsFiles';
@@ -77,7 +77,7 @@ eq('набор один для обоих мест: пять пунктов', CR
 eq('имена по умолчанию', CREATE_KINDS.map((item) => DEFAULT_NAME[item.kind]), ['Новая папка', 'Новый документ.docx', 'Новая таблица.xlsx', 'Новый текстовый документ.txt', 'Новый архив.zip']);
 eq('расширение добавляется, если его нет', [finalName('doc', 'Отчёт'), finalName('doc', 'Отчёт.DOCX'), finalName('folder', 'Чертежи')], ['Отчёт.docx', 'Отчёт.DOCX', 'Чертежи']);
 eq('имя со знаком Windows отвергается, пустое — тоже', [validateName('а/б'), validateName('  '), validateName('Нормально')].map((value) => value === null ? null : 'ошибка'), ['ошибка', 'ошибка', null]);
-eq('заголовки окна называют место', [createTitle('windows', 'folder'), createTitle('flux', 'folder'), createTitle('flux', 'archive'), createTitle('windows', 'archive')], ['Новая папка Windows', 'Новая папка Flux', 'Новый архив Flux', 'Новый файл Windows']);
+eq('заголовки окна имени', [createTitle('folder'), createTitle('doc'), createTitle('archive')], ['Новая папка', 'Новый файл', 'Новый архив']);
 
 // Дальше — вызовы моста, они асинхронные
 (async () => {
@@ -90,62 +90,45 @@ function bridge(handler: (request: WindowsFilesRequest) => any) {
 const good = (data: unknown) => ({ ok: true, data });
 const bad = (message: string) => ({ ok: false, error: { code: 'X', message } });
 
-let rig = bridge((r) => r.action === 'mkdir' ? good(file('Чертежи', 'f1', { kind: 'directory', relativePath: 'Папка/Чертежи' })) : bad('нет'));
+let rig = bridge((r) => r.action === 'createDraftFolder' ? good({ ref: { ...parent, relativePath: 'Папка/Чертежи (2)' }, file: file('Чертежи (2)', 'f1', { kind: 'directory' }) }) : bad('нет'));
 let made = await createEntry(rig.request, { place: 'windows', kind: 'folder', parent, name: ' Чертежи ' });
-eq('папка Windows — один mkdir с обрезанным именем', [rig.calls.map((call) => call.action), (rig.calls[0] as any).name, isCreated(made)], [['mkdir'], 'Чертежи', true]);
-rig = bridge((r) => r.action === 'createDraftFolder' ? good({ ref: { ...parent, draftId: 'd1' }, file: file('Чертежи') }) : bad('нет'));
-made = await createEntry(rig.request, { place: 'flux', kind: 'folder', parent, name: 'Чертежи' });
-eq('папка Flux — createDraftFolder, без публикации', [rig.calls.map((call) => call.action), isCreated(made)], [['createDraftFolder'], true]);
-rig = bridge((r) => r.action === 'createDraft' ? good({ ref: { ...parent, draftId: 'd2' }, file: file('x') }) : r.action === 'publishDraft' ? good({ ref: parent, file: file('x') }) : bad('нет'));
+eq('папка — один вызов с обрезанным именем; занятое имя сервер заменил свободным', [rig.calls.map((call) => call.action), (rig.calls[0] as any).name, isCreated(made) && made.name], [['createDraftFolder'], 'Чертежи', 'Чертежи (2)']);
+rig = bridge((r) => r.action === 'createDraft' ? good({ ref: { ...parent, relativePath: 'Папка/Сжатая.zip' } }) : bad('нет'));
 made = await createEntry(rig.request, { place: 'windows', kind: 'archive', parent, name: 'Сжатая' });
-eq('ZIP в Windows — черновик «.zip», затем сразу публикация', [rig.calls.map((call) => call.action), (rig.calls[0] as any).name], [['createDraft', 'publishDraft'], 'Сжатая.zip']);
+eq('файл создаётся сразу настоящим, без черновика и публикации', [rig.calls.map((call) => call.action), (rig.calls[0] as any).name, isCreated(made) && made.name], [['createDraft'], 'Сжатая.zip', 'Сжатая.zip']);
 const zipBytes = Buffer.from((rig.calls[0] as any).base64, 'base64');
 eq('пустой ZIP — только запись конца каталога (22 байта, PK\\5\\6)', [zipBytes.length, zipBytes.readUInt32LE(0)], [22, 0x06054b50]);
-rig = bridge((r) => r.action === 'createDraft' ? good({ ref: { ...parent, draftId: 'd3' }, file: file('x') }) : good({ ref: parent }));
-made = await createEntry(rig.request, { place: 'flux', kind: 'text', parent, name: 'Записка' });
-eq('файл Flux — createDraft, пустой текст, публикации нет', [rig.calls.map((call) => call.action), (rig.calls[0] as any).name, (rig.calls[0] as any).base64], [['createDraft'], 'Записка.txt', '']);
-rig = bridge((r) => r.action === 'createDraft' ? good({ ref: { ...parent, draftId: 'd4' }, file: file('x') }) : bad('Диск занят'));
+rig = bridge(() => good({}));
 made = await createEntry(rig.request, { place: 'windows', kind: 'doc', parent, name: 'Договор' });
-eq('сорвалась публикация — черновик остаётся, об этом сказано', [isCreated(made), isCreated(made) ? '' : (made as any).draftKept, isCreated(made) ? '' : (made as any).message], [false, true, 'Диск занят']);
+eq('сервер не подтвердил создание — это не удача', isCreated(made), false);
 rig = bridge(() => bad('Папка недоступна'));
 made = await createEntry(rig.request, { place: 'windows', kind: 'folder', parent, name: 'Ф' });
-eq('отказ моста при создании — окно остаётся (draftKept ложь)', [isCreated(made), (made as any).draftKept, (made as any).message], [false, false, 'Папка недоступна']);
-rig = bridge(() => { throw new Error('мост упал'); });
-made = await createEntry(rig.request, { place: 'flux', kind: 'doc', parent, name: 'Д' });
-eq('исключение моста не вылетает наружу', [isCreated(made), (made as any).message], [false, 'мост упал']);
+eq('отказ сервера доходит словами', [isCreated(made), (made as any).message], [false, 'Папка недоступна']);
+rig = bridge(() => { throw new Error('связь упала'); });
+made = await createEntry(rig.request, { place: 'windows', kind: 'doc', parent, name: 'Д' });
+eq('исключение не вылетает наружу', [isCreated(made), (made as any).message], [false, 'связь упала']);
 const okMade = { ok: true as const, place: 'windows' as const, kind: 'doc' as const, name: 'Д.docx' };
-eq('тексты об удаче: стол и Проводник говорят о месте по-своему', [createdMessage(okMade, 'на рабочем столе Windows'), createdMessage({ ...okMade, kind: 'folder' }, 'в Windows'), createdMessage({ ...okMade, place: 'flux' })], ['Файл создан на рабочем столе Windows', 'Папка создана в Windows', 'Черновик создан в Flux.']);
+eq('тексты об удаче: стол и Проводник говорят о месте по-своему', [createdMessage(okMade, 'на рабочем столе Windows'), createdMessage({ ...okMade, kind: 'folder' }, 'в Windows')], ['Файл создан на рабочем столе Windows', 'Папка создана в Windows']);
 
 // --- Буфер, вставка, корзина
 eq('копия получает свободное имя, как в Windows', [copyName('Отчёт.docx', new Set()), copyName('Отчёт.docx', new Set(['Отчёт - копия.docx'])), copyName('Без расширения', new Set())], ['Отчёт - копия.docx', 'Отчёт - копия (2).docx', 'Без расширения - копия']);
-rig = bridge((r) => r.action === 'fileHash' ? good({ sha256: 'h-' + (r as any).ref.relativePath }) : good({}));
-const cutClip = await makeClip(rig.request, [file('a'), file('Папка1', 'f', { kind: 'directory' })], 'r', true);
-eq('при вырезании у файла запоминается хеш, у папки нет', cutClip.items.map((item) => item.sha256), ['h-a', undefined]);
-eq('при копировании хеш не читается', (await makeClip(rig.request, [file('a')], 'r', false)).items[0].sha256, undefined);
-rig = bridge(() => bad('Файл недоступен'));
-let refusedCut = false;
-try { await makeClip(rig.request, [file('a')], 'r', true); } catch { refusedCut = true; }
-eq('ошибка проверки версии не создаёт вырезанный объект без хеша', refusedCut, true);
+const cutClip = makeClip([file('a'), file('Папка1', 'f', { kind: 'directory' }), file('ещё едет', 'path:x', { detailsPending: true })], 'r', true);
+eq('в буфере номер увиденного файла; у строки без сведений номера нет', cutClip.items.map((item) => item.itemId), [file('a').fileId, 'f', undefined]);
 
 rig = bridge(() => good({}));
 let pasted = await pasteClip(rig.request, { cut: false, items: [{ ref: { rootId: 'r', relativePath: 'a' }, name: 'a', kind: 'file' }, { ref: { rootId: 'r', relativePath: 'b' }, name: 'b', kind: 'file' }] }, { rootId: 'r', relativePath: '' }, ['a']);
 eq('вставка копий: каждому объекту свой вызов copy; занятое имя заменено свободным', [rig.calls.map((call) => `${call.action}:${(call as any).name}`), pasted.done, pasted.failed.length], [['copy:a - копия', 'copy:b'], 2, 0]);
 rig = bridge((r) => (r as any).ref.relativePath === 'b' ? bad('Файл занят') : good({}));
-pasted = await pasteClip(rig.request, { cut: true, items: [{ ref: { rootId: 'r', relativePath: 'a' }, name: 'a', kind: 'file', sha256: 'h' }, { ref: { rootId: 'r', relativePath: 'b' }, name: 'b', kind: 'file' }, { ref: { rootId: 'r', relativePath: 'c' }, name: 'c', kind: 'file' }] }, { rootId: 'r', relativePath: 'Куда' }, []);
+pasted = await pasteClip(rig.request, { cut: true, items: [{ ref: { rootId: 'r', relativePath: 'a' }, name: 'a', kind: 'file', itemId: 'n1' }, { ref: { rootId: 'r', relativePath: 'b' }, name: 'b', kind: 'file' }, { ref: { rootId: 'r', relativePath: 'c' }, name: 'c', kind: 'file' }] }, { rootId: 'r', relativePath: 'Куда' }, []);
 eq('ошибка одного объекта не останавливает остальные', [rig.calls.length, pasted.done, pasted.failed], [3, 2, [{ name: 'b', message: 'Файл занят' }]]);
-eq('при переносе уходит хеш, если он был', [(rig.calls[0] as any).baseSha256, (rig.calls[1] as any).baseSha256], ['h', undefined]);
+eq('при переносе уходит номер файла, если он известен', [(rig.calls[0] as any).itemId, (rig.calls[1] as any).itemId], ['n1', undefined]);
 rig = bridge(() => good({}));
 pasted = await pasteClip(rig.request, { cut: true, items: [{ ref: { rootId: 'r', relativePath: 'Папка/a' }, name: 'a', kind: 'file' }] }, { rootId: 'r', relativePath: 'Папка' }, ['a']);
 eq('вырезать и вставить в ту же папку — не действие, мост не зовётся', [rig.calls.length, pasted.done], [0, 1]);
 
-rig = bridge((r) => r.action === 'fileHash' ? good({ sha256: 'h' }) : good({}));
-const trashed = await trashEntries(rig.request, 'r', [file('a'), file('Папка1', 'f', { kind: 'directory' }), file('Черновик.docx', 'd', { draftId: 'dr1', storage: 'flux' })]);
-eq('в корзину — trash на каждый объект; файл идёт с хешем, папка без', rig.calls.filter((call) => call.action === 'trash').map((call) => (call as any).baseSha256), ['h', undefined, 'h']);
-eq('черновик уходит тем же trash с draftId в ссылке', (rig.calls.filter((call) => call.action === 'trash')[2] as any).ref.draftId, 'dr1');
-eq('итог корзины', [trashed.done, trashed.failed.length], [3, 0]);
 eq('вопрос про одного называет имя', trashQuestion([file('Смета.xlsx')]), 'Переместить «Смета.xlsx» в корзину Windows?');
 eq('вопрос про нескольких называет число', trashQuestion([file('a'), file('b')]).includes('(2)'), true);
-eq('вопрос про одни черновики говорит «удалить»', trashQuestion([file('a', 'x', { draftId: 'd' }), file('b', 'y', { draftId: 'e' })]).startsWith('Удалить черновики'), true);
+eq('у файлов программы своя корзина на 30 дней', trashQuestion([file('a', 'x', { rootId: 'srv-shared' })]).includes('корзину программы'), true);
 
 // --- Папка и наблюдатель
 const folder: WindowsFileRef = { rootId: 'r', relativePath: 'Проекты' };

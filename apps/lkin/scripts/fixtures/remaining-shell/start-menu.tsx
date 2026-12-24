@@ -9,7 +9,7 @@ import { usePolicyStore } from '../../../src/store/policyStore';
 import { useWindowStore } from '../../../src/store/windowStore';
 
 useStore.setState({ user: { id: 'shell-fixture', name: 'Проверочный сотрудник', symbol: 'SHELL-1', role: 'ADMIN' }, theme: 'light' });
-useDesktopStore.setState({ apps: [], bar: [], groups: [] });
+useDesktopStore.setState({ apps: [], bar: [] });
 usePolicyStore.setState({ platform: { enabled: true, supported: true, maintenance: false, version: 1, note: '' }, permissions: null, rolePermissions: null, loaded: true });
 
 function Page() {

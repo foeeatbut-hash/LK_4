@@ -6,7 +6,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { NEW_DB_FILE, UPGRADE_FILE, codeOnlySql, newDatabaseSql, textDefaultsForMysql8, upgradeSql } from './build-mariadb-sql';
+import { NEW_DB_FILE, RUNTIME_FILE, UPGRADE_FILE, codeOnlySql, newDatabaseSql, textDefaultsForMysql8, upgradeSql } from './build-mariadb-sql';
 import { ensureTables, setDialect, type TableSpec } from '../server/ddl';
 
 let failed = 0; let total = 0;
@@ -19,6 +19,7 @@ const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 async function main() {
   const fresh = read(NEW_DB_FILE); const upgrade = read(UPGRADE_FILE);
   check('lk4-new.sql соответствует схеме (иначе: npx tsx scripts/build-mariadb-sql.ts)', fresh === newDatabaseSql());
+  check('prisma/mysql-schema.sql совпадает с lk4-new.sql', read(RUNTIME_FILE) === fresh);
   check('общий хвост lk3-to-lk4.sql соответствует коду', upgrade === upgradeSql(upgrade));
 
   check('умолчание TEXT — выражением', textDefaultsForMysql8("`a` TEXT NOT NULL DEFAULT '', `b` VARCHAR(191) DEFAULT 'x'") === "`a` TEXT NOT NULL DEFAULT (''), `b` VARCHAR(191) DEFAULT 'x'");

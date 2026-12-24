@@ -15,7 +15,8 @@ import { projectOpenCascade } from '../projectOpenCascade.js';
 import { ensureProjectFolders, moveProjectFolderToTrash } from '../projectFolders.js';
 import { ensureDiskProject, ensureDiskRoot } from '../systemFolders.js';
 import { editChangedText, deleteChangedText } from '../../src/lib/refusalTexts.js';
-import { issuedPositionsCount } from '../tagRegistry.js';
+import { assertCodeMayChange, projectWithCode, recordFieldChanges } from '../projectCard.js';
+import { announceProject, cardActor, codeTakenText, registerProjectCardRoutes, sendCardRefusal } from './projectCard.js';
 
 // Проекты: список с учётом состава, создание, правка и удаление.
 //
@@ -32,6 +33,7 @@ interface ProjectDeps {
 
 export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
   const { enforce, notifyAll } = deps;
+  registerProjectCardRoutes(app, enforce);
   // Видимость проекта проверяет один общий страж — registerProjectEntityGuard в
   // server.ts (до всех маршрутов): он смотрит и адрес, и связи записей. Второй страж
   // (registerProjectAccessGuard) читал состав проекта ещё раз на каждый запрос (S19)
@@ -60,16 +62,8 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
     // С кода начинаются теги (25017-U001-V01): второй проект с тем же кодом выдаст такие же теги.
     // Это бывает нужно (очереди одного объекта), поэтому форма спрашивает, а не запрещает
     const wanted = String(code ?? '').trim();
-    if (wanted && req.body.duplicateCode === 'ask') {
-      const all = await prisma.project.findMany({ where: { system: false }, select: { id: true, name: true, code: true } });
-      const twin = all.find((p: any) => String(p.code || '').trim().toUpperCase() === wanted.toUpperCase());
-      if (twin) {
-        const me = (req as any).authUser;
-        // Название закрытого проекта не раскрываем: достаточно того, что код занят
-        const visible = await canSeeProject(me?.id || '', twin.id, isPrivilegedUser(me));
-        return res.status(409).json({ code: 'PROJECT_CODE_TAKEN', error: visible ? `Код «${wanted}» уже у проекта «${twin.name}».` : `Код «${wanted}» уже занят другим проектом.` });
-      }
-    }
+    const twin = req.body.duplicateCode === 'ask' ? await projectWithCode(prisma, wanted) : null;
+    if (twin) return res.status(409).json({ code: 'PROJECT_CODE_TAKEN', error: await codeTakenText(req, twin, wanted) });
     const project = await prisma.project.create({
       data: {
         id: await nextProjectId(prisma),
@@ -90,6 +84,7 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
     await notifyAll('ПРОЕКТЫ', `Новый проект: ${project.name}`,
       project.customer ? `Заказчик: ${project.customer}` : '', '/projects',
       String((req as any).authUser?.id || ''));
+    announceProject(project.id);
     res.json({ project });
   });
 
@@ -112,15 +107,7 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
       if (code !== undefined) data.code = code;
       // Код проекта входит в полный внутренний тег (25017-U001-V01): после первой выдачи тегов наружу
       // он не меняется (specs/tagging-design.md, «Правила записи»). Регистр и пробелы по краям тег не меняют
-      if (code !== undefined && currentProject && String(code ?? '').trim().toUpperCase() !== String(currentProject.code || '').trim().toUpperCase()) {
-        const issued = await issuedPositionsCount(prisma, id);
-        if (issued) {
-          return res.status(409).json({
-            code: 'PROJECT_CODE_LOCKED', issued,
-            error: `Код проекта нельзя изменить: теги проекта уже выданы наружу (${issued}). Код «${currentProject.code}» входит в каждый выданный тег, и документы у заказчика разошлись бы с LKIN. Сменить код после выдачи можно только миграцией тегов с журналом, а не в карточке проекта.`,
-          });
-        }
-      }
+      if (code !== undefined && currentProject) await assertCodeMayChange(prisma, currentProject, String(code ?? ''));
       if (customer !== undefined) data.customer = customer;
       if (contractor !== undefined) data.contractor = contractor;
       if (description !== undefined) data.description = description;
@@ -130,13 +117,13 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
         model: 'project', id, expectedVersion, goneNoun: 'project',
         staleMessage: (current) => editChangedText('project', current?.name),
         build: () => ({ data }),
+        after: (db, before, after) => recordFieldChanges(db, id, cardActor(req), Object.keys(data)
+          .map((field) => ({ code: field, was: String(before[field] ?? ''), became: String(after[field] ?? '') }))),
       });
       if (!done) return sendRecordGone(res, 'project');
+      announceProject(id);
       res.json({ project: done.after });
-    } catch (err: any) {
-      if (sendGuardRefusal(res, err)) return;
-      res.status(500).json({ error: err.message });
-    }
+    } catch (err: any) { sendCardRefusal(res, err); }
   });
 
   // Удаление проекта: версия в строке запроса (`?expectedVersion=`, у DELETE тела нет).
@@ -179,6 +166,7 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
       await forgetProjectSelections(id);
       if (!gone) return res.json({ success: true, alreadyGone: true, removed: {} });
       removed.project = 1;
+      announceProject(id);
       await notifyAll('ПРОЕКТЫ', `Проект удалён: ${gone.before.name}`,
         'Его теги и документы удалены, а папка проекта перенесена в корзину Общего диска: файлы оттуда можно вернуть.', '/projects',
         userId);

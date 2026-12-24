@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsThumbnail } from '../../lib/windowsFiles';
+import { isProgramRoot, windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsThumbnail } from '../../lib/windowsFiles';
 import WindowsFileIcon from '../explorer/WindowsFileIcon';
 import { ICON_SIZE, explorerIconSize } from '../../lib/metrics';
 import { X as T, FONT_STACK } from './explorerTheme';
@@ -24,7 +24,7 @@ export interface ContentsPaneProps {
   busy?: boolean;
   /** Документооборот: значения своих столбцов и значок «имя не по маске» (docs/docflow-program.md, 3.2). */
   doc?: { cell: (entry: WindowsFileEntry, column: FolderColumn) => React.ReactNode; badge: (entry: WindowsFileEntry) => React.ReactNode };
-  editing?: { fileId: string; value: string; onChange: (name: string) => void; onCommit: () => void; onCancel: () => void };
+  editing?: { fileId: string; value: string; onChange: (name: string) => void; /** `left` — щёлкнули мимо, а не нажали Enter */ onCommit: (left?: boolean) => void; onCancel: () => void };
 }
 
 const GRID_LAYOUTS = new Set<FolderLayout>(['extraLarge', 'large', 'medium', 'small', 'tiles']);
@@ -180,6 +180,7 @@ function rowsForView(entries: WindowsFileEntry[], view: FolderView, columns: num
 function displayWidth(view: FolderView, id: FolderColumn) { return Math.min(800, Math.max(60, view.widths[id] ?? 140)); }
 
 export default function ContentsPane({ entries, rootId, selection, view, onViewChange, onOpen, onContext, onDragStart, onDrop, scrollRef, loadMore, hasMore = false, busy = false, editing, doc }: ContentsPaneProps) {
+  const headerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
   const [containerHeight, setContainerHeight] = useState(500);
@@ -243,7 +244,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
   const choose = (entry: WindowsFileEntry, event: React.MouseEvent | React.PointerEvent) => selection.click(entry, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey });
   const renderName = (entry: WindowsFileEntry, large = false) => <span className={`flex min-w-0 items-center ${large ? 'flex-col justify-center gap-2 text-center' : 'gap-2'}`}>
     <Thumbnail entry={entry} rootId={rootId} size={large ? iconSize : explorerIconSize(view.layout)} />
-    <span className={`min-w-0 truncate ${large ? 'max-w-full whitespace-normal line-clamp-2' : ''}`} title={entry.name}>{editing?.fileId === entry.fileId ? <input autoFocus aria-label="Новое имя" value={editing.value} onFocus={(e) => { const dot = editing.value.lastIndexOf('.'); e.currentTarget.setSelectionRange(0, dot > 0 ? dot : editing.value.length); }} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onChange={(e) => editing.onChange(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') editing.onCommit(); if (e.key === 'Escape') editing.onCancel(); }} className="h-6 max-w-full border border-[#0067c0] bg-white px-1 text-xs text-[#1b1b1b] outline-none dark:border-[#4cc2ff] dark:bg-[#383838] dark:text-white" /> : displayName(entry, view.extensions)}</span>
+    <span className={`min-w-0 truncate ${large ? 'max-w-full whitespace-normal line-clamp-2' : ''}`} title={entry.name}>{editing?.fileId === entry.fileId ? <input autoFocus aria-label="Новое имя" value={editing.value} onFocus={(e) => { const dot = editing.value.lastIndexOf('.'); e.currentTarget.setSelectionRange(0, dot > 0 ? dot : editing.value.length); }} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onChange={(e) => editing.onChange(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { /* иначе тот же Enter нажмёт кнопку открывшегося вопроса */ e.preventDefault(); editing.onCommit(); } if (e.key === 'Escape') editing.onCancel(); }} onBlur={() => editing.onCommit(true)} className="h-6 max-w-full border border-[#0067c0] bg-white px-1 text-xs text-[#1b1b1b] outline-none dark:border-[#4cc2ff] dark:bg-[#383838] dark:text-white" /> : displayName(entry, view.extensions)}</span>
     {!large && doc?.badge(entry)}
     {entry.storage === 'flux' && !large && <span className={`shrink-0 text-xs ${T.faint}`}>Только в Flux</span>}
   </span>;
@@ -256,7 +257,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
       case 'size': return entry.kind === 'directory' ? '' : formatSize(entry.size);
       case 'created': return formatDate(entry.createdAt || systemValues[entryMetadataKey(rootId, entry)]?.createdAt || '');
       case 'author': return entry.author || systemValues[entryMetadataKey(rootId, entry)]?.author || '—';
-      case 'storage': return entry.storage === 'flux' ? 'Только в Flux' : 'Windows';
+      case 'storage': return entry.storage === 'flux' ? 'Только в Flux' : isProgramRoot(entry.rootId || rootId) ? 'Программа' : 'Этот компьютер';
       case 'project': return entry.projectNames?.join(', ') || '—';
       case 'cipher': case 'docType': case 'docRev': case 'docStatus': case 'inRegistry': return doc?.cell(entry, column) ?? '—';
     }
@@ -362,7 +363,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
     if (GRID_LAYOUTS.has(view.layout)) return <div className="grid h-full gap-1 px-2 py-1" style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}>{items.filter((item): item is Extract<ContentsRow, { kind: 'entry' }> => item.kind === 'entry').map(({ entry }) => (
       <div key={entryKey(entry)} className="relative min-w-0" onDragOver={(event) => { if (entry.kind === 'directory' && onDrop) event.preventDefault(); }} onDrop={(event) => { if (entry.kind === 'directory') { event.stopPropagation(); onDrop?.(event, entry); } }}>
         {view.checkboxes && <input type="checkbox" aria-label={`Выбрать ${entry.name}`} checked={selection.isSelected(entry)} onClick={(event) => event.stopPropagation()} onChange={() => selection.click(entry, { ctrl: true })} className="absolute left-1 top-1 z-10" />}
-        <button type="button" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, entry)} onMouseDown={(event) => { if (!(event.target as HTMLElement).closest('input')) containerRef.current?.focus(); }} onClick={(event) => choose(entry, event)} onDoubleClick={() => onOpen(entry)} onContextMenu={(event) => onContext(event, entry)} aria-selected={selection.isSelected(entry)} className={`h-full w-full min-w-0 rounded px-2 text-xs ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
+        <button type="button" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, entry)} onMouseDown={(event) => { if (!(event.target as HTMLElement).closest('input')) containerRef.current?.focus({ preventScroll: true }); }} onClick={(event) => choose(entry, event)} onDoubleClick={() => onOpen(entry)} onContextMenu={(event) => onContext(event, entry)} aria-selected={selection.isSelected(entry)} className={`h-full w-full min-w-0 rounded px-2 text-xs ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
           {renderName(entry, view.layout !== 'small' && view.layout !== 'tiles')}{view.layout === 'tiles' && <span className={`block truncate text-xs ${T.muted}`}>{typeName(entry)} · {entry.kind === 'directory' ? '' : formatSize(entry.size)}</span>}
         </button>
       </div>
@@ -372,7 +373,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
     const entry = row.entry;
     const compact = view.layout === 'list';
     const content = view.layout === 'content';
-    return <div key={entryKey(entry)} role="row" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, entry)} onDragOver={(event) => { if (entry.kind === 'directory' && onDrop) event.preventDefault(); }} onDrop={(event) => { if (entry.kind === 'directory') { event.stopPropagation(); onDrop?.(event, entry); } }} aria-selected={selection.isSelected(entry)} onMouseDown={(event) => { if (!(event.target as HTMLElement).closest('input,button')) containerRef.current?.focus(); }} onClick={(event) => choose(entry, event)} onDoubleClick={() => onOpen(entry)} onContextMenu={(event) => onContext(event, entry)} className={`group flex h-full min-w-0 items-center border-b text-xs ${T.line} ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
+    return <div key={entryKey(entry)} role="row" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, entry)} onDragOver={(event) => { if (entry.kind === 'directory' && onDrop) event.preventDefault(); }} onDrop={(event) => { if (entry.kind === 'directory') { event.stopPropagation(); onDrop?.(event, entry); } }} aria-selected={selection.isSelected(entry)} onMouseDown={(event) => { if (!(event.target as HTMLElement).closest('input,button')) containerRef.current?.focus({ preventScroll: true }); }} onClick={(event) => choose(entry, event)} onDoubleClick={() => onOpen(entry)} onContextMenu={(event) => onContext(event, entry)} className={`group flex h-full min-w-0 items-center border-b text-xs ${T.line} ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
       {view.checkboxes && <span className="flex justify-center"><input type="checkbox" aria-label={`Выбрать ${entry.name}`} checked={selection.isSelected(entry)} onClick={(event) => event.stopPropagation()} onChange={(event) => selection.click(entry, { ctrl: true })} /></span>}
       {view.layout === 'details' ? columns.map((column) => <div key={column} role="cell" className={`h-full min-w-0 overflow-hidden border-r px-2 ${T.line} ${column === 'size' ? 'text-right tabular-nums' : ''}`} style={{ width: displayWidth(view, column), flex: `0 0 ${displayWidth(view, column)}px`, lineHeight: '32px' }}>{cellValue(entry, column)}</div>)
         : <div className={`flex min-w-0 flex-1 items-center gap-3 px-2 ${compact ? 'gap-2' : 'py-1'}`}>
@@ -384,13 +385,15 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
   };
 
   return <section tabIndex={-1} className={`flex min-h-0 min-w-0 flex-1 flex-col ${T.pane} ${T.text}`} style={{ fontFamily: FONT_STACK }} onKeyDown={onKeyDown}>
-    {view.layout === 'details' && <div role="row" className={`sticky top-0 z-10 flex h-[30px] shrink-0 border-b text-xs ${T.line} ${T.surface} ${T.muted}`} style={{ paddingLeft: view.checkboxes ? 28 : 0 }}>
+    {view.layout === 'details' && <div ref={headerRef} role="row" className={`sticky top-0 z-10 flex h-[30px] shrink-0 overflow-hidden border-b text-xs ${T.line} ${T.surface} ${T.muted}`} style={{ paddingLeft: view.checkboxes ? 28 : 0 }}>
       {columns.map((column) => <div key={column} role="columnheader" data-column-header className={`group relative flex h-full min-w-0 items-center border-r px-2 ${T.line}`} style={{ width: displayWidth(view, column), flex: `0 0 ${displayWidth(view, column)}px` }} onContextMenu={(event) => { event.preventDefault(); setColumnMenu({ x: event.clientX, y: event.clientY }); }}>
         <button type="button" disabled={!(['name', 'modified', 'type', 'size'] as FolderColumn[]).includes(column)} className="min-w-0 flex-1 truncate text-left disabled:cursor-default" onClick={() => { const sort = column === 'modified' ? 'modified' : column === 'size' ? 'size' : column === 'type' ? 'type' : 'name'; onViewChange({ ...view, sort, descending: view.sort === sort ? !view.descending : false }); }}>{COLUMN_LABEL[column]}</button>
         <span role="separator" aria-orientation="vertical" aria-label={`Ширина столбца ${COLUMN_LABEL[column]}`} className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-[#0067c0]/50" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); resize.current = { column, x: event.clientX, width: displayWidth(view, column) }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => resizeColumn(event)} onPointerUp={() => { resize.current = null; }} />
       </div>)}
+      {/* Запас на полосу прокрутки списка: без него последний столбец разошёлся бы с шапкой */}
+      <span className="w-6 shrink-0" />
     </div>}
-    <div ref={(node) => { containerRef.current = node; if (scrollRef) (scrollRef as React.MutableRefObject<HTMLDivElement | null>).current = node; }} className="relative min-h-0 flex-1 overflow-auto outline-none" tabIndex={0} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
+    <div onScroll={(event) => { if (headerRef.current) headerRef.current.scrollLeft = event.currentTarget.scrollLeft; }} ref={(node) => { containerRef.current = node; if (scrollRef) (scrollRef as React.MutableRefObject<HTMLDivElement | null>).current = node; }} className="relative min-h-0 flex-1 overflow-auto outline-none" tabIndex={0} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
       {view.layout === 'list' ? <div className="relative h-full" style={{ width: listVirtualizer.getTotalSize(), minWidth: '100%' }}>
         {visibleRows.map((virtualRow) => <div key={virtualRow.key} data-virtual-column={virtualRow.index} className="absolute top-0 h-full w-[196px]" style={{ left: virtualRow.start }}>
           <div data-entries-grid data-entry-flow="column-major" data-flow-row-count={listRowsPerColumn} className="flex h-full flex-col overflow-hidden border-r px-1" style={{ width: 196 }}>
@@ -398,7 +401,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
               ? <div key={item.key} role="heading" className={`flex h-8 shrink-0 items-center overflow-hidden px-1 text-xs font-semibold ${T.muted}`} title={item.label}>{item.label}</div>
               : <div key={item.key} className="relative flex h-8 shrink-0 items-center" onDragOver={(event) => { if (item.entry.kind === 'directory' && onDrop) event.preventDefault(); }} onDrop={(event) => { if (item.entry.kind === 'directory') { event.stopPropagation(); onDrop?.(event, item.entry); } }}>
                 {view.checkboxes && <input type="checkbox" aria-label={`Выбрать ${item.entry.name}`} checked={selection.isSelected(item.entry)} onClick={(event) => event.stopPropagation()} onChange={() => selection.click(item.entry, { ctrl: true })} className="mr-1" />}
-                <button type="button" role="row" data-entry-key={entryKey(item.entry)} data-entry-kind={item.entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, item.entry)} onMouseDown={() => containerRef.current?.focus()} onClick={(event) => choose(item.entry, event)} onDoubleClick={() => onOpen(item.entry)} onContextMenu={(event) => onContext(event, item.entry)} aria-selected={selection.isSelected(item.entry)} className={`flex h-full min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-xs ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
+                <button type="button" role="row" data-entry-key={entryKey(item.entry)} data-entry-kind={item.entry.kind} draggable={!!onDragStart} onDragStart={(event) => onDragStart?.(event, item.entry)} onMouseDown={() => containerRef.current?.focus({ preventScroll: true })} onClick={(event) => choose(item.entry, event)} onDoubleClick={() => onOpen(item.entry)} onContextMenu={(event) => onContext(event, item.entry)} aria-selected={selection.isSelected(item.entry)} className={`flex h-full min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-xs ${T.text} ${T.paneHover} aria-selected:bg-[#e5e5e5] aria-selected:dark:bg-[#333333]`}>
                   <Thumbnail entry={item.entry} rootId={rootId} size={ICON_SIZE.row} /><span className="min-w-0 truncate">{displayName(item.entry, view.extensions)}</span>
                 </button>
               </div>)}

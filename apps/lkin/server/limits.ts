@@ -15,6 +15,7 @@
  * честно, вопросом перед очень большим файлом, а не отказом.
  */
 import type { Express, Request, Response } from 'express';
+import { onDatabaseSwapped } from './context.js';
 import { getDialect } from './ddl.js';
 
 /**
@@ -84,6 +85,25 @@ export function feedbackChunkFor(limit: number): number {
   return safe >= FEEDBACK_CHUNK_MIN ? safe : 0;
 }
 
+/**
+ * Сколько байт проходит в базу одной строкой. По этому числу решается, класть
+ * ли прежнее содержимое файла в версию (она лежит одной строкой) или откладывать
+ * его отдельным файлом: строка больше пакета не «не сохраняется», а рвёт
+ * соединение вместе со всей записью. 0 — ограничения нет.
+ */
+let rowLimit = -1;
+onDatabaseSwapped(() => { rowLimit = -1; });
+export async function maxRowBytes(db: any): Promise<number> {
+  if (getDialect() !== 'mysql') return 0;
+  if (rowLimit > 0) return rowLimit;
+  let packet = 0;
+  try { packet = Number((await db.$queryRawUnsafe('SELECT @@max_allowed_packet AS n'))?.[0]?.n || 0); } catch { packet = 0; }
+  // Не узнали — считаем по самой скромной настройке MariaDB и спросим в следующий раз
+  if (!packet) return 512 * 1024;
+  rowLimit = Math.max(CHUNK_MIN, Math.floor(packet / 2) - 64 * 1024);
+  return rowLimit;
+}
+
 export function registerLimitRoutes(app: Express, getPrisma: () => any): {
   chunkBytes: () => Promise<number>;
   feedbackChunkBytes: () => Promise<number>;
@@ -91,6 +111,7 @@ export function registerLimitRoutes(app: Express, getPrisma: () => any): {
   // Ответ не меняется, пока работает программа: спрашивать базу на каждый
   // перенос незачем
   let cached = 0;
+  onDatabaseSwapped(() => { cached = 0; cachedFeedback = -1; });
 
   /**
    * Размер куска под эту базу. base64 учтён здесь, а не в окне: про раздувание

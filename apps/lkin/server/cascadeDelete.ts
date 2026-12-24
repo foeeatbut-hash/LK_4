@@ -41,7 +41,7 @@ export const CASCADE_CHILDREN: Record<string, Link[]> = {
   EquipmentXmlSource: [{ child: 'EquipmentXmlCandidate', field: 'sourceId' }],
   EquipmentXmlCandidate: [{ child: 'EquipmentXmlApplication', field: 'candidateId' }],
   ChatGroup: [{ child: 'ChatTopic', field: 'groupId' }, { child: 'ChatMessage', field: 'chatGroupId' }],
-  User: [{ child: 'ChatMessage', field: 'senderId' }, { child: 'ChatMessage', field: 'receiverId' }],
+  User: [{ child: 'UserShellState', field: 'userId' }, { child: 'ChatMessage', field: 'senderId' }, { child: 'ChatMessage', field: 'receiverId' }],
   ChatMessage: [{ child: 'ChatAttachment', field: 'messageId' }, { child: 'GuideReply', field: 'messageId' }],
   CalEvent: [{ child: 'CalGuest', field: 'eventId' }],
   FeedbackUpload: [{ child: 'FeedbackUploadChunk', field: 'uploadId' }],

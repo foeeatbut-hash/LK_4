@@ -347,7 +347,7 @@ export function registerMailRoutes(app: Express, deps: MailDeps): void {
       // Пустой пароль в запросе — «не менять», а не «стереть»: иначе правка
       // подписи выбивала бы ящик из строя
       if (b.password) {
-        const sealed = seal(String(b.password));
+        const sealed = seal(String(b.password), acc);
         data.secret = sealed.secret;
         data.secretNonce = sealed.nonce;
         data.lastError = '';
@@ -558,19 +558,21 @@ export function registerMailRoutes(app: Express, deps: MailDeps): void {
       let totalCount = hasMore ? skip + threads.length + 1 : skip + threads.length;
       try {
         const isPg = getDialect() === 'postgresql';
+        const quote = getDialect() === 'mysql' ? '`' : '"';
+        const col = (name: string) => `${quote}${name}${quote}`;
         const conds: string[] = [];
         const params: any[] = [];
         const ph = (val: any) => {
           params.push(val);
           return isPg ? `$${params.length}` : '?';
         };
-        conds.push(`"accountId" = ${ph(acc.id)}`);
-        if (folderId) conds.push(`"folderId" = ${ph(folderId)}`);
-        if (onlyUnread && !shared) conds.push(`"seen" = ${ph(isPg ? false : 0)}`);
-        if (onlyFlagged) conds.push(`"flagged" = ${ph(isPg ? true : 1)}`);
-        if (q) conds.push(`"searchText" LIKE ${ph(`%${q}%`)}`);
+        conds.push(`${col('accountId')} = ${ph(acc.id)}`);
+        if (folderId) conds.push(`${col('folderId')} = ${ph(folderId)}`);
+        if (onlyUnread && !shared) conds.push(`${col('seen')} = ${ph(isPg ? false : 0)}`);
+        if (onlyFlagged) conds.push(`${col('flagged')} = ${ph(isPg ? true : 1)}`);
+        if (q) conds.push(`${col('searchText')} LIKE ${ph(`%${q}%`)}`);
         const countRows: any[] = await prisma.$queryRawUnsafe(
-          `SELECT COUNT(DISTINCT "threadKey") AS cnt FROM "MailMessage" WHERE ${conds.join(' AND ')}`,
+          `SELECT COUNT(DISTINCT ${col('threadKey')}) AS cnt FROM ${col('MailMessage')} WHERE ${conds.join(' AND ')}`,
           ...params,
         );
         const parsed = Number(countRows?.[0]?.cnt);

@@ -281,7 +281,7 @@ if (DOCFLOW) useStore.setState({ user: { id: 'admin', role: 'ADMIN', name: 'Ад
 };
 useStore.getState().setActiveProject({ id: 'project-1', name: 'Проект 1' });
 
-function LocationDebug() { const location = useLocation(); const navigate = useNavigate(); (window as any).__go = navigate; return <output data-testid="route">{location.pathname}{location.search}</output>; }
+function LocationDebug() { const location = useLocation(); const navigate = useNavigate(); (window as any).__go = navigate; return <output style={{ display: 'block', overflow: 'hidden', whiteSpace: 'nowrap' }} data-testid="route">{location.pathname}{location.search}</output>; }
 function Fixture() {
   const route = useLocation();
   const [desktop, setDesktop] = useState<false | 'ready' | 'fallback'>(false);

@@ -93,11 +93,19 @@ export async function seedTestProfiles(
   }
 }
 
-/** Публичный список профилей для окна входа: пока режим выключен, отвечает «выключено» и ничего не раскрывает. */
-export function registerTestProfileRoutes(app: Express, enabled: boolean): void {
-  app.get('/api/test-profiles', (_req, res) => {
+/**
+ * Публичный список профилей для окна входа. Показываются только те, которыми в открытой
+ * сейчас базе действительно можно войти: после подключения другой базы (или рядом с
+ * настоящим владельцем) строка, отвечающая «неверный пароль», лишь сбивала бы с толку.
+ */
+export function registerTestProfileRoutes(app: Express, enabled: boolean, getDatabase: () => any): void {
+  app.get('/api/test-profiles', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(enabled ? { enabled: true, profiles: publicTestProfiles() } : { enabled: false, profiles: [] });
+    if (!enabled) return res.json({ enabled: false, profiles: [] });
+    try {
+      const rows = await getDatabase().user.findMany({ where: { symbol: { in: TEST_PROFILES.map((p) => p.symbol) }, isActive: true }, select: { symbol: true } });
+      const present = new Set(rows.map((row: any) => row.symbol));
+      return res.json({ enabled: true, profiles: publicTestProfiles().filter((p) => present.has(p.symbol)) });
+    } catch (_) { return res.json({ enabled: true, profiles: [] }); }
   });
 }
-

@@ -63,7 +63,9 @@ const NOW = Date.UTC(2026, 11, 20, 12);
   check('S8: снятая владельцем галочка запрещает в окне', !can({ role: 'ADMIN', permissions: deny }, 'project.manage'));
   check('S8: и на сервере', !userMayAt({ role: 'ADMIN', permissions: deny }, {}, 'project.manage', NOW) && !administratorPermission({ role: 'ADMIN', permissions: deny }, 'admin.projects.manage', NOW));
   check('S8: снятая галочка сохраняется явным запретом', cleanUserPermissions({ 'admin.projects.manage': { enabled: false, until: null } })['admin.projects.manage']?.enabled === false);
-  check('S8: другие полномочия администратора по-прежнему только явной выдачей', !administratorPermission({ role: 'ADMIN', permissions: '{}' }, 'admin.users.manage', NOW));
+  check('S8: копии базы и справочник должностей — только явной выдачей', ['admin.backup.run', 'admin.roles.manage'].every((f) => !administratorPermission({ role: 'ADMIN', permissions: '{}' }, f, NOW)));
+  check('сотрудников администратор ведёт сразу, пока владелец это не снял', ['admin.users.create', 'admin.users.manage'].every((f) =>
+    administratorPermission({ role: 'ADMIN', permissions: '{}' }, f, NOW) && !administratorPermission({ role: 'ADMIN', permissions: JSON.stringify({ [f]: { enabled: false, until: null } }) }, f, NOW)));
   check('S8: остальные рабочие права администратора не затронуты', userMayAt({ role: 'ADMIN', permissions: deny }, {}, 'tags.delete', NOW));
 }
 // ── S24: адрес перехода из журнала ──
@@ -111,7 +113,7 @@ check('S21: с пределом — как раньше', chunkSizeFor(16 * 1024
   const cascade = table(CASCADE_CHILDREN), setNull = table(SET_NULL_CHILDREN);
   check('R2S-10: таблица каскада совпадает со схемой', found.cascade.size === cascade.size && [...found.cascade].every(x => cascade.has(x)), { schema: [...found.cascade].filter(x => !cascade.has(x)), extra: [...cascade].filter(x => !found.cascade.has(x)) });
   check('R2S-10: таблица SetNull совпадает со схемой', found.setNull.size === setNull.size && [...found.setNull].every(x => setNull.has(x)));
-  check('R2S-10: в схеме 29 каскадных связей', found.cascade.size === 29, found.cascade.size);
+  check('R2S-10: в схеме 30 каскадных связей', found.cascade.size === 30, found.cascade.size);
   check('R2S-10: те же связи во всех трёх схемах', ['prisma/schema.postgresql.prisma', 'prisma/schema.mariadb.prisma'].every(f => (fs.readFileSync(f, 'utf8').match(/onDelete:\s*Cascade/g) || []).length === (schema.match(/onDelete:\s*Cascade/g) || []).length));
 }
 // ── S7: длинные поля MariaDB ──
@@ -136,7 +138,10 @@ check('S21: с пределом — как раньше', chunkSizeFor(16 * 1024
 // ── R2C-7: пароль при заведении сотрудника и журнал кликов ──
 {
   const dialog = fs.readFileSync('src/components/users/UserRegisterDialog.tsx', 'utf8');
-  check('R2C-7: поле пароля скрытое', /type="password"[^>]*value=\{password\}/.test(dialog));
+  // Пароль при заведении придумывает сервер; единственное поле пароля — у переноса начального профиля
+  check('R2C-7: при заведении пароль не вводят', !/password[^\n]*onChange/i.test(dialog));
+  const card = fs.readFileSync('src/components/users/UserAccessDialog.tsx', 'utf8');
+  check('R2C-7: поле пароля скрытое', /type="password"[^>]*value=\{password\}/.test(card));
   const layout = fs.readFileSync('src/components/Layout.tsx', 'utf8');
   const blur = layout.slice(layout.indexOf('UI_INPUT') - 400, layout.indexOf('UI_INPUT') + 200);
   check('R2C-7: журнал кликов не пишет значение поля', !/\$\{value\}/.test(blur) && /Заполнено поле/.test(blur), blur);

@@ -5,6 +5,8 @@ import { useToastStore } from '../store/toastStore';
 import { dataService, User } from '../services/dataService';
 import { canAdmin } from '../lib/permissions';
 import { Role, loadRoles, roleColorClass, positionsOnly } from '../lib/roles';
+import { employeeMatches } from '../lib/employeeSearch';
+import { employeeState, matchesPick, type EmployeePick } from '../lib/employeeState';
 import { positionView, positionNames } from '../lib/positions';
 import { usePresenceStore, presenceLabel } from '../store/presenceStore';
 import PresencePanel from '../components/users/PresencePanel';
@@ -12,7 +14,8 @@ import EmployeeImportDialog from '../components/users/EmployeeImportDialog';
 import DepartmentsTab from '../components/users/DepartmentsTab';
 import DepartmentFilterPane, { matchesDepartmentFilter, type DepartmentFilter } from '../components/users/DepartmentFilterPane';
 import PositionsTab from '../components/users/PositionsTab';
-import UserAccessDialog from '../components/users/UserAccessDialog';
+import UserAccessDialog, { type CardTab } from '../components/users/UserAccessDialog';
+import CredentialsDialog, { type Credentials } from '../components/users/CredentialsDialog';
 import UserRegisterDialog from '../components/users/UserRegisterDialog';
 import DepartmentUndoBar from '../components/users/DepartmentUndoBar';
 import AssignDialog from '../components/users/AssignDialog';
@@ -24,7 +27,9 @@ import { useNavigate } from 'react-router-dom';
 import RoleIcon from '../components/RoleIcon';
 import { PanelLeft, Plus, Search } from 'lucide-react';
 import { countOf } from '../lib/plural';
-import { SectionHead, Tabs, Toolbar, FilterSeg, Seg, Btn, Input, Empty, Status, Chip, Avatar } from '../components/ui';
+import { SectionHead, Tabs, Toolbar, FilterSeg, Select, Btn, Input, Empty, Status, Chip, Avatar } from '../components/ui';
+
+const PAGE = 200;
 
 export default function UsersManagement() {
   const user = useStore((s) => s.user);
@@ -45,7 +50,7 @@ export default function UsersManagement() {
    * приходилось решать, открывая карточки по одной.
    */
   const [q, setQ] = useState('');
-  const [pick, setPick] = useState<'all' | 'active' | 'off' | 'soon' | 'nosign'>('all');
+  const [pick, setPick] = useState<EmployeePick>('all');
   const [sortBy, setSortBy] = useState<'name' | 'position' | 'created'>('name');
   // Кому правим подпись; null — окно закрыто
   const [signFor, setSignFor] = useState<any | null>(null);
@@ -70,6 +75,11 @@ export default function UsersManagement() {
 
   // Редактирование существующего сотрудника: карточка живёт в components/users/UserAccessDialog
   const [editUser, setEditUser] = useState<User | null>(null);
+  const [cardTab, setCardTab] = useState<CardTab>('profile');
+  // Только что заведённый сотрудник: логин и временный пароль показываются один раз
+  const [issued, setIssued] = useState<{ user: User; credentials: Credentials } | null>(null);
+  // Длинный список рисуем частями: тысяча строк сразу тормозит поиск по мере набора
+  const [limit, setLimit] = useState(PAGE);
 
   useEffect(() => {
     let alive = true;
@@ -87,19 +97,8 @@ export default function UsersManagement() {
 
   const openEdit = (emp: User) => {
     if (!editable(emp)) return;
+    setCardTab('profile');
     setEditUser(emp);
-  };
-
-  // Доступ — точка и слово: активен / отключён / до даты / истёк
-  const getAccessBadge = (emp: User) => {
-    if (emp.isActive === false) return <Status tone="rose">Отключен</Status>;
-    if (emp.validUntil) {
-      const until = new Date(emp.validUntil);
-      const dateStr = until.toLocaleDateString('ru-RU');
-      if (until.getTime() < Date.now()) return <Status tone="rose">Истек {dateStr}</Status>;
-      return <Status tone="amber">до {dateStr}</Status>;
-    }
-    return <Status tone="emerald">Активен</Status>;
   };
 
   // 1. Load users list from database
@@ -121,44 +120,19 @@ export default function UsersManagement() {
     void useDepartmentStore.getState().load();
   }, []);
 
-  /** Через сколько дней доступ считаем истекающим: неделя — успеть продлить */
-  const SOON_DAYS = 7;
-
-  /** Состояние доступа одной строкой — им же считаем счётчики и фильтруем */
-  const accessOf = (emp: User): 'off' | 'expired' | 'soon' | 'ok' => {
-    if (emp.isActive === false) return 'off';
-    if (!emp.validUntil) return 'ok';
-    const left = new Date(emp.validUntil).getTime() - Date.now();
-    if (isNaN(left)) return 'ok';
-    if (left < 0) return 'expired';
-    return left < SOON_DAYS * 864e5 ? 'soon' : 'ok';
-  };
-
   const counts = React.useMemo(() => {
-    let active = 0, off = 0, soon = 0, nosign = 0;
-    for (const e of usersList) {
-      const a = accessOf(e);
-      if (a === 'off' || a === 'expired') off++; else active++;
-      if (a === 'soon' || a === 'expired') soon++;
-      if (!(e as any).hasSignature) nosign++;
-    }
-    return { total: usersList.length, active, off, soon, nosign };
+    const n = (p: EmployeePick) => usersList.filter((e) => matchesPick(e, p)).length;
+    return { total: n('all'), active: n('active'), waiting: n('waiting'), off: n('off'), soon: n('soon'), nosign: n('nosign'), dismissed: n('dismissed') };
   }, [usersList]);
 
   const shown = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
     const list = usersList.filter((e) => {
-      const a = accessOf(e);
-      if (pick === 'active' && (a === 'off' || a === 'expired')) return false;
-      if (pick === 'off' && a !== 'off' && a !== 'expired') return false;
-      if (pick === 'soon' && a !== 'soon' && a !== 'expired') return false;
-      if (pick === 'nosign' && (e as any).hasSignature) return false;
+      if (!matchesPick(e, pick)) return false;
       if (!matchesDepartmentFilter(deptFilter, e.departmentId, departments)) return false;
-      if (!needle) return true;
       // Ищем и по должностям (основной и дополнительным): «покажи всех КИПиА» —
       // обычный вопрос к этому списку; уровень доступа ищется словом
       const level = e.role === 'OWNER' ? 'владелец' : e.role === 'ADMIN' ? 'администратор' : '';
-      return `${e.name} ${e.symbol} ${positionNames(e, roles)} ${level} ${departmentLabel(departments, e.departmentId)}`.toLowerCase().includes(needle);
+      return employeeMatches(`${e.name} ${e.symbol} ${positionNames(e, roles)} ${level} ${departmentLabel(departments, e.departmentId)}`, q);
     });
     const byName = (a: User, b: User) => (a.name || '').localeCompare(b.name || '', 'ru');
     if (sortBy === 'position') {
@@ -177,6 +151,7 @@ export default function UsersManagement() {
     }
     return [...list].sort(byName);
   }, [usersList, q, pick, sortBy, roles, deptFilter, departments]);
+  useEffect(() => setLimit(PAGE), [q, pick, sortBy, deptFilter]);
 
   const deptLabelOf = (emp: User) => departmentLabel(departments, emp.departmentId);
   const togglePane = () => setPaneOpen((open) => {
@@ -229,19 +204,21 @@ export default function UsersManagement() {
       : <>
       <Toolbar>
         <Btn tone="ghost" size="sm" aria-pressed={paneOpen} onClick={togglePane} title={paneOpen ? 'Скрыть дерево подразделений' : 'Показать дерево подразделений'}><PanelLeft />Подразделения</Btn>
-        <label className="relative w-72 max-w-full">
+        <label className="relative w-56 max-w-full">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Фамилия, логин, должность, подразделение" aria-label="Поиск сотрудника" className="pl-7" />
         </label>
         <FilterSeg label="Отбор сотрудников" value={pick} onChange={setPick} options={[
           { value: 'all', label: 'Все' },
           { value: 'active', label: 'Работают', count: counts.active },
+          { value: 'waiting', label: 'Ждут входа', count: counts.waiting },
           { value: 'off', label: 'Закрыт доступ', count: counts.off },
           { value: 'soon', label: 'Истекает', count: counts.soon },
           { value: 'nosign', label: 'Без подписи', count: counts.nosign },
+          { value: 'dismissed', label: 'Уволены', count: counts.dismissed },
         ]} />
         <span className="ml-auto" />
-        <Seg label="Порядок" value={sortBy} onChange={setSortBy} options={[
+        <Select aria-label="Порядок" className="w-36" value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)} options={[
           { value: 'name', label: 'По фамилии' },
           { value: 'position', label: 'По должности' },
           { value: 'created', label: 'Сначала новые' },
@@ -286,7 +263,7 @@ export default function UsersManagement() {
               </tr>
             </thead>
             <tbody>
-              {shown.map((emp) => (
+              {shown.slice(0, limit).map((emp) => (
                 <tr key={emp.id} className={checked.has(emp.id) ? 'is-sel' : undefined} onDoubleClick={() => openEdit(emp)} title="Двойное нажатие — открыть карточку сотрудника">
                   {mayManage && <td className="w-8"><input type="checkbox" className="cursor-pointer" aria-label={`Отметить: ${emp.name}`} checked={checked.has(emp.id)}
                     onChange={(ev) => setChecked((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(emp.id); else next.delete(emp.id); return next; })} /></td>}
@@ -317,7 +294,7 @@ export default function UsersManagement() {
                     return <>{leaf.name}{city && city.id !== leaf.id && <span className="ml-1.5 text-xs text-slate-500 dark:text-slate-400">{city.name}</span>}</>;
                   })()}</td>
                   <td className="hidden @[720px]:table-cell whitespace-nowrap">{getPositionCell(emp)}</td>
-                  <td className="whitespace-nowrap">{getAccessBadge(emp)}</td>
+                  <td className="whitespace-nowrap">{(() => { const s = employeeState(emp); return <Status tone={s.tone}>{s.label}</Status>; })()}</td>
                   <td className="hidden @[560px]:table-cell whitespace-nowrap">
                     {/* Подпись видна прямо в строке: иначе, чтобы узнать, есть
                         ли она, надо открывать карточку каждого по очереди */}
@@ -339,6 +316,7 @@ export default function UsersManagement() {
             </tbody>
           </table>
         )}
+        {shown.length > limit && <div className="p-3 text-center"><Btn onClick={() => setLimit((n) => n + PAGE)}>Показать ещё (осталось {shown.length - limit})</Btn></div>}
       </div>
       </div>
       </>}
@@ -360,7 +338,9 @@ export default function UsersManagement() {
 
       {/* Регистрация сотрудника */}
       {isRegisterOpen && <UserRegisterDialog positions={positions} departments={departments} initialDept={newDept} isOwner={isOwner}
-        onClose={() => setIsRegisterOpen(false)} onCreated={loadUsers} addToast={addToast} />}
+        onClose={() => setIsRegisterOpen(false)} onCreated={async (created, credentials) => { setIssued({ user: created, credentials }); await loadUsers(); }} />}
+      {issued && <CredentialsDialog title="Сотрудник заведён" credentials={issued.credentials} onClose={() => setIssued(null)}
+        onOpenCard={editable(issued.user) ? () => { setCardTab('rights'); setEditUser(issued.user); setIssued(null); } : undefined} />}
       {assign && <AssignDialog userIds={assign.userIds.length ? assign.userIds : [...checked]} departments={departments} initialTarget={assign.target} onClose={() => setAssign(null)}
         onDone={(message, token) => { setAssign(null); setChecked(new Set()); if (token) setBatch({ message, token }); void loadUsers(); }} />}
       {wizardOpen && <LegacyWizard departments={departments} rootId={rootId} onClose={() => setWizardOpen(false)}
@@ -368,7 +348,7 @@ export default function UsersManagement() {
       {isImportOpen && <EmployeeImportDialog roles={positions} onClose={() => setIsImportOpen(false)} onComplete={() => { void loadUsers(); }} />}
 
       {/* Карточка сотрудника: профиль, должности, срок, права */}
-      {editUser && <UserAccessDialog key={editUser.id} user={editUser} positions={positions} departments={departments} isOwner={isOwner} mayManage={mayManage}
+      {editUser && <UserAccessDialog key={editUser.id} user={editUser} positions={positions} departments={departments} isOwner={isOwner} mayManage={mayManage} initialTab={cardTab}
         onClose={() => setEditUser(null)} onChanged={loadUsers} addToast={addToast} />}
     </div>
   );

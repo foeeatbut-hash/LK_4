@@ -1,719 +1,383 @@
 /**
  * Рабочий стол: значки под окнами.
  *
- * На столе лежат две разные вещи, и различие видно и на глаз, и в Проводнике:
+ * Файлы и папки здесь — настоящий рабочий стол Windows этого компьютера, личный
+ * и общий: что создано или убрано на столе LK-in, то создано и убрано в Windows,
+ * и наоборот. Рядом стоят программы LK-in и корзина.
  *
- *   — корзина и файлы проекта. Программы открываются через Пуск и панель задач;
- *   — файлы и папки — настоящие. Лежат в системной папке «Рабочий стол» — своей
- *     у каждого и одной общей на проект, — и из Проводника видны там же.
- *     Значок из общей папки помечен: по нему сразу видно, что документ видят все.
- *
- * У стола два вида: значками и списком. Значки отвечают на «где лежит», список —
- * на «что с этим»: тег, стадия, ревизия, кто менял. Колонки те же, что в
- * Проводнике, иначе один документ был бы описан в двух местах по-разному.
- *
- * Раскладку (клетки, свободные места, что не поместилось) считает
- * src/lib/desktop.ts — там же и проверки: значок под значком и значок за краем
- * стола глазом неотличимы от пропавшего файла.
+ * Что лежит на столе — src/store/desktopStore.ts, действия над файлами —
+ * desktop/useDeskFiles.ts, раскладку по клеткам считает src/lib/desktop.ts.
+ * Здесь только показ, мышь и клавиши.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  FolderPlus, StickyNote, Users, Lock, RefreshCw, ArrowDownAZ, Clock, Shapes,
-  Pencil, Trash2, FolderOpen, Info, LayoutGrid, List, Link2, ArrowDownToLine,
-} from 'lucide-react';
-import { useStore } from '../store/store';
-import { useDesktopStore } from '../store/desktopStore';
-import { useInsightStore } from '../store/insightStore';
-import { rememberSectionUse } from '../store/workspaceStore';
-import { useModalStore } from '../store/modalStore';
-import { useToastStore } from '../store/toastStore';
-import {
-  cellToXY, xyToCell, layout, isSystemKind, BIN_ID,
-  type DeskItem, type SortBy,
-} from '../lib/desktop';
-import { deskMetric, DESK_SCALES } from '../lib/metrics';
-import { hiddenIds, groupIdOf, groupById, folderItems } from '../lib/deskGroups';
-import { deskAction, isTyping } from '../lib/deskKeys';
-import { appsFor, openHref } from '../lib/fileTypes';
-import { blankBytes, BLANK_NAME, type BlankKind } from '../lib/blankFiles';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
-import FileBadge from './ui/FileBadge';
-import { filesFrom, carriesFiles, uploadDropped, type UploadFile } from '../lib/dropUpload';
-import ImportFileChooser, { type ImportFileChooserHandle } from './ImportFileChooser';
-import { dropLabel, heavyOnes, MB } from '../lib/dropFiles';
-import { saveFileNode, openInWindowsSaid } from '../lib/saveToWindows';
-import ContextMenu, { MenuItem } from './ContextMenu';
-import DeskIcon, { titleOf } from './desktop/DeskIcon';
+import { keepStanding, otherwise, useDesktopStore } from '../store/desktopStore';
+import { useShellReady } from '../store/shellBinding';
+import { useUploadStore } from '../store/uploadStore';
+import { useAppContext } from '../store/policyStore';
+import { sectionAccess } from '../lib/appPolicy';
+import { SECTIONS, sectionForPath } from '../workspace/sections';
+import { cellToXY, layout, sortItems, withApps, xyToCell, BIN_ID, type Cell, type DeskItem } from '../lib/desktop';
+import { deskMetric } from '../lib/metrics';
+import { clickSelection, neighbour } from '../lib/deskSelection';
+import { collectDropped, hasOsFiles } from '../lib/explorerUploadCore';
+import { onWindowsFilesChanged, windowsFilesRequest } from '../lib/windowsFiles';
+import { getClip, subscribeClip } from './files/fileOps';
+import type { CreateKind } from './files/createEntry';
+import ContextMenu from './ContextMenu';
+import DeskIcon, { titleOf, type DeskIconActions } from './desktop/DeskIcon';
 import DeskList from './desktop/DeskList';
-import DeskProperties from './desktop/DeskProperties';
-import DeskFolder from './desktop/DeskFolder';
-import { useDeskWrite } from './desktop/useDeskWrite';
-import { keepsTypedName } from './desktop/desktopWrite';
+import { deskMenu, iconMenu } from './desktop/deskMenus';
+import { isDeskFile, useDeskFiles } from './desktop/useDeskFiles';
 
-/** Корзина — это Корзина Windows в Проводнике; корзины архива Flux больше нет */
-const BIN_HREF = '/explorer?recycle=1';
+/** Перенос файлов между столом и окнами «Проводника»: один формат в обе стороны */
+const FILES_MIME = 'application/x-flux-entries';
+/** Откуда начали тянуть — чтобы по столу ехала вся группа, сохраняя расстояния */
+const DESK_MIME = 'application/x-lk-desk';
 
 export default function Desktop(_props: { screenOrigin?: { x: number; y: number } } = {}) {
-  return <ProjectDesktop />;
-}
-function ProjectDesktop() {
-  const activeProject = useStore((s) => s.activeProject);
-  const user = useStore((s) => s.user);
-  const navigate = useNavigate();
-  const {
-    items, cells, sortBy, scale, selected, error, personalFolderId, groups,
-    load, select, setCell, arrangeBy, setScale, createFolder,
-    acceptDrop, foldIcons, unfoldIcon, renameGroup,
-  } = useDesktopStore();
-  // Клетка и значок — одного размера у всех, кто их рисует: сетка, значок и
-  // расчёт попадания при переносе
+  const { items, icons, cells, sortBy, scale, view, selected, error, loading, root, roots, trashCount, windows } = useDesktopStore();
+  const { load, details, readPlaces, asWindows, countTrash, select, setCells, arrangeBy, setScale, setView } = useDesktopStore.getState();
+  const ready = useShellReady((s) => s.ready);
+  const files = useDeskFiles();
+  const ctx = useAppContext();
   const metric = deskMetric(scale);
-  const openWhere = useInsightStore((s) => s.openWhere);
-  const openConfirm = useModalStore((s) => s.openConfirm);
-  const addToast = useToastStore((s) => s.addToast);
+  const list = view === 'list';
+  const canPaste = React.useSyncExternalStore(subscribeClip, () => !!getClip());
 
   const ref = React.useRef<HTMLDivElement>(null);
-  const [area, setArea] = React.useState({ w: 1280, h: 720 });
+  const pick = React.useRef<HTMLInputElement>(null);
+  const [area, setArea] = React.useState({ w: 0, h: 0 });
   const [menu, setMenu] = React.useState<{ x: number; y: number; id: string | null } | null>(null);
   const [renaming, setRenaming] = React.useState<{ id: string; value: string } | null>(null);
   const [band, setBand] = React.useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
-  const [dragging, setDragging] = React.useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
-  const [props, setProps] = React.useState<string | null>(null);
-  const [dropHere, setDropHere] = React.useState(false);
-  /** Что человек несёт из Windows — подписью под курсором, пока он не отпустил */
-  const [carry, setCarry] = React.useState('');
-  /** Сколько файлов уже легло: перенос книги на 20 МБ — дело не мгновенное */
-  const [taking, setTaking] = React.useState<{ done: number; total: number } | null>(null);
-  const pickRef = React.useRef<ImportFileChooserHandle>(null);
-  /** Раскрытая папка: полотно поверх стола, а не окно */
-  const [folder, setFolder] = React.useState<string | null>(null);
-  // Начатый перенос средствами браузера отменяет перенос указателем: иначе
-  // значок и уедет по сетке, и переедет в другую папку одним движением
-  const nativeDrag = React.useRef(false);
-  // Вид стола личный и живёт рядом с местами значков: это привычка человека,
-  // а не свойство проекта
-  const [asList, setAsList] = React.useState(() => {
-    try { return localStorage.getItem('flux_desk_view') === 'list'; } catch (_) { return false; }
-  });
-  const setView = (list: boolean) => {
-    try { localStorage.setItem('flux_desk_view', list ? 'list' : 'icons'); } catch (_) { /* приватный режим */ }
-    setAsList(list);
-  };
+  const [dragging, setDragging] = React.useState<string[]>([]);
+  const [over, setOver] = React.useState<string | null>(null);
+  const anchor = React.useRef<string | null>(null);
 
-  const projectId = activeProject?.id || '';
-  // Запись файла под сверкой версии: отказ коллеги открывается окном с перечнем изменений
-  const deskWrite = useDeskWrite(projectId, addToast);
-  React.useEffect(() => { load(projectId); }, [projectId, load]);
-  // Поле имени живёт, пока жив значок: файл исчез после перечитывания — поле закрывается, иначе оно
-  // навсегда отключило бы клавиши стола (F2, Delete) ради значка, которого уже нет
-  React.useEffect(() => { if (renaming && !items.some((i) => i.id === renaming.id)) setRenaming(null); }, [items, renaming]);
+  // ── Что на столе ─────────────────────────────────────────────────────────
+  // Значки не показываем, пока не известно, что лежит на столе: программы заняли бы
+  // места файлов и тут же отъехали. Но диск, который молчит, стол не держит
+  const [waited, setWaited] = React.useState(false);
+  React.useEffect(() => {
+    void load().then(() => { void countTrash(); void readPlaces(); });
+    const timer = setTimeout(() => setWaited(true), 3_000);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // Меряем стол сами: сетка считается в точках, а сколько их — знает только DOM
+  // Изменения из Windows. Папку слушает «Проводник» и сам собирает события в пачки
+  // (server/disk/watch.ts); стол перечитывает изменившуюся папку сразу
+  const watched = roots.join('|');
+  React.useEffect(() => {
+    const refs = watched ? watched.split('|').map((rootId) => ({ rootId, relativePath: '' })) : [];
+    for (const at of refs) void windowsFilesRequest({ action: 'watch', ref: at });
+    const off = onWindowsFilesChanged((change) => {
+      if (!refs.some((r) => r.rootId === change.rootId)) return;
+      if (change.entries) { if (!change.relativePath) details(change.rootId, change.entries); return; }
+      // Своё действие названо файлом, чужое — папкой; изменения глубже стола на нём не видны
+      if (!change.relativePath.includes('/')) void load(change.rootId);
+    });
+    // Событие можно пропустить: компьютер спал, сеть пропадала. Вернулись к окну — сверяемся
+    let asked = Date.now();
+    const back = () => { if (Date.now() - asked > 5_000) { asked = Date.now(); void load(); void countTrash(); void readPlaces(); } };
+    window.addEventListener('focus', back);
+    // Стол недоступен (сетевой профиль, OneDrive ещё не поднялся) — пробуем снова сами
+    const retry = refs.length ? null : setInterval(() => { void load(); }, 15_000);
+    return () => {
+      off(); window.removeEventListener('focus', back);
+      if (retry) clearInterval(retry);
+      for (const at of refs) void windowsFilesRequest({ action: 'unwatch', ref: at });
+    };
+  }, [watched]);
+
   React.useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const r = el.getBoundingClientRect();
-      setArea({ w: Math.round(r.width), h: Math.round(r.height) });
-    });
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); setArea({ w: Math.round(r.width), h: Math.round(r.height) }); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  /**
-   * Полный список значков стола — ДО того, как папки что-то спрячут.
-   *
-   * Отдельно от `all` не для красоты: содержимое папки ищется именно здесь.
-   * Пока папка искала свои значки в уже отфильтрованном списке, она находила
-   * ноль (её же значки оттуда и убраны) и открывалась пустым белым полотном.
-   */
-  const base = items;
+  // Программа, закрытая правом, со стола пропадает так же, как из «Пуска»
+  const all = React.useMemo(() => withApps(items, icons.filter((p) => SECTIONS.some((s) => s.path === p)
+    && sectionAccess(sectionForPath(p), ctx) === 'open')), [items, icons, ctx]);
+  const placed = React.useMemo(() => {
+    const out = layout(all, cells, area, metric, otherwise(windows));
+    if (area.w > 0 && !loading) keepStanding(out.cells);
+    return out;
+  }, [all, cells, area, metric, windows, loading]);
+  /** Порядок для Shift и клавиш: как видит глаз — столбцами, а списком — строками */
+  const order = React.useMemo(() => (list ? sortItems(all, sortBy).map((i) => i.id)
+    : [...placed.cells.entries()].sort(([, a], [, b]) => a.col - b.col || a.row - b.row).map(([id]) => id)), [all, list, sortBy, placed]);
+  const byId = React.useMemo(() => new Map(all.map((i) => [i.id, i])), [all]);
+  // Значок исчез, пока вводили имя, — поле исчезает вместе с ним
+  React.useEffect(() => { if (renaming && !byId.has(renaming.id)) setRenaming(null); }, [byId, renaming]);
 
-  /**
-   * Что лежит на столе с учётом папок: спрятанное в папках со стола убирается,
-   * а сами папки встают значками. Иначе значок был бы виден и там и там —
-   * и человек не понимал бы, где он на самом деле.
-   */
-  const all = React.useMemo(() => {
-    const hidden = hiddenIds(groups);
-    const byId = new Map(base.map((i) => [i.id, i]));
-    const folders: DeskItem[] = groups.map((g) => ({
-      id: groupIdOf(g),
-      kind: 'group' as const,
-      name: g.name,
-      shared: false,
-      members: g.items.filter((i) => byId.has(i)),
-    }));
-    return [...folders, ...base.filter((i) => !hidden.has(i.id))];
-  }, [base, groups]);
-  const view = React.useMemo(() => layout(all, cells, area, metric), [all, cells, area, metric]);
-
-  /**
-   * Открыть — значит только перейти по адресу. Окно (в оконной оболочке) или
-   * вкладку панели (в панельной) заводит сама оболочка, увидев новый адрес.
-   *
-   * Раньше здесь и окно открывалось, и адрес менялся — и оболочка, увидев
-   * новое окно, тут же уводила адрес на голый раздел: документ открывался
-   * пустым, потому что «?doc=…» стирался на полпути. Одно действие — один
-   * механизм.
-   */
-  const go = (to: string) => { rememberSectionUse(to.split('?')[0]); navigate(to); };
-
-  const openItem = (item: DeskItem) => {
-    if (item.kind === 'group') { setFolder(item.id); return; }
-    if (item.kind === 'bin') return go(BIN_HREF);
-    // Папка стола открывается в Проводнике: второго проводника у программы нет,
-    // и заводить его ради стола — значит развести два разных дерева одних папок
-    if (item.kind === 'folder') return go(`/explorer?folder=${encodeURIComponent(item.id)}`);
-    // Чем открыть — решает общая таблица сопоставлений (lib/fileTypes), одна на
-    // стол и на Проводник. Пока их было две, чертёж со стола попадал в
-    // предпросмотр, а из Проводника — в редактор пометок
-    if (appsFor(item)[0]?.id === 'windows') { void openInWindowsSaid(item.id, item.name, addToast); return; }
-    go(openHref(item));
+  const startRename = (item: DeskItem | undefined) => { if (isDeskFile(item)) setRenaming({ id: item.id, value: item.name }); };
+  const commitRename = async (item: DeskItem) => {
+    const typed = renaming?.value ?? '';
+    if (!isDeskFile(item) || !typed.trim()) { setRenaming(null); return; }
+    if (await files.rename(item, typed)) { setRenaming(null); ref.current?.focus({ preventScroll: true }); }
+  };
+  const create = async (kind: CreateKind) => {
+    const id = await files.create(kind);
+    if (id) startRename(useDesktopStore.getState().items.find((i) => i.id === id));
   };
 
-  // ── Перетаскивание значка ────────────────────────────────────────────────
-  /**
-   * Слушаем окно, а не сам значок. Захват указателя на значке выглядит короче,
-   * но держится, только пока цел его узел, — а стол перерисовывается от любого
-   * обновления списка (создали файл, коллега выложил документ на общий стол).
-   * Перерисовка посреди переноса рвала захват: значок замирал под курсором и
-   * оставался на месте, будто перенос не начинали. Окно живёт всегда.
-   */
-  const startDrag = (e: React.PointerEvent, item: DeskItem) => {
-    if (e.button !== 0 || renaming) return;
-    const cell = view.cells.get(item.id);
-    const box = ref.current?.getBoundingClientRect();
-    if (!cell || !box) return;
-    e.preventDefault();
-    nativeDrag.current = false;
-    const at = cellToXY(cell, metric);
-    // Смещение внутри значка запоминаем, иначе значок «прыгает» под курсор
-    const dx = e.clientX - box.left - at.x;
-    const dy = e.clientY - box.top - at.y;
-    let moved = false;
-
-    const onMove = (ev: PointerEvent) => {
-      const x = ev.clientX - box.left - dx;
-      const y = ev.clientY - box.top - dy;
-      // Четыре точки: дрожание руки при нажатии не должно считаться переносом,
-      // иначе значки разъезжаются от простых нажатий
-      if (nativeDrag.current) { moved = false; return; }
-      if (!moved && Math.abs(x - at.x) < 4 && Math.abs(y - at.y) < 4) return;
-      moved = true;
-      setDragging({ id: item.id, dx, dy, x, y });
-    };
-    const finish = (ev: PointerEvent, cancelled: boolean) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-      setDragging(null);
-      if (!moved || cancelled) return;
-      const x = ev.clientX - box.left - dx + metric.w / 2;
-      const y = ev.clientY - box.top - dy + metric.h / 2;
-      const cell = xyToCell(x, y, area, metric);
-      // Значок на значок — папка, как в системе на телефоне. Именно этого и
-      // просил владелец; прежняя перестановка местами была нашей выдумкой,
-      // и её никто не звал
-      let occupant: string | null = null;
-      view.cells.forEach((c, id) => {
-        if (id !== item.id && c.col === cell.col && c.row === cell.row) occupant = id;
-      });
-      if (occupant && occupant !== BIN_ID && item.id !== BIN_ID) {
-        foldIcons(item.id, occupant);
-        return;
-      }
-      setCell(item.id, cell, area);
-    };
-    const onUp = (ev: PointerEvent) => finish(ev, false);
-    // Перенос отменили (Esc, системный жест) — значок обязан вернуться, а не
-    // остаться там, где его бросили на полпути
-    const onCancel = (ev: PointerEvent) => finish(ev, true);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
+  // ── Мышь ─────────────────────────────────────────────────────────────────
+  const press = (e: React.PointerEvent, item: DeskItem) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    ref.current?.focus({ preventScroll: true });
+    // Нажали по уже выделенному без клавиш — может, потянут всю группу; снимем остальное при отпускании
+    if (selected.includes(item.id) && !e.ctrlKey && !e.metaKey && !e.shiftKey) return;
+    const next = clickSelection({ ids: selected, anchor: anchor.current }, order, item.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
+    anchor.current = next.anchor;
+    select(next.ids);
+  };
+  const release = (e: React.MouseEvent, item: DeskItem) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || selected.length < 2) return;
+    anchor.current = item.id;
+    select([item.id]);
   };
 
-  // ── Выделение рамкой по пустому месту ────────────────────────────────────
   const startBand = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
-    const x1 = e.clientX - box.left;
-    const y1 = e.clientY - box.top;
-    select([]);
-    setRenaming(null);
-
-    const onMove = (ev: PointerEvent) => {
-      const x2 = ev.clientX - box.left;
-      const y2 = ev.clientY - box.top;
+    ref.current?.focus({ preventScroll: true });
+    const keep = e.ctrlKey || e.metaKey ? selected : [];
+    if (!keep.length) select([]);
+    if (list) return;
+    const x1 = e.clientX - box.left, y1 = e.clientY - box.top;
+    let frame = 0, last: PointerEvent;
+    // Мышь присылает движений больше, чем кадров на экране: считаем раз в кадр
+    const onMove = (ev: PointerEvent) => { last = ev; frame ||= requestAnimationFrame(() => { frame = 0; draw(last); }); };
+    const draw = (ev: PointerEvent) => {
+      const x2 = ev.clientX - box.left, y2 = ev.clientY - box.top;
       setBand({ x1, y1, x2, y2 });
-      const l = Math.min(x1, x2); const r = Math.max(x1, x2);
-      const t = Math.min(y1, y2); const b = Math.max(y1, y2);
-      const hit: string[] = [];
-      view.cells.forEach((cell, id) => {
+      const hit = order.filter((id) => {
+        const cell = placed.cells.get(id);
+        if (!cell) return false;
         const p = cellToXY(cell, metric);
-        if (p.x < r && p.x + metric.w > l && p.y < b && p.y + metric.h > t) hit.push(id);
+        return p.x < Math.max(x1, x2) && p.x + metric.w > Math.min(x1, x2) && p.y < Math.max(y1, y2) && p.y + metric.h > Math.min(y1, y2);
       });
-      select(hit);
+      const next = [...new Set([...keep, ...hit])], now = useDesktopStore.getState().selected;
+      if (next.length !== now.length || next.some((id, index) => id !== now[index])) select(next);
     };
-    const onUp = () => {
+    const done = () => {
+      if (frame) { cancelAnimationFrame(frame); draw(last); }
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointerup', done);
+      window.removeEventListener('pointercancel', done);
       setBand(null);
     };
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', done);
+    window.addEventListener('pointercancel', done);
   };
 
-  const doRemove = async (item: DeskItem) => {
-    if (item.kind === 'bin') return; // корзину со стола не убирают
-    const ok = await openConfirm(
-      item.kind === 'folder' ? 'Убрать папку со стола?' : 'Убрать файл со стола?',
-      'Со стола он уйдёт в корзину Проводника — оттуда его можно вернуть.',
-      { confirmLabel: 'Убрать', tone: 'danger' },
-    );
-    if (!ok) return;
-    await deskWrite.trash(item);
+  const cellAt = (e: React.DragEvent, dx = metric.w / 2, dy = metric.h / 2): Cell => {
+    const box = ref.current!.getBoundingClientRect();
+    return xyToCell(e.clientX - box.left - dx, e.clientY - box.top - dy, area, metric);
+  };
+  const onDragStart = (e: React.DragEvent, item: DeskItem) => {
+    if (renaming) { e.preventDefault(); return; }
+    const ids = selected.includes(item.id) ? selected : [item.id];
+    const picked = ids.map((id) => byId.get(id)).filter(isDeskFile);
+    const box = e.currentTarget.getBoundingClientRect();
+    e.dataTransfer.effectAllowed = 'copyMove';
+    e.dataTransfer.setData(DESK_MIME, JSON.stringify({ lead: item.id, ids, dx: e.clientX - box.left, dy: e.clientY - box.top }));
+    if (picked.length) e.dataTransfer.setData(FILES_MIME, JSON.stringify(picked.map((i) => ({ ref: i.ref, name: i.entry.name, kind: i.entry.kind }))));
+    setDragging(ids);
   };
 
-  const doShare = async (item: DeskItem) => {
-    const result = await deskWrite.share(item, item.shared ? 'PERSONAL' : 'SHARED');
-    if (result.kind === 'ok') addToast(item.shared ? 'Вернулось на ваш стол' : 'Теперь лежит на общем столе — видят все', 'success');
-  };
+  /** Принять перенос. `into` — значок, на который отпустили: папка или корзина */
+  const drop = async (e: React.DragEvent, into?: DeskItem) => {
+    e.preventDefault(); e.stopPropagation();
+    setOver(null); setDragging([]);
+    const read = (mime: string) => { try { return JSON.parse(e.dataTransfer.getData(mime) || 'null'); } catch { return null; } };
+    const copy = e.ctrlKey || e.metaKey;
+    const parent = isDeskFile(into) && into.kind === 'folder' ? into.ref : undefined;
+    const own = read(DESK_MIME) as { lead: string; ids: string[]; dx: number; dy: number } | null;
+    const cell = list ? null : cellAt(e, own?.dx, own?.dy);
 
-  const create = async (what: 'folder' | BlankKind | 'NOTE', scope: 'SHARED' | 'PERSONAL') => {
-    try {
-      if (what === 'folder') { await createFolder(projectId, scope); return; }
-      // Заметка — в Блокнот: он заведёт её и сразу откроет
-      if (what === 'NOTE') { go('/notes?new='); return; }
-      // Документ и таблица — настоящие .docx/.xlsx на столе: их открывает
-      // Flux Office, а «Сохранить в Windows» отдаёт тот же файл Word и Excel
-      const made = await saveNewFile(await blankBytes(what), BLANK_NAME[what], scope === 'SHARED' ? 'shared' : 'desk');
-      await load(projectId);
-      go(editorHref(made));
-    } catch (e: any) { addToast(e?.message || 'Не удалось создать', 'error'); }
-  };
-
-  const target = menu?.id ? all.find((i) => i.id === menu.id) || null : null;
-  const canPersonal = !!personalFolderId && !!user;
-
-  const itemMenu = (item: DeskItem): MenuItem[] => isSystemKind(item.kind)
-    ? [
-      { label: 'Открыть', icon: <FolderOpen className="w-3.5 h-3.5" />, onClick: () => openItem(item) },
-      { label: 'Свойства', icon: <Info className="w-3.5 h-3.5" />, onClick: () => setProps(item.id) },
-    ]
-    : [
-      { label: 'Открыть', icon: <FolderOpen className="w-3.5 h-3.5" />, onClick: () => openItem(item) },
-      // «Открыть с помощью» — только там, где есть из чего выбирать: у чертежа
-      // это редактор пометок и предпросмотр Проводника. Пункт, ведущий туда же,
-      // куда и «Открыть», был бы обманом выбора
-      ...(item.kind === 'file' ? appsFor(item).slice(1).map((app) => ({
-        label: `Открыть в: ${app.name}`,
-        icon: <FolderOpen className="w-3.5 h-3.5" />,
-        // Windows — не адрес внутри программы: файл выкладывается во временную
-        // папку и отдаётся системе
-        onClick: () => (app.id === 'windows'
-          ? void openInWindowsSaid(item.id, item.name, addToast)
-          : go(app.href(item))),
-      })) : []),
-      { label: 'Переименовать', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setRenaming({ id: item.id, value: item.name }) },
-      // Дорога обратно в Windows. Для файла она прямая: те же байты, та же
-      // папка, откуда его принесли. Документы Flux выгружаются из своего
-      // редактора — там известно, во что их превращать
-      ...(item.kind === 'file' ? [{
-        label: 'Выгрузить в Windows',
-        icon: <ArrowDownToLine className="w-3.5 h-3.5" />,
-        onClick: () => { void exportItem(item); },
-      }] : []),
-      {
-        label: item.shared ? 'Убрать с общего стола' : 'Положить на общий стол',
-        icon: item.shared ? <Lock className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />,
-        disabled: item.shared && !canPersonal,
-        onClick: () => doShare(item),
-      },
-      {
-        // Одна вещь целиком: где встречается тег этого документа, в каких
-        // строках ВДР он выпускается, каким письмом его отправляли. Раньше
-        // это открывалось только из помощника и проверки проекта — то есть
-        // почти никогда
-        label: 'Карточка связей',
-        icon: <Link2 className="w-3.5 h-3.5" />,
-        onClick: () => openWhere('file', item.id),
-      },
-      { label: 'Свойства', icon: <Info className="w-3.5 h-3.5" />, onClick: () => setProps(item.id) },
-      { label: 'Убрать со стола', separated: true, icon: <Trash2 className="w-3.5 h-3.5" />, danger: true, onClick: () => doRemove(item) },
-    ];
-
-  /**
-   * Меню стола: шесть строк наверху, остальное — в подменю.
-   *
-   * Раньше все двенадцать пунктов стояли одним столбцом, и «Упорядочить по
-   * стадии» приходилось искать глазами среди «Создать заметку» и «Обновить».
-   * Правило верхнего уровня — не длиннее семи строк (см. ContextMenu).
-   *
-   * Куда кладём новое: на свой стол, если он есть. «На общем столе» — отдельным
-   * пунктом, а не переключателем: положить документ всем на виду случайным
-   * нажатием нельзя.
-   */
-  const deskMenu: MenuItem[] = [
-    {
-      label: 'Создать',
-      icon: <FolderPlus className="w-3.5 h-3.5" />,
-      items: [
-        { label: 'Папку', icon: <FolderPlus className="w-3.5 h-3.5" />, onClick: () => create('folder', canPersonal ? 'PERSONAL' : 'SHARED') },
-        { label: 'Документ', icon: <FileBadge file="Документ.docx" size={16} />, onClick: () => create('doc', canPersonal ? 'PERSONAL' : 'SHARED') },
-        { label: 'Таблицу', icon: <FileBadge file="Таблица.xlsx" size={16} />, onClick: () => create('sheet', canPersonal ? 'PERSONAL' : 'SHARED') },
-        { label: 'Заметку', icon: <StickyNote className="w-3.5 h-3.5" />, onClick: () => create('NOTE', 'PERSONAL') },
-        { label: 'Таблицу на общем столе', separated: true, icon: <Users className="w-3.5 h-3.5" />, onClick: () => create('sheet', 'SHARED') },
-      ],
-    },
-    {
-      // У стола не было ни выбора файла, ни вставки из буфера — только перенос
-      // мышью. Мышью носят не все и не всегда: с ноутбука в поезде это просто
-      // невозможно
-      label: 'Добавить файл…',
-      icon: <ArrowDownToLine className="w-3.5 h-3.5" />,
-      onClick: () => pickRef.current?.open(),
-    },
-    {
-      label: 'Вид',
-      icon: <LayoutGrid className="w-3.5 h-3.5" />,
-      items: [
-        ...DESK_SCALES.map((s): MenuItem => ({
-          label: s.label, checked: scale === s.id, onClick: () => setScale(s.id),
-        })),
-        { label: 'Значками', separated: true, checked: !asList, icon: <LayoutGrid className="w-3.5 h-3.5" />, onClick: () => setView(false) },
-        { label: 'Списком', checked: asList, icon: <List className="w-3.5 h-3.5" />, onClick: () => setView(true) },
-      ],
-    },
-    {
-      label: 'Сортировка',
-      icon: <ArrowDownAZ className="w-3.5 h-3.5" />,
-      items: [
-        { label: 'По имени', checked: sortBy === 'name', icon: <ArrowDownAZ className="w-3.5 h-3.5" />, onClick: () => arrangeBy('name', area) },
-        { label: 'По дате', checked: sortBy === 'date', icon: <Clock className="w-3.5 h-3.5" />, onClick: () => arrangeBy('date', area) },
-        { label: 'По типу', checked: sortBy === 'kind', icon: <Shapes className="w-3.5 h-3.5" />, onClick: () => arrangeBy('kind', area) },
-      ],
-    },
-    { label: 'Обновить', separated: true, icon: <RefreshCw className="w-3.5 h-3.5" />, onClick: () => load(projectId) },
-    { label: 'Открыть в Проводнике', icon: <FolderOpen className="w-3.5 h-3.5" />, onClick: () => go('/explorer') },
-  ];
-
-  const propsItem = props ? all.find((i) => i.id === props) || null : null;
-
-  /**
-   * Перенос между столом и Проводником — средствами браузера, тем же
-   * содержимым, что кладёт Проводник (`app_items`). Так документ переносится
-   * в обе стороны одним и тем же запросом; свой формат означал бы, что
-   * перенос со стола и перенос в Проводнике однажды разойдутся.
-   *
-   * Пометка «desk» отличает перекладывание значка по столу от переноса файла
-   * в другую папку: снаружи это одно движение, а внутри — разные вещи.
-   */
-  const onIconDragStart = (e: React.DragEvent, item: DeskItem) => {
-    if (isSystemKind(item.kind)) { e.preventDefault(); return; }
-    nativeDrag.current = true;
-    setDragging(null);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'app_items', ids: [item.id], desk: true }));
-  };
-
-  /**
-   * Принять файлы Windows: положить в личную папку стола и поставить значок в
-   * ту клетку, куда метили.
-   *
-   * Правила приёма (что берём, под каким именем, что говорим) — в
-   * src/lib/dropFiles.ts, отправка — в dropUpload.ts. Здесь только стол:
-   * место значка и то, что человек видит, пока файл едет.
-   */
-  const takeFiles = async (files: UploadFile[], cell: { col: number; row: number } | null) => {
-    // Предела на размер нет, но полгигабайта лягут в общую базу и в резервную
-    // копию: спрашиваем один раз, а не отказываем
-    const heavy = heavyOnes(files);
-    if (heavy.length && !await openConfirm(
-      'Файл очень большой',
-      `${heavy.map((f) => f.name).join(', ')} — это ${MB(heavy.reduce((n, f) => n + f.size, 0))}. `
-      + 'Он ляжет в общую базу и попадёт в резервную копию, а перенос займёт время. Продолжить?',
-      { confirmLabel: 'Загрузить' },
-    )) return;
-    const before = new Set(useDesktopStore.getState().items.map((i) => i.id));
-    const taken = useDesktopStore.getState().items.map((i) => i.name);
-    setTaking({ done: 0, total: files.length });
-    const out = await uploadDropped(
-      files,
-      { folderId: personalFolderId, scope: 'PERSONAL', ownerId: user?.id || null, userId: user?.id || null },
-      taken,
-      (done, total) => setTaking({ done, total }),
-    );
-    setTaking(null);
-    if (out.ok) {
-      await load(projectId);
-      // Новые значки — те, которых не было до переноса. Первый ложится в
-      // клетку, куда целились, остальные — рядом, чтобы не сесть друг на друга
-      if (cell) {
-        const fresh = useDesktopStore.getState().items.filter((i) => !before.has(i.id));
-        fresh.forEach((item, n) => setCell(item.id, { col: cell.col + n, row: cell.row }, area));
-      }
+    if (into?.id === BIN_ID) { if (own) await files.trash(own.ids); return; }
+    if (own && !parent && !copy) {
+      // Переставили по столу: группа едет целиком, сохраняя расстояния
+      const lead = placed.cells.get(own.lead);
+      if (!cell || !lead) return;
+      setCells(Object.fromEntries(own.ids.flatMap((id) => {
+        const at = placed.cells.get(id);
+        const to = at && { col: at.col + cell.col - lead.col, row: at.row + cell.row - lead.row };
+        return to ? [[id, { col: clamp(to.col, placed.size.cols), row: clamp(to.row, placed.size.rows) }]] : [];
+      })), area);
+      return;
     }
-    if (out.said) addToast(out.said, out.ok ? (out.refused.length || out.failed.length ? 'info' : 'success') : 'error');
+    const brought = read(FILES_MIME);
+    if (Array.isArray(brought) && brought.length) {
+      const before = new Set(useDesktopStore.getState().items.map((i) => i.id));
+      await files.bring(brought.filter((i: any) => i.name !== (isDeskFile(into) ? into.entry.name : '')), copy, parent);
+      if (cell && !parent) settle(before, cell);
+      return;
+    }
+    // Программу принесли из «Пуска»: ставим её в ту клетку, куда отпустили
+    const app = (() => { try { return JSON.parse(e.dataTransfer.getData('text/plain') || 'null'); } catch { return null; } })();
+    if (app?.type === 'app_pin' && typeof app.path === 'string') {
+      useDesktopStore.getState().addIcon(app.path);
+      if (cell) setCells({ [`app:${app.path}`]: cell }, area);
+      return;
+    }
+    if (hasOsFiles(e.dataTransfer) && root) {
+      const set = await collectDropped(e.dataTransfer);
+      // Тот же стол открыт и в Windows: файл, который уже здесь лежит, второй раз не кладём
+      const here = useDesktopStore.getState().items;
+      const fresh = set.files.filter((f) => parent || f.dirs.length || !here.some((i) => i.entry.name === f.file.name
+        && i.entry.size === f.file.size && Math.abs(new Date(i.entry.modifiedAt).getTime() - f.file.lastModified) < 2_000));
+      if (!fresh.length && !set.emptyDirs.length) return;
+      await useUploadStore.getState().enqueueDropped({ ...set, files: fresh }, { rootId: (parent || { rootId: root.id }).rootId, path: parent?.relativePath || '' });
+    }
   };
-
-  /** Выгрузить файл обратно в Windows — в ту папку, откуда его принесли */
-  const exportItem = async (item: DeskItem) => {
-    const out = await saveFileNode(item.id);
-    if (out.canceled || out.ok) return;
-    addToast(out.error || 'Не удалось выгрузить', 'error');
+  /** Новые значки — рядом с местом, куда целились, а не где-нибудь */
+  const settle = (before: Set<string>, cell: Cell) => {
+    const fresh = useDesktopStore.getState().items.filter((i) => !before.has(i.id));
+    if (fresh.length) setCells(Object.fromEntries(fresh.map((i, n) => [i.id, { col: clamp(cell.col, placed.size.cols), row: clamp(cell.row + n, placed.size.rows) }])), area);
   };
-
-  const onDeskDrop = async (e: React.DragEvent) => {
+  const allowDrop = (e: React.DragEvent) => {
+    if (![DESK_MIME, FILES_MIME, 'Files', 'text/plain'].some((t) => e.dataTransfer.types.includes(t))) return;
     e.preventDefault();
-    setDropHere(false);
-    setCarry('');
-    const box = ref.current?.getBoundingClientRect();
-
-    /**
-     * Файл, принесённый из Windows.
-     *
-     * Этого не было вовсе: приём читал только своё содержимое переноса и молча
-     * выходил, если пришло чужое. Человек тащил на стол книгу Excel — и не
-     * получал ни значка, ни ошибки, ни объяснения.
-     *
-     * Кладём в ту клетку, куда метили: значок «где-нибудь» означает, что
-     * человек будет искать его глазами по всему столу.
-     */
-    const brought = filesFrom(e.dataTransfer);
-    if (brought.length) {
-      const cell = box && !asList
-        ? xyToCell(e.clientX - box.left + metric.w / 2 - 24, e.clientY - box.top + metric.h / 2 - 24, area, metric)
-        : null;
-      await takeFiles(brought, cell);
-      return;
-    }
-
-    let data: any = null;
-    try { data = JSON.parse(e.dataTransfer.getData('text/plain') || 'null'); } catch (_) { data = null; }
-
-    // Программу принесли из Пуска: закрепляем её ровно в той клетке, куда
-    // отпустили. Класть значок «куда-нибудь» нельзя — человек метил в место
-    if (!data || data.type !== 'app_items' || !Array.isArray(data.ids)) return;
-
-    // Со стола на стол — это перекладывание значка, а не перенос файла
-    if (data.desk) {
-      if (!box || asList) return;
-      const cell = xyToCell(e.clientX - box.left + metric.w / 2 - 24, e.clientY - box.top + metric.h / 2 - 24, area, metric);
-      setCell(data.ids[0], cell, area);
-      return;
-    }
-    try {
-      await acceptDrop(data.ids, projectId);
-      addToast(data.ids.length > 1 ? 'Перенесено на ваш стол' : 'Документ на вашем столе', 'success');
-    } catch (err: any) { addToast(err?.message || 'Не удалось перенести на стол', 'error'); }
+    e.dataTransfer.dropEffect = e.ctrlKey || e.dataTransfer.types.includes('Files') ? 'copy' : 'move';
   };
 
-  /**
-   * Клавиши стола. Правила — в src/lib/deskKeys.ts: там же и проверки, потому
-   * что перехваченное не вовремя сочетание не падает и не мигает, а молча
-   * отнимает клавишу у того, кто печатает.
-   *
-   * Окно поверх стола забирает клавиши себе: пока открыт Конструктор, Delete
-   * относится к ячейке таблицы, а не к значку под окном.
-   */
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (renaming) return;
-      const act = deskAction(e, {
-        typing: isTyping(document.activeElement as any),
-        hasSelection: selected.length > 0,
-      });
-      if (!act) return;
-      const one = selected.length === 1 ? all.find((i) => i.id === selected[0]) : null;
-      if (act === 'clearSelection') { select([]); setProps(null); return; }
-      if (act === 'selectAll') { e.preventDefault(); select(all.map((i) => i.id)); return; }
-      if (act === 'refresh') { e.preventDefault(); load(projectId); return; }
-      if (act === 'toggleView') { setView(!asList); return; }
-      if (!one) return;
-      if (act === 'open') { e.preventDefault(); openItem(one); }
-      if (act === 'properties') { e.preventDefault(); setProps(one.id); }
-      if (act === 'rename' && !isSystemKind(one.kind)) { e.preventDefault(); setRenaming({ id: one.id, value: one.name }); }
-      if (act === 'remove') { e.preventDefault(); doRemove(one); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  // ── Клавиши: только когда человек на столе, а не в окне ──────────────────
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const one = selected.length === 1 ? byId.get(selected[0]) : undefined;
+    const run = (act: () => void) => { e.preventDefault(); act(); };
+    const go = (id: string | null) => { if (!id) return; if (!e.shiftKey) anchor.current = id; select(e.shiftKey ? [...new Set([...selected, id])] : [id]); };
+    if (e.key.startsWith('Arrow') && !ctrl && !e.altKey) {
+      const from = selected[selected.length - 1] || null;
+      run(() => go(list ? order[Math.min(order.length - 1, Math.max(0, order.indexOf(from || '') + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1)))]
+        : neighbour(placed.cells, from, e.key)));
+    } else if (e.key === 'Enter' && e.altKey) { if (isDeskFile(one)) run(() => files.properties(one)); }
+    else if (e.key === 'Enter') run(() => selected.forEach((id) => { const item = byId.get(id); if (item) files.open(item); }));
+    else if (e.key === 'F2') run(() => startRename(one));
+    else if (e.key === 'Delete') run(() => { void files.trash(selected); });
+    else if (e.key === 'F5') run(() => { void load(); });
+    else if (e.key === 'Escape') select([]);
+    else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) run(() => {
+      const box = ref.current!.getBoundingClientRect();
+      const cell = one && placed.cells.get(one.id);
+      const at = cell ? cellToXY(cell, metric) : { x: 40, y: 40 };
+      setMenu({ x: box.left + at.x + metric.w / 2, y: box.top + at.y + metric.h / 2, id: one?.id || null });
+    });
+    else if (ctrl && !e.altKey && !e.shiftKey) {
+      // По клавише, а не по букве: раскладка бывает русской
+      if (e.code === 'KeyA') run(() => select(order));
+      else if (e.code === 'KeyC') run(() => { void files.take(selected, false); });
+      else if (e.code === 'KeyX') run(() => { void files.take(selected, true); });
+      else if (e.code === 'KeyV') run(() => { void files.paste(); });
+      else if (e.code === 'KeyZ') run(() => { void files.undo(); });
+    } else if (e.key.length === 1 && !e.altKey && e.key !== ' ') {
+      // Буква — следующий значок на неё, как в Windows
+      const letter = e.key.toLowerCase();
+      const start = order.indexOf(selected[0] || '') + 1;
+      go([...order.slice(start), ...order.slice(0, start)].find((id) => titleOf(byId.get(id)!).toLowerCase().startsWith(letter)) || null);
+    }
+  };
+
+  const openMenu = (e: React.MouseEvent, item: DeskItem) => {
+    e.preventDefault(); e.stopPropagation();
+    ref.current?.focus({ preventScroll: true });
+    if (!selected.includes(item.id)) { anchor.current = item.id; select([item.id]); }
+    setMenu({ x: e.clientX, y: e.clientY, id: item.id });
+  };
+  // Обработчики для значков одни на всё время: значок перерисовывается, только когда изменился он сам
+  const latest = React.useRef<DeskIconActions>(null!);
+  latest.current = {
+    onRename: (item, value) => setRenaming({ id: item.id, value }),
+    onRenameCommit: (item) => { void commitRename(item); },
+    onRenameCancel: () => { setRenaming(null); ref.current?.focus({ preventScroll: true }); },
+    onDragStart, onDragEnd: () => { setDragging([]); setOver(null); },
+    onDragOver: (e, item) => { allowDrop(e); e.stopPropagation(); setOver(item.id); },
+    onDragLeave: (item) => setOver((id) => (id === item.id ? null : id)),
+    onDrop: (e, item) => { void drop(e, item); },
+    onPress: press, onRelease: release, onOpen: files.open, onMenu: openMenu,
+  };
+  const chosen = React.useMemo(() => new Set(selected), [selected]);
+  const dragged = React.useMemo(() => new Set(dragging), [dragging]);
+
+  const target = menu?.id ? byId.get(menu.id) : undefined;
+  const menuIds = target && selected.includes(target.id) ? selected.filter((id) => isDeskFile(byId.get(id))) : target ? [target.id] : [];
 
   return (
-    <>
-    <ImportFileChooser ref={pickRef} multiple trigger={() => null} onFiles={(files) => { if (files.length) void takeFiles(files, null); }} onImportRefs={(files) => { if (files.length) void takeFiles(files, null); }} />
     <div
       ref={ref}
-      onPointerDown={asList ? undefined : startBand}
-      onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: null }); }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        // Файл из Windows — это «скопировать», а не «переместить»: курсор
-        // должен обещать то, что произойдёт на самом деле
-        e.dataTransfer.dropEffect = carriesFiles(e.dataTransfer) ? 'copy' : 'move';
-      }}
-      onDragEnter={(e) => {
-        // Подсветка только для чужого: своё перекладывание по столу и так видно
-        try {
-          if (carriesFiles(e.dataTransfer)) {
-            setDropHere(true);
-            // Имена файлов до отпускания браузер не отдаёт — только их число.
-            // Говорим то, что знаем: сколько файлов и куда они лягут
-            const n = e.dataTransfer.items ? Array.from(e.dataTransfer.items).filter((i) => i.kind === 'file').length : 0;
-            setCarry(dropLabel(Array.from({ length: n }, () => ({ name: 'файл', size: 1 }))));
-            return;
-          }
-          if (e.dataTransfer.types.includes('text/plain')) setDropHere(true);
-        } catch (_) { /* некоторые источники не дают заглянуть в содержимое */ }
-      }}
-      onDragLeave={(e) => { if (e.currentTarget === e.target) { setDropHere(false); setCarry(''); } }}
-      onDrop={onDeskDrop}
-      className={`absolute inset-0 overflow-hidden select-none ${
-        dropHere ? 'ring-2 ring-inset ring-emerald-500/60 bg-emerald-500/5' : ''
-      }`}
+      data-flux-desk
+      role="listbox"
+      aria-label="Рабочий стол"
+      aria-multiselectable
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={startBand}
+      onContextMenu={(e) => { e.preventDefault(); select([]); setMenu({ x: e.clientX, y: e.clientY, id: null }); }}
+      onDragOver={allowDrop}
+      onDrop={(e) => { void drop(e); }}
+      className="absolute inset-0 overflow-hidden select-none outline-none"
     >
-      {error && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg text-2xs font-semibold
-                        bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
-          Стол не прочитан: {error}
-        </div>
-      )}
-
-      {/* Что произойдёт, если отпустить, — сказано словами, а не одной рамкой */}
-      {(!!carry || !!taking) && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-lg text-2xs font-semibold
-                        bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300
-                        border border-emerald-200 dark:border-emerald-900 shadow-sm">
-          {/* Мегабайты, а не «файл 1 из 3»: книга на четыреста мегабайт —
-              один файл, и счётчик файлов о ней молчит */}
-          {taking ? `Переношу на стол… ${MB(taking.done)} из ${MB(taking.total)}` : carry}
-        </div>
-      )}
-
-      {asList ? (
-        <DeskList
-          items={all}
-          selected={selected}
-          sortBy={sortBy}
-          onSort={(by) => arrangeBy(by, area)}
-          onSelect={select}
-          onOpen={openItem}
-          onMenu={(e, item) => {
-            e.preventDefault(); e.stopPropagation();
-            select([item.id]);
-            setMenu({ x: e.clientX, y: e.clientY, id: item.id });
-          }}
-        />
-      ) : all.map((item) => {
-        const cell = view.cells.get(item.id);
+      {/* Свои значки человека ещё едут из базы — начальные не показываем: они бы подменились на глазах */}
+      {ready && (!loading || waited) && !list && area.w > 0 && all.map((item) => {
+        const cell = placed.cells.get(item.id);
         if (!cell) return null;
         const at = cellToXY(cell, metric);
-        const isDragged = dragging?.id === item.id;
         return (
           <DeskIcon
-            key={item.id}
-            item={item}
-            metric={metric}
-            x={isDragged ? dragging.x : at.x}
-            y={isDragged ? dragging.y : at.y}
-            selected={selected.includes(item.id)}
-            dragged={isDragged}
+            key={item.id} item={item} x={at.x} y={at.y} metric={metric}
+            selected={chosen.has(item.id)} dragged={dragged.has(item.id)} dropInto={over === item.id}
+            badge={item.id === BIN_ID ? trashCount : undefined}
             renaming={renaming?.id === item.id ? renaming.value : null}
-            onRenameChange={(v) => setRenaming({ id: item.id, value: v })}
-            // Поле закрывается, только когда запись принята или файла уже нет: после отказа
-            // набранное имя остаётся на месте, иначе пришлось бы набирать его заново
-            onRenameCommit={async () => {
-              if (!renaming) return;
-              const result = await deskWrite.rename(item.id, renaming.value);
-              if (!keepsTypedName(result)) setRenaming(null);
-            }}
-            onRenameCancel={() => setRenaming(null)}
-            draggable={!isSystemKind(item.kind)}
-            onDragStart={(e) => onIconDragStart(e, item)}
-            onDragEnd={() => { nativeDrag.current = false; setDragging(null); }}
-            onPointerDown={(e) => { e.stopPropagation(); select([item.id]); startDrag(e as any, item); }}
-            onDoubleClick={() => openItem(item)}
-            onContextMenu={(e) => {
-              e.preventDefault(); e.stopPropagation();
-              select([item.id]);
-              setMenu({ x: e.clientX, y: e.clientY, id: item.id });
-            }}
+            act={latest}
           />
         );
       })}
-
-      {band && !asList && (
-        <div
-          aria-hidden
-          style={{
-            left: Math.min(band.x1, band.x2), top: Math.min(band.y1, band.y2),
-            width: Math.abs(band.x2 - band.x1), height: Math.abs(band.y2 - band.y1),
-          }}
-          className="absolute z-[4] rounded border border-emerald-500 bg-emerald-500/10 pointer-events-none"
-        />
+      {ready && list && (
+        <DeskList items={all} selected={selected} sortBy={sortBy} onSort={(by) => arrangeBy(by, area)} onSelect={press} onOpen={files.open} onMenu={openMenu} />
       )}
 
-      {/* Что не поместилось — сказано вслух. Молча спрятать значок значит
-          показать человеку пустое место там, где лежит его документ */}
-      {!asList && view.overflow.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setView(true)}
-          className="absolute bottom-3 right-3 z-[6] px-2.5 py-1 rounded-lg cursor-pointer text-2xs font-semibold
-                     bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400
-                     border border-amber-200 dark:border-amber-900 hover:brightness-95"
-        >
-          ещё {view.overflow.length} не поместилось — показать списком
-        </button>
+      {band && (
+        <div aria-hidden className="pointer-events-none absolute border border-emerald-500 bg-emerald-500/10"
+          style={{ left: Math.min(band.x1, band.x2), top: Math.min(band.y1, band.y2), width: Math.abs(band.x2 - band.x1), height: Math.abs(band.y2 - band.y1) }} />
       )}
 
-      {propsItem && (
-        <DeskProperties
-          item={propsItem}
-          onClose={() => setProps(null)}
-          onOpenPlace={() => {
-            setProps(null);
-            if (propsItem.folderId) {
-              go(`/explorer?file=${encodeURIComponent(propsItem.id)}&folder=${encodeURIComponent(propsItem.folderId)}`);
-            } else go(`/explorer?folder=${encodeURIComponent(propsItem.id)}`);
-          }}
-        />
-      )}
+      {/* Поверх пустого угла, а не строкой сверху: значки от сообщения не сдвигаются */}
+      <div className="pointer-events-none absolute right-3 bottom-3 flex flex-col items-end gap-2">
+        {!list && area.w > 0 && placed.overflow.length > 0 && (
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setView('list')} className="fx-btn pointer-events-auto">
+            Не поместилось: {placed.overflow.length}. Показать списком
+          </button>
+        )}
+        {error && !loading && (
+          <div role="status" className="pointer-events-auto flex items-center gap-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            {error}
+            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => { void load(); }} className="fx-btn">Повторить</button>
+          </div>
+        )}
+      </div>
 
-      {folder && (() => {
-        const g = groupById(groups, folder);
-        if (!g) return null;
-        // Из ПОЛНОГО списка: значки программ живут только в нём, а спрятанное
-        // папкой из `all` уже вычищено — вместе оба промаха давали пустую папку
-        const inside = folderItems(g, base);
-        return (
-          <DeskFolder
-            group={g}
-            items={inside}
-            scale={scale}
-            onOpen={openItem}
-            onOut={(item) => unfoldIcon(g.id, item.id)}
-            onRename={(name) => renameGroup(g.id, name)}
-            onClose={() => setFolder(null)}
-          />
-        );
-      })()}
+      <input ref={pick} type="file" multiple hidden aria-label="Добавить файл на стол" onChange={(e) => {
+        if (root) useUploadStore.getState().enqueue(Array.from(e.target.files || []).map((file) => ({ file, target: { rootId: root.id, path: '' } })));
+        e.target.value = '';
+      }} />
 
       {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          items={target ? itemMenu(target) : deskMenu}
-          onClose={() => setMenu(null)}
-        />
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={target ? iconMenu(target, menuIds, files, startRename) : deskMenu({
+          ready: !!root, canPaste, scale, list, sortBy, files, setScale, setView,
+          create: (kind) => { void create(kind); }, upload: () => pick.current?.click(),
+          sort: (by) => arrangeBy(by, area), asWindows, reload: () => { void load(); void countTrash(); void readPlaces(); },
+        })} />
       )}
     </div>
-    {/* Вне полотна стола: нажатие в окне иначе доходило бы до стола как нажатие по пустому месту (React пускает его через портал) и закрывало поле имени */}
-    {deskWrite.element}
-    </>
   );
 }
+
+const clamp = (n: number, count: number) => Math.min(count - 1, Math.max(0, n));

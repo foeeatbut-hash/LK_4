@@ -629,11 +629,10 @@ function Start-App([string]$Name) {
     $env:LKIN_URL = "http://127.0.0.1:$($AppInfo.lkin.Port)"
     $env:LKOUT_TEST_PROFILES = '1'
   } else {
-    # NODE_ENV=production здесь нарочно не ставится: на своём компьютере включены
-    # тестовые профили входа (на сервере их нет). Собранный dist отдаётся и без него.
+    # Программа работает на общей MySQL: адрес базы человек вводит в окне входа, он хранится
+    # в папке данных. Тестовые профили в общей базе не заводятся: пароль у них известный.
     $env:LKIN_DATA_DIR = $data
-    $env:LKIN_DB = 'sqlite'
-    $env:LKIN_TEST_PROFILES = '1'
+    $env:LKIN_DB = 'mysql'
     if (Test-Live) { $env:LKIN_LIVE = '1' }
     # Только этот компьютер: без запроса брандмауэра и без входа из сети.
     $env:FLUX_LISTEN_HOST = '127.0.0.1'

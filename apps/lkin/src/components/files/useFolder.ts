@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { onWindowsFilesChanged, windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsRoot } from '../../lib/windowsFiles';
+import { onExplorerReconnected, onWindowsFilesChanged, windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsRoot } from '../../lib/windowsFiles';
 
 /**
  * Список папки через мост: страницы, наблюдатель за изменениями, обновление без
@@ -12,7 +12,9 @@ import { onWindowsFilesChanged, windowsFilesRequest, type WindowsFileEntry, type
  * `useSelection` по `fileId` и имени, ему достаточно получить новый список.
  */
 
-export type FolderListing = { root?: WindowsRoot; entries: WindowsFileEntry[]; nextOffset: number | null; truncated: boolean; unreadableCount?: number };
+export type FolderListing = { root?: WindowsRoot; entries: WindowsFileEntry[]; nextOffset: number | null; truncated: boolean; unreadableCount?: number; folderId?: string | null; access?: { folders: boolean; files: boolean; reason: string };
+  /** Чей это список: сразу после перехода в состоянии ещё лежит прежняя папка */
+  key?: string };
 const PAGE = 200;
 // Один и тот же пустой список: новый массив на каждый рендер перезапускал бы всё, что на него смотрит
 const NONE: WindowsFileEntry[] = [];
@@ -54,9 +56,9 @@ export function useFolder(ref: WindowsFileRef | null, enabled: boolean) {
     while (offset !== null && (result === null || until === null || offset < until)) {
       const response = await windowsFilesRequest<FolderListing>({ action: 'list', ref: folder, offset, limit: PAGE });
       if ('error' in response) throw new Error(response.error.message);
-      result = response.data; entries.push(...response.data.entries); unreadableCount += response.data.unreadableCount || 0; offset = response.data.nextOffset;
+      result = { ...response.data, access: response.data.access ?? result?.access }; entries.push(...response.data.entries); unreadableCount += response.data.unreadableCount || 0; offset = response.data.nextOffset;
     }
-    return { ...result!, entries, unreadableCount, nextOffset: offset };
+    return { ...result!, entries, unreadableCount, nextOffset: offset, key: folderKey(folder) };
   }, []);
 
   const load = useCallback(async (mode: 'fresh' | 'refresh' | 'more') => {
@@ -71,7 +73,7 @@ export function useFolder(ref: WindowsFileRef | null, enabled: boolean) {
         const next = await windowsFilesRequest<FolderListing>({ action: 'list', ref: folder, offset: reached.current, limit: PAGE });
         if ('error' in next) throw new Error(next.error.message);
         if (id !== request.current) return;
-        setListing((previous) => previous ? { ...next.data, entries: [...previous.entries, ...next.data.entries], unreadableCount: (previous.unreadableCount || 0) + (next.data.unreadableCount || 0) } : next.data);
+        setListing((previous) => previous ? { ...next.data, key: previous.key, access: previous.access, entries: [...previous.entries, ...next.data.entries], unreadableCount: (previous.unreadableCount || 0) + (next.data.unreadableCount || 0) } : { ...next.data, key: folderKey(folder) });
         return;
       }
       // Тихое обновление: сколько показано, столько и перечитываем, прокрутку запоминаем
@@ -116,7 +118,8 @@ export function useFolder(ref: WindowsFileRef | null, enabled: boolean) {
         });
       } else if (change.rescan) void load('refresh');
     });
-    return () => { stop(); void windowsFilesRequest({ action: 'unwatch', ref: watched }); };
+    const stopReconnect = onExplorerReconnected(() => { void windowsFilesRequest({ action: 'watch', ref: watched }); void load('refresh'); });
+    return () => { stop(); stopReconnect(); void windowsFilesRequest({ action: 'unwatch', ref: watched }); };
   }, [key, enabled, load]);
 
   // Список, пришедший после события догрузки, ещё содержит «ожидающие» строки: подставляем уже известные данные.
@@ -133,9 +136,10 @@ export function useFolder(ref: WindowsFileRef | null, enabled: boolean) {
     catch (cause: any) { if (id === request.current) setError(cause?.message || 'Не удалось прочитать папку целиком'); }
     finally { if (id === request.current) setLoading(false); }
   }, [fetchPages]);
+  const shown = listing?.key === key ? listing : null;
   return {
-    loadAll, listing, entries: listing?.entries ?? NONE, loading, error, setError, scrollRef,
-    nextOffset: listing?.nextOffset ?? null,
+    loadAll, listing: shown, entries: shown?.entries ?? NONE, loading, error, setError, scrollRef,
+    nextOffset: shown?.nextOffset ?? null,
     reload: useCallback(() => load('refresh'), [load]),
     loadMore: useCallback(() => load('more'), [load]),
   };

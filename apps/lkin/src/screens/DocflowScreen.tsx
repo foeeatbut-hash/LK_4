@@ -1,3 +1,4 @@
+import { OFFICE_LINKS } from '../lib/officeLinks';
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SectionHead, Tabs } from '../components/ui';
@@ -45,7 +46,7 @@ export default function DocflowScreen() {
       </SectionHead>
       {tab === 'registry' ? (
         <div className="flex-1 min-h-0 flex">
-          <div className="flex-1 min-w-0 overflow-y-auto"><VdrPanel onOffice={setOfficeRow} /></div>
+          <div className="flex-1 min-w-0 overflow-y-auto"><VdrPanel onOffice={OFFICE_LINKS ? setOfficeRow : undefined} /></div>
           {officeRow && <div className="w-[440px] max-w-[50%] shrink-0 min-h-0"><OfficeSidePanel key={officeRow.id} projectId={project.id} program="docflow" objectId={officeRow.id} objectLabel={officeRow.title} docTypes={[]} onClose={() => setOfficeRow(null)} /></div>}
         </div>
       )

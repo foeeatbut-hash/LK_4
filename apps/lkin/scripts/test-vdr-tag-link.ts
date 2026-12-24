@@ -24,13 +24,14 @@ import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
 import { setPrisma, setBroadcaster } from '../server/context.js';
 import { writeTag } from '../server/tagWrite.js';
 import { judgeItemCodes, codesOfItem } from '../server/vdrTags.js';
+import { withVersionBump } from '../server/versionBump.js';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
 const { PrismaBetterSqlite3 } = require('@prisma/adapter-better-sqlite3');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-vdr-tag-link-'));
 const dbPath = path.join(temp, 'fixture.sqlite');
-const prisma = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${dbPath}` }) });
+const prisma = withVersionBump(new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${dbPath}` }) }));
 const check = (label: string, condition: unknown, detail?: unknown) => {
   assert.ok(condition, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail)}`}`);
   console.log(`✓ ${label}`);

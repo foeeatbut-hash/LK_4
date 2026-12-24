@@ -152,8 +152,9 @@ console.log('Метаданные health');
     setDialect('sqlite');
     setPrisma({ user: { count: async () => { throw new Error(`could not connect: ${passwordUri}`); } } });
     const broken = await invoke();
-    eq('ошибка БД даёт 503', broken.statusCode, 503);
-    eq('ошибка БД даёт общую причину', broken.body.error, 'База временно недоступна');
+    // Сервер жив, базы нет: 200 с состоянием базы, иначе окно не отличило бы это от мёртвого сервера
+    eq('ошибка БД: сервер отвечает, ok=false', [broken.statusCode, broken.body.ok, broken.body.database.state], [200, false, 'unavailable']);
+    check('ошибка БД даёт общую причину', /Нет связи с базой/.test(broken.body.database.message), broken.body);
     eq('ошибка сохраняет REMOTE/mysql метаданные из config и dialect', { databaseMode: broken.body.databaseMode, dialect: broken.body.dialect }, { databaseMode: 'REMOTE', dialect: 'sqlite' });
     check('ошибка health не раскрывает URL, пароль или текст исключения', !JSON.stringify(broken.body).includes('health-secret') && !JSON.stringify(broken.body).includes('could not connect'), broken.body);
 

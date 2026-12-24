@@ -812,29 +812,27 @@
       ]
     },
     {
-      "id": "shell.desktop.group-icons",
+      "id": "shell.desktop.move-files",
       "program": "shell",
-      "label": "Собрать значки в папку, раскрыть/свернуть и переименовать папку",
+      "label": "Перетащить значки по столу, в папку на столе и в корзину",
       "sources": [
         "src/components/Desktop.tsx",
-        "src/lib/deskGroups.ts"
+        "src/components/desktop/deskActions.ts"
       ],
       "triggers": [
-        "drag-drop",
-        "context-menu",
-        "double-click"
+        "drag-drop"
       ],
       "risk": "normal",
       "expected": [
-        "Значок виден либо на столе, либо внутри группы и не дублируется"
+        "Файл переехал на диске и не дублируется; отказ назван словами"
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Создать группу, переместить туда и обратно значки, переименовать и открыть папку",
+          "scenario": "Перетащить файл на папку стола, затем на корзину, затем из окна «Проводника» на стол",
           "expected": [
-            "Состав группы сохраняется и элементы не исчезают/не дублируются"
+            "Файл лежит там, куда его отпустили, и не пропал"
           ]
         }
       ]

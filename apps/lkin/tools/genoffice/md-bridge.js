@@ -80,8 +80,9 @@
   var opened = null;
 
   // Вид редактора выбирается по расширению пути: без .md открывается голый
-  // исходный текст без ленты. Во Flux сюда приходят только заметки и файлы .md
-  var editorPath = function (path) { return String(path || '') + '.md'; };
+  // исходный текст без ленты. Он и нужен файлу .txt: разметки в нём нет, и звёздочка
+  // остаётся звёздочкой. Заметки и файлы .md открываются с лентой
+  var editorPath = function (path) { return /\.txt$/i.test(String(path || '')) ? String(path) : String(path || '') + '.md'; };
 
   var api = {
     consumePending: function () {

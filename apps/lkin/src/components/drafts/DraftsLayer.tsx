@@ -78,20 +78,10 @@ export default function DraftsLayer() {
     return () => { active = false; };
   }, [displayId, desktop]);
   const creator = useCreatePanel({
-    parent: desktop ? { rootId: desktop.id, relativePath: '' } : null, windows: false,
+    parent: desktop ? { rootId: desktop.id, relativePath: '' } : null, upload: false,
     onCreated: () => useDraftsPanelStore.getState().reload(),
   });
   React.useEffect(() => {
-    let lastToggle = 0;
-    const toggle = () => {
-      const now = Date.now();
-      if (now - lastToggle < 200) return;
-      lastToggle = now;
-      const state = useWindowStore.getState();
-      const id = state.activeDisplayId ?? state.displays[0]?.id ?? 0;
-      const button = document.querySelector<HTMLElement>(`[data-drafts-button="${id}"]`);
-      useDraftsPanelStore.getState().toggle(id, button?.getBoundingClientRect());
-    };
     const key = (event: KeyboardEvent) => {
       const store = useDraftsPanelStore.getState();
       // Esc закрывает самое верхнее: меню или окно из панели, затем лист настроек, и только потом сама панель.
@@ -99,7 +89,6 @@ export default function DraftsLayer() {
         if (store.sheet) store.setSheet(false); else store.close();
         return;
       }
-      if (event.ctrlKey && event.altKey && event.code === 'KeyD') { event.preventDefault(); if (!event.repeat) toggle(); }
     };
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -219,7 +208,7 @@ export default function DraftsLayer() {
     {sheet && <DraftsSettingsPanel style={sheetFrame} onClose={() => store.setSheet(false)} />}
     {hover && !menu && <DraftDetails entry={hover.entry} rect={hover.rect} state={draftState(hover.entry, openDrafts, projectOf)} projects={model.projectNames(hover.entry)} />}
     {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={draftMenuItems(menu.entry, isPinned(menu.entry))} />}
-    {createMenu && <ContextMenu x={createMenu.left} y={createMenu.top} onClose={() => setCreateMenu(null)} items={creator.sections()[0]?.items ?? []} />}
+    {createMenu && <ContextMenu x={createMenu.left} y={createMenu.top} onClose={() => setCreateMenu(null)} items={creator.sections()} />}
     {creator.element}
     {publishDialog}
     {hint}

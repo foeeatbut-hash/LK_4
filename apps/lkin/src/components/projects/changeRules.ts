@@ -6,9 +6,7 @@
  * даты и служебные поля сюда не входят: иначе перечень шумел бы.
  */
 import { changesBetween, type ChangeRule, type FieldChange } from '../../lib/recordChanges';
-
-/** Состояние проекта словами из выпадающего списка карточки; незнакомое значение показывается как есть */
-export const PROJECT_STATUS_TITLES: Record<string, string> = { ACTIVE: 'В работе', ARCHIVED: 'Архив' };
+import { PROJECT_STATUS_TITLES } from '../../../shared/projectCard';
 
 export const statusTitle = (status: unknown): string => {
   const key = String(status ?? '').trim();

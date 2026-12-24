@@ -59,11 +59,15 @@ const AREA: Record<string, { word: string; route: string }> = {
 const SPECIAL: { test: (m: string, p: string[]) => boolean; what: string; route: string }[] = [
   { test: (m, p) => m === 'POST' && p[0] === 'login', what: 'Вошёл в программу', route: '/' },
   { test: (m, p) => m === 'POST' && p[0] === 'logout', what: 'Вышел из программы', route: '/' },
+  { test: (m, p) => m === 'POST' && p[0] === 'auth' && p[1] === 'password', what: 'Сменил свой пароль', route: '/' },
   { test: (m, p) => p[0] === 'updates' && p[1] === 'upload', what: 'Загрузил файл обновления', route: '/settings?section=updates' },
   { test: (m, p) => m === 'POST' && p[0] === 'updates' && !p[1], what: 'Опубликовал релиз', route: '/settings?section=updates' },
   { test: (m, p) => m === 'DELETE' && p[0] === 'updates', what: 'Отозвал релиз', route: '/settings?section=updates' },
   { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'permissions', what: 'Изменил права сотрудника', route: '/users' },
   { test: (m, p) => m === 'PUT' && p[0] === 'users' && p[2] === 'permissions', what: 'Изменил права сотрудника', route: '/users' },
+  { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'reset-password', what: 'Сбросил пароль сотрудника', route: '/users' },
+  { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'status', what: 'Включил или закрыл доступ сотруднику', route: '/users' },
+  { test: (m, p) => m === 'PUT' && p[0] === 'users' && p[2] === 'projects', what: 'Изменил проекты сотрудника', route: '/users' },
   // Подразделения: «Создал подразделение» — по умолчанию; особые действия называем прямо
   { test: (m, p) => m === 'POST' && p[0] === 'departments' && p[1] === 'assign', what: 'Перевёл сотрудников в подразделение', route: '/users' },
   { test: (m, p) => m === 'POST' && p[0] === 'departments' && p[1] === 'undo', what: 'Отменил перевод сотрудников', route: '/users' },
@@ -116,7 +120,7 @@ const EXPLORER: Record<string, string> = {
   undo: 'Отменил действие в Проводнике', redo: 'Повторил действие в Проводнике',
 };
 const EXPLORER_READS = new Set([
-  'roots', 'volumes', 'draftTrash', 'cloudRoots', 'quickAccess', 'draftsList', 'addRoot', 'undoState', 'watch', 'unwatch',
+  'roots', 'volumes', 'draftTrash', 'cloudRoots', 'quickAccess', 'draftsList', 'addRoot', 'undoState', 'watch', 'unwatch', 'deskPlaces',
   'searchCancel', 'syncLinkLocks', 'releaseLinkLocks', 'list', 'children', 'stat', 'thumbnail', 'read', 'fileHash',
   'publishDraft', 'publishDraftTree', 'recycleBin', 'search', 'resolveAddress', 'copyPath',
 ]);

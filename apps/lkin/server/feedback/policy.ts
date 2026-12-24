@@ -16,7 +16,7 @@ import { isPrivilegedUser } from '../accessPolicy.js';
 
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { getPrisma, upsertSetting } from '../context.js';
+import { getPrisma, onDatabaseSwapped, upsertSetting } from '../context.js';
 import { ERRORS, type ErrorCode } from '../../feedback/contracts.js';
 
 /** Настройки домена: одна запись на всю базу. */
@@ -111,6 +111,7 @@ export async function settings(): Promise<Settings> {
 }
 
 export function resetSettings(): void { cached = null; }
+onDatabaseSwapped(resetSettings);
 
 /**
  * Кому уходит новое обращение.

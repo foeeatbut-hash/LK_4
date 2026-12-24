@@ -13,6 +13,7 @@
  * видно сразу, а не через полгода.
  */
 import { VDR_PERM_RULES } from './vdrPermissions.js';
+import { involvesServer, isDiskRoot } from './disk/refs.js';
 import { TAGGING_PERM_RULES } from './taggingPermissions.js';
 
 export type PermRequirement = { perm: string; title: string };
@@ -22,8 +23,20 @@ export type PermRule = PermRequirement & {
   when?: (body: unknown) => boolean;
 };
 /** Действия RPC Проводника, которые что-то пишут; чтение, поиск, отмена и архив отдельного права не требуют */
-const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'recycleBinRestore', 'undo', 'redo']);
-const EXPLORER_DELETE = new Set(['trash', 'permanentDelete', 'recycleBinPurge', 'recycleBinEmpty']);
+const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'replaceCopy', 'recycleBinRestore']);
+const EXPLORER_DELETE = new Set(['trash', 'permanentDelete', 'recycleBinPurge']);
+/**
+ * Права программы относятся к файлам программы. Что можно с файлами на
+ * компьютере, решает сама Windows, поэтому запрос только о них права не требует.
+ * «Отменить» и «Очистить корзину» могут касаться и тех и других: право для них
+ * проверяет обработчик, когда уже известно, что именно меняется.
+ */
+const serverAction = (body: unknown, actions: Set<string>): boolean => {
+  const request = body as { action?: unknown; ids?: unknown } | null | undefined;
+  if (!actions.has(String(request?.action))) return false;
+  if (Array.isArray(request?.ids)) return !request.ids.length || request.ids.some((id) => !String(id).startsWith('win:'));
+  return involvesServer(request);
+};
 
 const EQUIPMENT = { perm: 'equipment.manage', title: 'Правка характеристик оборудования' };
 const TAGS = { perm: 'tags.manage', title: 'Создание и правка тегов' };
@@ -32,7 +45,7 @@ const UPLOAD = { perm: 'files.upload', title: 'Загрузка файлов' };
 const bodyHasTag = (body: unknown): boolean => !!String((body as { tag?: unknown } | null | undefined)?.tag ?? '').trim();
 
 export const PERM_ROUTES: PermRule[] = [
-  { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+$/,
+  { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+(?:\/card|\/params(?:\/[^/]+)?)?$/,
     perm: 'project.manage', title: 'Управление проектами' },
   // E4: «Отмена захвата» удаляет созданные захватом теги — это удаление, а не правка.
   // Стоит выше общего правила тегов проекта.
@@ -83,10 +96,11 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^(POST|PATCH)$/, path: /^\/api\/(files|folders)(?:\/|$)/, ...UPLOAD },
   // Проводник на сервере: одно окно — одна точка входа, право по действию в теле запроса, как у /api/files и /api/folders
   { method: /^POST$/, path: /^\/api\/explorer\/rpc\/?$/, ...UPLOAD,
-    when: (body) => EXPLORER_WRITE.has(String((body as { action?: unknown } | null | undefined)?.action)) },
+    when: (body) => serverAction(body, EXPLORER_WRITE) },
   { method: /^POST$/, path: /^\/api\/explorer\/rpc\/?$/, perm: 'files.delete', title: 'Удаление файлов и папок',
-    when: (body) => EXPLORER_DELETE.has(String((body as { action?: unknown } | null | undefined)?.action)) },
-  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|[^/]+\/(chunk|done))\/?$/, ...UPLOAD },
+    when: (body) => serverAction(body, EXPLORER_DELETE) },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/start\/?$/, ...UPLOAD, when: (body) => !isDiskRoot((body as { rootId?: unknown } | null | undefined)?.rootId) },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(?!disk-)[^/]+\/(chunk|done)\/?$/, ...UPLOAD },
   // R2S-5: рабочий стол — папки и перенос; «положить на стол» перекладывает файлы и папки
   { method: /^POST$/, path: /^\/api\/desktop\/(folder|move)\/?$/, ...UPLOAD },
   // M6: модуль кладёт файлы в проект так же, как загрузка
@@ -141,13 +155,16 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   // ── закрыто шлюзом раньше таблицы (server.ts) ──
   { method: ANY, path: /^\/api\/(db|backup|seed|departments|admin\/(sync-schema|time-anchor))(?:\/|$)/, kind: 'обработчик', why: 'Только владелец или администратор: отсекается шлюзом до этой таблицы' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/users(?:\/[^/]+)?$/, kind: 'обработчик', why: 'Завести и удалить сотрудника — администратор: отсекается шлюзом до этой таблицы' },
+  { method: /^(POST|PUT)$/, path: /^\/api\/users\/[^/]+\/(reset-password|status|projects)$/, kind: 'обработчик', why: 'Сброс пароля, отключение и проекты сотрудника: «Управление сотрудниками» (routes/employeeAccess.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+$/, kind: 'своё', why: 'Свой профиль: шлюз пускает только к себе и оставляет в теле имя, пароль и личные данные' },
   // ── вход и служебные адреса ──
-  { method: /^POST$/, path: /^\/api\/(login|logout|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход и первый запуск: проверка — пароль, сессия или одноразовый код' },
+  { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },
   { method: /^POST$/, path: /^\/api\/login\/database$/, kind: 'вход', why: 'Смена базы на рабочем месте: только с этой же машины и с секретом оболочки (connection.ts)' },
   { method: /^POST$/, path: /^\/api\/local\/update$/, kind: 'обработчик', why: 'Обновление рабочего места: только с этой же машины, из окна оболочки (connection.ts)' },
+  { method: /^POST$/, path: /^\/api\/releases\/[a-z-]+$/, kind: 'обработчик', why: 'Версии программы: только с этой же машины; выкладку и ключ проверяет обработчик (releases.ts)' },
   { method: ANY, path: /^\/api\/service\//, kind: 'обработчик', why: 'Служебные адреса портала проектировщиков: проверяет ключ сервиса, а не сотрудник' },
   { method: ANY, path: /^\/api\/portal\//, kind: 'обработчик', why: 'Кабинет проектировщика (LKOUT) — посредник: права сотрудника проверяет сам LKOUT' },
+  { method: ANY, path: /^\/api\/office\/disk\//, kind: 'обработчик', why: 'Файлы самого компьютера: только с этой же машины (diskOffice/routes.ts), права на файл проверяет Windows' },
   // ── своё ──
   { method: ANY, path: /^\/api\/chat\//, kind: 'своё', why: 'Мессенджер: свои сообщения и беседы; автора и участника проверяет обработчик' },
   { method: ANY, path: /^\/api\/notes(?:\/|$)/, kind: 'своё', why: 'Блокнот: свои заметки и выданный к ним доступ' },
@@ -160,9 +177,11 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
     why: 'Почта: свой ящик или общий ящик, в который допущен (mail.shared.manage для настройки). Убрать письмо общего ящика для всех — вопрос C27' },
   { method: ANY, path: /^\/api\/file-sharing\//, kind: 'своё', why: 'Свои публикации файлов: пишет только владелец публикации' },
   { method: ANY, path: /^\/api\/e3\/(pair-code|bridges|cmd)(?:\/|$)/, kind: 'своё', why: 'Свои мосты E3 и команды им' },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|disk-[^/]+\/(chunk|done))$/, kind: 'обработчик', why: 'Загрузка в папку этого компьютера: только с него самого, права на папку проверяет Windows' },
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/(equipment\/view-templates|table-templates)(?:\/|$)/, kind: 'своё',
     why: 'Виды таблиц: личный шаблон меняет только хозяин; общий вид таблицы — общий для отдела' },
+  { method: /^PUT$/, path: /^\/api\/shell\/[^/]+$/, kind: 'своё', why: 'Свой рабочий стол: окна, значки и личные настройки; чей — решает сессия (shellState.ts)' },
   { method: /^POST$/, path: /^\/api\/settings\/[^/]+$/, kind: 'обработчик', why: 'Свои настройки; общие — только администратор или правило ключа (settings.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+\/signature$/, kind: 'обработчик', why: 'Своя подпись; чужая — с правом «Управление сотрудниками» (users.ts)' },
   { method: /^POST$/, path: re(`${P}\\/access-request$`), kind: 'обработчик', why: 'Запрос доступа к проекту: не чаще раза в 10 минут, только к существующему проекту' },

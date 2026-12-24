@@ -59,9 +59,9 @@
 Когда режим выключен, список на экране входа пустой, метки нет, а тестовыми логинами
 LKIN войти нельзя.
 
-- На своём компьютере включены. Скрипт `local\lk.ps1` запускает оба приложения без
-  `NODE_ENV` и явно задаёт `$env:LKIN_TEST_PROFILES = '1'` (рядом с `$env:LKIN_DB = 'sqlite'`)
-  и `$env:LKOUT_TEST_PROFILES = '1'`.
+- На своём компьютере `local\lk.ps1` включает их только в LKOUT (`LKOUT_TEST_PROFILES=1`). LKIN работает на
+  общей MySQL, а профили с известным паролем в общей базе не заводятся. Для своей временной базы их включают
+  вручную: `$env:LKIN_TEST_PROFILES = '1'` перед запуском.
 - На сервере ВЕЗА выключены явно: `deploy/env.example` (`LKOUT_TEST_PROFILES=0`,
   `LKIN_TEST_PROFILES=0`), юниты `deploy/systemd/*.service`, Dockerfile обоих
   приложений. Включить на тестовом стенде — `=1` в `/etc/veza/lk.env` (для LKIN — только если стенд запущен без `NODE_ENV=production`).

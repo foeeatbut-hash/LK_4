@@ -1,9 +1,13 @@
-import type { Express } from 'express';
-import { mariaDatabaseOptions } from '../../shared/companyDatabase.js';
+import type { Express, Request, Response } from 'express';
+import { companyDatabaseUri } from '../../shared/companyDatabase.js';
+import { isLoopbackAddress } from '../accessPolicy.js';
+import { getPrisma } from '../context.js';
 import { getDialect } from '../ddl.js';
+import { dbFailure } from '../dbError.js';
+import type { MysqlRuntime } from '../mysqlStartup.js';
+import { SCHEMA_VERSION } from '../schemaVersion.js';
 
-
-export function registerConnection(app: Express, current: () => string) {
+export function registerConnection(app: Express, current: () => string, runtime: MysqlRuntime | null) {
   const active = () => !!process.env.LKIN_SETTINGS_ID && !!process.send;
   let busy = false;
   let update={state:'idle',id:''};
@@ -13,9 +17,10 @@ export function registerConnection(app: Express, current: () => string) {
     });
     process.send?.({type:'lk-update',action:'status'});
   }
+  // Портабл собирать нечего: он обновляется готовыми версиями (routes/releases.ts)
   app.post('/api/local/update',(req,res)=>{
     const host=req.headers.host;
-    if(!active() || !process.connected || !(req as any).authUser?.id ||
+    if(!active() || process.env.LKIN_PORTABLE==='1' || !process.connected || !(req as any).authUser?.id ||
        !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress||'') ||
        !['127.0.0.1','localhost'].some(h=>host===h+':'+req.socket.localPort) ||
        req.headers.origin!=='http://'+host || !req.is('application/json'))return res.sendStatus(403);
@@ -30,80 +35,63 @@ export function registerConnection(app: Express, current: () => string) {
     res.json({ok:true});
   });
 
-  app.get('/api/db/profile', (req,res) => {
-    const uri = getDialect()==='mysql' ? new URL(current()) : null;
-    res.set('Cache-Control','no-store').json({
-      enabled: active(),canSave:process.env.LKIN_CAN_SAVE==="1", instance:process.env.LKIN_SETTINGS_ID, dialect:getDialect(),
-      recovery:process.env.LKIN_DB_RECOVERY==='1',
-      host:uri?.hostname, port:uri?.port || '3306', user:uri && decodeURIComponent(uri.username),
-      database:uri && decodeURIComponent(uri.pathname.slice(1)), tls:uri?.searchParams.get('ssl')==='true',
+  /**
+   * Смена базы — только из окна на этом же компьютере: адрес с паролем не должен
+   * ехать по сети, а чужая страница в браузере не должна уметь его подменить.
+   */
+  const fromThisComputer = (req: Request): boolean => {
+    const origin = String(req.headers.origin || '');
+    return isLoopbackAddress(String(req.socket.remoteAddress || ''))
+      && ['localhost', '127.0.0.1'].some((host) => origin === `http://${host}:${req.socket.localPort}`)
+      && origin === `http://${req.headers.host}`
+      && req.headers['x-lkin-settings'] === runtime?.instance && !!req.is('application/json');
+  };
+  const refuse = (res: Response, error: any) => {
+    const failure = error?.code && error?.message ? error : dbFailure('DB_UNAVAILABLE', 'Подключиться к базе не удалось.');
+    // 503 окно приняло бы за потерю связи с уже выбранной базой: отказ по новому адресу — 400
+    res.status(400).json({ error: failure.message, code: failure.code });
+  };
+
+  app.get('/api/db/profile', (_req, res) => {
+    let uri: URL | null = null;
+    try { uri = getDialect() === 'mysql' ? new URL(current()) : null; } catch { /* адреса ещё нет */ }
+    res.set('Cache-Control', 'no-store').json({
+      enabled: !!runtime && !runtime.managed, instance: runtime?.instance, dialect: getDialect(),
+      status: runtime?.status() || null,
+      host: uri?.hostname, port: uri?.port || '3306', user: uri && decodeURIComponent(uri.username),
+      database: uri && decodeURIComponent(uri.pathname.slice(1)), ssl: uri?.searchParams.get('ssl') || 'false',
     });
   });
-  app.post(['/api/db/connection','/api/login/database'], async (req,res) => {
-    const addr=req.socket.remoteAddress;
-    const origin=req.headers.origin || '';
-    if (!active() || !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(addr||'') ||
-        !['localhost','127.0.0.1'].some(host=>origin==='http://'+host+':'+req.socket.localPort) ||
-        origin!=='http://'+req.headers.host || req.headers['x-lkin-settings']!==process.env.LKIN_SETTINGS_ID ||
-        !req.is('application/json')) { res.status(403).json({error:'Переключение доступно на локальном рабочем месте.'});return; }
-    if(busy){res.status(409).json({error:'Уже идёт проверка или перезапуск.'});return;}
-    const login=req.path.toLowerCase().replace(/\/+$/, '')==='/api/login/database';
-    let b=req.body||{};
-    if(login){
-      if(req.headers['sec-fetch-site']!=='same-origin' || typeof b.uri!=='string' || b.uri.length>4096){
-        res.sendStatus(403);return;
-      }
-      try {
-        const opts=mariaDatabaseOptions(b.uri.trim());
-        b={host:opts.host,port:opts.port,user:opts.user,password:opts.password,database:opts.database,
-          tls:!!opts.ssl,mode:'mysql',action:'apply',acceptPlain:true,remember:false};
-      }catch{res.status(400).json({error:'Проверьте строку подключения MySQL.'});return;}
-    }
-    if(!['mysql','sqlite'].includes(b.mode)||!['test','apply'].includes(b.action)){res.sendStatus(400);return;}
-    busy=true;
-    let handed=false;
-    let conn:any;
-    let url='';
+
+  // Структура базы: дополнить ещё раз после того, как администратор базы дал права
+  app.get('/api/db/state', (_req, res) => {
+    const schema = runtime?.schema();
+    res.set('Cache-Control', 'no-store').json({
+      ...(runtime?.status() || { state: 'ready', code: null, message: '', target: '' }),
+      dialect: getDialect(), schemaVersion: schema?.version ?? null, programSchemaVersion: SCHEMA_VERSION,
+      canUpgradeSchema: schema?.canUpgrade ?? true, warnings: schema?.warnings || [],
+    });
+  });
+
+  app.post(['/api/db/connection', '/api/login/database'], async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!runtime || !fromThisComputer(req)) return res.status(403).json({ error: 'Базу можно выбрать только на самом компьютере, где запущена программа.' });
+    if (runtime.managed) return res.status(409).json({ error: 'Адрес базы задан в настройках сервера и меняется там.' });
+    const { uri, action = 'apply', remember = true } = req.body || {};
+    const url = typeof uri === 'string' && uri.length <= 4096 ? companyDatabaseUri(uri.trim()) : null;
+    if (!url) return res.status(400).json({ error: 'Проверьте адрес. Он выглядит так: mysql://пользователь:пароль@сервер:3306/база', code: 'DB_ADDRESS' });
+    if (!['test', 'apply'].includes(action)) return res.sendStatus(400);
+    if (busy) return res.status(409).json({ error: 'Подключение уже выполняется.' });
+    busy = true;
     try {
-      if(b.mode==='mysql'){
-        const host=String(b.host||'').trim(), port=Number(b.port);
-        const user=String(b.user||'').trim(), database=String(b.database||'').trim();
-        if(!/^[a-zA-Z0-9.-]{1,253}$/.test(host)||!Number.isInteger(port)||port<1||port>65535||
-          !user||!database||typeof b.password!=='string'||!b.password) throw Error('fields');
-        url='mysql://'+encodeURIComponent(user)+':'+encodeURIComponent(b.password)+'@'+host+':'+port+'/'+encodeURIComponent(database)+(b.tls===true?'?ssl=true':'');
-        const options=mariaDatabaseOptions(url);
-        const driver=require('mariadb');
-        conn=await driver.createConnection({...options,socketTimeout:10000});
-        await conn.query('START TRANSACTION READ ONLY');
-        for(const sql of [
-          'SELECT id, password, role FROM User LIMIT 0','SELECT id, origin, externalId FROM Project LIMIT 0',
-          'SELECT id, internal, topicId FROM ChatMessage LIMIT 0','SELECT id FROM ChatTopic LIMIT 0',
-          'SELECT id FROM TagHistory LIMIT 0','SELECT id FROM EquipmentSystem LIMIT 0'
-        ])await conn.query(sql);
-        const owners=await conn.query("SELECT 1 FROM User WHERE role='OWNER' AND isActive=1 LIMIT 1");
-        if(!owners.length)throw Error('owner');
-        await conn.rollback();
-        await conn.end();conn=null;
+      if (action === 'test') {
+        const found = await runtime.test(url);
+        return res.json({ ok: true, empty: found.empty, message: found.empty ? 'Подключение есть. База пустая: программа сама создаст в ней таблицы.' : 'Подключение есть.' });
       }
-      if(b.action==='test'){
-        res.json({ok:true,message:'Подключение выполнено. Основные таблицы и учётная запись владельца доступны.'});return;
-      }
-      if(b.mode==='mysql' && b.tls!==true && b.acceptPlain!==true){res.status(400).json({error:'Подтвердите работу без TLS.'});return;}
-      if(!process.connected)throw Error('ipc');
-      const send=()=>{
-        process.send?.({type:'lk-db-change',url,temporary:login,remember:b.remember===true && process.env.LKIN_CAN_SAVE==='1'},(err:Error|null)=>{if(err)busy=false;});
-      };
-      res.once('finish',send);
-      res.once('close',()=>{if(!res.writableFinished)busy=false;});
-      handed=true;
-      res.json({ok:true,restarting:true});
-    } catch(err:any) {
-      const message=err.message==='owner'?'Нет активного владельца LKIN. Проверьте базу.':
-        err.message==='fields'?'Заполните адрес, порт, базу, пользователя и пароль.':
-        err.code==='ER_ACCESS_DENIED_ERROR'?'Сервер отклонил логин или пароль.':
-        ['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR'].includes(err.code)?'Структура базы не соответствует LKIN.':
-        'Нет подключения. Проверьте адрес, права, TLS и доступность базы.';
-      res.status(400).json({error:message});
-    } finally { if(conn)await conn.end().catch(()=>{});if(!handed)busy=false; }
+      const { saved } = await runtime.connect(url, remember !== false);
+      const needsSetup = (await getPrisma().user.count({ where: { role: 'OWNER' } })) === 0;
+      return res.json({ ok: true, needsSetup, saved, target: runtime.status().target });
+    } catch (error) { return refuse(res, error); }
+    finally { busy = false; }
   });
 }

@@ -13,30 +13,24 @@ import { mayClose } from '../lib/closeGuard';
 import { resolveSectionPath, resolveSectionHref } from '../lib/sectionAliases';
 import {
   initialRect, MIN_W, MIN_H, moveRect, resizeRect, snapRect, toggleMaximize, raise, topWindow,
-  refit, tile, type Area, type Edge, type Rect, type SnapZone, type WinState,
+  refit, tile, rectOf, type Area, type Edge, type Rect, type SnapZone, type WinState,
 } from '../lib/windows';
 import { shareRect } from '../lib/layouts';
 import { clampDesk, deskName, reindexWindows, safeDesks, stepDesk } from '../lib/desks';
 import { sectionForPath } from '../workspace/sections';
 import { sectionAccess } from '../lib/appPolicy';
 import { appContext } from './policyStore';
+import { shell, THIS_PC, WINDOWS_PART, legacyValue } from '../lib/shell';
+import { useWorkspaceStore } from './workspaceStore';
+import './shellBinding';
 import { useStore } from './store';
 import { diagnostic } from '../lib/diagnostics';
 import { closeWithMotion, isClosing, markFlip, markFresh } from '../lib/windowMotion';
 import { displayAt, displayForRect, displaySnap, rebaseRect, recoverRect, type WorkspaceDisplay, type DisplayRect } from '../../workspace/displays';
 
-const KEY = 'flux_windows';
-const DESKS_KEY = 'flux_desks';
 const DISPLAY_KEY = 'flux_window_display_geometry';
-let layoutKey = KEY;
-/**
- * Имена столов — у каждого сотрудника свои, как раскладка окон. До входа ключа
- * нет: общий `flux_desks` отдал бы столы одного человека другому (U12).
- */
-let desksKey: string | null = null;
-const legacyLayoutOwner = (() => {
-  try { return JSON.parse(localStorage.getItem('pdm_session_user') || 'null')?.id || null; } catch { return null; }
-})();
+/** Раскладка прежних версий: лежала в браузере и переносится в базу один раз */
+const LEGACY_KEY = 'flux_windows';
 
 interface WindowState {
   windows: WinState[];
@@ -89,7 +83,8 @@ interface WindowState {
   move: (id: string, dx: number, dy: number, from?: Rect) => void;
   resize: (id: string, edge: Edge, dx: number, dy: number, from?: Rect) => void;
   setSnapping: (zone: SnapZone, displayId?: number | null) => void;
-  applySnap: (id: string, zone: SnapZone) => void;
+  /** `from` — место до жеста: туда окно вернётся, если его оторвать от края */
+  applySnap: (id: string, zone: SnapZone, from?: Rect) => void;
   tileAll: () => void;
   minimizeAll: () => void;
   /** Поставить окно в готовую долю экрана; прежний размер запоминается */
@@ -102,51 +97,68 @@ interface WindowState {
   moveToDesk: (id: string, index: number) => void;
 }
 
+/** Уже этого — окно сразу во весь стол */
+const COMPACT_W = 720;
+
 let seq = 0;
 const newId = () => `win-${Date.now().toString(36)}-${seq++}`;
 
-/** Что сохраняем: только раскладку, без размера стола — он свой на каждом экране */
-const persist = (windows: WinState[]) => {
-  try { localStorage.setItem(layoutKey, JSON.stringify(windows)); } catch (_) { /* приватный режим */ }
+/**
+ * Что сохраняем: места, выбранные человеком, а не ужатые под этот экран.
+ * Раскладку с большого монитора ноутбук показывает по-своему, но не портит.
+ */
+const persist = (windows: WinState[], desks: string[]) => {
+  shell.save(WINDOWS_PART, {
+    windows: [
+      ...windows.map((w) => ({ ...w, ...(w.home || {}), home: undefined, pc: onDisk(w.href) ? THIS_PC : undefined })),
+      ...elsewhere,
+    ],
+    ...(desks.length > 1 || desks[0] !== deskName(0) ? { desks } : {}),
+  });
 };
 
-function restored(key = layoutKey): WinState[] {
-  try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    // Разбираем осторожно: в хранилище могло остаться что угодно от прошлых версий
-    const windows = parsed.filter((w: any) => w && typeof w.id === 'string' && typeof w.path === 'string')
-      .map((w: any): WinState => ({
-        // Путь переименованной программы переводим на новый: иначе окно,
-        // открытое до обновления, показало бы Главную вместо документа
-        // Старые виртуальные столы сводим к одному, сохраняя сам экземпляр
-        // окна: в нём остаются документ, черновики редактора и геометрия.
-        // Путь — из переведённого адреса: окно ВДР, открытое до переезда в
-        // Документооборот, должно стать окном Документооборота, а не пустым
-        // «Менеджментом» с чужим адресом. pathOf объявлен ниже модуля и при
-        // разборе раскладки ещё недоступен — поэтому разбор на месте
-        id: w.id, path: resolveSectionHref(typeof w.href === 'string' && w.href ? w.href : resolveSectionPath(w.path)).split(/[?#]/)[0] || '/', desk: 0,
-        // Окна прошлых версий записаны без адреса: считаем адресом сам раздел.
-        // Человек увидит привычные окна, просто без открытого документа
-        href: resolveSectionHref(typeof w.href === 'string' && w.href ? w.href : w.path),
+/** Адрес ведёт на диск этого компьютера. Папки программы (`srv-…`) лежат в общей базе и видны отовсюду */
+const onDisk = (href: string): boolean => /[?&]root=(?!srv-)/.test(href);
+/**
+ * Окна с файлами другого компьютера. Здесь их открыть нечем, поэтому на экране
+ * их нет, но из раскладки они не пропадают: вернётся человек — вернутся и они.
+ */
+let elsewhere: WinState[] = [];
+
+const validRect = (r: any): Rect | null => (r && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(r[k])) && r.w > 0 && r.h > 0
+  ? { x: r.x, y: r.y, w: r.w, h: r.h } : null);
+
+/** Разбираем осторожно: запись могла остаться от прошлой версии или быть испорчена */
+function readWindows(list: unknown): WinState[] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  return list.filter((w: any) => w && typeof w.id === 'string' && typeof w.path === 'string' && !seen.has(w.id) && !!seen.add(w.id))
+    .map((w: any): WinState => {
+      // Путь переименованной программы переводим на новый: иначе окно, открытое до
+      // обновления, показало бы Главную вместо документа. Окна прошлых версий
+      // записаны без адреса: считаем адресом сам раздел
+      const href = resolveSectionHref(typeof w.href === 'string' && w.href ? w.href : resolveSectionPath(w.path));
+      return {
+        // Старые виртуальные столы сводим к одному, сохраняя сам экземпляр окна:
+        // в нём остаются документ, черновики редактора и геометрия
+        id: w.id, path: pathOf(href), href, desk: 0,
         x: Number(w.x) || 0, y: Number(w.y) || 0,
         w: Number(w.w) || 720, h: Number(w.h) || 480,
         z: Number(w.z) || 1,
         minimized: !!w.minimized, maximized: !!w.maximized,
-        restore: w.restore && typeof w.restore === 'object' ? w.restore : null,
-      }));
-    if (parsed.some((window: any) => window && Number(window.desk || 0) !== 0)) persist(windows);
-    return windows;
-  } catch (_) { return []; }
+        restore: validRect(w.restore), share: validRect(w.share), home: null,
+        title: typeof w.title === 'string' ? w.title : '',
+      };
+    });
 }
+const titlesOf = (windows: WinState[]): Record<string, string> =>
+  Object.fromEntries(windows.filter((w) => w.title).map((w) => [w.id, w.title!]));
 
 function restoredDisplayGeometry(): { displays: WorkspaceDisplay[]; origin: DisplayRect | null } {
   const empty = { displays: [], origin: null };
   try {
     const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(DISPLAY_KEY);
     const value = raw ? JSON.parse(raw) : null;
-    const validRect = (r: any) => r && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k])) && r.w > 0 && r.h > 0;
     if (!value?.origin || !validRect(value.origin) || !Array.isArray(value.displays) || !value.displays.length) return empty;
     if (!value.displays.every((d: any) => Number.isFinite(d.id) && validRect(d.bounds) && validRect(d.workArea))) return empty;
     return { displays: value.displays, origin: value.origin };
@@ -157,12 +169,16 @@ const savedDisplayGeometry = restoredDisplayGeometry();
 export const useWindowStore = create<WindowState>((set, get) => {
   const update = (fn: (list: WinState[]) => WinState[]) => {
     const windows = fn(get().windows);
-    persist(windows);
     set({ windows });
+    persist(windows, get().desks);
   };
+  /** Снова показать то, что убрала «Показать стол», можно, пока человек не взялся за другое окно */
+  let hiddenByDesk: string[] = [];
+  /** Размер стола настоящий, а не начальный: до замера вписывать окна некуда */
+  let measured = false;
 
   return {
-    windows: restored(),
+    windows: [],
     titles: {},
     peeked: null,
     desks: [deskName(0)],
@@ -192,7 +208,7 @@ export const useWindowStore = create<WindowState>((set, get) => {
         if (w.maximized) return { ...w, ...displayForRect(displays, w)!.workArea };
         return recoverRect(w, displays);
       });
-      persist(windows);
+      persist(windows, state.desks);
       try { localStorage.setItem(DISPLAY_KEY, JSON.stringify({ displays, origin })); } catch {}
       set({ displays, displayOrigin: origin, windows, snapping: null, snappingDisplayId: null,
         activeDisplayId: displays.some(d => d.id === state.activeDisplayId) ? state.activeDisplayId : primary?.id ?? null });
@@ -202,7 +218,8 @@ export const useWindowStore = create<WindowState>((set, get) => {
     setArea: (area) => {
       if (area.w < 1 || area.h < 1) return;
       const cur = get().area;
-      if (cur.w === area.w && cur.h === area.h) return;
+      if (measured && cur.w === area.w && cur.h === area.h) return;
+      measured = true;
       set({ area, windows: get().displays.length ? get().windows.map(w => recoverRect(w, get().displays)) : refit(get().windows, area) });
     },
 
@@ -258,9 +275,12 @@ export const useWindowStore = create<WindowState>((set, get) => {
       // Открытие показываем только окну, которое попросил человек; окна из
       // сохранённой раскладки появляются сразу (см. lib/windowMotion)
       markFresh(id);
+      // На телефоне и узкой вкладке плавающее окно — это окно без краёв: сразу во весь стол
+      const whole = !bounds && area.w < COMPACT_W;
+      hiddenByDesk = [];
       update((list) => [...list, {
-        id, path: pathOf(href), href, desk: get().desk, ...rect,
-        z, minimized: false, maximized: false, restore: null,
+        id, path: pathOf(href), href, desk: get().desk, ...(whole ? { x: 0, y: 0, w: area.w, h: area.h } : rect),
+        z, minimized: false, maximized: whole, restore: whole ? rect : null,
       }]);
     },
 
@@ -276,12 +296,16 @@ export const useWindowStore = create<WindowState>((set, get) => {
       const cur = get().titles[id] || '';
       if (cur === title) return;
       set({ titles: { ...get().titles, [id]: title } });
+      // Имя запоминает и раскладка: свёрнутое окно после входа ещё не открыто, а
+      // подписать его на панели надо документом, а не программой
+      if (get().windows.some((w) => w.id === id)) update((list) => list.map((w) => (w.id === id ? { ...w, title } : w)));
     },
 
     close: (id) => {
       const win = get().windows.find(w => w.id === id);
       if (win) diagnostic('workspace.window', { action: 'close', section: win.path, count: get().windows.length - 1 });
       update((list) => list.filter((w) => w.id !== id));
+      if (win) useWorkspaceStore.getState().dropFrozen(`win:${id}`, win.path);
       const { [id]: gone, ...rest } = get().titles;
       if (gone !== undefined) set({ titles: rest });
     },
@@ -307,7 +331,8 @@ export const useWindowStore = create<WindowState>((set, get) => {
     focus: (id) => {
       const win = get().windows.find(w => w.id === id);
       if (win) diagnostic('workspace.window', { action: 'focus', section: win.path, minimized: win.minimized });
-      update((list) => raise(list.map((w) => (w.id === id ? { ...w, minimized: false } : w)), id));
+      hiddenByDesk = [];
+      if (win) update((list) => raise(list.map((w) => (w.id === id ? { ...w, minimized: false } : w)), id));
     },
 
     // Повторное нажатие по кнопке верхнего окна сворачивает его — так же
@@ -340,23 +365,24 @@ export const useWindowStore = create<WindowState>((set, get) => {
       const display = displayForRect(get().displays, w);
       if (!display) return toggleMaximize(w, get().area);
       if (w.maximized) return recoverRect({ ...w, ...(w.restore || initialRect(display.workArea, 0)), maximized: false, restore: null }, get().displays);
-      return { ...w, ...display.workArea, maximized: true, restore: { x: w.x, y: w.y, w: w.w, h: w.h } };
+      return { ...w, ...display.workArea, maximized: true, restore: rectOf(w) };
     })); },
 
     move: (id, dx, dy, from) => update((list) => list.map((w) => {
       if (w.id !== id) return w;
-      // Тащим развёрнутое — оно «отклеивается» и возвращает прежний размер
-      const base = w.maximized && w.restore ? { ...w, ...w.restore, maximized: false, restore: null } : w;
-      return { ...base, ...moveRect(from ?? base, dx, dy, get().area) };
+      // Тащим развёрнутое или стоящее в доле — оно «отклеивается» и возвращает прежний размер
+      const stuck = w.maximized || !!w.share;
+      const base = stuck && w.restore ? { ...w, ...w.restore, restore: null } : w;
+      return { ...base, ...moveRect(from ?? base, dx, dy, get().area), maximized: false, share: null, home: null };
     })),
 
     resize: (id, edge, dx, dy, from) => update((list) => list.map((w) => (
-      w.id === id ? { ...w, ...resizeRect(from ?? w, edge, dx, dy, get().area), maximized: false } : w
+      w.id === id ? { ...w, ...resizeRect(from ?? w, edge, dx, dy, get().area), maximized: false, share: null, home: null } : w
     ))),
 
     setSnapping: (zone, displayId = null) => { if (get().snapping !== zone || get().snappingDisplayId !== displayId) set({ snapping: zone, snappingDisplayId: displayId }); },
 
-    applySnap: (id, zone) => {
+    applySnap: (id, zone, from) => {
       if (!zone) { set({ snapping: null }); return; }
       const area = get().area;
       markFlip([id]);
@@ -367,7 +393,10 @@ export const useWindowStore = create<WindowState>((set, get) => {
         return {
           ...w, ...rect,
           maximized: zone === 'top',
-          restore: { x: w.x, y: w.y, w: w.w, h: w.h },
+          share: display || zone === 'top' ? null : { x: zone === 'left' ? 0 : 0.5, y: 0, w: 0.5, h: 1 },
+          home: null,
+          // Окно притащили к краю: его прежнее место — то, с которого взяли, а не край
+          restore: from || rectOf(w),
         };
       }));
       set({ snapping: null });
@@ -385,9 +414,10 @@ export const useWindowStore = create<WindowState>((set, get) => {
         return {
           ...w, ...rect,
           maximized: false,
+          share: display ? null : { ...share }, home: null,
           // Прежний размер запоминаем: «Вернуть размер» возвращает именно его,
           // а не выдуманный. Уже стоявшее в доле окно не затирает свою память
-          restore: w.restore || { x: w.x, y: w.y, w: w.w, h: w.h },
+          restore: w.restore || w.home || rectOf(w),
         };
       }));
       get().focus(id);
@@ -405,13 +435,19 @@ export const useWindowStore = create<WindowState>((set, get) => {
     },
     minimizeAll: () => {
       const here = get().desk;
-      update((list) => list.map((w) => (w.desk === here ? { ...w, minimized: true } : w)));
+      const shown = get().windows.filter((w) => w.desk === here && !w.minimized).map((w) => w.id);
+      // Второе нажатие возвращает окна: на стол чаще всего заглядывают на секунду
+      const back = shown.length ? [] : hiddenByDesk;
+      if (!shown.length && !back.length) return;
+      hiddenByDesk = shown;
+      update((list) => list.map((w) => (shown.includes(w.id) ? { ...w, minimized: true }
+        : back.includes(w.id) ? { ...w, minimized: false } : w)));
     },
 
     addDesk: () => {
       const desks = [...get().desks, deskName(get().desks.length)];
-      persistDesks(desks);
       set({ desks, desk: desks.length - 1 });
+      persist(get().windows, desks);
     },
 
     /** Убрать стол; окна с него переезжают на соседний (см. lib/desks) */
@@ -419,15 +455,14 @@ export const useWindowStore = create<WindowState>((set, get) => {
       const { desks } = get();
       if (desks.length <= 1 || index < 0 || index >= desks.length) return;
       const next = desks.filter((_, i) => i !== index);
-      persistDesks(next);
-      update((list) => reindexWindows(list, index));
       set({ desks: next, desk: clampDesk(get().desk, next.length) });
+      update((list) => reindexWindows(list, index));
     },
 
     renameDesk: (index, name) => {
       const desks = get().desks.map((d, i) => (i === index ? (name.trim() || d) : d));
-      persistDesks(desks);
       set({ desks });
+      persist(get().windows, desks);
     },
 
     goToDesk: (index) => {
@@ -443,18 +478,6 @@ export const useWindowStore = create<WindowState>((set, get) => {
   };
 });
 
-/**
- * Имена столов переживают выход и перезагрузку: раскладку заводят не на один раз.
- * Читаются при входе сотрудника (подписка внизу файла) из его ключа. Раньше
- * функция не вызывалась вовсе, и окна со второго стола после перезагрузки
- * оказывались на столе, которого нет (U12).
- */
-function restoredDesks(key: string | null): string[] {
-  try {
-    const raw = !key || typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-    return safeDesks(raw ? JSON.parse(raw) : null);
-  } catch (_) { return safeDesks(null); }
-}
 /** Столов не меньше, чем нужно восстановленным окнам: окно на «несуществующем» столе не видно нигде */
 export function desksForWindows(desks: string[], windows: { desk?: number }[]): string[] {
   const need = windows.reduce((m, w) => Math.max(m, (Number.isInteger(w.desk) ? (w.desk as number) : 0) + 1), 1);
@@ -462,13 +485,8 @@ export function desksForWindows(desks: string[], windows: { desk?: number }[]): 
   while (out.length < need) out.push(deskName(out.length));
   return out;
 }
-const persistDesks = (desks: string[]) => {
-  if (!desksKey) return;
-  try { localStorage.setItem(desksKey, JSON.stringify(desks)); } catch (_) { /* приватный режим */ }
-};
-
 /** Раздел адреса: всё до знака вопроса */
-const pathOf = (href: string): string => href.split('?')[0].split('#')[0] || '/';
+function pathOf(href: string): string { return href.split('?')[0].split('#')[0] || '/'; }
 
 /**
  * Пути открытых окон в порядке появления — панели задач больше ничего не нужно.
@@ -495,28 +513,43 @@ export const windowsOf = (list: WinState[], path: string, desk?: number): WinSta
 export const activeWindowPath = (list: WinState[], desk?: number): string =>
   topWindow(desk === undefined ? list : list.filter((w) => w.desk === desk))?.path || '';
 
-// A profile refresh must not restore a layout. Switching profiles clears live
-// windows immediately, and only restores the new person's own saved layout.
-useStore.subscribe((state, previous) => {
-  if (state.user?.id === previous.user?.id) return;
-  if (previous.user) persist(useWindowStore.getState().windows);
-  if (!state.user) {
-    desksKey = null;
-    useWindowStore.setState({ windows: [], titles: {}, peeked: null, snapping: null, desks: [deskName(0)], desk: 0 });
-    return;
-  }
-  layoutKey = `${KEY}_${state.user.id}`;
-  desksKey = `${DESKS_KEY}_${state.user.id}`;
-  // Общий ключ прежних версий: чей он — неизвестно, отдавать его некому
-  try { localStorage.removeItem(DESKS_KEY); } catch { /* хранилище необязательно */ }
-  let windows = restored();
-  try {
-    if (!localStorage.getItem(layoutKey) && legacyLayoutOwner === state.user.id) {
-      windows = restored(KEY);
-      persist(windows);
-      localStorage.removeItem(KEY);
+/**
+ * Раскладка вошедшего. Обновление профиля её не трогает: окна меняются только
+ * со сменой человека или когда база ответила при входе.
+ */
+shell.register(WINDOWS_PART, {
+  conflict: 'last',
+  apply: (value, from) => {
+    const user = shell.user;
+    const saved: any[] = Array.isArray(value?.windows) ? value.windows : [];
+    const away = (w: any) => typeof w?.pc === 'string' && w.pc !== THIS_PC && onDisk(String(w.href || ''));
+    elsewhere = saved.filter(away).slice(-30);
+    let windows = readWindows(saved.filter((w) => !away(w)));
+    let desks = safeDesks(value?.desks);
+    // Своей раскладки в базе ещё нет — берём ту, что осталась в этом браузере
+    const legacy = !value && from === 'server' && WINDOWS_PART === 'windows';
+    if (legacy) {
+      let own: unknown = null;
+      try { own = JSON.parse(localStorage.getItem(`${LEGACY_KEY}_${user}`) || 'null'); } catch { /* испорчена — начинаем с пустого стола */ }
+      windows = readWindows(own || legacyValue(user, LEGACY_KEY));
+      // Окно, открытое, пока база отвечала, остаётся
+      windows = [...useWindowStore.getState().windows, ...windows.filter((w) => !useWindowStore.getState().windows.some((x) => x.id === w.id))];
     }
-  } catch { /* Layout storage is optional. */ }
-  const desks = desksForWindows(restoredDesks(desksKey), windows);
-  useWindowStore.setState({ windows, titles: {}, peeked: null, snapping: null, desks, desk: 0 });
+    const { area, displays } = useWindowStore.getState();
+    desks = desksForWindows(desks, windows);
+    useWindowStore.setState({
+      windows: displays.length ? windows.map((w) => recoverRect(w, displays)) : refit(windows, area),
+      titles: titlesOf(windows), peeked: null, snapping: null, desks, desk: 0,
+    });
+    if (legacy && windows.length) persist(windows, desks);
+  },
+});
+
+// Вышли — чужие окна не должны остаться на экране ни на кадр
+useStore.subscribe((state, previous) => {
+  if (previous.user && state.user?.id !== previous.user.id) {
+    if (state.user) return;
+    elsewhere = [];
+    useWindowStore.setState({ windows: [], titles: {}, peeked: null, snapping: null, desks: [deskName(0)], desk: 0 });
+  }
 });

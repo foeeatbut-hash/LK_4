@@ -12,22 +12,7 @@ const MENU = 'body > [data-context-menu]';
 const KINDS = ['Папку', 'Документ Word', 'Книгу Excel', 'Текстовый файл', 'Архив ZIP'];
 type Page = import('playwright-core').Page;
 /** Панель «Создать» из меню пустого места: «Создать ▸» и нужный раздел раскрыты, мышь стоит на разделе. */
-async function openCreateMenu(page: Page, section: 'В Windows' | 'В Flux') {
-  await page.locator('main').click({ button: 'right', position: { x: 600, y: 400 } });
-  await page.locator(MENU).first().getByRole('button', { name: 'Создать', exact: true }).hover();
-  await page.getByRole('button', { name: section, exact: true }).hover();
-  await page.locator(MENU).last().getByRole('button', { name: 'Папку', exact: true }).waitFor();
-}
 /** Создать объект через панель и дождаться закрытия окна имени. */
-async function createVia(page: Page, section: 'В Windows' | 'В Flux', item: string, name?: string) {
-  await openCreateMenu(page, section);
-  await page.locator(MENU).last().getByRole('button', { name: item, exact: true }).click();
-  const input = page.getByRole('textbox', { name: 'Имя' });
-  await input.waitFor();
-  if (name !== undefined) await input.fill(name);
-  await input.press('Enter');
-  await input.waitFor({ state: 'detached' });
-}
 async function changeView(page: Page, label: string) {
   await page.getByRole('button', { name: 'Просмотреть' }).click();
   await page.locator('[data-context-menu]').getByRole('button', { name: label, exact: true }).click();
@@ -67,7 +52,7 @@ async function loadUntil(page: Page, count: number) {
     await page.getByText('Папка из прежнего архива Flux больше не открывается в Проводнике').waitFor();
     ok('Ссылка на папку прежнего архива говорит про папку', await page.locator('[data-windows-explorer]').count() === 1);
     await page.evaluate(() => (window as any).__go('/explorer?recycle=1'));
-    await page.getByRole('heading', { name: 'Корзина', exact: true }).waitFor();
+    await page.getByRole('region', { name: 'Корзина', exact: true }).waitFor();
     ok('Ссылка ?recycle=1 открывает Корзину Windows', await page.locator('[data-windows-explorer]').count() === 1);
     await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path='));
     await page.locator('[data-windows-explorer]').waitFor();
@@ -271,135 +256,9 @@ async function loadUntil(page: Page, count: number) {
 
     const createButton = page.locator('[data-explorer-commands]').getByRole('button', { name: 'Создать', exact: true });
     ok('Панель команд: кнопка «Создать» видна и доступна', await createButton.isVisible() && await createButton.isEnabled());
-    await openCreateMenu(page, 'В Windows');
-    ok('«Создать ▸»: раздел «В Windows» с пятью пунктами', JSON.stringify(await page.locator(MENU).last().locator('button').allInnerTexts()) === JSON.stringify(KINDS));
-    await page.getByRole('button', { name: 'В Flux', exact: true }).hover();
-    await page.waitForTimeout(450);
-    await page.locator(MENU).last().getByRole('button', { name: 'Архив ZIP', exact: true }).waitFor();
-    ok('«Создать ▸»: раздел «В Flux» с теми же пятью пунктами', JSON.stringify(await page.locator(MENU).last().locator('button').allInnerTexts()) === JSON.stringify(KINDS));
-    ok('Старые пункты «Создать в Flux» и «Создать папку в Windows» из меню пустого места убраны', await page.locator(MENU).first().getByRole('button', { name: /Создать в Flux|Создать папку в Windows/ }).count() === 0);
-    await page.keyboard.press('Escape');
-    // Кнопка «Создать»: те же разделы и пункты, что в меню пустого места; клавиатура: Enter открывает, Escape закрывает
-    await createButton.focus();
-    await page.keyboard.press('Enter');
-    await page.locator(MENU).first().waitFor();
-    ok('Кнопка «Создать»: меню открывается с Enter и содержит оба раздела', await page.locator(MENU).first().getByRole('button', { name: 'В Windows', exact: true }).count() === 1 && await page.locator(MENU).first().getByRole('button', { name: 'В Flux', exact: true }).count() === 1);
-    await page.keyboard.press('Escape');
-    await page.locator(MENU).first().waitFor({ state: 'detached' });
-    ok('Кнопка «Создать»: Escape закрывает меню', await page.locator(MENU).count() === 0);
-    await createButton.click();
-    await page.locator(MENU).first().getByRole('button', { name: 'В Windows', exact: true }).hover();
-    await page.locator(MENU).last().getByRole('button', { name: 'Папку', exact: true }).waitFor();
-    ok('Кнопка «Создать»: раздел «В Windows» с теми же пятью пунктами', JSON.stringify(await page.locator(MENU).last().locator('button').allInnerTexts()) === JSON.stringify(KINDS));
-    for (const dark of [false, true]) {
-      await page.evaluate((enabled) => document.documentElement.classList.toggle('dark', enabled), dark);
-      await page.screenshot({ path: `${SHOTS}/create-button-${dark ? 'dark' : 'light'}.png`, clip: { x: 0, y: 0, width: 1000, height: 500 } });
-    }
-    await page.evaluate(() => document.documentElement.classList.remove('dark'));
-    await page.locator(MENU).last().getByRole('button', { name: 'Папку', exact: true }).click();
-    const buttonInput = page.getByRole('textbox', { name: 'Имя' });
-    await buttonInput.waitFor();
-    await buttonInput.fill('ЧерезКнопку');
-    await buttonInput.press('Enter');
-    await buttonInput.waitFor({ state: 'detached' });
-    ok('Кнопка «Создать» → «Папку»: тот же mkdir, что из контекстного меню', await page.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'mkdir' && request.name === 'ЧерезКнопку' && request.parent.relativePath === 'Проекты')));
-    await createVia(page, 'В Windows', 'Папку', 'Чертежи');
-    ok('Папка Windows: mkdir с родителем «Проекты» и введённым именем', await page.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'mkdir' && request.name === 'Чертежи' && request.parent.relativePath === 'Проекты')));
-    await page.getByRole('row', { name: /Чертежи/ }).waitFor();
-    ok('Созданная папка Windows появляется в списке и выделена', await page.getByRole('row', { name: /Чертежи/ }).getAttribute('aria-selected') === 'true');
-    await page.getByRole('button', { name: 'Дополнительно' }).click();
-    await page.locator('[data-context-menu]').getByRole('button', { name: /Отменить: Тестовая операция/ }).click();
-    await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'undo'));
-    ok('Команда отмены обращается к системному undo bridge', await page.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'undo')));
-    const draftsBefore = await page.evaluate(() => (window as any).__windowsFilesCalls.filter((request: any) => request.action === 'publishDraft').length);
-    await createVia(page, 'В Flux', 'Документ Word');
-    ok('Документ Flux: createDraft с именем по умолчанию, без публикации', await page.evaluate((before) => {
-      const calls = (window as any).__windowsFilesCalls;
-      return calls.some((request: any) => request.action === 'createDraft' && request.name === 'Новый документ.docx' && request.parent.relativePath === 'Проекты') && calls.filter((request: any) => request.action === 'publishDraft').length === before;
-    }, draftsBefore));
-    await page.getByRole('row', { name: /Новый документ\.docx/ }).waitFor();
-    await page.getByRole('row', { name: /Новый документ\.docx/ }).click({ button: 'right' });
-    await page.locator('[data-context-menu]').getByRole('button', { name: 'Опубликовать в Windows' }).click();
-    await page.getByRole('dialog').waitFor();
-    await page.getByRole('button', { name: /Опубликовать/ }).last().click();
-    await page.getByRole('dialog').waitFor({ state: 'detached' });
-    ok('Публикация черновика запускается отдельно', await page.evaluate((before) => (window as any).__windowsFilesCalls.filter((request: any) => request.action === 'publishDraft').length > before, draftsBefore));
-
-    await page.getByRole('treeitem', { name: 'Этот компьютер' }).click();
-    await page.getByRole('treeitem', { name: /Локальный диск \(C:\)/ }).waitFor();
-    ok('Этот компьютер показывает подключённые тома из нативного моста', await page.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'volumes')));
-    await page.getByRole('treeitem', { name: /Локальный диск \(C:\)/ }).click();
-    await page.getByRole('row', { name: /Fluxdraftfolders/ }).waitFor();
-    ok('Том открывается и показывает папку Fluxdraftfolders', await page.getByRole('row', { name: /Fluxdraftfolders/ }).isVisible());
-    await page.getByRole('row', { name: /Fluxdraftfolders/ }).dblclick();
-    await page.getByRole('row', { name: /Fluxdraftfolders/ }).waitFor({ state: 'detached' });
-    await createVia(page, 'В Flux', 'Папку', 'Экспортируемая папка');
-    ok('Создание папки Flux отправляет createDraftFolder с родительским путём', await page.evaluate(() => {
-      const request = (window as any).__windowsFilesCalls.find((item: any) => item.action === 'createDraftFolder');
-      return request?.name === 'Экспортируемая папка' && request?.parent?.relativePath === 'Fluxdraftfolders' && request?.parent?.rootId === 'disk-c';
-    }));
-    const folderDraftId = await page.evaluate(() => (window as any).__draftFolderIds[0]);
-    await page.evaluate((draftId) => (window as any).__go(`/explorer?root=disk-c&path=Fluxdraftfolders%2FЭкспортируемая%20папка&draft=${draftId}`), folderDraftId);
-    await page.locator('main').click({ button: 'right', position: { x: 600, y: 400 } });
-    await page.locator(MENU).first().getByRole('button', { name: 'Создать', exact: true }).hover();
-    await page.getByRole('button', { name: 'В Flux', exact: true }).waitFor();
-    ok('В папке-черновике Flux раздела «В Windows» нет: там нет настоящего каталога', await page.getByRole('button', { name: 'В Windows', exact: true }).count() === 0);
-    await page.keyboard.press('Escape');
-    await createVia(page, 'В Flux', 'Документ Word', 'Вложенный документ.docx');
-    ok('Вложенный документ записывается под draft ref папки Flux', await page.evaluate((draftId) => {
-      const request = (window as any).__windowsFilesCalls.find((item: any) => item.action === 'createDraft' && item.name === 'Вложенный документ.docx');
-      return request?.parent?.draftId === draftId && request?.parent?.relativePath === 'Fluxdraftfolders/Экспортируемая папка';
-    }, folderDraftId));
-    await page.evaluate(() => (window as any).__go('/explorer?root=disk-c&path=Fluxdraftfolders'));
-    const draftFolder = page.getByRole('row', { name: /Экспортируемая папка/ });
-    await draftFolder.waitFor();
-    await draftFolder.click({ button: 'right' });
-    await page.locator('[data-context-menu]').getByRole('button', { name: 'Опубликовать в Windows' }).click();
-    await page.getByRole('dialog', { name: 'Публикация черновика' }).waitFor();
-    await page.getByRole('button', { name: 'Опубликовать доступные' }).click();
-    await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'publishDraftTree'));
-    ok('Публикация папки с вложенным документом отправляет publishDraftTree с draft ref', await page.evaluate(() => {
-      const request = (window as any).__windowsFilesCalls.find((item: any) => item.action === 'publishDraftTree');
-      return request?.ref?.rootId === 'disk-c' && request?.ref?.relativePath === 'Fluxdraftfolders/Экспортируемая папка' && !!request?.ref?.draftId;
-    }));
+    // Создание сразу в открытой папке проверяет test-explorer-disk-ui.ts на настоящих файлах: выбора «В Windows / В Flux» и черновиков в Проводнике больше нет
     await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path=Проекты'));
     await page.getByRole('row', { name: /Отчёт\.xlsx/ }).waitFor();
-
-    await page.getByRole('row', { name: /Отчёт\.xlsx/ }).click();
-    await page.getByRole('button', { name: 'Копировать', exact: true }).click();
-    await page.locator('main').click({ button: 'right', position: { x: 600, y: 400 } });
-    const freeMenu = page.locator(MENU).first();
-    const copyMoveCountBeforeMenu = await page.evaluate(() => (window as any).__windowsFilesCalls.filter((request: any) => ['copy', 'move'].includes(request.action)).length);
-    ok('ПКМ по пустому месту с буфером не вставляет файл автоматически', await freeMenu.getByRole('button', { name: 'Вставить', exact: true }).isVisible() && await page.evaluate((count) => (window as any).__windowsFilesCalls.filter((request: any) => ['copy', 'move'].includes(request.action)).length === count, copyMoveCountBeforeMenu));
-    await page.keyboard.press('Escape');
-
-    await createVia(page, 'В Flux', 'Текстовый файл');
-    ok('Текстовый черновик: имя по умолчанию и пустое содержимое', await page.evaluate(() => {
-      const request = (window as any).__windowsFilesCalls.find((item: any) => item.action === 'createDraft' && item.name === 'Новый текстовый документ.txt');
-      return !!request && atob(request.base64).length === 0;
-    }));
-
-    await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path=Проекты'));
-    await page.getByRole('row', { name: /Отчёт\.xlsx/ }).waitFor();
-    await createVia(page, 'В Flux', 'Архив ZIP');
-    ok('ZIP-черновик содержит корректную запись EOCD пустого архива', await page.evaluate(() => {
-      const request = (window as any).__windowsFilesCalls.find((item: any) => item.action === 'createDraft' && item.name === 'Новый архив.zip');
-      if (!request) return false;
-      const bytes = Uint8Array.from(atob(request.base64), (character) => character.charCodeAt(0));
-      if (bytes.length < 22) return false;
-      const start = bytes.length - 22;
-      const view = new DataView(bytes.buffer, bytes.byteOffset + start, 22);
-      return view.getUint32(0, true) === 0x06054b50 && view.getUint16(4, true) === 0 && view.getUint16(6, true) === 0 && view.getUint16(8, true) === 0 && view.getUint16(10, true) === 0 && view.getUint32(12, true) === 0 && view.getUint32(16, true) === 0 && view.getUint16(20, true) === 0;
-    }));
-    await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path=Проекты'));
-    await page.getByRole('row', { name: /Отчёт\.xlsx/ }).waitFor();
-    // Имя вводится без расширения: панель сама добавляет «.zip»
-    await createVia(page, 'В Windows', 'Архив ZIP', 'Сжатая папка');
-    ok('ZIP в Windows: черновик «.zip» и сразу публикация, как у остальных файлов Windows', await page.evaluate(() => {
-      const calls = (window as any).__windowsFilesCalls;
-      const draftIndex = calls.findIndex((item: any) => item.action === 'createDraft' && item.name === 'Сжатая папка.zip');
-      return draftIndex >= 0 && calls.slice(draftIndex + 1).some((item: any) => item.action === 'publishDraft');
-    }));
     await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path=Проекты'));
     await page.getByRole('row', { name: /Отчёт\.xlsx/ }).waitFor();
 
@@ -544,9 +403,9 @@ async function loadUntil(page: Page, count: number) {
     const selectedAt = async () => page.locator('[role="row"][data-entry-key]').evaluateAll((items) => items.map((item, index) => item.getAttribute('aria-selected') === 'true' ? index : -1).filter((index) => index >= 0));
     const SCENARIOS: Record<KeyAction, () => Promise<boolean>> = {
       open: async () => {
-        await fresh('', /Инструкция\.docx/); await docRow.click(); await page.keyboard.press('Enter');
-        // Переход идёт следом за нажатием, а не вместе с ним: ждём адрес, а не спрашиваем сразу
-        const file = await page.waitForFunction(() => document.querySelector('[data-testid="route"]')?.textContent?.startsWith('/windows-file?'), undefined, { timeout: 5000 }).then(() => true, () => false);
+        await fresh('', /Архив\.bin/); await binRow.click(); await page.keyboard.press('Enter');
+        // Файл без своего редактора открывает программа Windows
+        const file = await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'open' && request.ref.relativePath === 'Архив.bin'), undefined, { timeout: 5000 }).then(() => true, () => false);
         await fresh('', /Инструкция\.docx/);
         await row(/Проекты/).click({ position: { x: 4, y: 8 } }); await page.keyboard.press('Enter');
         await row(/Отчёт\.xlsx/).waitFor();
@@ -572,11 +431,13 @@ async function loadUntil(page: Page, count: number) {
       trash: async () => {
         await fresh('Большая', /Файл 003/);
         await row(/Файл 003/).click(); await row(/Файл 004/).click({ modifiers: ['Control'] });
-        let question = ''; page.once('dialog', (dialog) => { question = dialog.message(); void dialog.accept(); });
         await page.keyboard.press('Delete');
+        const asked = page.getByRole('dialog', { name: 'Удалить?' }); await asked.waitFor();
+        const question = await asked.textContent() || '';
+        await asked.getByRole('button', { name: 'В корзину', exact: true }).click();
         await row(/Файл 003/).waitFor({ state: 'detached' });
         const paths = (await callsOf('trash')).map((request: any) => request.ref.relativePath);
-        return question.includes('(2)') && paths.includes('Большая/Файл 003.txt') && paths.includes('Большая/Файл 004.txt') && await row(/Файл 004/).count() === 0 && await row(/Файл 005/).count() === 1;
+        return /2/u.test(question) && paths.includes('Большая/Файл 003.txt') && paths.includes('Большая/Файл 004.txt') && await row(/Файл 004/).count() === 0 && await row(/Файл 005/).count() === 1;
       },
       copy: async () => {
         await fresh('Большая', /Файл 010/);
@@ -616,7 +477,7 @@ async function loadUntil(page: Page, count: number) {
         await page.keyboard.press('Control+v');
         await row(/Файл 021/).waitFor();
         const moves = (await callsOf('move')).filter((request: any) => request.parent.relativePath === 'Проекты/Архив');
-        return shown && moves.length === 2 && moves.every((request: any) => /^a{64}$/.test(request.baseSha256 || '')) && await page.getByText('Вырезано объектов').count() === 0;
+        return shown && moves.length === 2 && moves.every((request: any) => !!request.itemId) && await page.getByText('Вырезано объектов').count() === 0;
       },
       selectAll: async () => {
         await fresh('', /Инструкция\.docx/); await docRow.click(); await page.keyboard.press('Control+a');
@@ -626,17 +487,12 @@ async function loadUntil(page: Page, count: number) {
       create: async () => {
         await fresh('Проекты', /Отчёт\.xlsx/); await page.locator('[data-windows-explorer]').focus();
         await page.keyboard.press('Control+Shift+N');
-        // Меню, раскрытое сразу, кладётся в страницу от внутреннего к внешнему: «последнего» по порядку тут нет
-        await page.getByRole('button', { name: 'Папку', exact: true }).waitFor();
-        await page.waitForTimeout(100);
-        const onFolder = await page.evaluate(() => document.activeElement?.textContent === 'Папку');
-        const bothPlaces = await page.getByRole('button', { name: 'В Flux', exact: true }).isVisible();
-        await page.keyboard.press('Enter');
-        const nameInput = page.getByRole('textbox', { name: 'Имя' }); await nameInput.waitFor();
+        // Папка создаётся сразу и ждёт имени на своём месте в списке
+        const nameInput = page.getByRole('textbox', { name: 'Новое имя' }); await nameInput.waitFor();
         const named = await nameInput.inputValue() === 'Новая папка';
         await nameInput.press('Escape');
         await nameInput.waitFor({ state: 'detached' });
-        return onFolder && bothPlaces && named;
+        return named;
       },
       back: async () => {
         await fresh('', /Инструкция\.docx/);
@@ -736,84 +592,18 @@ async function loadUntil(page: Page, count: number) {
     await page.evaluate(() => {
       const windowFrame = document.querySelector<HTMLElement>('#mount > div')!;
       Object.assign(windowFrame.style, { inset: '0px', width: '100vw', height: '100vh', left: '0px', top: '0px', transform: 'none', overflow: 'visible' });
-      (window as any).__showWindowsDesktop();
     });
-    const desktopArea = page.locator('section[aria-label="Рабочий стол Windows"] > div.relative');
-    await desktopArea.waitFor();
-    await page.getByRole('button', { name: 'Системная папка' }).waitFor();
-    const desktopSettled = await page.waitForFunction(() => !document.querySelector('section[aria-label="Рабочий стол Windows"]')?.textContent?.includes('Читаем Рабочий стол Windows'), undefined, { timeout: 3000 }).then(() => true).catch(() => false);
-    ok('Эмулированный рабочий стол скрывает индикатор после ответа тестового bridge', desktopSettled);
-    await page.waitForTimeout(100);
-    const desktopRect = await desktopArea.boundingBox();
-    if (!desktopRect) throw new Error('Не нашлась область рабочего стола для проверки меню');
-    const desktopPoint = { x: desktopRect.x + desktopRect.width - 8, y: desktopRect.y + desktopRect.height - 8 };
-    const shellIcon = page.getByRole('button', { name: 'Системная папка' });
-    const shellBox = await shellIcon.boundingBox();
-    ok('Стенд размещает ответные значки по координатам тестового снимка', !!shellBox && Math.abs(shellBox.x - 80) < 5 && Math.abs(shellBox.y - 100) < 5);
-    await page.evaluate(async () => {
-      await (window as any).electron.windowsFiles.invoke({ action: 'createDraft', parent: { rootId: 'desktop-id', relativePath: '' }, name: 'Выбор рабочего стола.txt' });
-      (window as any).__emitChanged('desktop-id', '');
-    });
-    await page.waitForTimeout(300);
-    // Черновики Flux живут в панели «Черновики»: поверх значков Windows на столе их нет.
-    ok('Черновик Flux не выводится на стол поверх значков Windows', await page.locator('[data-desktop-item]').count() === 0 && await page.getByText('Выбор рабочего стола.txt').count() === 0);
-    await page.mouse.move(shellBox!.x + shellBox!.width / 2, shellBox!.y + shellBox!.height / 2);
-    await page.mouse.down();
-    ok('Нажатие на значок оболочки не запускает рамку и не перехватывает указатель', await page.evaluate(() => !document.querySelector('section[aria-label="Рабочий стол Windows"] [class*="border-[#0067c0]"]')));
-    await page.mouse.up();
-    // Рамка, Ctrl+A и обновление проверяются на столе без моста оболочки:
-    // только там Flux сам рисует файлы Windows.
-    await page.evaluate(() => (window as any).__showWindowsDesktop('fallback'));
-    await page.locator('section[aria-label="Рабочий стол Windows"] [data-desktop-item]').first().waitFor();
-    const desktopFile = page.locator('[data-desktop-item]').last();
-    const desktopFileBox = await desktopFile.boundingBox();
-    if (!desktopFileBox) throw new Error('Не нашёлся файл для рамочного выделения рабочего стола');
-    // Старт рамки — пустое место под последним файлом сетки: справа и слева от него стоят соседи, на них рамка не начинается.
-    const emptyStart = { x: desktopFileBox.x + desktopFileBox.width / 2, y: desktopFileBox.y + desktopFileBox.height + 20 };
-    await page.mouse.move(emptyStart.x, emptyStart.y);
-    await page.mouse.down();
-    await page.mouse.move(desktopFileBox.x + desktopFileBox.width / 2, desktopFileBox.y + desktopFileBox.height / 2, { steps: 5 });
-    await page.mouse.up();
-    ok('Рамка на рабочем столе выделяет пересечённый файл', await desktopFile.getAttribute('aria-selected') === 'true');
-    await page.mouse.click(emptyStart.x, emptyStart.y);
-    ok('Простой щелчок по пустому месту рабочего стола снимает выделение', await desktopFile.getAttribute('aria-selected') !== 'true');
-    await page.locator('section[aria-label="Рабочий стол Windows"] > div.relative').focus();
-    await page.keyboard.press('Control+A');
-    ok('Ctrl+A выделяет все значки рабочего стола Windows', await page.locator('[data-desktop-item][aria-selected="true"]').count() === await page.locator('[data-desktop-item]').count());
-    const desktopItemCountBeforeFailure = await page.locator('[data-desktop-item]').count();
-    await page.evaluate(() => (window as any).__setExplorerListFault('desktop-refresh-denied'));
-    await desktopArea.click({ button: 'right', position: { x: 500, y: 500 } });
-    await page.locator('[data-context-menu]').getByRole('button', { name: 'Обновить', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Не удалось' }).waitFor({ timeout: 5000 }).catch(() => undefined);
-    ok('Ошибка обновления сохраняет уже показанные значки рабочего стола', desktopItemCountBeforeFailure > 0 && await page.locator('[data-desktop-item]').count() === desktopItemCountBeforeFailure);
-    await page.evaluate(() => (window as any).__setExplorerListFault('none'));
-    await page.evaluate(() => (window as any).__showWindowsDesktop('ready'));
-    await page.getByRole('button', { name: 'Системная папка' }).waitFor();
-    await page.screenshot({ path: '/tmp/flux-desktop-light.png' });
-    await page.evaluate(() => document.documentElement.classList.add('dark'));
-    await page.screenshot({ path: '/tmp/flux-desktop-dark.png' });
-    await page.evaluate(() => document.documentElement.classList.remove('dark'));
-    await page.evaluate(({ x, y }) => {
-      const area = document.querySelector('section[aria-label="Рабочий стол Windows"] > div.relative > div.absolute') as HTMLElement | null;
-      const target = area || document.elementFromPoint(x, y) as HTMLElement | null;
-      target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
-    }, desktopPoint);
-    const desktopMenu = page.locator('[data-context-menu]');
-    await page.waitForTimeout(100);
-    const hasDesktopMenu = await desktopMenu.count() > 0;
-    const desktopMenuRect = hasDesktopMenu ? await desktopMenu.first().boundingBox() : null;
-    ok('Меню рабочего стола в перемещённом окне целиком видно у правого нижнего края', !!desktopMenuRect && desktopMenuRect.x < desktopPoint.x && desktopMenuRect.y < desktopPoint.y && desktopMenuRect.x + desktopMenuRect.width <= 1440 && desktopMenuRect.y + desktopMenuRect.height <= 820);
-    ok('Меню рабочего стола содержит создание Windows и настройки экрана', hasDesktopMenu && await desktopMenu.getByRole('button', { name: 'Создать Windows' }).count() === 1 && await desktopMenu.getByRole('button', { name: 'Создать Flux' }).count() === 0 && await desktopMenu.getByRole('button', { name: 'Параметры экрана' }).count() === 1);
-    await page.mouse.click(10, 10);
-    ok('Щелчок снаружи закрывает контекстное меню рабочего стола', await desktopMenu.count() === 0);
-    ok('Рабочий стол Windows не дублирует приложение «Общий доступ» отдельным ярлыком', await page.getByRole('button', { name: 'Общий доступ', exact: true }).count() === 0 && await page.evaluate(() => (window as any).__nativeAppOpenCalls.length === 0));
-    await page.evaluate(() => { const windowFrame = document.querySelector<HTMLElement>('#mount > div')!; Object.assign(windowFrame.style, { inset: '0px', width: '100vw', height: '100vh', left: '0px', top: '0px', transform: 'none', overflow: 'visible' }); });
 
     for (const width of [1440, 1024, 768, 600]) {
       await page.setViewportSize({ width, height: 820 });
       for (const dark of [false, true]) {
         await page.evaluate((enabled) => document.documentElement.classList.toggle('dark', enabled), dark);
         const size = await page.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+        const [head, cell] = await page.evaluate(() => {
+          const list = document.querySelector<HTMLElement>('[data-windows-explorer] main .overflow-auto')!; list.scrollLeft = 9999; list.dispatchEvent(new Event('scroll'));
+          return ['[data-column-header]', '[data-entry-key] [role="cell"]'].map((selector) => Math.round([...document.querySelectorAll(selector)].at(-1)!.getBoundingClientRect().left));
+        });
+        ok(`Шапка столбцов едет вместе со списком при ${width}px`, Math.abs(head - cell) <= 1);
         ok(`Без горизонтального переполнения при ${width}px (${dark ? 'тёмная' : 'светлая'} тема)`, size.scroll <= size.client + 2);
       }
     }
@@ -831,21 +621,11 @@ async function loadUntil(page: Page, count: number) {
     await latePage.locator(MENU).getByRole('button', { name: 'Показать дополнительные параметры' }).click();
     await latePage.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenu'));
     await latePage.evaluate(() => (window as any).__showWindowsDesktop());
-    await latePage.locator('section[aria-label="Рабочий стол Windows"]').waitFor();
+    await latePage.locator('[data-windows-explorer]').waitFor({ state: 'detached' });
     await latePage.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose'));
     ok('Поздний ответ открытия закрывает токен даже после размонтирования Проводника', await latePage.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose')));
     await latePage.close();
-    // Браузер без Electron: моста к папкам нет, раздел не падает и объясняет, где Проводник работает
-    const bare = await browser.newPage({ viewport: { width: 1280, height: 820 } });
-    const bareErrors: string[] = [];
-    bare.on('pageerror', (error) => bareErrors.push(error.message));
-    await bare.goto(`${BASE}/scripts/fixtures/windows-explorer-ui.html`);
-    await bare.locator('[data-windows-explorer]').waitFor();
-    await bare.evaluate(() => { delete (window as any).electron.windowsFiles; (window as any).__go('/explorer?bare=1'); });
-    await bare.getByText('Проводник работает в Flux для Windows').waitFor();
-    ok('Без моста к папкам Проводник показывает пустое состояние, а не файлы и не ошибку', await bare.locator('[data-windows-explorer]').count() === 0 && bareErrors.length === 0);
-    await bare.screenshot({ path: `${SHOTS}/browser-empty.png` });
-    await bare.close();
+    // Состояния «моста к папкам нет» больше не бывает: Проводник всегда идёт через свой сервер (test-explorer-disk-ui.ts)
   } finally { await browser.close(); }
   console.log(`${passed} проверок пройдено, ${failed} провалено`);
   process.exit(failed ? 1 : 0);
