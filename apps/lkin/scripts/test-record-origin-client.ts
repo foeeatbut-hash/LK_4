@@ -27,7 +27,6 @@ import { resultOfRefusal, projectRefusalOf } from '../src/components/projects/pr
 import { refusalOf as dictRefusalOf } from '../src/components/dictionary/dictWrite';
 import { refusalOf as vdrRefusalOf } from '../src/components/vdr/vdrWrite';
 import { refusalOf as tagRefusalOf } from '../src/components/registry/tagRefusal';
-import { fileRefusalOf } from '../src/components/desktop/desktopWrite';
 import { createdByText, fetchRecordOrigin, originOf } from '../src/lib/recordOrigin';
 
 const root = path.resolve(__dirname, '..');
@@ -64,7 +63,6 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
     ok('справочник', name(dictRefusalOf(conflict, { id: 'x', code: 'A', nameRu: 'M' }, { parentName: () => '' } as any, 'сбой')) === 'Иванов И. И.');
     ok('ВДР', name(vdrRefusalOf(conflict, () => [], 'сбой')) === 'Иванов И. И.');
     ok('теги', name(tagRefusalOf(conflict as any, { id: 'x' }, {} as any, 'сбой')) === 'Иванов И. И.');
-    ok('стол', name(fileRefusalOf(conflict, { id: 'x', name: 'M' }, { folders: [], name: () => '' } as any, 'сбой')) === 'Иванов И. И.');
     // Проект — через настоящий разбор WriteRefusal: статус и тело целиком
     const viaProject = projectRefusalOf(resultOfRefusal(409, body(), 'сбой'), { id: 'p1', name: 'Школа №5', version: 1 }, 'сбой');
     ok('проект: из тела WriteRefusal до отказа экрана', viaProject?.kind === 'conflict' && viaProject.changedBy?.name === 'Иванов И. И.' && viaProject.changedBy.at === AT);

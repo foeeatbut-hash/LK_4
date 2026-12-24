@@ -21,7 +21,7 @@ import SnapPanel, { PANEL_W, panelHeight } from './SnapPanel';
 import SnapAssist from './SnapAssist';
 import { deskAction, isTyping, nextInCycle } from '../lib/deskKeys';
 import { sectionAccess } from '../lib/appPolicy';
-import { useAppContext } from '../store/policyStore';
+import { appContext, useAppContext } from '../store/policyStore';
 import SectionFrame, { asHref } from './SectionFrame';
 import Desktop from './Desktop';
 import Taskbar from './Taskbar';
@@ -33,6 +33,8 @@ import { BAR_H, ICON_SIZE } from '../lib/metrics';
 import { Z } from '../lib/layers';
 import { appear, stopMotion } from '../lib/windowMotion';
 import { useWindowMotion } from './useWindowMotion';
+import { useWindowWaking } from './shell/useWindowWaking';
+import { NotAnswered } from './shell/WindowStandIn';
 
 /** Восемь краёв: четыре стороны и четыре угла */
 const EDGES: { edge: Edge; cls: string }[] = [
@@ -47,12 +49,17 @@ const EDGES: { edge: Edge; cls: string }[] = [
 ];
 
 function WindowFrame({
-  win, isTop, hidden, liveLocation, globalNavigate, onSnapArm, onSnapDisarm, onSnapOpen, onSnapClose,
+  win, isTop, hidden, awake, held, onWake, liveLocation, globalNavigate, onSnapArm, onSnapDisarm, onSnapOpen, onSnapClose,
 }: {
   win: WinState;
   isTop: boolean;
   /** Окно не на этом столе: остаётся живым, но не показывается */
   hidden: boolean;
+  /** Программа в окне открыта; иначе видна только рама (см. lib/windowWaking) */
+  awake: boolean;
+  /** В прошлый раз не ответила: сама не открывается, ждёт решения человека */
+  held: boolean;
+  onWake: (id: string) => void;
   liveLocation: ReturnType<typeof useLocation>;
   globalNavigate: ReturnType<typeof useNavigate>;
   /** Наведение на квадратик: панель долей раскроется через 400 мс */
@@ -99,15 +106,18 @@ function WindowFrame({
     // наименьший размер или в край окно отстаёт от курсора на весь перебег
     const start = { x: e.clientX, y: e.clientY };
     let from: Rect = { x: win.x, y: win.y, w: win.w, h: win.h };
+    // Куда вернуться, оторвав от края: туда, откуда взяли, а не к краю
+    const stuck = (win.maximized || !!win.share) && win.restore ? win.restore : null;
+    const home = stuck || from;
     let moved = false;
 
     const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - start.x;
       const dy = ev.clientY - start.y;
       if (!moved && !dx && !dy) return;
-      if (!moved && !edge && win.maximized && win.restore) {
+      if (!moved && !edge && stuck) {
         const desk = el.closest('[data-desk]')?.getBoundingClientRect();
-        from = unmaximizeAt(win, win.restore, start.x - (desk?.left ?? 0));
+        from = unmaximizeAt(win, stuck, start.x - (desk?.left ?? 0));
       }
       moved = true;
       if (edge) { st.getState().resize(win.id, edge, dx, dy, from); return; }
@@ -125,15 +135,17 @@ function WindowFrame({
     };
     const onUp = () => {
       frame?.removeAttribute('data-dragging');
-      el.releasePointerCapture(e.pointerId);
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
       const zone = st.getState().snapping;
-      if (!edge && zone) st.getState().applySnap(win.id, zone);
+      if (!edge && zone) st.getState().applySnap(win.id, zone, home);
       else { st.getState().setSnapping(null); if (!edge) st.getState().finishMove(win.id); }
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   };
 
   // Раздел может занять заголовок целиком (Проводник: полоса вкладок 38 точек).
@@ -154,6 +166,7 @@ function WindowFrame({
       role="dialog"
       aria-label={title}
       data-win={win.id}
+      tabIndex={-1}
       ref={frameRef}
       onPointerDownCapture={() => { if (!isTop) st.getState().focus(win.id); }}
       style={{
@@ -169,7 +182,7 @@ function WindowFrame({
          «включено» (01-design.md, раздел 3). Подсветка при подглядывании с
          панели задач осталась — это указание, а не украшение */
       data-active={isTop ? 'true' : 'false'}
-      className={`fx-win absolute flex flex-col overflow-hidden ${peeked ? '!border-emerald-500 !shadow-2xl ring-2 ring-emerald-500/40' : ''}`}
+      className={`fx-win absolute flex flex-col outline-none overflow-hidden ${peeked ? '!border-emerald-500 !shadow-2xl ring-2 ring-emerald-500/40' : ''}`}
     >
       <div
         onPointerDown={(e) => drag(e, null)}
@@ -216,15 +229,19 @@ function WindowFrame({
       {/* Окно объявляет себя мерой ширины: разделы спрашивают его, а не экран.
           Метка нужна проверке раскладки — она мерит окно, а не стол */}
       <div data-window-body className="@container relative flex-1 min-h-0">
-        <SectionFrame
-          paneId={`win:${win.id}`}
-          path={win.path}
-          href={win.href}
-          visible={!hidden}
-          isLive={isTop}
-          liveLocation={liveLocation}
-          globalNavigate={globalNavigate}
-        />
+        {held ? (
+          <NotAnswered title={title} onOpen={() => onWake(win.id)} onClose={() => { void st.getState().requestClose(win.id); }} />
+        ) : awake && (
+          <SectionFrame
+            paneId={`win:${win.id}`}
+            path={win.path}
+            href={win.href}
+            visible={!hidden}
+            isLive={isTop}
+            liveLocation={liveLocation}
+            globalNavigate={globalNavigate}
+          />
+        )}
         {/* Лёгкий тон на фоновом окне; у активного прозрачен (.fx-win-shade) */}
         <div aria-hidden className="fx-win-shade" />
       </div>
@@ -244,7 +261,7 @@ function WindowFrame({
 
 export default function WindowsLayer() {
   const handledNavigation = React.useRef<string | null>(null);
-  const windows = useWindowStore((s) => s.windows);
+  const allWindows = useWindowStore((s) => s.windows);
   const snapping = useWindowStore((s) => s.snapping);
   const area = useWindowStore((s) => s.area);
   const desk = useWindowStore((s) => s.desk);
@@ -252,6 +269,9 @@ export default function WindowsLayer() {
   const location = useLocation();
   const navigate = useNavigate();
   const policy = useAppContext();
+  // Право сняли — окна программы нет ни на столе, ни на панели. В раскладке оно
+  // остаётся: вернут право, вернётся и окно
+  const windows = React.useMemo(() => allWindows.filter((w) => sectionAccess(sectionForPath(w.path), policy) !== 'hide'), [allWindows, policy]);
   const deskRef = React.useRef<HTMLDivElement>(null);
   const workspace = useDisplayStore(s => s.workspace);
   const displays = useWindowStore(s => s.displays);
@@ -285,6 +305,30 @@ export default function WindowsLayer() {
     return vis.length ? vis.reduce((a, b) => (b.z > a.z ? b : a)) : null;
   }, [mine]);
   const top = topWin?.id || null;
+  const { awake, held, wake } = useWindowWaking(windows, top);
+
+  // Клавиатура идёт за верхним окном: иначе после переключения набор уходил бы в
+  // прежнее. Поле, в котором уже печатают поверх окон (поиск, вопрос), не трогаем
+  React.useEffect(() => {
+    const at = document.activeElement as HTMLElement | null;
+    const free = !at || at === document.body || !!at.closest('[data-win],[data-flux-desk]');
+    const to = deskRef.current?.querySelector<HTMLElement>(top ? `[data-win="${top}"]` : '[data-flux-desk]');
+    if (free && to && !to.contains(at)) to.focus({ preventScroll: true });
+  }, [top]);
+
+  // Нажатие внутри вложенной страницы (редактор Office, письмо) до окна не
+  // доходит — видно только, что фокус ушёл туда. Этого хватает, чтобы его поднять
+  React.useEffect(() => {
+    const onBlur = () => setTimeout(() => {
+      const id = document.activeElement?.tagName === 'IFRAME' ? document.activeElement.closest('[data-win]')?.getAttribute('data-win') : null;
+      if (!id) return;
+      const st = useWindowStore.getState();
+      const front = st.windows.filter((w) => !w.minimized).reduce<WinState | null>((a, b) => (!a || b.z > a.z ? b : a), null);
+      if (front?.id !== id) st.focus(id);
+    });
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, []);
 
   /**
    * Верхнее окно и общий адрес — одно и то же. Раздел верхнего окна «живой»:
@@ -374,30 +418,29 @@ export default function WindowsLayer() {
     st.open(here);
   }, [location, policy, navigate]);
 
-  /**
-   * Клавиши окон: Alt+Tab по кругу, Ctrl+F4 закрыть, Ctrl+Alt+D показать стол.
-   * Alt+Tab работает и во время набора — это переключение между окнами, а не
-   * правка содержимого, и отбирать его у человека нельзя (см. src/lib/deskKeys).
-   */
+  /** Клавиши окон — см. src/lib/deskKeys. Долями и «Пуском» занимаются соседи */
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const act = deskAction(e, { typing: isTyping(document.activeElement as any), hasSelection: false });
-      if (act !== 'nextWindow' && act !== 'prevWindow' && act !== 'closeWindow'
-        && act !== 'minimizeAll' && act !== 'newWindow') return;
+      const act = deskAction(e, { typing: isTyping(document.activeElement as any) });
+      if (!act || act === 'snapPanel' || act === 'start') return;
       const st = useWindowStore.getState();
       if (!st.windows.length) return;
       e.preventDefault();
       if (act === 'minimizeAll') { st.minimizeAll(); return; }
-      const cur = st.windows.filter((w) => !w.minimized && w.desk === st.desk)
-        .reduce<typeof st.windows[number] | null>((a, b) => (!a || b.z > a.z ? b : a), null);
-      if (act === 'closeWindow') { if (cur) void st.requestClose(cur.id); return; }
-      if (act === 'newWindow') {
-        // Ещё одно окно той же программы: у единичных разделов второго не бывает
-        if (cur && sectionForPath(cur.path).multi) st.openAnother(cur.href);
+      const mine = st.windows.filter((w) => w.desk === st.desk && sectionAccess(sectionForPath(w.path), appContext()) !== 'hide');
+      const cur = mine.filter((w) => !w.minimized).reduce<WinState | null>((a, b) => (!a || b.z > a.z ? b : a), null);
+      if (act === 'nextWindow' || act === 'prevWindow') {
+        const next = nextInCycle(mine, cur?.id || null, act === 'prevWindow');
+        if (next) st.focus(next.id);
         return;
       }
-      const next = nextInCycle(st.windows.filter((w) => w.desk === st.desk), cur?.id || null, act === 'prevWindow');
-      if (next) st.focus(next.id);
+      if (!cur) return;
+      if (act === 'closeWindow') void st.requestClose(cur.id);
+      // Ещё одно окно той же программы: у единичных разделов второго не бывает
+      else if (act === 'newWindow') { if (sectionForPath(cur.path).multi) st.openAnother(cur.href); }
+      else if (act === 'grow') { if (!cur.maximized) st.maximize(cur.id); }
+      else if (act === 'shrink') { if (cur.maximized) st.maximize(cur.id); else st.minimize(cur.id); }
+      else st.applySnap(cur.id, act === 'snapLeft' ? 'left' : 'right', (cur.maximized || cur.share) && cur.restore ? cur.restore : undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -455,7 +498,7 @@ export default function WindowsLayer() {
   // Win+Z — панель долей у верхнего окна, как в системе
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (deskAction(e, { typing: isTyping(document.activeElement as any), hasSelection: false }) !== 'snapPanel') return;
+      if (deskAction(e, { typing: isTyping(document.activeElement as any) }) !== 'snapPanel') return;
       const st = useWindowStore.getState();
       const cur = st.windows.filter((w) => !w.minimized && w.desk === st.desk)
         .reduce<WinState | null>((a, b) => (!a || b.z > a.z ? b : a), null);
@@ -499,6 +542,9 @@ export default function WindowsLayer() {
           win={w}
           isTop={w.id === top}
           hidden={w.desk !== desk}
+          awake={awake.has(w.id)}
+          held={held.has(w.id)}
+          onWake={wake}
           liveLocation={location}
           globalNavigate={navigate}
           onSnapArm={armSnap}

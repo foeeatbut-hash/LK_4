@@ -17,40 +17,25 @@ import { DESK } from './metrics';
  * Что лежит на столе. Программы — не файлы, см. пояснение в desktopStore;
  * «bin» — корзина, тоже системный значок и тоже не файл.
  */
-export type DeskKind = 'app' | 'bin' | 'group' | 'folder' | 'doc' | 'text' | 'note' | 'file';
+export type DeskKind = 'app' | 'bin' | 'folder' | 'file';
 
-/**
- * Значки, которых нет в Проводнике: они системные, а не документы проекта.
- * Папка-виджет тоже системная: это способ разложить стол, а не место хранения.
- */
+/** Значки, которых нет в Проводнике: они системные, а не файлы */
 export const isSystemKind = (kind: DeskKind): boolean =>
-  kind === 'app' || kind === 'bin' || kind === 'group';
+  kind === 'app' || kind === 'bin';
 
 export interface DeskItem {
-  /** Что лежит в папке-виджете: идентификаторы значков */
-  members?: string[];
-  /** Для программ — «app:/registry», для остального — идентификатор из базы */
+  /** Для программ — «app:/registry», для файла — имя на столе (lib/deskFiles) */
   id: string;
   kind: DeskKind;
   name: string;
-  /** Лежит в общей папке стола: видят все, и значок помечается */
+  /** Лежит на общем столе Windows: видят все, кто работает за этим компьютером */
   shared: boolean;
-  /** Документ Конструктора, который открывает этот значок */
-  refId?: string | null;
   /** Раздел программы */
   path?: string;
-  /** Папка стола, в которой лежит файл, — по ней его находит Проводник */
-  folderId?: string | null;
-  /** Основной тег: по нему документ и ищут в проекте */
-  tag?: string;
-  /** Кто менял последним */
-  updatedBy?: string;
   /** Размер в байтах, 0 — неизвестен */
   size?: number;
   /** Когда изменён — для упорядочивания по дате */
   updatedAt?: string | number | null;
-  /** Версия файла, какой её показал стол: уходит при переименовании, уборе и переносе — сверка с тем, что успел изменить коллега. У папки версии нет */
-  version?: number;
 }
 
 export interface Cell { col: number; row: number }
@@ -141,11 +126,10 @@ export type SortBy = 'name' | 'kind' | 'date';
 
 
 /** Программы всегда впереди файлов: они системные и с места не уходят */
-const KIND_ORDER: Record<DeskKind, number> = {
-  app: 0, bin: 1, group: 2, folder: 3, doc: 4, text: 5, note: 6, file: 7,
-};
+const KIND_ORDER: Record<DeskKind, number> = { app: 0, bin: 1, folder: 2, file: 3 };
 
 const byName = (a: DeskItem, b: DeskItem) => a.name.localeCompare(b.name, 'ru');
+const typeOf = (i: DeskItem) => (i.kind === 'file' ? /\.([^.]+)$/.exec(i.name)?.[1]?.toLowerCase() || '' : '');
 const stamp = (i: DeskItem) => (i.updatedAt ? new Date(i.updatedAt).getTime() : 0);
 
 export function sortItems(items: DeskItem[], by: SortBy): DeskItem[] {
@@ -161,8 +145,7 @@ export function sortItems(items: DeskItem[], by: SortBy): DeskItem[] {
     if (sa && sb) return 0;
     if (by === 'kind') {
       const d = KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
-      if (d) return d;
-      return byName(a, b);
+      return d || typeOf(a).localeCompare(typeOf(b), 'ru') || byName(a, b);
     }
     if (by === 'date') {
       const d = stamp(b) - stamp(a);

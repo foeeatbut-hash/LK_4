@@ -5,10 +5,11 @@
  *
  * Порядок — как в Проводнике Windows 11, без «Галереи» (решение владельца):
  * Главная; закреплённые (Быстрый доступ Windows); облачные папки; Этот
- * компьютер; Сеть.
+ * компьютер; Сеть. Ниже отдельной группой — папки программы из общей базы и Корзина.
  */
-import type { WindowsFileRef, WindowsFolderNode, WindowsQuickAccessItem } from '../../lib/windowsFiles';
-import { computerPlaces, networkPlaces } from './placesApi';
+import type { WindowsFileRef, WindowsFolderNode, WindowsQuickAccessItem, WindowsRoot } from '../../lib/windowsFiles';
+import { isDiskRoot, isProgramRoot } from '../../lib/windowsFiles';
+import { computerPlaces, hasDisks, networkPlaces, programPlaces } from './placesApi';
 import { HOME, COMPUTER, NETWORK, RECYCLE, childPlace, placeForRef, placeForRoot, placeKey, refKey, type Place, type PlaceCatalog } from './places';
 
 export type Kids = { status: 'loading' } | { status: 'error' } | { status: 'done'; folders: WindowsFolderNode[] };
@@ -35,7 +36,8 @@ export interface NavRow {
   selected: boolean;
 }
 
-const KNOWN = new Set(['desktop', 'documents', 'downloads']);
+/** Папки Windows, которые показываются, когда Быстрого доступа нет */
+export const isKnownFolder = (root: WindowsRoot): boolean => root.kind !== 'custom' && root.kind !== 'publicDesktop' && isDiskRoot(root.id);
 
 /** Что раскрыть, чтобы показать место: верхние ветви и все папки-предки. Папка вне дерева (Рабочий стол) ничего не раскрывает. */
 export function expandChain(place: Place, catalog: PlaceCatalog): { key: string; ref?: WindowsFileRef }[] {
@@ -55,7 +57,7 @@ export function expandChain(place: Place, catalog: PlaceCatalog): { key: string;
 export function buildRows(input: {
   catalog: PlaceCatalog; quick: WindowsQuickAccessItem[]; quickSupported: boolean;
   kids: Record<string, Kids>; expanded: ReadonlySet<string>; current: Place | null;
-  /** Проводник на сервере: вместо дисков и сети — «Проекты», «Мои файлы», «Общие», «Каталог ВЕЗА» и «Корзина» */
+  /** Окно работает через сервер: в дереве есть папки программы и Корзина. Дисков у него может не быть (другой компьютер) */
   server?: boolean;
 }): NavRow[] {
   const { catalog, kids, expanded, current } = input;
@@ -72,9 +74,10 @@ export function buildRows(input: {
 
   rows.push({ ...base, key: 'home', kind: 'row', depth: 0, label: HOME.name, place: HOME, selected: mark(HOME) });
 
-  const quick = input.server ? [] : input.quickSupported
+  const disksHere = !input.server || hasDisks(catalog);
+  const quick = !disksHere ? [] : input.quickSupported && input.quick.length
     ? input.quick.map((item) => ({ name: item.name, pinned: item.pinned, ref: item.ref }))
-    : catalog.roots.filter((root) => KNOWN.has(root.kind) && root.available).map((root) => ({ name: root.name, pinned: true, ref: { rootId: root.id, relativePath: '' } }));
+    : catalog.roots.filter((root) => isKnownFolder(root) && root.available).map((root) => ({ name: root.name, pinned: true, ref: { rootId: root.id, relativePath: '' } }));
   if (quick.length) {
     sep('sep-quick');
     for (const item of quick) {
@@ -103,13 +106,15 @@ export function buildRows(input: {
     }
   };
 
-  if (input.server) {
-    // Сервер: места — корни хранилища; дисков компьютера и сети нет, пустые «Этот компьютер» и «Сеть» не показываются
-    for (const root of catalog.roots.filter((r) => r.available)) folderBranch(refKey({ rootId: root.id, relativePath: '' }), root.name, placeForRoot(root.id, catalog), 0);
+  /** Папки программы и Корзина — внизу: на месте привычных строк Windows ничего чужого */
+  const programBranches = () => {
+    if (!input.server) return;
+    if (disksHere && catalog.roots.some((root) => isProgramRoot(root.id))) sep('sep-program');
+    for (const place of programPlaces(catalog)) folderBranch(refKey(place.ref!), place.name, place, 0);
     sep('sep-recycle');
     rows.push({ ...base, key: 'recycle', kind: 'row', depth: 0, label: RECYCLE.name, place: RECYCLE, selected: mark(RECYCLE) });
-    return rows;
-  }
+  };
+  if (!disksHere) { programBranches(); return rows; }
 
   for (const cloud of catalog.cloud) folderBranch(refKey({ rootId: cloud.root.id, relativePath: '' }), cloud.name, placeForRoot(cloud.root.id, catalog), 0, 'cloud');
 
@@ -123,5 +128,6 @@ export function buildRows(input: {
   rows.push({ ...base, key: 'network', kind: 'row', depth: 0, label: NETWORK.name, place: NETWORK, expandable: shared.length > 0, expanded: networkOpen && shared.length > 0, selected: mark(NETWORK) });
   if (networkOpen) for (const item of shared) folderBranch(refKey(item.ref!), item.name, item, 1, 'drive');
 
+  programBranches();
   return rows;
 }

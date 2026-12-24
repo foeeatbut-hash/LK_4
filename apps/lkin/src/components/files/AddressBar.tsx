@@ -5,8 +5,7 @@ import PlaceIcon from './PlaceIcon';
 import PlaceMenu from './PlaceMenu';
 import SearchBox from './SearchBox';
 import { placeChildren } from './placesApi';
-import { canGoUp, placeForRoot, placeFromTrail, placeKey, topPlaces, type Place, type PlaceCatalog } from './places';
-import { usePlacesStore } from '../../store/placesStore';
+import { canGoUp, placeFromTrail, placeKey, topPlaces, type Place, type PlaceCatalog } from './places';
 import { FONT_STACK, SIZE, X as T } from './explorerTheme';
 import type { ExplorerSearch } from './useExplorerSearch';
 
@@ -44,7 +43,7 @@ export default function AddressBar({
   recent: { place: Place; delta: number }[];
   search: ExplorerSearch;
   onBack: () => void; onForward: () => void; onUp: () => void; onRefresh: () => void;
-  onOpen: (place: Place) => void;
+  onOpen: (place: Place, select?: string) => void;
   onJump: (delta: number) => void;
   /** Растёт на единицу — строка переходит к текстовому пути (Ctrl+L, Alt+D, F4) */
   focusAddressToken?: number;
@@ -97,14 +96,6 @@ export default function AddressBar({
     setFolded((old) => old === hide ? old : hide);
   }, [room, placeKey(place), place.trail.length, editing]);
 
-  // Путь вне подключённых мест: человек выбирает папку в окне Windows, она становится местом, и мы её открываем
-  const connect = async () => {
-    const root = await usePlacesStore.getState().connect();
-    if (!root) return;
-    const { roots, volumes, cloud } = usePlacesStore.getState();
-    onOpen(placeForRoot(root.id, { roots, volumes, cloud }));
-  };
-
   const trail = place.trail;
   const stepPlace = (index: number) => placeFromTrail(trail.slice(0, index + 1));
   const visible = trail.map((step, index) => ({ step, index })).slice(folded);
@@ -122,7 +113,7 @@ export default function AddressBar({
       <div data-address-field style={{ height: SIZE.addressField }}
         className={`ml-1.5 mr-2 flex min-w-0 flex-1 items-center rounded-[5px] ${T.field} ${T.fieldBorder}`}>
         {editing ? (
-          <AddressInput place={place} catalog={catalog} onCancel={() => setEditing(false)} onOpen={(next) => { setEditing(false); onOpen(next); }} onConnect={() => { setEditing(false); void connect(); }} />
+          <AddressInput place={place} catalog={catalog} onCancel={() => setEditing(false)} onOpen={(next, select) => { setEditing(false); onOpen(next, select); }} />
         ) : (
           /* Щелчок мимо крошек — текстовый путь. Крошки гасят всплытие сами: у них свои действия */
           <div ref={crumbsRef} onClick={() => setEditing(true)} className="relative flex h-full min-w-0 flex-1 cursor-text items-center overflow-hidden pl-3 text-[13px]">

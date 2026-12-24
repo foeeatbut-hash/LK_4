@@ -113,7 +113,7 @@ check('S21: с пределом — как раньше', chunkSizeFor(16 * 1024
   const cascade = table(CASCADE_CHILDREN), setNull = table(SET_NULL_CHILDREN);
   check('R2S-10: таблица каскада совпадает со схемой', found.cascade.size === cascade.size && [...found.cascade].every(x => cascade.has(x)), { schema: [...found.cascade].filter(x => !cascade.has(x)), extra: [...cascade].filter(x => !found.cascade.has(x)) });
   check('R2S-10: таблица SetNull совпадает со схемой', found.setNull.size === setNull.size && [...found.setNull].every(x => setNull.has(x)));
-  check('R2S-10: в схеме 29 каскадных связей', found.cascade.size === 29, found.cascade.size);
+  check('R2S-10: в схеме 30 каскадных связей', found.cascade.size === 30, found.cascade.size);
   check('R2S-10: те же связи во всех трёх схемах', ['prisma/schema.postgresql.prisma', 'prisma/schema.mariadb.prisma'].every(f => (fs.readFileSync(f, 'utf8').match(/onDelete:\s*Cascade/g) || []).length === (schema.match(/onDelete:\s*Cascade/g) || []).length));
 }
 // ── S7: длинные поля MariaDB ──

@@ -469,7 +469,9 @@ input, textarea, [contenteditable="true"], [contenteditable=""],
   outline: none;
   box-shadow: none;
 }
-:where(button, a, [role="button"], [role="option"], [role="tab"], summary, [tabindex], input, textarea, select, [contenteditable]):focus-visible {
+/* Окно и сам стол получают фокус, чтобы клавиши шли туда; активное окно и выбранный
+   значок видны и без кольца */
+:where(button, a, [role="button"], [role="option"], [role="tab"], summary, [tabindex], input, textarea, select, [contenteditable]):not(:where(.fx-win, [data-flux-desk])):focus-visible {
   outline: 2px solid var(--flux-focus);
   outline-offset: 2px;
   border-radius: var(--flux-radius-sm);

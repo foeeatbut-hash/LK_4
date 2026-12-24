@@ -1,0 +1,35 @@
+name: Проводник на Windows
+
+# Файлы компьютера, корзина и занятые файлы ведут себя по-настоящему только в Windows.
+# Проверка работает с пробными папками и пробной базой SQLite; секреты не нужны.
+on:
+  pull_request:
+    paths:
+      - 'apps/lkin/server/disk/**'
+      - 'apps/lkin/server/explorer*.ts'
+      - 'apps/lkin/server/routes/explorer*.ts'
+      - 'apps/lkin/filesystem/**'
+      - 'apps/lkin/scripts/test-explorer-disk.ts'
+      - '.github/workflows/explorer-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/lkin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/lkin/package-lock.json
+      - run: npm ci
+      - run: npm run generate:all
+      - name: Пробные папки, корзина Windows, занятые файлы
+        env:
+          LKIN_TEST_FAR_DIR: 'D:\'
+        run: npx tsx scripts/test-explorer-disk.ts

@@ -124,12 +124,8 @@ const MENU = '[data-context-menu]';
     await page.keyboard.press('Escape');
     await typePath('Q:\\Секрет');
     await page.getByRole('alert').waitFor();
-    const alertText = await page.getByRole('alert').textContent();
-    ok('Путь вне подключённых мест не открывается молча: слова и «Подключить папку…»', alertText!.includes('подключите') && await page.getByRole('button', { name: 'Подключить папку…' }).isVisible() && await place() === placeBefore, alertText);
-    await page.getByRole('button', { name: 'Подключить папку…' }).click();
-    ok('«Подключить папку…» зовёт окно выбора папки (addRoot), закрывает ввод и открывает подключённое', (await callsOf('addRoot')).length === 1 && await page.getByRole('combobox', { name: 'Адрес' }).count() === 0 && await place() === 'Рабочий стол');
-    await typePath('%USERPROFILE%\\Desktop');
-    ok('Переменные %…% не раскрываются, и об этом сказано (адрес «с переменной»)', (await page.getByRole('alert').textContent())!.includes('с переменной'));
+    ok('Диска, которого нет, не открывает: сказано словами, место прежнее', (await page.getByRole('alert').textContent())!.includes('не найдено') && await place() === placeBefore);
+    ok('Настоящий путь и %переменные% разбирает сервер этого компьютера', (await callsOf('resolveAddress')).length > 0);
     await page.keyboard.press('Escape');
 
     // ── Поиск ────────────────────────────────────────────────────────────────

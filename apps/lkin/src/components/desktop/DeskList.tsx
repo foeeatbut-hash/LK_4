@@ -1,17 +1,13 @@
 /**
- * Тот же стол, только списком и с колонками проекта.
- *
- * Значки отвечают на «где лежит», список — на «что с этим». Когда на столе
- * два десятка документов и надо понять, что из них ещё черновик и чья ревизия
- * свежее, значки заставляют наводить мышь на каждый по очереди. Поэтому у стола
- * два вида, и переключаются они одним пунктом меню.
- *
- * Колонки — те же, что в Проводнике: тег, статус, ревизия, кто менял, когда.
- * Другой набор означал бы, что один документ описан в двух местах по-разному.
+ * Тот же стол, только списком: имя, тип, размер, когда изменён — колонки
+ * «Проводника», чтобы один файл не был описан в двух местах по-разному.
  */
 import React from 'react';
 import { Users } from 'lucide-react';
 import { isSystemKind, sortItems, type DeskItem, type SortBy } from '../../lib/desktop';
+import type { DeskFile } from '../../lib/deskFiles';
+import { typeLabel } from '../../lib/fileTypes';
+import { formatSize } from '../explorer/FileItems';
 import { titleOf } from './DeskIcon';
 
 const when = (v: DeskItem['updatedAt']): string => {
@@ -22,8 +18,8 @@ const when = (v: DeskItem['updatedAt']): string => {
 
 const COLS: { key: SortBy | null; title: string; cls: string }[] = [
   { key: 'name', title: 'Имя', cls: 'text-left' },
-  { key: null, title: 'Тег', cls: 'text-left' },
-  { key: null, title: 'Менял', cls: 'text-left' },
+  { key: 'kind', title: 'Тип', cls: 'text-left' },
+  { key: null, title: 'Размер', cls: 'text-right' },
   { key: 'date', title: 'Изменён', cls: 'text-right' },
 ];
 
@@ -34,7 +30,7 @@ export default function DeskList({
   selected: string[];
   sortBy: SortBy;
   onSort: (by: SortBy) => void;
-  onSelect: (ids: string[]) => void;
+  onSelect: (e: React.PointerEvent, item: DeskItem) => void;
   onOpen: (item: DeskItem) => void;
   onMenu: (e: React.MouseEvent, item: DeskItem) => void;
 }) {
@@ -66,7 +62,7 @@ export default function DeskList({
             return (
               <tr
                 key={item.id}
-                onPointerDown={() => onSelect([item.id])}
+                onPointerDown={(e) => { e.stopPropagation(); onSelect(e, item); }}
                 onDoubleClick={() => onOpen(item)}
                 onContextMenu={(e) => onMenu(e, item)}
                 className={`cursor-default ${
@@ -81,11 +77,11 @@ export default function DeskList({
                     )}
                   </span>
                 </td>
-                <td className="px-2.5 py-1.5 border-b border-slate-200/70 dark:border-dark-border/70 font-mono text-2xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {sys ? '' : (item.tag || '—')}
+                <td className="px-2.5 py-1.5 border-b border-slate-200/70 dark:border-dark-border/70 text-2xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  {item.kind === 'app' ? 'Программа LK-in' : sys ? '' : item.kind === 'folder' ? 'Папка' : typeLabel((item as Partial<DeskFile>).entry?.name || item.name)}
                 </td>
-                <td className="px-2.5 py-1.5 border-b border-slate-200/70 dark:border-dark-border/70 text-2xs text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
-                  {item.updatedBy || (sys ? '' : '—')}
+                <td className="px-2.5 py-1.5 border-b border-slate-200/70 dark:border-dark-border/70 text-2xs text-slate-500 dark:text-slate-400 whitespace-nowrap text-right tabular-nums">
+                  {item.kind === 'file' ? formatSize(item.size || 0) : ''}
                 </td>
                 <td className="px-2.5 py-1.5 border-b border-slate-200/70 dark:border-dark-border/70 text-right text-2xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   {sys ? '' : when(item.updatedAt)}

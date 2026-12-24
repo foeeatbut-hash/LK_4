@@ -848,6 +848,19 @@ CREATE TABLE `ChatTyping` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `UserShellState` (
+    `id` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `part` VARCHAR(191) NOT NULL,
+    `value` LONGTEXT NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `UserShellState_userId_part_key`(`userId`, `part`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `AppSetting` (
     `id` VARCHAR(191) NOT NULL,
     `key` VARCHAR(191) NOT NULL,
@@ -3032,6 +3045,9 @@ ALTER TABLE `ChatMessage` ADD CONSTRAINT `ChatMessage_replyToId_fkey` FOREIGN KE
 
 -- AddForeignKey
 ALTER TABLE `ChatAttachment` ADD CONSTRAINT `ChatAttachment_messageId_fkey` FOREIGN KEY (`messageId`) REFERENCES `ChatMessage`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `UserShellState` ADD CONSTRAINT `UserShellState_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `CalGuest` ADD CONSTRAINT `CalGuest_eventId_fkey` FOREIGN KEY (`eventId`) REFERENCES `CalEvent`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;

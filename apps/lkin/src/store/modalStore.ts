@@ -31,38 +31,45 @@ interface ModalState {
   closeModal: (value?: any) => void;
 }
 
-export const useModalStore = create<ModalState>((set, get) => ({
+/**
+ * Вопросы ждут очереди. Второй, пришедший поверх первого, раньше вытеснял его, и
+ * тот, кто спросил первым, ответа не получал никогда: сохранение молча висело.
+ */
+const waiting: ModalOptions[] = [];
+
+export const useModalStore = create<ModalState>((set, get) => {
+  const ask = (modal: ModalOptions) => { if (get().currentModal) waiting.push(modal); else set({ currentModal: modal }); };
+  return {
   currentModal: null,
-  
+
   openAlert: (title, message) => 
     new Promise<void>((resolve) => {
-      set({ currentModal: { type: 'alert', title, message, resolve: () => resolve(), reject: () => resolve() } });
+      ask({ type: 'alert', title, message, resolve: () => resolve(), reject: () => resolve() });
     }),
 
   openConfirm: (title, message, opts) =>
     new Promise<boolean>((resolve) => {
-      set({ currentModal: { type: 'confirm', title, message, confirmLabel: opts?.confirmLabel, tone: opts?.tone, resolve, reject: () => resolve(false) } });
+      ask({ type: 'confirm', title, message, confirmLabel: opts?.confirmLabel, tone: opts?.tone, resolve, reject: () => resolve(false) });
     }),
 
   openPrompt: (title, message, placeholder, defaultValue) =>
     new Promise<string | null>((resolve) => {
-      set({ currentModal: { type: 'prompt', title, message, placeholder, defaultValue, resolve, reject: () => resolve(null) } });
+      ask({ type: 'prompt', title, message, placeholder, defaultValue, resolve, reject: () => resolve(null) });
     }),
 
   openSelect: (title, message, options, defaultValue) =>
     new Promise<string | null>((resolve) => {
-      set({ currentModal: { type: 'select', title, message, options, defaultValue, resolve, reject: () => resolve(null) } });
+      ask({ type: 'select', title, message, options, defaultValue, resolve, reject: () => resolve(null) });
     }),
 
   closeModal: (value?: any) => {
     const { currentModal } = get();
     if (currentModal) {
-      if (value !== undefined) {
-          currentModal.resolve(value);
-      } else {
-          currentModal.reject();
-      }
-      set({ currentModal: null });
+      // Сначала следующий вопрос, потом ответ: ответивший мог тут же спросить ещё
+      set({ currentModal: waiting.shift() || null });
+      if (value !== undefined) currentModal.resolve(value);
+      else currentModal.reject();
     }
-  }
-}));
+  },
+  };
+});

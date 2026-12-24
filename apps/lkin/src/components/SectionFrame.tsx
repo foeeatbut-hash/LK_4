@@ -18,6 +18,7 @@ import { useWorkspaceStore } from '../store/workspaceStore';
 import { useWindowStore } from '../store/windowStore';
 import { sectionForPath } from '../workspace/sections';
 import SectionErrorBoundary from './SectionErrorBoundary';
+import { Opening } from './shell/WindowStandIn';
 import { PaneContext } from '../lib/paneTitle';
 import { featureById } from '../lib/permissions';
 import { sectionAccess } from '../lib/appPolicy';
@@ -156,6 +157,11 @@ export default function SectionFrame({
     );
   }
 
+  const closeWindow = () => {
+    dropFrozen(paneId, path);
+    const id = paneId.startsWith('win:') ? paneId.slice(4) : '';
+    if (id) useWindowStore.getState().close(id);
+  };
   const Comp = def.Component;
   // Собственный контекст роутера для этого экземпляра раздела: нельзя вкладывать
   // <Router> в <Router>, поэтому подменяем location/navigator напрямую через
@@ -178,12 +184,8 @@ export default function SectionFrame({
               «Закрыть» закрывает ОКНО: раньше здесь звали закрытие вкладки
               панели с ключом вида `win:<id>`, которого среди панелей не было
               никогда, и кнопка тихо не делала ничего */}
-          <SectionErrorBoundary title={def.title} onClose={() => {
-            dropFrozen(paneId, path);
-            const id = paneId.startsWith('win:') ? paneId.slice(4) : '';
-            if (id) useWindowStore.getState().close(id);
-          }}>
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center py-24"><div className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-transparent animate-spin" /></div>}>
+          <SectionErrorBoundary title={def.title} onClose={closeWindow}>
+            <Suspense fallback={<Opening onClose={closeWindow} />}>
               <Comp />
             </Suspense>
           </SectionErrorBoundary>

@@ -43,6 +43,8 @@ import { rememberDoc } from '../../store/recentStore';
 import { editorHref } from '../../lib/officeFiles';
 import { useWindowTitle, usePaneId } from '../../lib/paneTitle';
 import { guardClose } from '../../lib/closeGuard';
+import { OFFICE_LINKS, hideOfficeLinks } from '../../lib/officeLinks';
+import { sheetOutput } from '../../lib/officePrint';
 import { useStore } from '../../store/store';
 import { useModalStore } from '../../store/modalStore';
 import { useToastStore } from '../../store/toastStore';
@@ -58,6 +60,14 @@ const EDITOR_READY_MS = 45_000;
 export function localAnswer(channel: string, theme: string): { hit: boolean; value?: unknown; error?: string } {
   if (channel === 'app:get-language') return { hit: true, value: 'ru' };
   if (channel === 'app:get-theme') return { hit: true, value: theme };
+  // Принтер человек выбирает в окне печати Windows: своего списка у редактора нет
+  if (channel === 'pdf:printers') return { hit: true, value: [] };
+  if (channel === 'app:get-document-theme') return { hit: true, value: 'follow' };
+  if (channel === 'app:get-measurement-unit') return { hit: true, value: { unit: 'cm', explicit: true } };
+  // Числа и даты как в русском Excel: «3,5» — число, а не текст
+  if (channel === 'sheets:get-number-locale') return { hit: true, value: 'ru-RU' };
+  if (channel === 'user:display-name') return { hit: true, value: String(useStore.getState().user?.name || 'Сотрудник') };
+  if (channel === 'sheets:is-headless-export') return { hit: true, value: false };
   if (channel === 'app:get-ai-panel-prefs') return { hit: true, value: { side: 'right', fontSize: 'medium', customFontSize: 14, spellcheck: false } };
   if (channel === 'app:set-ai-panel-prefs') return { hit: true, value: null };
   // Автосохранение Таблицы по умолчанию — выключено, как в Excel без облака
@@ -207,7 +217,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       const channel = String(m.payload?.channel || '');
       const args = Array.isArray(m.payload?.args) ? m.payload.args : [];
       if (m.op === 'ipc-send' && channel.startsWith('flux:')) {
-        if (channel === 'flux:cell-actions') { void cellActionsRef.current?.open(args[0]); return; }
+        if (channel === 'flux:cell-actions') { if (OFFICE_LINKS) void cellActionsRef.current?.open(args[0]); return; }
         if (channel === 'flux:header-formula-edit-started' && args[0]?.ok) inlineEditingRef.current = true;
         if (channel === 'flux:header-formula-edit-cancelled') { inlineEditingRef.current = false; return; }
         if (channel === 'flux:begin-cell-edit') { void cellActionsRef.current?.beginEdit(args[0]); return; }
@@ -248,6 +258,8 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       if (m.op !== 'ipc' || m.id === undefined) return;
       const local = localAnswer(channel, themeRef.current);
       if (local.hit) { respond(local.error ? { reply: m.id, error: local.error } : { reply: m.id, result: local.value }); return; }
+      const printed = app === 'sheets' ? await sheetOutput(channel, args[0]) : undefined;
+      if (printed !== undefined) { respond({ reply: m.id, result: printed }); return; }
       try {
         const id = await ensureSession();
         // Общая книга: сеанс правок и журнал с начала сеанса
@@ -332,6 +344,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       const title = frame.current?.contentDocument?.title;
       // «Офис» — новая сборка редактора, «Flux Office» — сборка до переименования
       if (title !== undefined && !isOfficeFrameTitle(title)) { setPhase('missing'); return; }
+      hideOfficeLinks(frame.current?.contentDocument);
     } catch (_) { /* с диска документ фрейма закрыт — ждём приветствия */ }
     setTimeout(() => { if (phaseRef.current === 'loading') setPhase('missing'); }, EDITOR_READY_MS);
   }, []);
@@ -457,7 +470,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
           {failure}
         </div>
       )}
-      {app === 'sheets' && fileId && <FluxStaleBar source={fileId} ready={phase === 'ready'}
+      {app === 'sheets' && fileId && <FluxStaleBar source={fileId} ready={OFFICE_LINKS && phase === 'ready'}
         readOnly={issued || (!!collabKey.current && !room.holding) || !(room.mode === 'edit' || room.mode === 'alone' || (room.mode === 'together' && together))}
         onShow={() => ribbon.handle({ op: 'flux:open-panel', command: 'changes' })} onRefresh={() => ribbon.handle({ op: 'flux:open-panel', command: 'refresh' })} />}
       <div className="relative flex min-h-0 min-w-0 flex-1">

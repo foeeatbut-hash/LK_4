@@ -31,7 +31,7 @@ async function main() {
   await useStore.getState().setUser(null);
   check('отказ БД не препятствует локальному выходу', useStore.getState().user === null);
   check('выход удаляет live-окна и заголовки', useWindowStore.getState().windows.length === 0 && Object.keys(useWindowStore.getState().titles).length === 0);
-  check('раскладка сохраняется только под владельцем профиля', storage.has('flux_windows_person-a'));
+  check('раскладка сохраняется только под владельцем профиля', storage.has('lk_shell_person-a_windows') && ![...storage.keys()].some(k => k.startsWith('flux_windows')));
   await useStore.getState().setUser(colleague);
   check('новый сотрудник не получает чужие окна', useWindowStore.getState().windows.length === 0);
   useWindowStore.getState().open('/projects');

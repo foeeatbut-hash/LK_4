@@ -4,6 +4,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   setItem: (key: string, value: string) => values.set(key, value),
   removeItem: (key: string) => values.delete(key),
 } });
+values.set('pdm_session_user', JSON.stringify({ id: 'u' }));
 values.set('flux_snoozed', JSON.stringify({ 'legacy-reminder': Date.now() + 3600000 }));
 
 let fail = 0;
@@ -14,6 +15,13 @@ const check = (name: string, result: boolean) => {
 
 async function run() {
   const { useShellNotifyStore } = await import('../src/store/shellNotifyStore');
+  const { useStore } = await import('../src/store/store');
+  const { getPref } = await import('../src/lib/userPrefs');
+  await import('../src/store/shellBinding');
+  // База ответила: своих настроек у сотрудника ещё нет — берутся прежние, из браузера
+  (globalThis as any).fetch = async (_url: string, init: any) => new Response(JSON.stringify(init?.method === 'PUT' ? { version: 1 } : { parts: {} }), { status: 200 });
+  useStore.setState({ user: { id: 'u', name: 'У', symbol: 'u', role: 'USER' } as any });
+  await new Promise(r => setTimeout(r, 30));
   const legacy = useShellNotifyStore.getState().snoozed['legacy-reminder'];
   check('старый срок откладывания сохраняется после миграции', legacy?.until > Date.now() && !legacy.toast);
 
@@ -24,7 +32,7 @@ async function run() {
   };
   useShellNotifyStore.getState().push(reminder);
   useShellNotifyStore.getState().snooze(reminder.id, '15m');
-  const persisted = JSON.parse(values.get('flux_snoozed') || '{}')[reminder.id];
+  const persisted = getPref<any>('notify.snoozed', {})[reminder.id];
   check('отложенное напоминание хранит источник и кнопку действия',
     persisted?.toast?.source === 'reminder' && persisted.toast.action?.url === reminder.action.url);
   useShellNotifyStore.setState({ snoozed: {
