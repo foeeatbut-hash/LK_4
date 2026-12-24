@@ -26,13 +26,13 @@ export interface User {
   extraPositions?: string | null;
   password?: string;
   isActive?: boolean;
-  /** Пароль временный: сервер пускает только к его смене */
-  mustChangePassword?: boolean;
   validUntil?: string | Date | null;
   permissions?: string | null;
   createdAt?: string | Date;
   /** Present only in the authenticated OWNER view; legacy login requires migration. */
   legacyBootstrap?: boolean;
+  /** Пароль временный: при входе человек обязан задать свой */
+  mustChangePassword?: boolean;
 }
 
 // Роль сотрудника — заводится администратором в настройках
