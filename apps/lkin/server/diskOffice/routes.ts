@@ -9,7 +9,7 @@ import express, { type Express, type Request, type Response } from 'express';
 import { basename } from 'node:path';
 import type { WindowsFileRef } from '../../filesystem/contracts';
 import { blankBytes } from '../../src/lib/blankFiles.js';
-import { isLoopbackAddress } from '../accessPolicy.js';
+import { DISK_DENIED, isLocalRequest } from '../disk/guard.js';
 import { officeHub } from '../officeRooms.js';
 import { DiskError, resolveDisk, type DiskPlace } from './resolve.js';
 import {
@@ -84,7 +84,7 @@ export function registerDiskOfficeRoutes(app: Express): void {
   const raw = express.raw({ type: () => true, limit: MAX_BYTES });
   const route = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
     try {
-      if (!isLoopbackAddress(String(req.socket.remoteAddress || ''))) throw new DiskError(403, 'NOT_LOCAL', 'Файлы компьютера открываются только в LK-in на этом же компьютере');
+      if (!isLocalRequest(req)) throw new DiskError(403, 'NOT_LOCAL', DISK_DENIED);
       if (!(req as any).authUser) throw new DiskError(401, 'LOGIN', 'Требуется вход в систему');
       await fn(req, res);
     } catch (e) { if (!res.headersSent) sendDiskError(res, e); }

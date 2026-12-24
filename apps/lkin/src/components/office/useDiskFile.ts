@@ -102,7 +102,12 @@ export function useDiskFile(ref: WindowsFileRef, app: 'docs' | 'sheets' | 'pdf' 
     s.on('office:roster', (r: OfficeRoster) => { if (r?.fileId === room.current) setRoster(r); });
     s.on('office:saved', (m: any) => { if (m?.fileId === room.current && m.sha256 !== base.current) void check(); });
     s.on('disk-office:event', (m: any) => subs.current.get('disk-office:event')?.forEach((fn) => fn(m)));
-    return () => { clearTimeout(giveUp); s.disconnect(); sock.current = null; room.current = ''; setRoster(null); setLinked(false); setGaveUp(false); };
+    // Вкладку закрыли или обновили: сказать об этом сразу, чтобы новое окно не ждало прежнее
+    const leave = () => { s.disconnect(); };
+    const back = (e: PageTransitionEvent) => { if (e.persisted) s.connect(); };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', back);
+    return () => { window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', back); clearTimeout(giveUp); s.disconnect(); sock.current = null; room.current = ''; setRoster(null); setLinked(false); setGaveUp(false); };
   }, [key, app, check]);
 
   const request = useCallback(<T = any,>(event: string, payload: object, ms = 180_000) => new Promise<T>((resolve, reject) => {
@@ -143,6 +148,9 @@ export function useDiskFile(ref: WindowsFileRef, app: 'docs' | 'sheets' | 'pdf' 
 
   const mode = officeMode(roster, clientId.current, linked, gaveUp);
   const holder = roster?.holder;
+  // Правка свободна, а других окон с этим файлом нет: спрашивать человека не о чем
+  const alone = linked && mode === 'view' && !holder && roster?.peers.length === 1 && roster.peers[0].clientId === clientId.current;
+  useEffect(() => { if (alone && meta?.writable) void take(); }, [alone, meta?.writable, take]);
   const trouble: DiskTrouble | null =
     changed ? { kind: 'changed' }
     : gone ? { kind: 'gone', text: gone }

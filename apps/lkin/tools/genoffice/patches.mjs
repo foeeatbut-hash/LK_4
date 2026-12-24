@@ -20,6 +20,12 @@ const OPEN_PANEL_CLICK = "window.parent.postMessage({ flux: 'office', op: 'flux:
 const FLUX_TAB_BUTTON_OLD_DOCS = `        <button type="button" className="ribbon-tab" aria-label="Flux" title="Flux" onClick={() => ${OPEN_PANEL_CLICK}}>Flux</button>\n        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">`;
 const FLUX_TAB_BUTTON_OLD_SHEETS = `          <button type="button" className="ribbon-tab" aria-label="Flux" title="Flux" onClick={() => ${OPEN_PANEL_CLICK}}>Flux</button>\n          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"`;
 
+const FILE_BUTTON = `          <button type="button" className="qa-btn flux-file-btn" aria-label="Файл" aria-haspopup="menu"
+            style={{ width: 'auto', padding: '0 14px', marginRight: 6, background: 'var(--accent)', color: '#fff', fontWeight: 600, borderRadius: 4 }}
+            onMouseDown={(e) => e.preventDefault()} onDoubleClick={(e) => e.stopPropagation()}
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); window.dispatchEvent(new CustomEvent('flux-file-menu', { detail: { x: r.left, y: r.bottom + 2 } })) }}>Файл</button>
+`;
+
 export const PATCHES = [
   {
     // В подсказке параметра показываем действие, а не внутреннюю инструкцию DOCX.
@@ -384,6 +390,26 @@ export const PATCHES = [
     file: 'apps/sheets/src/renderer/App.tsx',
     find: "    window.addEventListener('blur', tick)\n    return () => {\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
     replace: "    window.addEventListener('blur', tick)\n    window.addEventListener('flux-autosave', tick)\n    return () => {\n      window.removeEventListener('flux-autosave', tick)\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
+  },
+  // Меню «Файл» у Таблицы, PDF и Блокнота было в меню самой программы GenOffice.
+  // Здесь его рисует окно LK-in (src/components/office/useFileMenu.tsx), кнопка — в редакторе
+  {
+    id: 'flux-sheets-file-button',
+    file: 'apps/sheets/src/renderer/ExcelShell.tsx',
+    find: "          onDoubleClick={collapse.onTabsDoubleClick}\n        >\n          <button\n",
+    replace: `          onDoubleClick={collapse.onTabsDoubleClick}\n        >\n${FILE_BUTTON}          <button\n`,
+  },
+  {
+    id: 'flux-pdf-file-button',
+    file: 'apps/pdf/src/renderer/App.tsx',
+    find: "        <div className=\"ribbon-tabs\" onDoubleClick={collapse.onTabsDoubleClick}>\n          <button\n",
+    replace: `        <div className="ribbon-tabs" onDoubleClick={collapse.onTabsDoubleClick}>\n${FILE_BUTTON}          <button\n`,
+  },
+  {
+    id: 'flux-markdown-file-button',
+    file: 'apps/markdown/src/renderer/components/Ribbon.tsx',
+    find: "      <div className=\"ribbon-tabs\">\n        <button\n",
+    replace: `      <div className="ribbon-tabs">\n${FILE_BUTTON}        <button\n`,
   },
 ];
 

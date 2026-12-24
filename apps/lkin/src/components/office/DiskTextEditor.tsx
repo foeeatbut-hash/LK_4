@@ -6,17 +6,18 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { WindowsFileRef } from '../../../filesystem/contracts';
-import { DiskRefusal, copyDiskFile, decodeText, diskCall, diskHref, encodeText, readDiskFile, showInWindow, writeDiskFile, type MadeDiskFile, type TextShape } from '../../lib/diskOffice';
+import { DiskRefusal, copyDiskFile, createDiskFile, decodeText, diskCall, diskHref, encodeText, parentRef, readDiskFile, showInWindow, withSuffix, writeDiskFile, type MadeDiskFile, type TextShape } from '../../lib/diskOffice';
+import { printHtml } from '../../lib/officePrint';
 import { usePaneId, useWindowTitle } from '../../lib/paneTitle';
 import NoteEditorHost, { type NoteEditorHandle, type NoteSaveState } from '../../screens/NoteEditorHost';
+import { useModalStore } from '../../store/modalStore';
 import { rememberDoc } from '../../store/recentStore';
 import { useToastStore } from '../../store/toastStore';
 import { useWindowStore } from '../../store/windowStore';
 import { Btn, Empty } from '../ui';
 import DiskNotice from './DiskNotice';
 import { useDiskFile } from './useDiskFile';
-
-const withSuffix = (name: string, suffix: string) => name.replace(/(\.[^.]+)?$/, (ext) => ` ${suffix}${ext}`);
+import { useFileMenu } from './useFileMenu';
 
 export default function DiskTextEditor({ fileRef }: { fileRef: WindowsFileRef }) {
   const paneId = usePaneId();
@@ -82,15 +83,46 @@ export default function DiskTextEditor({ fileRef }: { fileRef: WindowsFileRef })
   };
   const go = (made: MadeDiskFile) => { if (made.note) addToast(made.note, 'info'); const href = diskHref(made); if (href) showInWindow(paneId, href); };
 
+  const saveCopy = async () => {
+    const ext = /\.[^.]+$/.exec(name)?.[0] || '';
+    const wanted = (await useModalStore.getState().openPrompt('Сохранить как', 'Новый файл появится в той же папке и откроется в этом окне. Исходный файл останется как есть.', 'Имя файла', withSuffix(name, '(копия)')))?.trim();
+    if (!wanted) return;
+    await handle.current?.flush();
+    const text = pending.current;
+    const bytes = text === null ? (await readDiskFile(fileRef)).bytes : encodeText(text, shape.current) as BodyInit;
+    go(await copyDiskFile(fileRef, wanted.toLowerCase().endsWith(ext.toLowerCase()) ? wanted : wanted + ext, bytes));
+  };
+  const plain = /\.txt$/i.test(name);
+  const print = async () => {
+    if (!plain) { handle.current?.print(); return; }
+    // У простого текста нет оформленной страницы: печатается как есть, ровным шрифтом
+    await handle.current?.flush();
+    const text = pending.current ?? decodeText((await readDiskFile(fileRef)).bytes).text;
+    const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    await printHtml(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${safe(name)}</title><style>@page{margin:15mm}pre{font:10.5pt/1.4 Consolas,'PT Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}</style></head><body><pre>${safe(text)}</pre></body></html>`);
+  };
+  const fileMenu = useFileMenu(fileRef, {
+    canSave: dirty,
+    create: () => void act(async () => go(await createDiskFile(new Uint8Array(), 'Новая заметка.md', parentRef(fileRef)))),
+    save: () => void act(async () => { await handle.current?.flush(); }),
+    saveAs: () => void act(saveCopy),
+    print: () => void act(print),
+    exports: plain ? [] : [
+      { label: 'Документ Word', onClick: () => handle.current?.exportDocx() },
+      { label: 'PDF через окно печати', onClick: () => handle.current?.print() },
+    ],
+  });
+
   if (failure) return <Empty title={`«${name}» не открывается`} text={failure}><Btn onClick={reload}>Попробовать ещё раз</Btn></Empty>;
   return (
-    <div className="relative h-full w-full" data-disk-office="text">
+    <div className="relative h-full w-full" data-disk-office="text" data-file={fileRef.relativePath}>
       <NoteEditorHost
         key={editorKey} ref={handle}
         path={`flux://disk/${/\.txt$/i.test(name) ? 'file.txt' : 'file'}`}
-        name={name.replace(/\.[^.]+$/, '')} load={load} save={save} readOnly={!!file.meta && !file.editable && !dirty} onState={setState}
+        name={name.replace(/\.[^.]+$/, '')} load={load} save={save} readOnly={!!file.meta && !file.editable && !dirty} onState={setState} onFrame={fileMenu.attach}
         exportFile={async (bytes, wanted) => { const made = await copyDiskFile(fileRef, wanted, bytes as BodyInit); return { name: made.name, href: diskHref(made)! }; }}
       />
+      {fileMenu.menu}
       {file.trouble && <DiskNotice trouble={file.trouble} dirty={dirty} busy={busy} on={{
         aside: () => void act(async () => {
           const text = pending.current;

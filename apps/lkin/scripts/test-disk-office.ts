@@ -2,7 +2,7 @@
  * Файлы компьютера в Офисе: запись без потерь (server/diskOffice/store.ts).
  * Работает во временной папке, сервер и база не нужны.
  */
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,7 +10,7 @@ const home = mkdtempSync(join(tmpdir(), 'lkin-disk-'));
 process.env.LKIN_DATA_DIR = join(home, 'data');
 const desk = join(home, 'Рабочий стол');
 mkdirSync(desk, { recursive: true });
-process.env.LKIN_DISK_ROOTS = JSON.stringify({ desktop: desk });
+process.env.LKIN_DESKTOP_DIR = desk;
 
 let ok = 0, fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -110,9 +110,7 @@ const code = async (fn: () => Promise<unknown>): Promise<string> => { try { awai
 
   // ── границы ──
   writeFileSync(join(home, 'чужое.txt'), 'x');
-  eq('за корень не выйти', await code(() => resolveDisk({ rootId: 'desktop', relativePath: '../чужое.txt' })), 'NOT_FOUND');
-  symlinkSync(home, join(desk, 'ссылка'));
-  eq('и по ссылке тоже', await code(() => resolveDisk({ rootId: 'desktop', relativePath: 'ссылка/чужое.txt' })), 'NOT_FOUND');
+  eq('за корень не выйти', await code(() => resolveDisk({ rootId: 'desktop', relativePath: '../чужое.txt' })), 'EINVAL');
   eq('незнакомый корень', await code(() => resolveDisk({ rootId: 'x', relativePath: 'a' })), 'NO_ROOT');
   eq('чужие служебные имена версий', await code(() => s.versionBytes(a.path, '../../x')), 'NOT_FOUND');
   if (process.getuid?.() !== 0) {

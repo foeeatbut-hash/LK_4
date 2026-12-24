@@ -14,7 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WindowsFileRef } from '../../../filesystem/contracts';
 import { guardClose } from '../../lib/closeGuard';
 import {
-  DiskRefusal, copyDiskFile, createBlankDiskFile, diskCall, diskHref, parentRef, readDiskFile, showInWindow, writeDiskFile, type MadeDiskFile,
+  DiskRefusal, copyDiskFile, createBlankDiskFile, diskCall, diskHref, parentRef, readDiskFile, showInWindow, withSuffix, writeDiskFile, type MadeDiskFile,
 } from '../../lib/diskOffice';
 import { fromOwnFrame, isOfficeEditorReadyMessage, isOfficeFrameTitle, isOfficeMsg, targetOrigin } from '../../lib/officeBridge';
 import { hideOfficeLinks } from '../../lib/officeLinks';
@@ -28,6 +28,7 @@ import { useWindowStore } from '../../store/windowStore';
 import { Btn, Empty } from '../ui';
 import DiskNotice from './DiskNotice';
 import { localAnswer } from './OfficeAppEditor';
+import { useFileMenu } from './useFileMenu';
 import { useDiskFile } from './useDiskFile';
 
 export type DiskEditorKind = 'docs' | 'sheets' | 'pdf';
@@ -40,7 +41,6 @@ const QUIET_MS: Record<DiskEditorKind, number> = { docs: 2500, sheets: 2500, pdf
 const MAX_UNSAVED_MS = 20_000;
 const SAVE_MS = 180_000;
 
-const withSuffix = (name: string, suffix: string) => name.replace(/(\.[^.]+)?$/, (ext) => ` ${suffix}${ext}`);
 
 export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKind; fileRef: WindowsFileRef }) {
   const paneId = usePaneId();
@@ -58,7 +58,7 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
   const dirtyRef = useRef(false);
   const saving = useRef(0);
   const autoUntil = useRef(0);
-  const activity = useRef({ last: 0, since: 0, failedAt: 0 });
+  const activity = useRef({ last: 0, since: 0, failedAt: 0, aside: 0 });
   const waits = useRef(new Map<string, (v: any) => void>());
   const session = useRef<Promise<number> | null>(null);
   const sessionId = useRef(0);
@@ -215,6 +215,7 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
     if (channel === 'app:get-auto-save-default') return { result: { on: true, updatedAt: 1 } };
     const local = localAnswer(channel, now.current.theme);
     if (local.hit) return local.error ? { error: local.error } : { result: local.value };
+    if (channel === 'pdf:print') { frame.current?.contentWindow?.print(); return { result: { ok: true } }; }
     if (kind === 'sheets') {
       const printed = await sheetOutput(channel, args[0]);
       if (printed !== undefined) return { result: printed };
@@ -333,7 +334,7 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
   // Автосохранение: человек остановился — записать
   const editable = file.editable;
   useEffect(() => {
-    if (phase !== 'ready' || !editable) return;
+    if (phase !== 'ready') return;
     let asking = false;
     const timer = setInterval(async () => {
       const a = activity.current;
@@ -342,7 +343,10 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
       if (t - a.last < QUIET_MS[kind] && !(dirtyRef.current && t - a.since > MAX_UNSAVED_MS && t - a.last > 700)) return;
       // Прошлая запись не удалась: не повторять каждую секунду
       if (a.failedAt && t - a.failedAt < 5000) return;
+      // Писать сейчас нельзя (файл занят или изменён): сервер откажет, но отложит правки у себя
+      if (!editable && a.aside > a.last) return;
       asking = true;
+      if (!editable) a.aside = t;
       try {
         if (kind === 'docs') setDirty((await ask<{ dirty: boolean }>('closeCheck', 'closeCheck', 2000))?.dirty === true);
         if (!dirtyRef.current) return;
@@ -382,14 +386,32 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
   }, [paneId, saveNow]);
   useEffect(() => () => { if (sessionId.current) emit('disk-office:close', { session: sessionId.current }); }, [emit]);
 
+  const command = (docs: string, sheets: string, pdf: () => void) => { if (kind === 'docs') send({ event: 'menu', payload: docs }); else if (kind === 'sheets') sendIpc('menu:action', sheets); else pdf(); };
+  const print = () => command('print', 'print', () => sendIpc('pdf:print-request'));
+  const fileMenu = useFileMenu(fileRef, {
+    canSave: dirty,
+    save: () => void saveNow(),
+    saveAs: () => command('save-as', 'save-as', () => void savePdfCopy()),
+    print,
+    ...(kind === 'sheets' ? {
+      create: () => void createBlankDiskFile('sheet', parentRef(fileRef)).then((made) => openAt(made, false), (e) => addToast(String(e?.message || e), 'error')),
+      exports: [
+        { label: 'PDF через окно печати', onClick: () => sendIpc('menu:action', 'export-pdf') },
+        { label: 'CSV, открытый лист', onClick: () => sendIpc('menu:action', 'export-csv') },
+      ],
+    } : {}),
+  });
+
+  const attachMenu = fileMenu.attach;
   const onFrameLoad = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (doc && !isOfficeFrameTitle(doc.title)) { setPhase('missing'); return; }
     hideOfficeLinks(doc);
+    attachMenu(frame.current);
     const touch = () => { activity.current.last = Date.now(); };
     for (const ev of ['keydown', 'input', 'pointerdown', 'pointerup', 'paste', 'drop', 'compositionupdate']) doc?.addEventListener(ev, touch, true);
     setTimeout(() => { if (now.current.phase === 'loading') { setFailure('Редактор не ответил'); setPhase('failed'); } }, READY_MS);
-  }, []);
+  }, [attachMenu]);
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -429,8 +451,9 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
   const src = useMemo(() => `genoffice/${kind}/index.html`, [kind]);
   if (phase === 'missing') return <Empty title="Редактор не установлен" text="В этой сборке LK-in нет редакторов Офиса. Обновите программу." />;
   return (
-    <div className="relative h-full w-full min-w-0" data-disk-office={kind} data-phase={phase} data-dirty={dirty || undefined}>
+    <div className="relative h-full w-full min-w-0" data-disk-office={kind} data-file={fileRef.relativePath} data-phase={phase} data-dirty={dirty || undefined}>
       <iframe key={frameKey} ref={frame} src={src} title={TITLE[kind]} onLoad={onFrameLoad} className="absolute inset-0 h-full w-full border-0 bg-white dark:bg-slate-900" />
+      {fileMenu.menu}
       {phase === 'loading' && <div className="absolute inset-0 flex items-center justify-center bg-white/80 text-sm text-slate-500 dark:bg-slate-900/80">Открывается «{name}»…</div>}
       {phase === 'failed' && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white dark:bg-slate-900">

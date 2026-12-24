@@ -58,6 +58,8 @@ interface Props {
   /** Открыта только на чтение: правка и запись закрыты */
   readOnly?: boolean;
   onState?: (s: NoteSaveState) => void;
+  /** Страница редактора загрузилась: можно слушать её клавиши */
+  onFrame?: (frame: HTMLIFrameElement | null) => void;
   /** Редактор открыл текст — можно просить его о выгрузке и печати */
   onReady?: (ed: NoteEditorHandle) => void;
 }
@@ -95,7 +97,7 @@ function tagAtClick(doc: Document, event: MouseEvent): string | null {
 }
 
 const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHost(
-  { path, name, load, save, exportFile, compact = false, readOnly = false, onState, onReady }, ref,
+  { path, name, load, save, exportFile, compact = false, readOnly = false, onState, onReady, onFrame }, ref,
 ) {
   const navigate = useNavigate();
   const paneId = usePaneId();
@@ -112,8 +114,8 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waits = useRef(new Map<string, (v: any) => void>());
   // Последние load/save/name — без перезапуска переписки на каждую отрисовку
-  const io = useRef({ load, save, name, onState, onReady, readOnly, exportFile });
-  io.current = { load, save, name, onState, onReady, readOnly, exportFile };
+  const io = useRef({ load, save, name, onState, onReady, readOnly, exportFile, onFrame });
+  io.current = { load, save, name, onState, onReady, readOnly, exportFile, onFrame };
   const handle = useRef<NoteEditorHandle | null>(null);
   const tagClickOpener = useRef<(value: string, byId?: boolean) => void>(() => {});
   const clickBinding = useRef<{ doc: Document; handler: (event: MouseEvent) => void } | null>(null);
@@ -253,10 +255,18 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
       const title = doc?.title;
       if (title !== undefined && !isOfficeFrameTitle(title)) { setPhase('missing'); return; }
       hideOfficeLinks(doc);
+      io.current.onFrame?.(frame.current);
       if (doc) {
         const handler = (event: MouseEvent) => {
           const target = event.target as Element | null;
           if (target?.nodeType === 1 && typeof target.closest === 'function' && target.closest('a')) return;
+          // Щелчок по пустому месту листа ставит курсор в конец текста, как в Word
+          if (target?.matches?.('.doc-page, .editor-scroll')) {
+            const text = doc.querySelector<HTMLElement>('.ProseMirror');
+            const selection = doc.getSelection();
+            if (text?.isContentEditable && selection && event.clientY > text.getBoundingClientRect().bottom) { text.focus(); selection.selectAllChildren(text); selection.collapseToEnd(); }
+            return;
+          }
           const identifier = tagAtClick(doc, event);
           if (identifier) tagClickOpener.current(identifier);
         };

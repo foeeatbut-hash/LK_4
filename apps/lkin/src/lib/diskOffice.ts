@@ -7,6 +7,7 @@
  *
  * Сервер — server/diskOffice/routes.ts.
  */
+import { currentWorkFolder } from '../store/workFolderStore';
 import type { WindowsFileRef } from '../../filesystem/contracts';
 import { blankBytes, BLANK_NAME, type BlankKind } from './blankFiles';
 import { extOf } from './fileTypes';
@@ -87,12 +88,16 @@ export const createDiskFile = (bytes: ArrayBuffer | Uint8Array | Blob, name: str
 export const createBlankDiskFile = async (kind: BlankKind, folder?: WindowsFileRef | null): Promise<MadeDiskFile> =>
   createDiskFile(await blankBytes(kind), BLANK_NAME[kind], folder);
 
+/** «Акт.docx» → «Акт (копия).docx» */
+export const withSuffix = (name: string, suffix: string) => name.replace(/(\.[^.]+)?$/, (ext) => ` ${suffix}${ext}`);
+
 export const parentRef = (ref: WindowsFileRef): WindowsFileRef => ({ rootId: ref.rootId, relativePath: ref.relativePath.split('/').slice(0, -1).join('/') });
 
-// Папку, в которой человек работает, знает Проводник; он и сообщает её сюда
-let workFolder: () => WindowsFileRef | null = () => null;
-export const setWorkFolderSource = (fn: () => WindowsFileRef | null): void => { workFolder = fn; };
-export const currentDiskFolder = (): WindowsFileRef | null => workFolder();
+/** Папка, открытая в Проводнике. Места в базе (`srv-…`) — не папка компьютера: тогда рабочий стол */
+export const currentDiskFolder = (): WindowsFileRef | null => {
+  const folder = currentWorkFolder();
+  return folder && folder.rootId && !folder.rootId.startsWith('srv-') ? { rootId: folder.rootId, relativePath: folder.relativePath } : null;
+};
 
 // ── Текст: кодировка и переводы строк остаются такими, какими были ──────────
 

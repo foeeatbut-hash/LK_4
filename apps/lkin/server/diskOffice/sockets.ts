@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { WindowsFileRef } from '../../filesystem/contracts';
-import { isLoopbackAddress } from '../accessPolicy.js';
+import { DISK_DENIED, isLocalRequest } from '../disk/guard.js';
 import { host, onHostSend, safeName } from '../officeHostApps.js';
 import { OFFICE_HOST_ALLOWED, isGenOfficeAIChannel, type HostApp } from '../officeHostPolicy.js';
 import { roomOf } from '../officeIo.js';
@@ -72,7 +72,7 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
   const userId = () => String((socket as any).userId || '');
   const allowed = () => {
     if (!userId()) throw new DiskError(401, 'LOGIN', 'Требуется вход в систему');
-    if (!isLoopbackAddress(String(socket.conn.remoteAddress || ''))) throw new DiskError(403, 'NOT_LOCAL', 'Файлы компьютера открываются только в LK-in на этом же компьютере');
+    if (!isLocalRequest(socket.request)) throw new DiskError(403, 'NOT_LOCAL', DISK_DENIED);
   };
   /** Обработчик с ответом: отказ — тоже ответ */
   const on = (event: string, fn: (p: any) => Promise<object>) => socket.on(event, async (p: any, ack?: (r: any) => void) => {
@@ -114,7 +114,10 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
     try {
       const path = join(dir, safeName(place.name));
       await writeFile(path, bytes);
-      const id = host(app).open(path, join(dir, 'data'));
+      // Своя папка редактора одна на все окна: он запоминает первую и работает в ней до конца
+      const data = join(workDir(), `${process.pid}-data`);
+      await mkdir(data, { recursive: true });
+      const id = host(app).open(path, data);
       // Отдельная папка: копия лежит под тем же именем, и пути не пересекаются
       const baseline = join(dir, 'before.bin');
       await writeFile(baseline, bytes);

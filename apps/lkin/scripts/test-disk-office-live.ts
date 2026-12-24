@@ -6,7 +6,7 @@
  * стороне не теряет ни чужого, ни своего; повреждённый не портится.
  *
  * Нужны поднятый сервер, собранные редакторы и папка вместо рабочего стола:
- *   LKIN_DISK_ROOTS='{"desktop":"/путь"}'  — серверу
+ *   LKIN_DESKTOP_DIR=/путь  — серверу
  *   LKIN_TEST_DESK=/путь FLUX_API=… npx tsx scripts/test-disk-office-live.ts [docs|sheets|pdf|text|word|new]
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,9 @@ const until = async (fn: () => unknown, ms = 20_000): Promise<boolean> => {
   const end = Date.now() + ms;
   for (;;) { try { if (await fn()) return true; } catch { /* ещё нет */ } if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 200)); }
 };
-const at = (name: string) => join(DESK, name);
+// Своя папка на каждый прогон: чужие файлы не трогаем, а отложенное прошлым прогоном сюда не попадёт
+const RUN = `Проверка ${Date.now().toString(36)}`;
+const at = (name: string) => join(DESK, RUN, name);
 const put = (name: string, b: Buffer | string) => { writeFileSync(at(name), b); return at(name); };
 const zipText = async (path: string, part: RegExp) => {
   const z = await JSZip.loadAsync(readFileSync(path));
@@ -36,7 +38,7 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
 
 (async () => {
   if (!DESK) throw new Error('Не задана папка LKIN_TEST_DESK');
-  rmSync(DESK, { recursive: true, force: true }); mkdirSync(DESK, { recursive: true });
+  mkdirSync(join(DESK, RUN), { recursive: true });
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--no-sandbox'] });
   const errors: string[] = [];
@@ -49,11 +51,14 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     return page;
   };
   const page = await newPage();
+  const current = new Map<any, string>();
   const open = async (name: string, p = page) => {
+    current.set(p, name);
     await p.goto('about:blank');
-    await p.goto(`${BASE}/#${PROGRAM[name.split('.').pop()!]}?root=desktop&path=${encodeURIComponent(name)}`);
+    await p.goto(`${BASE}/#${PROGRAM[name.split('.').pop()!]}?root=desktop&path=${encodeURIComponent(`${RUN}/${name}`)}`);
   };
-  const editor = (kind: string, p = page) => p.locator(`[data-disk-office="${kind}"]`).last();
+  // Прошлые окна программа возвращает сама, поэтому нужное ищем по имени файла
+  const editor = (kind: string, p = page) => p.locator(`[data-disk-office="${kind}"]${current.get(p) ? `[data-file$="${current.get(p)}"]` : ''}`).last();
   const ready = (kind: string, p = page) => until(() => editor(kind, p).getAttribute('data-phase').then((x: any) => x === 'ready'), 60_000);
   const inside = (kind: string, p = page) => editor(kind, p).frameLocator('iframe');
   const notice = (p = page) => p.locator('[data-disk-notice]').last();
@@ -75,7 +80,7 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     await page.keyboard.press('Control+End');
     await page.keyboard.type(' Правка в LK-in');
     ok('правка сама легла в тот же файл', await until(async () => (await zipText(at(name), /document\.xml$/)).includes('Правка в LK-in')));
-    ok('рядом ничего лишнего', readdirSync(DESK).length === 1, readdirSync(DESK));
+    ok('рядом ничего лишнего', readdirSync(join(DESK, RUN)).length === 1, readdirSync(join(DESK, RUN)));
     const was = new Map(await zipParts(before)), now = new Map(await zipParts(readFileSync(at(name))));
     const touched = [...was.keys()].filter((k) => now.get(k) !== was.get(k));
     ok('остальные части документа байт в байт', touched.every((k) => /document\.xml$|docProps|settings|\[Content_Types\]/.test(k)), touched);
@@ -107,10 +112,13 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     await page.keyboard.type('Вторая запись');
     await page.keyboard.press('Enter');
     ok('вторая запись тоже', await until(async () => (await zipText(at(name), /sharedStrings\.xml$|sheet1\.xml$/)).includes('Вторая запись')));
+    await page.keyboard.type('3,5');
+    await page.keyboard.press('Enter');
+    ok('«3,5» записано числом, как в русском Excel', await until(async () => /<v>3\.5<\/v>/.test(await zipText(at(name), /sheet1\.xml$/))));
     ok('первая на месте', (await zipText(at(name), /sharedStrings\.xml$|sheet1\.xml$/)).includes('Ячейка LK-in') && first.length > 0);
     await open(name);
     ok('книга открывается снова', await ready('sheets'));
-    ok('рядом ничего лишнего', readdirSync(DESK).filter((n) => n.endsWith('.xlsx')).length === 1, readdirSync(DESK));
+    ok('рядом ничего лишнего', readdirSync(join(DESK, RUN)).filter((n) => n.endsWith('.xlsx')).length === 1, readdirSync(join(DESK, RUN)));
   });
 
   await part('pdf', async () => {
@@ -138,7 +146,7 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     put('Заметка.md', '# Заголовок\n\nтекст\n');
     await open('Заметка.md');
     ok('заметка открылась', await until(async () => (await inside('text').locator('body').innerText()).includes('Заголовок')));
-    await inside('text').locator('.ProseMirror').first().click();
+    await inside('text').getByText('текст').first().click();
     await page.keyboard.press('Control+End');
     await page.keyboard.type(' и правка');
     ok('правка заметки в файле', await until(() => readFileSync(at('Заметка.md'), 'utf8').includes('и правка')));
@@ -176,16 +184,23 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     ok('чужое не затёрто', readFileSync(at(name)).equals(other));
     await shot('conflict');
     await notice().getByText('Сохранить моё рядом').click();
-    ok('моё лежит рядом', await until(async () => existsSync(at('Договор (моя версия).docx')) && (await zipText(at('Договор (моя версия).docx'), /document\.xml$/)).includes('Ещё моё')), readdirSync(DESK));
+    ok('моё лежит рядом', await until(async () => existsSync(at('Договор (моя версия).docx')) && (await zipText(at('Договор (моя версия).docx'), /document\.xml$/)).includes('Ещё моё')), readdirSync(join(DESK, RUN)));
+    current.set(page, 'Договор (моя версия).docx');
     ok('окно перешло в новый файл', await until(async () => (await editor('docs').locator('iframe').count()) === 1 && (await page.locator('body').innerText()).includes('моя версия')));
   });
 
   await part('new', async () => {
+    const before = new Set(readdirSync(DESK));
+    const made = () => readdirSync(DESK).find((n) => !before.has(n) && n.endsWith('.docx')) || '';
+    current.set(page, '');
     await page.goto('about:blank');
     await page.goto(`${BASE}/#/office-doc`);
     await page.getByText('Новый документ', { exact: true }).last().click();
-    ok('новый документ сразу лежит файлом на рабочем столе', await until(() => existsSync(at('Новый документ.docx'))), readdirSync(DESK));
+    ok('новый документ сразу лежит файлом на рабочем столе', await until(() => made()), readdirSync(DESK));
+    const fresh = made();
+    current.set(page, fresh);
     ok('и открыт', await ready('docs'));
+    if (fresh) rmSync(join(DESK, fresh));
     await shot('new');
     put('Битый.docx', 'это не документ');
     await open('Битый.docx');
@@ -199,8 +214,161 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     ok('и становится настоящим документом', await until(async () => (await zipText(at('Пустой.docx'), /document\.xml$/)).includes('Первые слова')));
   });
 
+  const typeInto = async (p: any, text: string) => {
+    const body = inside('docs', p).locator('.ProseMirror').first();
+    await until(async () => (await body.innerText()).trim().length > 5 && (await body.getAttribute('contenteditable')) === 'true');
+    await body.click(); await p.keyboard.press('Control+End'); await p.keyboard.type(text);
+  };
+  const has = async (name: string, text: string) => (await zipText(at(name), /document\.xml$/)).includes(text);
+  const wordMark = () => { const b = Buffer.alloc(165); b.writeUInt16LE(6, 54); b.write('Петров', 56, 'utf16le'); return b; };
+
+  await part('copy', async () => {
+    const before = await makeDocx();
+    put('Исходный.docx', before);
+    await open('Исходный.docx');
+    await ready('docs');
+    await inside('docs').locator('.ProseMirror').first().click();
+    await page.keyboard.press('Control+Shift+S');
+    const ask = page.getByRole('dialog').locator('input').last();
+    ok('«Сохранить как» спрашивает имя', await until(() => ask.isVisible()));
+    await shot('saveas');
+    await ask.fill('Копия для заказчика'); await ask.press('Enter');
+    ok('копия легла рядом', await until(() => existsSync(at('Копия для заказчика.docx'))), readdirSync(join(DESK, RUN)));
+    ok('исходный не тронут', readFileSync(at('Исходный.docx')).equals(before));
+    current.set(page, 'Копия для заказчика.docx');
+    ok('правим уже копию', await ready('docs'));
+    await typeInto(page, ' В копии');
+    // Закрываем окно сразу, не дожидаясь автосохранения
+    await page.locator('[data-win]', { has: editor('docs') }).locator('button[title*="акрыть"], button[aria-label*="акрыть"]').first().click();
+    ok('закрытие окна сначала сохраняет', await until(() => has('Копия для заказчика.docx', 'В копии')));
+    ok('и окно закрылось', await until(async () => (await editor('docs').count()) === 0));
+  });
+
+  await part('print', async () => {
+    const printed = async (what: string, words: string) => {
+      ok(`${what}: уходит в печать Windows`, await until(() => page.evaluate('window.__printed > 0')));
+      ok(`${what}: печатается сам файл, а не страница LK-in`, String(await page.evaluate('window.__printHtml || ""')).includes(words));
+      await page.evaluate('window.__printed = 0; window.__printHtml = ""');
+    };
+    put('Печать.docx', await makeDocx());
+    await open('Печать.docx');
+    await ready('docs');
+    await until(async () => (await inside('docs').locator('.ProseMirror').first().innerText()).includes('Вторая'));
+    await inside('docs').locator('.ProseMirror').first().click();
+    await page.keyboard.press('Control+p');
+    const go0 = inside('docs').getByRole('button', { name: 'Печать', exact: true }).last();
+    ok('окно печати показывает страницы', await until(() => go0.isVisible()));
+    await go0.click();
+    await printed('Документ', 'Вторая строка');
+
+    put('Печать.xlsx', await makeXlsx());
+    await open('Печать.xlsx');
+    await ready('sheets');
+    await new Promise((r) => setTimeout(r, 1500));
+    const file = (kind: string) => inside(kind).locator('.flux-file-btn');
+    const item = (label: string) => page.getByRole('menuitem', { name: label }).or(page.getByRole('button', { name: label })).last();
+    await file('sheets').click();
+    ok('в меню «Файл» есть всё нужное', await until(async () => { const t = await page.locator('body').innerText(); return ['Сохранить как…', 'Прежние версии', 'Печать…', 'Выгрузить'].every((x) => t.includes(x)); }));
+    await shot('menu-sheets');
+    await item('Печать…').click();
+    await new Promise((r) => setTimeout(r, 3000));
+    await shot('print-sheets');
+    const go = inside('sheets').getByRole('button', { name: /^(Печать|Напечатать)$/ }).last();
+    if (await go.isVisible().catch(() => false)) await go.click();
+    await printed('Таблица', 'Насос');
+    await page.keyboard.press('Escape');
+
+    put('Печать.pdf', makePdf(['Hello PDF']));
+    await open('Печать.pdf');
+    await ready('pdf');
+    await until(() => inside('pdf').locator('canvas').first().isVisible());
+    await file('pdf').click();
+    await item('Печать…').click();
+    await new Promise((r) => setTimeout(r, 2500));
+    await shot('print-pdf');
+    const go3 = inside('pdf').getByRole('button', { name: /^Печать$/ }).last();
+    if (await go3.isVisible().catch(() => false)) await go3.click();
+    await new Promise((r) => setTimeout(r, 2500));
+    await shot('print-pdf2');
+    ok('PDF: уходит в печать Windows', await until(() => page.evaluate('window.__printed > 0')));
+
+    put('Печать.txt', 'Первая <строка>\r\nВторая');
+    await open('Печать.txt');
+    await until(() => file('text').isVisible());
+    await new Promise((r) => setTimeout(r, 1500));
+    await page.evaluate('window.__printed = 0');
+    await file('text').click();
+    await shot('menu-text');
+    await item('Печать…').click();
+    await printed('Блокнот', 'Первая &lt;строка&gt;');
+  });
+
+  await part('rescue', async () => {
+    const name = 'Протокол.docx';
+    put(name, await makeDocx());
+    await open(name);
+    await ready('docs');
+    await typeInto(page, ' Начало');
+    await until(() => has(name, 'Начало'));
+    put('~$отокол.docx', wordMark());
+    await until(async () => (await notice().count()) > 0);
+    rmSync(at('~$отокол.docx'));
+    await until(async () => (await notice().count()) === 0);
+    await typeInto(page, ' Недосказанное');
+    put('~$отокол.docx', wordMark());
+    await new Promise((r) => setTimeout(r, 9000));
+    // Программа закрылась внезапно
+    await page.goto('about:blank');
+    ok('файл при этом цел и без правок', !(await has(name, 'Недосказанное')) && await has(name, 'Начало'), (await zipText(at(name), /document\.xml$/)).replace(/<[^>]+>/g, ' ').slice(-200));
+    rmSync(at('~$отокол.docx'));
+    await open(name);
+    ok('при открытии предлагает вернуть правки', await until(async () => (await notice().getAttribute('data-disk-notice')) === 'rescue', 40_000));
+    await shot('rescue');
+    await notice().getByText('Вернуть', { exact: true }).click();
+    ok('правки вернулись в файл', await until(() => has(name, 'Недосказанное'), 40_000));
+  });
+
+  await part('two', async () => {
+    const name = 'Общий.docx';
+    put(name, await makeDocx());
+    await open(name);
+    await ready('docs');
+    await typeInto(page, ' Первый');
+    const second = await newPage();
+    await open(name, second);
+    await ready('docs', second);
+    ok('второе окно предупреждает, что файл уже правят', await until(async () => (await notice(second).getAttribute('data-disk-notice')) === 'held'));
+    await shot('two', second);
+    ok('и показывает свежее', await until(async () => (await inside('docs', second).locator('.ProseMirror').first().innerText()).includes('Первый')));
+    await typeInto(second, ' Чужой');
+    await new Promise((r) => setTimeout(r, 5000));
+    ok('править из него нельзя', !(await has(name, 'Чужой')));
+    await page.goto('about:blank');
+    ok('первый ушёл — правка переходит сюда сама', await until(async () => (await notice(second).count()) === 0, 40_000));
+    await typeInto(second, ' Второй');
+    ok('правка второго в файле', await until(() => has(name, 'Второй')));
+    await second.close();
+  });
+
+  await part('big', async () => {
+    const z = await JSZip.loadAsync(await makeDocx());
+    const xml = await z.file('word/document.xml')!.async('string');
+    const many = Array.from({ length: 6000 }, (_, i) => `<w:p><w:r><w:t>Пункт ${i + 1}. Работы выполнены в полном объёме и приняты без замечаний.</w:t></w:r></w:p>`).join('');
+    z.file('word/document.xml', xml.replace(/<w:body>/, `<w:body>${many}`));
+    put('Большой.docx', await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+    let from = Date.now();
+    await open('Большой.docx');
+    ok('документ на 6000 абзацев открылся', await ready('docs') && await until(async () => (await inside('docs').locator('.ProseMirror').first().innerText()).includes('Пункт 1.'), 60_000));
+    console.log(`    открылся за ${Date.now() - from} мс`);
+    await inside('docs').locator('.ProseMirror').first().click({ position: { x: 200, y: 120 } });
+    await page.keyboard.type('ПРАВКА');
+    ok('правка записана', await until(() => has('Большой.docx', 'ПРАВКА'), 60_000));
+    ok('и ничего не потеряно', (await zipText(at('Большой.docx'), /document\.xml$/)).includes('Пункт 6000.'));
+  });
+
   ok('ошибок на страницах нет', errors.length === 0, errors);
   await browser.close();
+  rmSync(join(DESK, RUN), { recursive: true, force: true });
   console.log(bad ? `\nпровалено: ${bad}` : '\nвсё прошло');
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

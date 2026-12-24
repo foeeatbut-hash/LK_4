@@ -60,6 +60,14 @@ const EDITOR_READY_MS = 45_000;
 export function localAnswer(channel: string, theme: string): { hit: boolean; value?: unknown; error?: string } {
   if (channel === 'app:get-language') return { hit: true, value: 'ru' };
   if (channel === 'app:get-theme') return { hit: true, value: theme };
+  // Принтер человек выбирает в окне печати Windows: своего списка у редактора нет
+  if (channel === 'pdf:printers') return { hit: true, value: [] };
+  if (channel === 'app:get-document-theme') return { hit: true, value: 'follow' };
+  if (channel === 'app:get-measurement-unit') return { hit: true, value: { unit: 'cm', explicit: true } };
+  // Числа и даты как в русском Excel: «3,5» — число, а не текст
+  if (channel === 'sheets:get-number-locale') return { hit: true, value: 'ru-RU' };
+  if (channel === 'user:display-name') return { hit: true, value: String(useStore.getState().user?.name || 'Сотрудник') };
+  if (channel === 'sheets:is-headless-export') return { hit: true, value: false };
   if (channel === 'app:get-ai-panel-prefs') return { hit: true, value: { side: 'right', fontSize: 'medium', customFontSize: 14, spellcheck: false } };
   if (channel === 'app:set-ai-panel-prefs') return { hit: true, value: null };
   // Автосохранение Таблицы по умолчанию — выключено, как в Excel без облака
