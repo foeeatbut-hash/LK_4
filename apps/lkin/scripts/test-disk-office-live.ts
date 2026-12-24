@@ -203,6 +203,18 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     ok('окно перешло в новый файл', await until(async () => (await editor('docs').locator('iframe').count()) === 1 && (await page.locator('body').innerText()).includes('моя версия')));
   });
 
+  await part('explorer', async () => {
+    put('Из проводника.docx', await makeDocx());
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/#/explorer?root=desktop&path=${encodeURIComponent(RUN)}`);
+    const row = page.getByText('Из проводника', { exact: false }).last();
+    ok('файл виден в «Проводнике»', await until(() => row.isVisible(), 40_000));
+    current.set(page, 'Из проводника.docx');
+    await row.dblclick();
+    ok('двойное нажатие открывает его в редакторе', await ready('docs'));
+    await shot('explorer');
+  });
+
   await part('new', async () => {
     const before = new Set(readdirSync(DESK));
     const made = () => readdirSync(DESK).find((n) => !before.has(n) && n.endsWith('.docx')) || '';
