@@ -36,7 +36,9 @@ import { useExplorerSearch, searchScopes } from '../files/useExplorerSearch';
 import { useShellKeys } from '../files/useShellKeys';
 import { useFolder, folderKey } from '../files/useFolder';
 import { useFolderView } from '../files/useFolderView';
-import { useSelection, revealEntry } from '../files/useSelection';
+import { useSelection } from '../files/useSelection';
+import { readAhead } from '../files/folderCache';
+import { useSteady } from '../files/useSteady';
 import { ENTRIES_MIME, useExplorerOperations } from '../files/useExplorerOperations';
 import { clipItem, entryItemId, entryRef } from '../files/fileOps';
 import { useCreatePanel } from '../files/CreatePanel';
@@ -93,9 +95,9 @@ export default function WindowsExplorer() {
     void folder.reload();
   };
   // Место, которого в списке ещё нет (только что добавленная сетевая папка), открываем: отказ, если что, скажет сервер
-  const folder = useFolder(ref, tabs.ready && loaded && !!ref && knownRoot?.available !== false);
+  const folder = useFolder(ref, tabs.ready && loaded && !!ref && knownRoot?.available !== false, user?.id);
   const root = knownRoot || folder.listing?.root;
-  const { view, setView } = useFolderView(folderKey(ref) || place.kind);
+  const { view, setView, ready: viewReady } = useFolderView(folderKey(ref) || place.kind);
   const scopes = React.useMemo(() => searchScopes(place, catalog, quick.map((q) => q.ref)), [place, catalog, quick]);
   const search = useExplorerSearch(scopes, placeKey(place));
   const shownRows = search.results.active ? search.results.hits : folder.entries;
@@ -111,7 +113,7 @@ export default function WindowsExplorer() {
     return { ...entry, projectNames: [projectNames[inherited] || 'Недоступный проект'] };
   }), view), [shownRows, view, projectNames, projectBindings, chainOf, chainVersion, rootId]);
   // Документооборот: сведения о файлах проекта, фильтры, меню и слежение (docs/docflow-program.md, 3.2–3.5)
-  const docflow = useExplorerDocflow({ entries: allEntries, rootId, bindings: projectBindings, chainOf, chainVersion, complete: !search.results.active && folder.nextOffset === null && !folder.loading, reload: folder.reload });
+  const docflow = useExplorerDocflow({ entries: allEntries, rootId, bindings: projectBindings, chainOf, chainVersion, complete: !search.results.active && folder.complete && !folder.loading, reload: folder.reload });
   const entries = docflow.visible;
   const selection = useSelection(entries, `${placeKey(place)}:${search.results.active}`);
   const single = selection.selected.length === 1 ? selection.selected[0] : null;
@@ -247,8 +249,8 @@ export default function WindowsExplorer() {
     const want = wanted.current;
     if (!want || folder.loading) return;
     const found = entries.filter((entry) => want.names.includes(entry.name));
-    // Новый объект может стоять дальше показанной страницы: дочитываем папку
-    if (!found.length) { if (folder.nextOffset !== null) void folder.loadAll(); else if (folder.listing) wanted.current = null; return; }
+    // Новый объект может стоять дальше первой страницы: ждём, пока папка дочитается
+    if (!found.length) { if (folder.complete) wanted.current = null; return; }
     wanted.current = null;
     found.forEach((entry, index) => index ? selection.click(entry, { ctrl: true }) : selection.only(entry));
     if (want.rename) setRename({ entry: found[0], rootId, name: found[0].name });
@@ -273,8 +275,6 @@ export default function WindowsExplorer() {
     if (!loaded || !place.ref || place.trail[0]?.name !== 'Папка') return;
     tabs.go(placeForRef(place.ref, catalog));
   }, [loaded, catalog]);
-  const focusedEntryKey = selection.focused ? entryKey(selection.focused) : null;
-  React.useEffect(() => { revealEntry(folder.scrollRef.current, focusedEntryKey); }, [focusedEntryKey]);
   // Ссылка и активная вкладка описывают одно место. Собственный переход не создаёт вторую запись истории.
   const ownUrl = React.useRef('');
   React.useEffect(() => {
@@ -304,13 +304,14 @@ export default function WindowsExplorer() {
   const shellKeys = useShellKeys({ newTab: () => tabs.open(HOME), closeTab: tabs.close, nextTab: () => tabs.step(1), prevTab: () => tabs.step(-1), goBack: back, goForward: forward, goUp: up, address: () => setAddressToken((n) => n + 1), search: () => setSearchToken((n) => n + 1), refresh });
   React.useEffect(() => {
     const pending = selectAfterLoad.current;
-    if (!pending || folder.nextOffset !== null || folder.loading) return;
+    if (!pending || !folder.complete || folder.loading) return;
     selectAfterLoad.current = null;
     if (pending.scope !== folderKey(ref)) return;
     if (pending.kind === 'all') selection.all(); else selection.move(entries.length, pending.extend);
   }, [folder.entries, folder.loading]);
-  React.useEffect(() => { if (!search.results.active && !folder.loading && folder.nextOffset !== null && (view.sort !== 'name' || view.descending || view.group !== 'none')) void folder.loadAll(); }, [view.sort, view.descending, view.group, folder.entries]);
-  const selectAll = () => { if (!search.results.active && folder.nextOffset !== null) { selectAfterLoad.current = { scope: folderKey(ref), kind: 'all' }; void folder.loadAll(); } else selection.all(); };
+  // Папка ещё дочитывается: действие исполнится, когда в списке будет всё
+  const whole = (kind: 'all' | 'end', now: () => void, extend = false) => { if (search.results.active || folder.complete) now(); else selectAfterLoad.current = { scope: folderKey(ref), kind, extend }; };
+  const selectAll = () => whole('all', selection.all);
   const onKeyDown = (event: React.KeyboardEvent) => {
     if(net.path){
       if((event.ctrlKey&&event.key.toLowerCase()==='l')||(event.altKey&&event.key.toLowerCase()==='d')||event.key==='F4'){event.preventDefault();net.address.current?.select()}
@@ -345,7 +346,7 @@ export default function WindowsExplorer() {
     else if (key === 'backspace') { event.preventDefault(); back(); }
     else if (key === ' ') { event.preventDefault(); if (selection.focused) selection.click(selection.focused, { ctrl: true }); }
     else if (key === 'escape') { selection.clear(); search.clear(); }
-    else if (key === 'home' || key === 'end') { event.preventDefault(); if (key === 'end' && !search.results.active && folder.nextOffset !== null) { selectAfterLoad.current = { scope: folderKey(ref), kind: 'end', extend: event.shiftKey }; void folder.loadAll(); } else selection.move(key === 'home' ? -entries.length : entries.length, event.shiftKey); }
+    else if (key === 'home' || key === 'end') { event.preventDefault(); if (key === 'home') selection.move(-entries.length, event.shiftKey); else whole('end', () => selection.move(entries.length, event.shiftKey), event.shiftKey); }
     else if (key.startsWith('arrow')) {
       event.preventDefault();
       const grid = folder.scrollRef.current?.querySelector('[data-entries-grid]');

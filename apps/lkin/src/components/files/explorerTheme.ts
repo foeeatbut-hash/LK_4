@@ -36,6 +36,9 @@ export const X = {
   pane: 'bg-white dark:bg-[#191919]',
   paneSelected: 'bg-[#e9edf2] dark:bg-[#36383b]',
   paneHover: 'hover:bg-[#f2f4f7] dark:hover:bg-[#2d2d2d] active:bg-sky-100 dark:active:bg-sky-900/50',
+  /** Файл в списке: голубая плашка светлой темы и серая тёмной, без сетки — как в Windows 11 */
+  item: 'hover:bg-[#e5f3ff] aria-selected:bg-[#cce8ff] data-[over]:bg-[#cce8ff] data-[focused]:aria-selected:shadow-[inset_0_0_0_1px_#99d1ff] dark:hover:bg-[#333333] dark:aria-selected:bg-[#4d4d4d] dark:data-[over]:bg-[#4d4d4d] dark:data-[focused]:aria-selected:shadow-[inset_0_0_0_1px_#6e6e6e]',
+  columnHover: 'hover:bg-[#e5f3ff] dark:hover:bg-[#333333]',
   groupLine: 'bg-[#e0e0e0] dark:bg-[#383838]',
   line: 'border-[#dedfe2] dark:border-[#3a3a3a]',
   text: 'text-[#1b1b1b] dark:text-white',

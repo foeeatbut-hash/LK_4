@@ -24,11 +24,14 @@ export interface SelectionState {
 }
 
 export const EMPTY_SELECTION: SelectionState = { ids: [], names: {}, anchor: null, focus: null };
+const NONE: WindowsFileEntry[] = [];
 export const entryKey = (entry: WindowsFileEntry) => entry.uiKey || entry.fileId;
 
 const pack = (entries: WindowsFileEntry[], ids: string[], anchor: string | null, focus: string | null): SelectionState => {
   const names: Record<string, string> = {};
-  for (const entry of entries) if (ids.includes(entryKey(entry))) names[entryKey(entry)] = entry.name;
+  // Набор, а не поиск по массиву: на тысячах файлов «Выделить всё» иначе вешает окно на секунды
+  const wanted = new Set(ids);
+  for (const entry of entries) if (wanted.has(entryKey(entry))) names[entryKey(entry)] = entry.name;
   return { ids, names, anchor, focus };
 };
 
@@ -62,6 +65,14 @@ export function selectAll(entries: WindowsFileEntry[]): SelectionState {
   return pack(entries, ids, ids[0] ?? null, ids[ids.length - 1] ?? null);
 }
 
+/** Рамка: выбрано ровно то, что под ней (вместе с выбранным раньше, если тянули с Ctrl). */
+export const selectKeys = (entries: WindowsFileEntry[], ids: string[]): SelectionState => pack(entries, ids, ids[0] ?? null, ids[ids.length - 1] ?? null);
+
+export function invertSelection(state: SelectionState, entries: WindowsFileEntry[]): SelectionState {
+  const now = new Set(state.ids);
+  return selectKeys(entries, entries.map(entryKey).filter((id) => !now.has(id)));
+}
+
 /**
  * Стрелка: сдвиг «текущего» на `delta` объектов. Без Shift выбор схлопывается в
  * новый объект, с Shift — тянется диапазон от якоря. Дальше края не уходит.
@@ -86,11 +97,13 @@ export function reconcileSelection(state: SelectionState, entries: WindowsFileEn
   const byKey = new Map(entries.map((entry) => [entryKey(entry), entry]));
   const taken = new Set(state.ids.filter((id) => byKey.has(id)));
   const remap = new Map<string, string>();
+  let free: Map<string, WindowsFileEntry> | null = null;
+  const freeByName = () => free ??= new Map(entries.filter((entry) => !taken.has(entryKey(entry))).map((entry) => [entry.name, entry]));
   for (const id of state.ids) {
     if (byKey.has(id)) { remap.set(id, id); continue; }
     const name = state.names[id];
-    const found = name === undefined ? undefined : entries.find((entry) => entry.name === name && !taken.has(entryKey(entry)));
-    if (found) { remap.set(id, entryKey(found)); taken.add(entryKey(found)); }
+    const found = name === undefined ? undefined : freeByName().get(name);
+    if (found) { remap.set(id, entryKey(found)); taken.add(entryKey(found)); freeByName().delete(name); }
   }
   const ids = state.ids.map((id) => remap.get(id)).filter((id): id is string => !!id);
   const sameIds = ids.length === state.ids.length && ids.every((id, index) => id === state.ids[index]);
@@ -115,10 +128,8 @@ export function useSelection(entries: WindowsFileEntry[], scope: string) {
     setState((previous) => reconcileSelection(previous, entries));
   }, [entries, scope]);
 
-  const selected = useMemo(() => {
-    const wanted = new Set(state.ids);
-    return entries.filter((entry) => wanted.has(entryKey(entry)));
-  }, [entries, state.ids]);
+  const chosen = useMemo(() => new Set(state.ids), [state.ids]);
+  const selected = useMemo(() => chosen.size ? entries.filter((entry) => chosen.has(entryKey(entry))) : NONE, [entries, chosen]);
   const focused = useMemo(() => entries.find((entry) => entryKey(entry) === state.focus) ?? null, [entries, state.focus]);
 
   const click = useCallback((entry: WindowsFileEntry, mods: { ctrl?: boolean; shift?: boolean } = {}) => setState((previous) => applyClick(previous, entriesRef.current, entry, mods)), []);
@@ -127,9 +138,12 @@ export function useSelection(entries: WindowsFileEntry[], scope: string) {
   const only = useCallback((entry: WindowsFileEntry) => { setState(applyClick(EMPTY_SELECTION, entriesRef.current, entry, {})); setFocusRequest((n) => n + 1); }, []);
   const all = useCallback(() => setState(selectAll(entriesRef.current)), []);
   const clear = useCallback(() => setState(EMPTY_SELECTION), []);
+  const set = useCallback((ids: string[]) => setState((previous) => ids.length === previous.ids.length && ids.every((id, index) => id === previous.ids[index]) ? previous : selectKeys(entriesRef.current, ids)), []);
+  const invert = useCallback(() => setState((previous) => invertSelection(previous, entriesRef.current)), []);
   const move = useCallback((delta: number, extend = false) => { setState((previous) => applyMove(previous, entriesRef.current, delta, extend)); setFocusRequest((n) => n + 1); }, []);
 
-  return { selected, focused, focusRequest, ids: state.ids, isSelected: (entry: WindowsFileEntry) => state.ids.includes(entryKey(entry)), click, context, only, all, clear, move };
+  const isSelected = useCallback((entry: WindowsFileEntry) => chosen.has(entryKey(entry)), [chosen]);
+  return { selected, focused, focusRequest, ids: state.ids, isSelected, click, context, only, all, clear, set, invert, move };
 }
 
 /** Прокрутить список так, чтобы объект был виден — стрелками выбор уходит за край. */
