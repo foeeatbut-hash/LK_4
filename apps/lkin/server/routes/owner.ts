@@ -85,7 +85,9 @@ export function registerOwnerRoutes(app: Express, deps: OwnerRouteDeps): { prepa
       const codeRequired = !isLocalWorkplace(req);
       // Базу могли сменить уже после запуска: код должен существовать к моменту, когда его спросят
       if (needed && codeRequired && !setupCode) await prepareOwnerSetup();
-      res.json({ needed, codeRequired });
+      // Владельца нет, но администраторы уже есть (server/firstAdmins.ts): окну нужен и обычный вход
+      const canLogin = needed && await getPrisma().user.count({ where: { role: 'ADMIN', isActive: true, password: { not: '' } } }) > 0;
+      res.json({ needed, codeRequired, canLogin });
     } catch (error) {
       const failure = classifyDbError(error);
       res.status(503).json({ code: failure?.code || 'DB_UNAVAILABLE', error: failure?.message || 'База временно недоступна.' });

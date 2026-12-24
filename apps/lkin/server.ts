@@ -144,6 +144,7 @@ import { schemaInDb } from './server/release/schema.js';
 import { SCHEMA_VERSION } from './server/schemaVersion.js';
 import { registerAuthRoutes } from './server/routes/auth.js';
 import { hashPassword, isLegacyPassword, verifyPassword } from './server/passwords.js';
+import { readFirstAdmins, seedFirstAdmins } from './server/firstAdmins.js';
 import { initBackups } from './server/backup.js';
 import { assertHealthySqlite } from './server/sqliteSafety.js';
 import { bootstrapLocalDatabase, createEmptyLocalDatabase } from './server/databaseBootstrap.js';
@@ -449,6 +450,11 @@ async function finishDatabasePreparation(client: any): Promise<void> {
   // Повторы номеров ревизий Office мешают уникальному ключу: только чтение и строка в журнал
   await reportOfficeRevisionDuplicates(client, logInit);
   try { const n = await hashLegacyPasswords(client, hashPassword, isLegacyPassword); if (n) logInit(`[Security] Открытых паролей переведено в хеш: ${n}`); } catch (e: any) { logInit(`[Security] Перевод открытых паролей не выполнен: ${e?.message}`); }
+  try {
+    const first = process.env.LKIN_PORTABLE === '1' ? readFirstAdmins(process.env.LKIN_RELEASES_DIR) : null;
+    const added = first ? await seedFirstAdmins(client, first) : [];
+    if (added.length) logInit(`[Setup] Заведены администраторы: ${added.join(', ')}`);
+  } catch (e: any) { logInit(`[Setup] Готовые администраторы не заведены: ${e?.message || e}`); }
   if (await client.user.count() === 0) logInit('[Setup] Пустая база: откройте программу в браузере и создайте владельца.');
 }
 
