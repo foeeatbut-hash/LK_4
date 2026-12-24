@@ -35,7 +35,8 @@ export default function Login() {
   const toggleTheme = useStore((state) => state.toggleTheme);
 
   const [saved] = useState(rememberedLogin);
-  const [setup, setSetup] = useState({ needed: false, codeRequired: true });
+  const [setup, setSetup] = useState({ needed: false, codeRequired: true, canLogin: true });
+  const [creatingOwner, setCreatingOwner] = useState(false);
   const [temporary, setTemporary] = useState<{ user: User; password: string } | null>(null);
   // Растёт, когда связь с базой вернулась: владелец и тестовые профили читаются заново
   const [databaseRound, setDatabaseRound] = useState(0);
@@ -86,12 +87,14 @@ export default function Login() {
       {temporary ? (
         <TemporaryPasswordForm user={temporary.user} temporary={temporary.password} onDone={setUser} onCancel={cancelTemporary} />
       ) : <>
-        {setup.needed ? (
+        {setup.needed && (creatingOwner || !setup.canLogin) ? <>
           <OwnerSetupForm codeRequired={setup.codeRequired} onDone={setUser} onExists={(text) => { setSetup({ ...setup, needed: false }); setMessage({ tone: 'info', text }); }} />
-        ) : <>
+          {setup.canLogin && <button type="button" className="mt-3 text-xs underline" onClick={() => setCreatingOwner(false)}>Войти готовым логином</button>}
+        </> : <>
           <LoginForm initialLogin={saved} initialRemember={!!saved} busy={locked} message={message} refusals={refusals}
             pause={pausedUntil ? Math.max(1, Math.ceil((pausedUntil - now) / 1000)) : 0}
             onSubmit={(values) => void enter(values.login, values.password, values.remember)} />
+          {setup.needed && <button type="button" className="mt-3 text-xs underline" disabled={locked} onClick={() => setCreatingOwner(true)}>Создать владельца</button>}
           <TestProfilesPanel key={databaseRound} busy={locked} onPick={(profile) => void enter(profile.symbol, profile.password)} />
         </>}
         <LoginDatabase busy={locked} setConnecting={setConnecting} onReady={() => setDatabaseRound((n) => n + 1)} />

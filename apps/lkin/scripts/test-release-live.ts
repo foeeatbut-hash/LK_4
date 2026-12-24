@@ -95,8 +95,12 @@ async function main() {
     assert.equal(foreign.status, 403);
   });
 
+  let admins: [string, string][] = [];
   await step('портабл запускается из папки с русским именем и пробелом', async () => {
     await fs.promises.cp(portable, home, { recursive: true }); // не cpSync: см. copyTree в lkin-portable.cjs
+    const made = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/first-admins.ts', home, '2'], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr); admins = made.stdout.trim().split('\n').map((l) => l.trim().split(/\s+/) as [string, string]);
+    assert.ok(!fs.readFileSync(path.join(home, 'program', 'first-admins.json'), 'utf8').includes(admins[0][1]));
     const r = cmd('start'); assert.equal(r.code, 0, r.out);
   });
   await step('адрес базы вводится в окне входа, дальше программа помнит его сама', async () => {
@@ -112,6 +116,14 @@ async function main() {
   const W = (name: string, body: object = {}) => call(port(), staff, 'POST', `/api/releases/${name}`, body);
   const builds = async (build: number) => until(`работает выпуск ${build}`, async () => { const s = await S(); return s?.current?.build === build && s; });
 
+  await step('готовые администраторы появились в базе и входят своими паролями', async () => {
+    const p = JSON.parse(fs.readFileSync(path.join(home, 'data', 'port.json'), 'utf8')).port as number;
+    for (const [symbol, password] of admins) {
+      const r = await call(p, '', 'POST', '/api/login', { symbol, password });
+      assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.user.role, 'ADMIN');
+    }
+    assert.equal((await call(p, '', 'POST', '/api/login', { symbol: admins[0][0], password: admins[1][1] })).status, 401);
+  });
   await step('второй запуск той же папки не поднимает вторую программу', async () => {
     const before = local('active.json').id, p = port(); assert.equal(cmd('start').code, 0); assert.equal(port(), p); assert.equal(local('active.json').id, before);
   });

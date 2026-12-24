@@ -126,8 +126,7 @@ function copyHome(root, home, say) {
   }
   fs.mkdirSync(path.dirname(versionDir(home, from.id)), { recursive: true });
   copy(versionDir(root, from.id), versionDir(home, from.id));
-  const key = path.join(program(root), 'release-key.json');
-  if (fs.existsSync(key)) fs.copyFileSync(key, path.join(program(home), 'release-key.json'));
+  for (const name of ['release-key.json', 'first-admins.json']) if (fs.existsSync(path.join(program(root), name))) fs.copyFileSync(path.join(program(root), name), path.join(program(home), name));
   writeActive(home, { ...from, state: 'ok', tries: 0, previous: have ? { id: have.id, build: have.build, version: have.version } : null });
 }
 
@@ -220,7 +219,9 @@ async function run(home) {
     try { linkLayers(app, path.join(program(home), 'layers'), info.layers); } catch (e) { return `не собралась папка версии (${e.code || e.message})`; }
     const env = { ...process.env, PORT: String(port), LKIN_PORT: String(port), FLUX_LISTEN_HOST: '127.0.0.1', LKIN_DB: process.env.LKIN_DB || 'mysql',
       LKIN_DATA_DIR: path.join(home, 'data'), LKIN_SETTINGS_ID: token, LKIN_PORTABLE: '1', LKIN_RELEASES_DIR: program(home),
-      LKIN_RELEASE_ID: id, LKIN_RELEASE_BUILD: String(info.build), LKIN_SHELL_RELEASE: shellVersion };
+      LKIN_RELEASE_ID: id, LKIN_RELEASE_BUILD: String(info.build), LKIN_SHELL_RELEASE: shellVersion,
+      // Выключенный сетевой диск занимает потоки чтения надолго: с четырьмя обычными вставали бы и остальные файлы
+      UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || '32' };
     delete env.NODE_OPTIONS;
     const c = spawn(runtimeOf(home, info), ['dist/server.cjs'], { cwd: app, env, windowsHide: true, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     child = c;

@@ -7,6 +7,7 @@
  *
  * Сервер читает с диска новую папку — её нужно назвать здесь, иначе у сотрудника её не будет.
  */
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -64,6 +65,13 @@ function foreign(rel: string): boolean {
   return m[1] !== system || (!!m[2] && m[2] !== process.arch);
 }
 
+const verifyOffice = (app: string) => new Promise<void>((resolve, reject) => {
+  execFile(process.execPath, [path.join(app, 'tools', 'genoffice', 'build.mjs'), 'verify', app], { cwd: app, windowsHide: true, timeout: 60000 }, (e, _out, err) => {
+    if (!e) return resolve();
+    reject(new ReleaseError(`${err.trim().split('\n').pop() || 'Редакторы Офиса собраны не полностью.'} Соберите их заново (npm run build:office) и повторите.`, 'office'));
+  });
+});
+
 /** `app` — рабочая копия программы, `dist` — её свежая сборка в отдельной папке. */
 export async function planLayers(app: string, dist: string): Promise<LayerPlan[]> {
   const under = (list: string[], rel: string) => list.some((d) => rel === d || rel.startsWith(`${d}/`));
@@ -89,6 +97,8 @@ export async function planLayers(app: string, dist: string): Promise<LayerPlan[]
   const office = all.find((l) => l.name === 'office')!;
   if (OFFICE.some((d) => !office.mounts.includes(d)) && process.env.LKIN_ALLOW_NO_OFFICE !== '1')
     throw new ReleaseError('На этом компьютере не собраны редакторы Офиса, и у сотрудников они бы пропали. Соберите их (local\\lk.ps1 build lkin) и повторите.', 'office');
+  // Обе папки есть, но редактор внутри может быть собран не до конца: это видит только его проверка
+  if (process.env.LKIN_ALLOW_NO_OFFICE !== '1') await verifyOffice(app);
   return all.filter((l) => l.files.length);
 }
 export const nodeName = () => (process.platform === 'win32' ? 'node.exe' : 'node');
