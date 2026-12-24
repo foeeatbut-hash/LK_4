@@ -96,6 +96,16 @@ function homeFor(root) {
   return path.join(base, 'LK-in', shortHash(root));
 }
 
+/** Своё копирование: fs.cpSync из Node.js 22 в Windows молча роняет программу на путях с русскими буквами. */
+function copyTree(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, e.name), to = path.join(dst, e.name);
+    if (e.isDirectory()) copyTree(from, to);
+    else if (e.isFile()) fs.copyFileSync(from, to); // ссылки пропускаем: на новом месте они ставятся заново
+  }
+}
+
 /** Рабочая копия для папки, в которой работать нельзя. Части с тем же хешем повторно не копируются. */
 function copyHome(root, home, say) {
   const from = readActive(root), have = readActive(home);
@@ -106,8 +116,7 @@ function copyHome(root, home, say) {
   const copy = (src, dst) => {
     const next = `${dst}.new`;
     fs.rmSync(next, { recursive: true, force: true });
-    // Ссылки не копируем: на новом месте они ставятся заново
-    fs.cpSync(src, next, { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() });
+    copyTree(src, next);
     fs.rmSync(dst, { recursive: true, force: true });
     fs.renameSync(next, dst);
   };
@@ -364,7 +373,7 @@ async function start(root) {
   throw Error(`Программа не ответила. Журнал: ${path.join(home, 'logs', 'lkin.log')}`);
 }
 
-module.exports = { linkLayers, usable, homeFor, ask, readActive, writeActive, writePointers };
+module.exports = { copyTree, linkLayers, usable, homeFor, ask, readActive, writeActive, writePointers };
 
 if (require.main === module) {
   const root = path.resolve(__dirname, '..', '..', '..', '..', '..', '..');

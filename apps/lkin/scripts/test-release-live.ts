@@ -95,7 +95,7 @@ async function main() {
   });
 
   await step('портабл запускается из папки с русским именем и пробелом', async () => {
-    fs.cpSync(portable, home, { recursive: true });
+    await fs.promises.cp(portable, home, { recursive: true }); // не cpSync: см. copyTree в lkin-portable.cjs
     const r = cmd('start'); assert.equal(r.code, 0, r.out);
   });
   await step('адрес базы вводится в окне входа, дальше программа помнит его сама', async () => {
@@ -195,4 +195,4 @@ const finish = (code: number) => {
   if (code) console.log(`Следы: ${root}`); else fs.rmSync(root, { recursive: true, force: true });
   process.exit(code);
 };
-main().then(() => { console.log(`\nПуть версии: ${n} шагов прошли`); finish(0); }, (e) => { console.error('✗', e); finish(1); });
+main().then(() => { console.log(`\nПуть версии: ${n} шагов прошли`); finish(0); }, (e) => { fs.writeSync(2, `✗ ${e?.stack || e}\n`); finish(1); });

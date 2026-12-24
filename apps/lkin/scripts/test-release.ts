@@ -150,6 +150,13 @@ async function main() {
     shell.linkLayers(path.join(root, 'app3'), path.join(root, 'L2'), ['aa']);
     assert.ok(good(path.join(root, 'app3')) && fs.lstatSync(path.join(root, 'app3/node_modules/x')).isSymbolicLink());
   });
+  await ok('рабочая копия: папка с русскими буквами копируется целиком, без ссылок', () => {
+    const from = path.join(root, 'Моя папка'), to = path.join(root, 'Рабочая копия');
+    fs.mkdirSync(path.join(from, 'внутри/пусто'), { recursive: true }); fs.writeFileSync(path.join(from, 'внутри/файл.txt'), 'да');
+    fs.symlinkSync(path.join(from, 'внутри'), path.join(from, 'ссылка'), 'junction');
+    shell.copyTree(from, to);
+    assert.equal(fs.readFileSync(path.join(to, 'внутри/файл.txt'), 'utf8'), 'да'); assert.ok(fs.existsSync(path.join(to, 'внутри/пусто'))); assert.ok(!fs.existsSync(path.join(to, 'ссылка')));
+  });
   await ok('папка: пригодна для работы — с записью и ссылками', () => { assert.equal(shell.usable(root), true); assert.equal(shell.usable(path.join(src, 'a.txt/нет')), false); });
 }
 main().then(() => { fs.rmSync(root, { recursive: true, force: true }); console.log(`\nВерсии программы: ${n} проверок прошли`); }, (e) => { console.error('✗', e); process.exit(1); });
