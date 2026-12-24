@@ -30,7 +30,10 @@ Object.assign(process.env, {
 
 const require = createRequire(import.meta.url);
 let checks = 0;
+const failed: string[] = [];
 const check = (label: string, condition: unknown, detail?: unknown) => {
+  // Прогон на Windows идёт минуты и не под рукой: собираем все расхождения за один раз
+  if (windows && !condition) { failed.push(label); console.log(`✗ ${label}${detail === undefined ? '' : `: ${JSON.stringify(detail).slice(0, 800)}`}`); return; }
   assert.ok(condition, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail).slice(0, 800)}`}`);
   checks++; console.log(`✓ ${label}`);
 };
@@ -126,7 +129,7 @@ async function main() {
     // ── Замена ──
     file(desk, 'новый.txt', 'новое'); file(docs, 'цель.txt', 'старое');
     await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'documents'), name: 'цель.txt' });
-    check('замена: новое на месте, прежнее в корзине', fs.readFileSync(path.join(docs, 'цель.txt'), 'utf8') === 'новое' && (await ok({ action: 'recycleBin' })).items.some((x: any) => x.name === 'цель.txt'));
+    check('замена: новое на месте, прежнее в корзине', fs.readFileSync(path.join(docs, 'цель.txt'), 'utf8') === 'новое' && (await ok({ action: 'recycleBin' })).items.some((x: any) => x.name === 'цель.txt'), windows ? (await ok({ action: 'recycleBin' })).items.slice(0, 5) : undefined);
     file(net, 'цель.txt', 'старое сетевое');
     if (!windows) { await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'drive-n'), name: 'цель.txt', move: true }); check('замена на сетевой папке без корзины', fs.readFileSync(path.join(net, 'цель.txt'), 'utf8') === 'новое' && !fs.existsSync(path.join(desk, 'новый.txt')) && !leftovers(net).length); }
 
@@ -254,6 +257,7 @@ async function main() {
       check('скрытый в Windows файл помечен', (await ok({ action: 'list', ref: at() })).entries.find((x: any) => x.name === 'замена.txt').hidden === true);
     }
     closeWatches(); closeShell();
+    assert.equal(failed.length, 0, `не прошло: ${failed.join('; ')}`);
     console.log(`\nПроводник на файлах компьютера: ${checks} проверок пройдено`);
   } finally {
     server?.closeAllConnections(); server?.close(); await raw.$disconnect().catch(() => {});

@@ -552,6 +552,25 @@ public static class FluxShellFiles {
     ushort vt; long unused; string text;
     return BinProperty(item, key, out vt, out unused, out text) ? text : null;
   }
+  /**
+   * Прежний полный путь из описи $I… рядом с $R…. Имя от оболочки не годится: при «скрывать
+   * расширения» оно приходит без расширения, а у части папок — переведённым.
+   * Запись: версия (8 байт), размер (8), время (8), затем путь: у версии 1 — 260 знаков, у версии 2 — длина и знаки.
+   */
+  static string OriginalPath(string key) {
+    try {
+      string name = Path.GetFileName(key), folder = Path.GetDirectoryName(key);
+      if (folder == null || !name.StartsWith("$R", StringComparison.OrdinalIgnoreCase)) return null;
+      byte[] data = File.ReadAllBytes(Path.Combine(folder, "$I" + name.Substring(2)));
+      if (data.Length < 28) return null;
+      bool counted = BitConverter.ToInt64(data, 0) >= 2;
+      int start = counted ? 28 : 24, length = counted ? BitConverter.ToInt32(data, 24) * 2 : data.Length - 24;
+      if (length <= 0 || start + length > data.Length) length = data.Length - start;
+      string text = Encoding.Unicode.GetString(data, start, length - length % 2);
+      int end = text.IndexOf('\0'); if (end >= 0) text = text.Substring(0, end);
+      return text.Length == 0 ? null : text;
+    } catch { return null; }
+  }
   static IShellItem Bin() {
     Stage = "bin-known-folder"; Trace("bin: SHGetKnownFolderItem");
     IShellItem bin = null; int hr = SHGetKnownFolderItem(ref FOLDERID_RecycleBin, 0, IntPtr.Zero, ref IID_IShellItem, out bin);
@@ -577,6 +596,8 @@ public static class FluxShellFiles {
         bool hasSize = BinProperty(item, KEY_Size, out sizeType, out size, out unusedText) && (sizeType == 21 || sizeType == 20) && size >= 0; Trace("bin: item " + number + " date");
         DateTime? when = Deleted(item); Trace("bin: item " + number + " from");
         string from = BinString(item, KEY_DeletedFrom); Trace("bin: item " + number + " done");
+        string original = OriginalPath(key);
+        if (original != null) { name = Path.GetFileName(original.TrimEnd('\\')); from = Path.GetDirectoryName(original) ?? from; }
         result.Add(new Dictionary<string,object> {
           {"key", key}, {"name", name}, {"location", from},
           {"deletedAt", when.HasValue ? when.Value.ToString("o") : null}, {"size", hasSize ? (object)size : null}, {"directory", (attributes & 0x20000000u) != 0}
@@ -644,8 +665,10 @@ public static class FluxShellFiles {
         // На части Windows (Server на CI) имя элемента корзины — полный исходный путь: берём последнее звено
         if (name != null && name.IndexOf('\\') >= 0) name = Path.GetFileName(name.TrimEnd('\\'));
         DateTime? when = Deleted(item);
+        string known = OriginalPath(Text(child, 0x80028000u));
+        if (known != null) { name = Path.GetFileName(known); from = Path.GetDirectoryName(known) ?? from; }
         // Имя в корзине может быть показано без расширения (настройка Проводника): сравнивается и так, и так.
-        bool sameName = String.Equals(name, file, StringComparison.OrdinalIgnoreCase) || String.Equals(name, Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase);
+        bool sameName = String.Equals(name, file, StringComparison.OrdinalIgnoreCase) || known == null && String.Equals(name, Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase);
         bool sameFolder = from != null && String.Equals(from.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
         if (sameName && sameFolder && when.HasValue && when.Value >= after && when.Value >= bestTime) { if (best != null) Marshal.ReleaseComObject(best); best = child; bestTime = when.Value; keep = true; }
       } catch { } finally { if (!keep) Marshal.ReleaseComObject(child); }
