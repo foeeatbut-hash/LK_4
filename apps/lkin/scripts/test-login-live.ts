@@ -112,8 +112,10 @@ async function main() {
     const web = { 'X-Flux-Auth-Transport': 'cookie', Origin: base };
     const viaCookie = await send('POST', '/api/login', { symbol: 'petrov', password: 'Petrov-pass-2' }, web);
     const jar = (cookies: string[]) => cookies.map((c) => c.split(';')[0]).join('; ');
-    const csrf = (cookies: string[]) => decodeURIComponent(cookies.find((c) => c.startsWith('flux_csrf='))!.split(';')[0].slice(10));
-    check('в браузере токен только в HttpOnly-cookie', !viaCookie.body.token && viaCookie.cookies.some((c) => c.startsWith('flux_session=') && /HttpOnly/i.test(c)));
+    const csrf = (cookies: string[]) => decodeURIComponent(cookies.find((c) => c.startsWith('flux_csrf'))!.split(';')[0].replace(/^[^=]*=/, ''));
+    check('в браузере токен только в HttpOnly-cookie', !viaCookie.body.token && viaCookie.cookies.some((c) => c.startsWith(`flux_session_${new URL(server.base).port}=`) && /HttpOnly/i.test(c)));
+    // Вторая копия LK-in на этом же компьютере: браузер присылает и её cookie
+    check('вход в другой копии программы здешний сеанс не сбивает', (await send('GET', '/api/auth/me', undefined, { Cookie: `flux_session_1=other; flux_csrf_1=other; ${jar(viaCookie.cookies)}` })).status === 200);
     const change = { currentPassword: 'Petrov-pass-2', password: 'Petrov-pass-3' };
     check('смена пароля чужой страницей (без CSRF) отклонена', (await send('POST', '/api/auth/password', change, { ...web, Cookie: jar(viaCookie.cookies) })).status === 403);
     const rotated = await send('POST', '/api/auth/password', change, { ...web, Cookie: jar(viaCookie.cookies), 'X-Flux-CSRF': csrf(viaCookie.cookies) });

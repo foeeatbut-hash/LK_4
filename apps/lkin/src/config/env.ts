@@ -1,4 +1,5 @@
 /** Окно работает с API того же сервера, с которого открыто; база выбирается на сервере (LKIN_DB). */
+import { csrfCookieName } from '../../shared/sessionCookies';
 import { maskSecrets } from '../lib/serverUrl';
 import { failureText } from '../lib/failureText';
 import { diagnosticFetch } from '../lib/diagnostics';
@@ -71,8 +72,9 @@ export async function rotateSession<T>(change: () => Promise<T>): Promise<T> {
 }
 function csrfCookie(): string {
   try {
-    const part = document.cookie.split(';').find(value => value.trim().startsWith('flux_csrf='));
-    return part ? decodeURIComponent(part.trim().slice('flux_csrf='.length)) : '';
+    const name = `${csrfCookieName(location.host)}=`;
+    const part = document.cookie.split(';').find(value => value.trim().startsWith(name));
+    return part ? decodeURIComponent(part.trim().slice(name.length)) : '';
   } catch (_) { return ''; }
 }
 
