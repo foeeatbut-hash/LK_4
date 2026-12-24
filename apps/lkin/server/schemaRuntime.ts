@@ -8,17 +8,26 @@ export interface SchemaConnection {
 }
 
 type Coordinator = <T>(work: (connection: SchemaConnection) => Promise<T>) => Promise<T>;
-const clients = new WeakMap<object, { dialect: Dialect; coordinate?: Coordinator }>();
+/** Замок по имени на всю базу; работа идёт, пока жив его отдельный сеанс */
+export type NamedLock = <T>(name: string, waitMs: number, work: () => Promise<T>) => Promise<T>;
+const clients = new WeakMap<object, { dialect: Dialect; coordinate?: Coordinator; lock?: NamedLock }>();
 let generation = 0;
 onDatabaseSwapped(() => { generation++; });
 
 /** Даже временная проверка подключения не должна менять диалект работающего клиента. */
-export function registerSchemaClient(prisma: object, dialect: Dialect, coordinate?: Coordinator): void {
-  clients.set(prisma, { dialect, coordinate });
+export function registerSchemaClient(prisma: object, dialect: Dialect, coordinate?: Coordinator, lock?: NamedLock): void {
+  clients.set(prisma, { dialect, coordinate, lock });
 }
 export function clientDialect(prisma: object, fallback: Dialect): Dialect {
   return clients.get(prisma)?.dialect || fallback;
 }
+
+/** Обёртки клиента (журнал, повторы) — другие объекты: им передаётся то же описание */
+export function shareSchemaClient(from: object, to: object): void {
+  const known = clients.get(from);
+  if (known) clients.set(to, known);
+}
+export const namedLockOf = (prisma: object | null | undefined): NamedLock | undefined => (prisma ? clients.get(prisma)?.lock : undefined);
 
 interface Preparation {
   generation: number;
@@ -68,7 +77,7 @@ export function mariaDbSchemaCoordinator(connect: () => Promise<any>): Coordinat
       const rows = await connection.query('SELECT DATABASE() AS db');
       if (!rows[0]?.db) throw new Error('Для подготовки схемы нужно выбрать базу данных.');
       lockName = `flux:schema:${createHash('sha256').update(String(rows[0].db)).digest('hex').slice(0, 48)}`;
-      const lock = await connection.query('SELECT GET_LOCK(?, 60) AS acquired', [lockName]);
+      const lock = await connection.query('SELECT GET_LOCK(?, 180) AS acquired', [lockName]);
       if (Number(lock[0]?.acquired) !== 1) throw new Error('Подготовка схемы занята другим экземпляром Flux. Повторите запрос.');
       acquired = true;
       return await work({
@@ -104,5 +113,37 @@ export function postgresSchemaCoordinator(connect: () => Promise<any>): Coordina
         if (acquired) await connection.query(`SELECT pg_advisory_unlock(${key})`);
       } finally { await connection.end(); }
     }
+  };
+}
+
+/** Замок не достался за отведённое время: коллега ещё работает */
+export class LockBusyError extends Error {
+  readonly code = 'DB_BUSY';
+  constructor() { super('Это же действие прямо сейчас выполняет коллега. Повторите через несколько секунд.'); this.name = 'LockBusyError'; }
+}
+
+/** Имя замка MySQL — не длиннее 64 знаков и общее на весь сервер: база входит в него сама */
+export function mariaDbNamedLock(connect: () => Promise<any>): NamedLock {
+  return async (name, waitMs, work) => {
+    const connection = await connect();
+    try {
+      const [{ db }] = await connection.query('SELECT DATABASE() AS db');
+      const key = `lkin:${createHash('sha256').update(`${String(db).toLowerCase()}\0${name}`).digest('hex').slice(0, 56)}`;
+      const [{ acquired }] = await connection.query('SELECT GET_LOCK(?, ?) AS acquired', [key, Math.max(0, Math.ceil(waitMs / 1000))]);
+      if (Number(acquired) !== 1) throw new LockBusyError();
+      return await work();
+    } finally { await connection.end().catch(() => connection.destroy?.()); } // замок уходит вместе с сеансом
+  };
+}
+
+export function postgresNamedLock(connect: () => Promise<any>): NamedLock {
+  return async (name, waitMs, work) => {
+    const connection = await connect();
+    try {
+      await connection.query('SELECT set_config($1, $2, false)', ['lock_timeout', `${Math.max(1, Math.round(waitMs))}ms`]);
+      try { await connection.query("SELECT pg_advisory_lock(hashtextextended(current_database() || ':' || current_schema() || ':' || $1, 1))", [name]); }
+      catch (e: any) { if (e?.code === '55P03') throw new LockBusyError(); throw e; }
+      return await work();
+    } finally { await connection.end(); }
   };
 }

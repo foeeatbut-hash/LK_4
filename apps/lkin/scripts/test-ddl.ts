@@ -238,7 +238,7 @@ model Tag {
   const perms = role?.columns.find((c) => c.name === 'permissions');
   check('и её доступы записываются целиком', perms?.sqlType === 'TEXT', perms?.sqlType);
   const autos = models.filter((m) => m.columns.some((c) => c.autoIncrement)).map((m) => m.name);
-  check('автонумерация — только у журнала изменений', JSON.stringify(autos) === '["ChangeFeed"]', autos);
+  check('автонумерация — только у журнала изменений и живых событий', JSON.stringify([...autos].sort()) === '["ChangeFeed","LiveEvent"]', autos);
   // Номер выдаёт база: у каждого движка своё слово (без него вставка падала бы на NOT NULL)
   const seq = (d: 'postgresql' | 'sqlite') => columnDdl(d, parsePrismaSchema(d, readFileSync(d === 'postgresql' ? 'prisma/schema.postgresql.prisma' : 'prisma/schema.prisma', 'utf-8')).find((m) => m.name === 'ChangeFeed')!.columns.find((c) => c.name === 'seq')!);
   check('PostgreSQL: seq — SERIAL', seq('postgresql') === '"seq" SERIAL NOT NULL', seq('postgresql'));

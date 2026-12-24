@@ -31,6 +31,14 @@ export interface User {
   createdAt?: string | Date;
   /** Present only in the authenticated OWNER view; legacy login requires migration. */
   legacyBootstrap?: boolean;
+  /** Номер правки: с ним карточка узнаёт, что профиль изменил другой администратор */
+  version?: number;
+  /** Пароль временный: при входе человек обязан задать свой */
+  mustChangePassword?: boolean;
+  tempPasswordUntil?: string | Date | null;
+  /** Уволен: вход закрыт, записи остались */
+  dismissedAt?: string | Date | null;
+  lastLoginAt?: string | Date | null;
 }
 
 // Роль сотрудника — заводится администратором в настройках
@@ -438,8 +446,8 @@ export const dataService = {
     return request<User[]>('/users');
   },
 
-  async createUser(userData: { symbol: string; name?: string; lastName?: string; firstName?: string; middleName?: string; gender?: string; birthDate?: string | null; role?: string; positionCode: string; extraPositions?: string[]; accessLevel?: 'ADMIN' | 'EMPLOYEE'; password?: string; validUntil?: string | null; isActive?: boolean; permissions?: string | null; departmentId?: string | null }): Promise<User> {
-    return request<User>('/users', {
+  async createUser(userData: { symbol: string; name?: string; lastName?: string; firstName?: string; middleName?: string; gender?: string; birthDate?: string | null; role?: string; positionCode: string; extraPositions?: string[]; accessLevel?: 'ADMIN' | 'EMPLOYEE'; password?: string; validUntil?: string | null; isActive?: boolean; permissions?: string | null; departmentId?: string | null }): Promise<User & { temporaryPassword?: string }> {
+    return request<User & { temporaryPassword?: string }>('/users', {
       method: 'POST',
       body: JSON.stringify(userData),
     });
@@ -450,6 +458,28 @@ export const dataService = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+  },
+
+  /** Правка карточки: только изменённые поля и версия, которую видел администратор */
+  async saveEmployee(id: string, changes: Record<string, unknown>, expectedVersion?: number): Promise<{ success: boolean; user?: User }> {
+    return requestWrite(`/users/${id}`, 'PUT', { ...changes, expectedVersion: versionOnly(expectedVersion) });
+  },
+
+  /** Новый временный пароль; виден только в этом ответе */
+  async resetUserPassword(id: string, expectedVersion?: number): Promise<{ user: User; temporaryPassword: string; tempPasswordUntil: string }> {
+    return requestWrite(`/users/${id}/reset-password`, 'POST', { expectedVersion: versionOnly(expectedVersion) });
+  },
+
+  async setUserStatus(id: string, status: 'active' | 'disabled' | 'dismissed', expectedVersion?: number): Promise<{ user: User }> {
+    return requestWrite(`/users/${id}/status`, 'POST', { status, expectedVersion: versionOnly(expectedVersion) });
+  },
+
+  async getUserProjects(id: string): Promise<{ seesAll: boolean; mayEdit: boolean; projects: Array<{ id: string; name: string; code: string; status: string; open: boolean; members: number; member: boolean }> }> {
+    return request(`/users/${id}/projects`);
+  },
+
+  async saveUserProjects(id: string, change: { add: string[]; remove: string[] }): Promise<{ success: boolean }> {
+    return requestWrite(`/users/${id}/projects`, 'PUT', change);
   },
 
   async deleteUser(id: string): Promise<{ success: boolean; message?: string }> {

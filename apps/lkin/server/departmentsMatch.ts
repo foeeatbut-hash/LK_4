@@ -163,7 +163,7 @@ export async function applyLegacy(prisma: any, actor: { id: string; role: string
         if (id) target.set(key, id);
       }
       if (!id) continue;
-      const done = await tx.user.updateMany({ where: { id: u.id, departmentId: null }, data: { departmentId: id } });
+      const done = await tx.user.updateMany({ where: { id: u.id, departmentId: null }, data: { departmentId: id, version: { increment: 1 } } });
       if (done.count !== 1) throw new DepartmentError(409, 'Состав сотрудников изменился. Повторите предпросмотр.');
       users.push({ id: u.id, from: null, to: id });
     }

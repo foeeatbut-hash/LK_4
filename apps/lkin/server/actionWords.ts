@@ -64,6 +64,9 @@ const SPECIAL: { test: (m: string, p: string[]) => boolean; what: string; route:
   { test: (m, p) => m === 'DELETE' && p[0] === 'updates', what: 'Отозвал релиз', route: '/settings?section=updates' },
   { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'permissions', what: 'Изменил права сотрудника', route: '/users' },
   { test: (m, p) => m === 'PUT' && p[0] === 'users' && p[2] === 'permissions', what: 'Изменил права сотрудника', route: '/users' },
+  { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'reset-password', what: 'Сбросил пароль сотрудника', route: '/users' },
+  { test: (m, p) => m === 'POST' && p[0] === 'users' && p[2] === 'status', what: 'Включил или закрыл доступ сотруднику', route: '/users' },
+  { test: (m, p) => m === 'PUT' && p[0] === 'users' && p[2] === 'projects', what: 'Изменил проекты сотрудника', route: '/users' },
   // Подразделения: «Создал подразделение» — по умолчанию; особые действия называем прямо
   { test: (m, p) => m === 'POST' && p[0] === 'departments' && p[1] === 'assign', what: 'Перевёл сотрудников в подразделение', route: '/users' },
   { test: (m, p) => m === 'POST' && p[0] === 'departments' && p[1] === 'undo', what: 'Отменил перевод сотрудников', route: '/users' },

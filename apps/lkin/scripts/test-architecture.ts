@@ -525,6 +525,7 @@ console.log('\n10. Запись в версионные модели не обх
   compare('сырой SQL-запись', tally((_rel, src) => [...src.matchAll(RAW)].length), {
     'server/tagCodeKey.ts': { n: 1, why: 'служебное заполнение codeKey у тегов, где его нет: данные тега не меняются' },
     'server/entityIdMigration.ts': { n: 2, why: 'миграция идентификаторов переписывает ключи и ссылки; содержимое записей то же, версия записи не растёт намеренно' },
+    'server/mysqlSchema.ts': { n: 1, why: 'AppSetting: номер схемы базы, пишется под замком до выдачи клиента программе' },
     'server/fileSharing.ts': { n: 1, why: 'FileShare — не версионная модель' },
     'server/routes/fileSharing.ts': { n: 2, why: 'FileShare — не версионная модель' },
     'server/e3bridge/journal.ts': { n: 4, why: 'E3BridgeJournal — служебная таблица моста E3 вне Prisma, без версии записи' },

@@ -59,7 +59,7 @@ check('закупочное правило не перехватывает пр�
   check('внешний ключ на пользователя — «сессия устарела»', /Сессия устарела/.test(stale.message), stale);
   const linked = describeApiError(Object.assign(new Error('Foreign key constraint violated on the constraint: `Equipment_projectId_fkey`'), { code: 'P2003', meta: { field_name: 'Equipment_projectId_fkey' } }), ready);
   check('любой другой внешний ключ — 409 «запись связана», а не «сессия устарела»', linked.status === 409 && !/Сессия/.test(linked.message), linked);
-  check('клиент Prisma не создан — своё сообщение', /не инициализирована/.test(describeApiError(new Error('x'), { databaseReady: false }).message));
+  check('клиент Prisma не создан — своё сообщение', /База данных не подключена|не инициализирована/.test(describeApiError(new Error('x'), { databaseReady: false }).message));
 }
 // ── 42, 43: раздача окна ──
 check('служба: папка сборки — рядом с server.cjs, а не рабочий каталог', distDirectory('/opt/Flux/dist') === '/opt/Flux/dist');

@@ -4,8 +4,8 @@
  *   npx tsx scripts/build-mariadb-sql.ts          # пересобрать файлы в deploy/mariadb
  *   npx tsx scripts/build-mariadb-sql.ts --check  # только сверить: код 1, если файлы устарели
  *
- * На общей базе программа работает с правами SELECT/INSERT/UPDATE/DELETE и таблиц сама
- * не создаёт. Одной схемы Prisma мало: часть таблиц и уникальных ключей заводит сам код
+ * Программа при запуске дополняет базу сама. Эти файлы нужны, когда пользователю базы не
+ * дали права менять структуру: тогда их один раз выполняет администратор. Одной схемы Prisma мало: часть таблиц и уникальных ключей заводит сам код
  * (server/ddl.ts), а выгрузку Prisma не принимает MySQL 8 — у TEXT там умолчание
  * пишется только выражением: DEFAULT ('').
  */
@@ -21,6 +21,8 @@ import { TABLES as TAG_POLICY_TABLES } from '../server/routes/tagPolicy';
 
 const DEPLOY = path.resolve(__dirname, '../../../deploy/mariadb');
 export const NEW_DB_FILE = path.join(DEPLOY, 'lk4-new.sql');
+/** Та же схема рядом с программой: по ней сервер при запуске сам дополняет базу (server/mysqlSchema.ts) */
+export const RUNTIME_FILE = path.resolve(__dirname, '../prisma/mysql-schema.sql');
 export const UPGRADE_FILE = path.join(DEPLOY, 'lk3-to-lk4.sql');
 const TAIL_MARK = '-- ==== Таблицы и ключи, которых нет в схеме Prisma (собирает apps/lkin/scripts/build-mariadb-sql.ts) ====';
 
@@ -67,7 +69,8 @@ export function upgradeSql(current: string): string {
 
 if (/build-mariadb-sql\.ts$/.test(process.argv[1] || '')) {
   const check = process.argv.includes('--check');
-  const files: Array<[string, string]> = [[NEW_DB_FILE, newDatabaseSql()], [UPGRADE_FILE, upgradeSql(readFileSync(UPGRADE_FILE, 'utf8'))]];
+  const fresh = newDatabaseSql();
+  const files: Array<[string, string]> = [[NEW_DB_FILE, fresh], [RUNTIME_FILE, fresh], [UPGRADE_FILE, upgradeSql(readFileSync(UPGRADE_FILE, 'utf8'))]];
   let stale = 0;
   for (const [file, sql] of files) {
     const same = existsSync(file) && readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === sql;

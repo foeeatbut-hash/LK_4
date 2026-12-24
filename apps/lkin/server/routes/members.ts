@@ -53,6 +53,9 @@ async function ensureTables(): Promise<string> {
   }
 }
 
+/** Подготовить таблицу состава; пустая строка — готова (карточка сотрудника читает тот же состав) */
+export const ensureMemberTables = (): Promise<string> => ensureTables();
+
 const meOf = (req: Request) => (req as any).authUser || null;
 
 /**
