@@ -8,6 +8,8 @@ import { parse7zListing, type ArchiveEntry } from './safety.js';
 const requireFromApp = createRequire(join(process.cwd(), 'package.json'));
 const MAX_STDOUT = 16 * 1024 * 1024;
 const TIMEOUT_MS = 120_000;
+/** Список на 50 000 имён с длинными русскими путями занимает десятки мегабайт */
+const MAX_LISTING = 64 * 1024 * 1024;
 
 export function archiveEnginePath(): string {
   const resources = process.env.FLUX_RESOURCES_PATH;
@@ -37,14 +39,14 @@ export function passwordProblem(password?: string): string {
   return password !== undefined && /[\u0000\r\n]/.test(password) ? 'Некорректный пароль архива' : '';
 }
 
-export async function run7z(args: string[], options: { cwd?: string; timeout?: number; password?: string } = {}): Promise<string> {
+export async function run7z(args: string[], options: { cwd?: string; timeout?: number; password?: string; maxBuffer?: number } = {}): Promise<string> {
   try {
     if (passwordProblem(options.password)) throw new Error(passwordProblem(options.password));
     const stdout = await new Promise<string>((resolve, reject) => {
       const child = execFileCb(archiveEnginePath(), withConsoleUtf8(args), {
         cwd: options.cwd,
         timeout: options.timeout || TIMEOUT_MS,
-        maxBuffer: MAX_STDOUT,
+        maxBuffer: options.maxBuffer || MAX_STDOUT,
         windowsHide: true,
         encoding: 'utf8',
       }, (error, out, err) => {
@@ -62,6 +64,7 @@ export async function run7z(args: string[], options: { cwd?: string; timeout?: n
     if (/wrong password|password is incorrect|can not open encrypted archive|data error in encrypted file/.test(output)) {
       throw new Error('Пароль неверен или архив повреждён');
     }
+    if (error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw new Error('В архиве слишком много элементов');
     if (error?.killed || error?.code === 'ETIMEDOUT') throw new Error('Операция с архивом превысила лимит времени');
     if (error?.code === 'ENOENT') throw new Error('Архивный движок недоступен');
     if (/can not open file as archive|is not archive|unexpected end of archive|headers error/.test(output)) {
@@ -74,7 +77,7 @@ export async function run7z(args: string[], options: { cwd?: string; timeout?: n
 
 export async function listArchive(file: string, password?: string, timeoutMs = TIMEOUT_MS): Promise<ArchiveEntry[]> {
   const args = ['l', '-slt', '-sccUTF-8', '--', file];
-  const output = await run7z(args, { timeout: timeoutMs, password });
+  const output = await run7z(args, { timeout: timeoutMs, password, maxBuffer: MAX_LISTING });
   if (/^Volumes = [2-9]\d*$/m.test(output)) throw new Error('Многотомные архивы пока не поддерживаются');
   return parse7zListing(output);
 }
@@ -99,16 +102,16 @@ export async function run7zBounded(
       reject(new Error(reason));
     };
     const timer = setTimeout(() => stop('Операция с архивом превысила лимит времени'), limits.timeoutMs);
-    let meterBusy = false;
+    let meterBusy = false; let nextMeter = 0;
     const meter = setInterval(async () => {
-      if (meterBusy || stopped || finished) return;
-      meterBusy = true;
+      if (meterBusy || stopped || finished || performance.now() < nextMeter) return;
+      meterBusy = true; const from = performance.now();
       try {
         let bytes = 0; let count = 0;
         const walk = async (dir: string): Promise<void> => {
           for (const item of await readdir(dir, { withFileTypes: true })) {
             const path = join(dir, item.name); const stat = await lstat(path);
-            if (stat.isSymbolicLink() || stat.nlink > 1) throw new Error('Архив содержит ссылки; распаковка запрещена');
+            if (stat.isSymbolicLink() || (stat.isFile() && stat.nlink > 1)) throw new Error('Архив содержит ссылки; распаковка запрещена');
             if (stat.isDirectory()) { count++; await walk(path); }
             else if (stat.isFile()) { bytes += stat.size; count++; }
             if (bytes > limits.bytes) throw new Error('Распакованный архив превышает предел 512 МБ');
@@ -117,7 +120,8 @@ export async function run7zBounded(
         };
         await walk(root);
       } catch (err: any) { stop(err?.message || 'Распаковка превышает допустимый размер'); }
-      finally { meterBusy = false; }
+      // Обход десятков тысяч файлов не должен занимать всё время распаковки
+      finally { meterBusy = false; nextMeter = performance.now() + 4 * (performance.now() - from); }
     }, 50);
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');

@@ -30,6 +30,15 @@ for (const path of ['../escape', '/absolute', 'C:/drive', 'folder/../../escape',
 assert.throws(() => parse7zListing(listing.replace('Encrypted = -', 'Symbolic Link = target')));
 assert.throws(() => parse7zListing(`${listing}\n----------\nPath = Папка/файл.txt\nSize = 5\nFolder = -\n`));
 assert.throws(() => parse7zListing(`----------\nPath = conflict\nSize = 1\nFolder = -\n\nPath = conflict/child.txt\nSize = 1\nFolder = -\n`));
+assert.throws(() => parse7zListing(`----------\nPath = conflict/child.txt\nSize = 1\nFolder = -\n\nPath = conflict\nSize = 1\nFolder = -\n`));
+// Разбор держит весь сервер: пятьдесят тысяч имён проходят быстро, лишнее отсекается сразу
+const names = (count: number) => `----------\n${Array.from({ length: count }, (_, i) => `Path = папка ${i % 500}/вложенная/файл ${i}.txt\nSize = 1\nFolder = -\nEncrypted = -\n`).join('\n')}`;
+const timed = (run: () => void) => { const from = performance.now(); run(); return performance.now() - from; };
+const big = names(50_000), huge = names(400_000);
+const parsing = timed(() => assert.equal(parse7zListing(big).length, 50_000));
+const refusing = timed(() => assert.throws(() => parse7zListing(huge), /слишком много/));
+console.log(`50 000 имён: ${Math.round(parsing)} мс, отказ на 400 000: ${Math.round(refusing)} мс`);
+assert.ok(parsing < 1500 && refusing < 1500, 'разбор списка архива не подвешивает сервер');
 assert.throws(() => checkArchiveLimits([{ path: 'a', size: 2, directory: false, encrypted: false }], 10, 1));
 
 async function main(): Promise<void> {
