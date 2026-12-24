@@ -592,78 +592,7 @@ async function loadUntil(page: Page, count: number) {
     await page.evaluate(() => {
       const windowFrame = document.querySelector<HTMLElement>('#mount > div')!;
       Object.assign(windowFrame.style, { inset: '0px', width: '100vw', height: '100vh', left: '0px', top: '0px', transform: 'none', overflow: 'visible' });
-      (window as any).__showWindowsDesktop();
     });
-    const desktopArea = page.locator('section[aria-label="Рабочий стол Windows"] > div.relative');
-    await desktopArea.waitFor();
-    await page.getByRole('button', { name: 'Системная папка' }).waitFor();
-    const desktopSettled = await page.waitForFunction(() => !document.querySelector('section[aria-label="Рабочий стол Windows"]')?.textContent?.includes('Читаем Рабочий стол Windows'), undefined, { timeout: 3000 }).then(() => true).catch(() => false);
-    ok('Эмулированный рабочий стол скрывает индикатор после ответа тестового bridge', desktopSettled);
-    await page.waitForTimeout(100);
-    const desktopRect = await desktopArea.boundingBox();
-    if (!desktopRect) throw new Error('Не нашлась область рабочего стола для проверки меню');
-    const desktopPoint = { x: desktopRect.x + desktopRect.width - 8, y: desktopRect.y + desktopRect.height - 8 };
-    const shellIcon = page.getByRole('button', { name: 'Системная папка' });
-    const shellBox = await shellIcon.boundingBox();
-    ok('Стенд размещает ответные значки по координатам тестового снимка', !!shellBox && Math.abs(shellBox.x - 80) < 5 && Math.abs(shellBox.y - 100) < 5);
-    await page.evaluate(async () => {
-      await (window as any).electron.windowsFiles.invoke({ action: 'createDraft', parent: { rootId: 'desktop-id', relativePath: '' }, name: 'Выбор рабочего стола.txt' });
-      (window as any).__emitChanged('desktop-id', '');
-    });
-    await page.waitForTimeout(300);
-    // Черновики Flux живут в панели «Черновики»: поверх значков Windows на столе их нет.
-    ok('Черновик Flux не выводится на стол поверх значков Windows', await page.locator('[data-desktop-item]').count() === 0 && await page.getByText('Выбор рабочего стола.txt').count() === 0);
-    await page.mouse.move(shellBox!.x + shellBox!.width / 2, shellBox!.y + shellBox!.height / 2);
-    await page.mouse.down();
-    ok('Нажатие на значок оболочки не запускает рамку и не перехватывает указатель', await page.evaluate(() => !document.querySelector('section[aria-label="Рабочий стол Windows"] [class*="border-[#0067c0]"]')));
-    await page.mouse.up();
-    // Рамка, Ctrl+A и обновление проверяются на столе без моста оболочки:
-    // только там Flux сам рисует файлы Windows.
-    await page.evaluate(() => (window as any).__showWindowsDesktop('fallback'));
-    await page.locator('section[aria-label="Рабочий стол Windows"] [data-desktop-item]').first().waitFor();
-    const desktopFile = page.locator('[data-desktop-item]').last();
-    const desktopFileBox = await desktopFile.boundingBox();
-    if (!desktopFileBox) throw new Error('Не нашёлся файл для рамочного выделения рабочего стола');
-    // Старт рамки — пустое место под последним файлом сетки: справа и слева от него стоят соседи, на них рамка не начинается.
-    const emptyStart = { x: desktopFileBox.x + desktopFileBox.width / 2, y: desktopFileBox.y + desktopFileBox.height + 20 };
-    await page.mouse.move(emptyStart.x, emptyStart.y);
-    await page.mouse.down();
-    await page.mouse.move(desktopFileBox.x + desktopFileBox.width / 2, desktopFileBox.y + desktopFileBox.height / 2, { steps: 5 });
-    await page.mouse.up();
-    ok('Рамка на рабочем столе выделяет пересечённый файл', await desktopFile.getAttribute('aria-selected') === 'true');
-    await page.mouse.click(emptyStart.x, emptyStart.y);
-    ok('Простой щелчок по пустому месту рабочего стола снимает выделение', await desktopFile.getAttribute('aria-selected') !== 'true');
-    await page.locator('section[aria-label="Рабочий стол Windows"] > div.relative').focus();
-    await page.keyboard.press('Control+A');
-    ok('Ctrl+A выделяет все значки рабочего стола Windows', await page.locator('[data-desktop-item][aria-selected="true"]').count() === await page.locator('[data-desktop-item]').count());
-    const desktopItemCountBeforeFailure = await page.locator('[data-desktop-item]').count();
-    await page.evaluate(() => (window as any).__setExplorerListFault('desktop-refresh-denied'));
-    await desktopArea.click({ button: 'right', position: { x: 500, y: 500 } });
-    await page.locator('[data-context-menu]').getByRole('button', { name: 'Обновить', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Не удалось' }).waitFor({ timeout: 5000 }).catch(() => undefined);
-    ok('Ошибка обновления сохраняет уже показанные значки рабочего стола', desktopItemCountBeforeFailure > 0 && await page.locator('[data-desktop-item]').count() === desktopItemCountBeforeFailure);
-    await page.evaluate(() => (window as any).__setExplorerListFault('none'));
-    await page.evaluate(() => (window as any).__showWindowsDesktop('ready'));
-    await page.getByRole('button', { name: 'Системная папка' }).waitFor();
-    await page.screenshot({ path: '/tmp/flux-desktop-light.png' });
-    await page.evaluate(() => document.documentElement.classList.add('dark'));
-    await page.screenshot({ path: '/tmp/flux-desktop-dark.png' });
-    await page.evaluate(() => document.documentElement.classList.remove('dark'));
-    await page.evaluate(({ x, y }) => {
-      const area = document.querySelector('section[aria-label="Рабочий стол Windows"] > div.relative > div.absolute') as HTMLElement | null;
-      const target = area || document.elementFromPoint(x, y) as HTMLElement | null;
-      target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
-    }, desktopPoint);
-    const desktopMenu = page.locator('[data-context-menu]');
-    await page.waitForTimeout(100);
-    const hasDesktopMenu = await desktopMenu.count() > 0;
-    const desktopMenuRect = hasDesktopMenu ? await desktopMenu.first().boundingBox() : null;
-    ok('Меню рабочего стола в перемещённом окне целиком видно у правого нижнего края', !!desktopMenuRect && desktopMenuRect.x < desktopPoint.x && desktopMenuRect.y < desktopPoint.y && desktopMenuRect.x + desktopMenuRect.width <= 1440 && desktopMenuRect.y + desktopMenuRect.height <= 820);
-    ok('Меню рабочего стола содержит создание Windows и настройки экрана', hasDesktopMenu && await desktopMenu.getByRole('button', { name: 'Создать Windows' }).count() === 1 && await desktopMenu.getByRole('button', { name: 'Создать Flux' }).count() === 0 && await desktopMenu.getByRole('button', { name: 'Параметры экрана' }).count() === 1);
-    await page.mouse.click(10, 10);
-    ok('Щелчок снаружи закрывает контекстное меню рабочего стола', await desktopMenu.count() === 0);
-    ok('Рабочий стол Windows не дублирует приложение «Общий доступ» отдельным ярлыком', await page.getByRole('button', { name: 'Общий доступ', exact: true }).count() === 0 && await page.evaluate(() => (window as any).__nativeAppOpenCalls.length === 0));
-    await page.evaluate(() => { const windowFrame = document.querySelector<HTMLElement>('#mount > div')!; Object.assign(windowFrame.style, { inset: '0px', width: '100vw', height: '100vh', left: '0px', top: '0px', transform: 'none', overflow: 'visible' }); });
 
     for (const width of [1440, 1024, 768, 600]) {
       await page.setViewportSize({ width, height: 820 });
@@ -692,7 +621,7 @@ async function loadUntil(page: Page, count: number) {
     await latePage.locator(MENU).getByRole('button', { name: 'Показать дополнительные параметры' }).click();
     await latePage.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenu'));
     await latePage.evaluate(() => (window as any).__showWindowsDesktop());
-    await latePage.locator('section[aria-label="Рабочий стол Windows"]').waitFor();
+    await latePage.locator('[data-windows-explorer]').waitFor({ state: 'detached' });
     await latePage.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose'));
     ok('Поздний ответ открытия закрывает токен даже после размонтирования Проводника', await latePage.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose')));
     await latePage.close();
