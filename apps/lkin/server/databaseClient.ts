@@ -23,7 +23,9 @@ export function buildDatabaseClient(mode: string, url: string, deps: ClientDepen
       const { PrismaMariaDb } = deps.load('@prisma/adapter-mariadb');
       const options = mariaDatabaseOptions(url);
       // База по сети и общая: стандартных 2 и 5 секунд транзакции не хватает, когда работают сразу несколько человек
-      const client = new PrismaClient({ adapter: new PrismaMariaDb(poolOptions(url)), transactionOptions: { maxWait: 10_000, timeout: 60_000 } });
+      // Уровень — как у PostgreSQL: по умолчанию MySQL всю транзакцию читает снимок её начала, и повтор
+      // «перечитать и слить ещё раз» снова видел бы старое
+      const client = new PrismaClient({ adapter: new PrismaMariaDb(poolOptions(url)), transactionOptions: { maxWait: 10_000, timeout: 60_000, isolationLevel: 'ReadCommitted' } });
       const connect = () => deps.load('mariadb').createConnection(options);
       registerSchemaClient(client, dialect, mariaDbSchemaCoordinator(connect), mariaDbNamedLock(connect));
       return client;

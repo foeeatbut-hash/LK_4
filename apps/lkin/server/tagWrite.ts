@@ -193,13 +193,16 @@ async function attemptWrite(tx: any, id: string, input: TagWriteInput): Promise<
 
   // Условная запись: если между чтением и записью тег успели изменить, не пишем
   // поверх, а читаем заново и сливаем ещё раз
-  // update, а не updateMany: только он принимает заданную руками updatedAt (updateMany
-  // выставляет её сам), а переносу карточки версию менять нельзя. «Не нашлось» (P2025)
-  // — это и есть «успели изменить»
+  // Условие ставит updateMany: база сверяет и пишет одним действием, а строка до конца
+  // транзакции наша. Условие у update так не работает: на MySQL клиент базы сверяет его
+  // отдельным чтением и о записи в ноль строк молчит, правка терялась бы под ответ «готово».
+  // Сама правка идёт через update: только он принимает заданную руками updatedAt
+  const claimed = await tx.tag.updateMany({ where: { id, updatedAt: cur.updatedAt ?? null }, data: keepVersion({ updatedAt: cur.updatedAt ?? null }) });
+  if (claimed.count !== 1) return 'retry';
   try {
     // Код меняется — ключ меняется с ним: в базе нет пути, где identifier правится без codeKey
     const written = withCodeKey(data);
-    const tag = await tx.tag.update({ where: { id, updatedAt: cur.updatedAt ?? null }, data: layoutOnly ? keepVersion(written) : written });
+    const tag = await tx.tag.update({ where: { id }, data: layoutOnly ? keepVersion(written) : written });
     // Код тега — часть позиции: изменился — версия позиции выросла
     if ('identifier' in data) {
       await bumpElementsOfTags(tx, [id]);
