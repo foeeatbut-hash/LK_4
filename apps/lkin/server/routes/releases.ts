@@ -45,24 +45,24 @@ export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): Rel
   const admin = (req: Request) => administratorPermission((req as any).authUser, PUBLISH_FEATURE);
   const author = (req: Request) => String((req as any).authUser?.name || (req as any).authUser?.symbol || 'администратор').slice(0, 100);
 
-  const route = (name: string, needAdmin: boolean, work: (req: Request, body: any) => Promise<unknown> | unknown) =>
-    app.post(`/api/releases/${name}`, async (req: Request, res: Response) => {
+  const guarded = (needAdmin: boolean, work: (req: Request, body: any) => Promise<unknown> | unknown) =>
+    async (req: Request, res: Response) => {
       if (!mine(req)) return res.status(403).json({ error: 'Доступно только на этом же компьютере.' });
       if (needAdmin && !admin(req)) return res.status(403).json({ error: 'Версии программы выкладывает владелец или администратор, которому владелец дал это право.' });
       try { res.json({ ok: true, ...((await work(req, req.body || {})) as object || {}) }); }
       catch (e) { res.status(e instanceof ReleaseError ? 409 : 500).json({ error: e instanceof ReleaseError ? e.message : `Не удалось: ${errorText(e).slice(0, 300)}` }); }
-    });
+    };
 
   app.get('/api/releases/state', (req: Request, res: Response) => {
     if (here(req)) lastUser = author(req);
     res.set('Cache-Control', 'no-store').json({ ...updater.view(), local: here(req), canPublish: admin(req) });
   });
 
-  route('check', false, () => updater.check());
-  route('accept', false, (_req, b) => updater.accept(String(b.code || '').slice(0, 100)));
-  route('apply', false, (_req, b) => updater.apply(String(b.id)));
-  route('back', false, () => updater.back());
-  route('retry', false, () => updater.retry());
+  app.post('/api/releases/check', guarded(false, () => updater.check()));
+  app.post('/api/releases/accept', guarded(false, (_req, b) => updater.accept(String(b.code || '').slice(0, 100))));
+  app.post('/api/releases/apply', guarded(false, (_req, b) => updater.apply(String(b.id))));
+  app.post('/api/releases/back', guarded(false, () => updater.back()));
+  app.post('/api/releases/retry', guarded(false, () => updater.retry()));
 
   app.get('/api/releases/admin', async (req: Request, res: Response) => {
     if (!admin(req) || !here(req)) return res.status(403).json({ error: 'Доступно владельцу и администратору с правом выкладывать версии.' });
@@ -84,22 +84,22 @@ export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): Rel
   });
 
   /* ── ключ ── */
-  route('key-create', true, async (_req, b) => {
+  app.post('/api/releases/key-create', guarded(true, async (_req, b) => {
     if (lockedKey()) throw new ReleaseError('Ключ на этом компьютере уже есть.', 'key');
     if (deps.dialect() === 'mysql' && await readPublicKey(deps.db()) && b.replace !== true)
       throw new ReleaseError('Ключ обновлений уже создан на другом компьютере. Загрузите его копию. Новый ключ нужен, только если прежний потерян: тогда на каждом компьютере придётся ввести новый код.', 'key-exists');
     const key = createSigningKey();
     writeLocal(PRIVATE_KEY, await lockKey(key, String(b.password || '')));
     return { code: keyCode(key.publicKey) };
-  });
-  route('key-import', true, async (_req, b) => {
+  }));
+  app.post('/api/releases/key-import', guarded(true, async (_req, b) => {
     const locked = readLockedKey(b.key);
     await unlockKey(locked, String(b.password || ''));
     writeLocal(PRIVATE_KEY, locked);
     return { code: keyCode(locked.publicKey) };
-  });
+  }));
   // Копия остаётся зашифрованной тем же паролем: её можно держать на флешке
-  route('key-export', true, () => { const key = lockedKey(); if (!key) throw new ReleaseError('Ключа на этом компьютере нет.', 'key'); return { key }; });
+  app.post('/api/releases/key-export', guarded(true, () => { const key = lockedKey(); if (!key) throw new ReleaseError('Ключа на этом компьютере нет.', 'key'); return { key }; }));
   const unlock = async (password: unknown): Promise<SigningKey> => {
     const locked = lockedKey();
     if (!locked) throw new ReleaseError('На этом компьютере нет ключа обновлений.', 'key');
@@ -116,7 +116,7 @@ export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): Rel
   };
   const needMysql = () => { if (deps.dialect() !== 'mysql') throw new ReleaseError('Сначала подключите программу к общей базе MySQL.', 'db'); };
 
-  route('publish', true, async (req, b) => {
+  app.post('/api/releases/publish', guarded(true, async (req, b) => {
     needMysql();
     if (!canBuild()) throw new ReleaseError('Новую версию выкладывают с компьютера, где лежит папка с исходниками LK.', 'source');
     if (!String(b.changelog || '').trim()) throw new ReleaseError('Напишите, что изменилось: это увидят сотрудники.', 'input');
@@ -126,14 +126,14 @@ export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): Rel
       const m = await publish(deps.db(), { key, author: author(req), changelog: String(b.changelog), mandatory: b.mandatory === true, version: deps.version, schema: deps.schemaVersion, app: source, on });
       return `Выложена версия ${m.version}, выпуск ${m.build}`;
     });
-  });
-  route('point', true, async (req, b) => {
+  }));
+  app.post('/api/releases/point', guarded(true, async (req, b) => {
     needMysql();
     if (working()) throw new ReleaseError('Предыдущая работа ещё идёт.', 'busy');
     const head = await pointTo(deps.db(), String(b.id), await unlock(b.password), author(req), b.mandatory === true);
     return { build: head.build };
-  });
-  route('portable', true, () => {
+  }));
+  app.post('/api/releases/portable', guarded(true, () => {
     const made = readLocal<{ id: string }>('published.json');
     if (!canBuild() || !made || !fs.existsSync(versionDir(made.id))) throw new ReleaseError('Сначала выложите версию с этого компьютера: папка собирается из неё.', 'source');
     begin('portable', async (on) => {
@@ -143,6 +143,6 @@ export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): Rel
       writeLocal('portable.json', { dir: path.resolve(dir), at: new Date().toISOString() });
       return `Папка готова: ${path.resolve(dir)}`;
     });
-  });
+  }));
   return updater;
 }

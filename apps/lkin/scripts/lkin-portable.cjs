@@ -178,7 +178,7 @@ async function run(home) {
       const command = text.trim(); text = '';
       const reply = (extra) => s.end(JSON.stringify({ port, state, error, pid: process.pid, active: readActive(home), ...extra }));
       if (command === 'stop') { stopping = true; await kill(); reply({ ok: true }); setTimeout(() => process.exit(0), 200); return; }
-      if (command === 'back') { const done = await back('Возврат вручную'); reply({ ok: done.ok, error: done.error }); return; }
+      if (command === 'back') { for (let i = 0; busy && i < 600; i++) await sleep(200); const done = await back('Возврат вручную'); reply({ ok: done.ok, error: done.error }); return; }
       reply();
     });
   });
