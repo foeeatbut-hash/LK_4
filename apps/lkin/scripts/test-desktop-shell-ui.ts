@@ -148,6 +148,26 @@ async function main() {
     await a.locator('[data-win]').first().getByLabel(/^Закрыть/).first().click();
     await a.locator('[data-win]').first().waitFor({ state: 'detached' });
 
+    const selected = () => a.locator('[data-desk-item][aria-selected="true"]').count();
+    const spot = await icon(a, 'my:расчёты').boundingBox();
+    await a.mouse.move(900, 700); await a.mouse.down();
+    await a.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2, { steps: 6 }); await a.mouse.up();
+    check('рамка выделяет попавшие значки', await icon(a, 'my:расчёты').getAttribute('aria-selected') === 'true');
+    await a.mouse.click(900, 700);
+    check('щелчок по пустому месту снимает выделение', await selected() === 0);
+    await a.keyboard.press('Control+A');
+    check('Ctrl+A выделяет все значки', await selected() === await a.locator('[data-desk-item]').count());
+    await a.mouse.click(900, 700);
+    await a.route('**/api/explorer/rpc', (r: any) => (JSON.parse(r.request().postData()).action === 'list'
+      ? r.fulfill({ json: { ok: false, error: { code: 'EACCES', message: 'Папка закрыта.' } } }) : r.continue()));
+    await a.keyboard.press('F5'); await a.waitForTimeout(500);
+    check('не прочитали папку — показанные значки на месте', await icon(a, 'my:проект').count() === 1);
+    await a.unroute('**/api/explorer/rpc'); await a.keyboard.press('F5');
+    await a.mouse.click(1430, 840, { button: 'right' });
+    const menu = await a.locator('[data-context-menu]').first().boundingBox();
+    check('меню у края экрана видно целиком', menu.x >= 0 && menu.x + menu.width <= 1440 && menu.y >= 0 && menu.y + menu.height <= 900, menu);
+    await a.keyboard.press('Escape');
+
     const before = await icon(a, 'my:проект').boundingBox();
     await icon(a, 'my:проект').dragTo(a.locator('[data-flux-desk]'), { targetPosition: { x: 1000, y: 500 } });
     await a.waitForTimeout(300);
