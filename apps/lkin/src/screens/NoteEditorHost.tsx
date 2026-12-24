@@ -234,6 +234,8 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
 
   useEffect(() => { if (phase === 'ready') send({ event: 'theme', payload: theme }); }, [theme, phase, send]);
   useEffect(() => { if (phase === 'ready') send({ event: 'compact', payload: compact || readOnly }); }, [compact, readOnly, phase, send]);
+  // Файл освободился или занят, пока окно открыто: замок снимается и ставится сразу
+  useEffect(() => { if (phase === 'ready') send({ event: 'readOnly', payload: readOnly }); }, [readOnly, phase, send]);
 
   // Закрытие окна: несохранённое записывается, окно не закрывается, пока
   // запись не удалась

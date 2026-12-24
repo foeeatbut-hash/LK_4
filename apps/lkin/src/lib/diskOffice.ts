@@ -95,7 +95,8 @@ export const parentRef = (ref: WindowsFileRef): WindowsFileRef => ({ rootId: ref
 
 /** Папка, открытая в Проводнике. Места в базе (`srv-…`) — не папка компьютера: тогда рабочий стол */
 export const currentDiskFolder = (): WindowsFileRef | null => {
-  const folder = currentWorkFolder();
+  const work = currentWorkFolder();
+  const folder = work && (work.folder ?? work);
   return folder && folder.rootId && !folder.rootId.startsWith('srv-') ? { rootId: folder.rootId, relativePath: folder.relativePath } : null;
 };
 

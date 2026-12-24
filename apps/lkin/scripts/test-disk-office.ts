@@ -103,6 +103,22 @@ const code = async (fn: () => Promise<unknown>): Promise<string> => { try { awai
   await s.recoverJournal();
   eq('журнал пуст', readdirSync(journal), []);
 
+  // ── файл держит другая программа, как Word: только в самой Windows ──
+  if (process.platform === 'win32') {
+    const { spawn } = await import('node:child_process');
+    const was = readFileSync(a.path);
+    const script = `$f=[IO.File]::Open($env:LKIN_HOLD,'Open','ReadWrite','Read');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()`;
+    const word = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, LKIN_HOLD: a.path }, stdio: ['pipe', 'pipe', 'inherit'] });
+    await new Promise((r) => word.stdout.once('data', r));
+    eq('занятость видна', !!(await s.outsideLock(a.path)), true);
+    eq('занятый файл открывается на просмотр', (await s.readDisk(a.path)).equals(was), true);
+    eq('в занятый файл не пишем', await code(() => s.saveDisk(a.path, two, s.sha256(was))), 'BUSY');
+    eq('он не изменён', readFileSync(a.path).equals(was), true);
+    word.stdin.write('\n');
+    await new Promise((r) => word.once('exit', r));
+    eq('освободился — записано', (await s.saveDisk(a.path, two, s.sha256(was))).sha256, s.sha256(two));
+  }
+
   // ── повреждённые ──
   eq('целые файлы целы', [s.damageOf('а.docx', Buffer.from(blankDocx())), s.damageOf('а.xlsx', Buffer.from(await blankXlsx())), s.damageOf('а.pdf', Buffer.from('%PDF-1.7\n…'))], ['', '', '']);
   eq('повреждённые узнаются', [s.damageOf('а.docx', Buffer.from('привет')), s.damageOf('а.xlsx', one.subarray(0, 300)), s.damageOf('а.pdf', Buffer.from('нет'))], ['damaged', 'damaged', 'damaged']);
@@ -118,6 +134,7 @@ const code = async (fn: () => Promise<unknown>): Promise<string> => { try { awai
     eq('файл только для чтения', (await resolveDisk({ rootId: 'desktop', relativePath: a.name })).writable, false);
   }
 
+  chmodSync(a.path, 0o666);
   rmSync(home, { recursive: true, force: true });
   console.log(`\n${ok} проверок пройдено, ${fail} провалено`);
   process.exit(fail ? 1 : 0);
