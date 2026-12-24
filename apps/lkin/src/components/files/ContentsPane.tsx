@@ -327,7 +327,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
       ...FOLDER_COLUMNS.filter(({ id }) => ['name', 'modified', 'type', 'size', 'created', 'author'].includes(id) || columns.includes(id)).map(({ id, label }, index) => ({ label, checked: columns.includes(id), disabled: id === 'name', separated: index === 0, onClick: () => toggleColumn(id) })),
       { label: 'Подробнее…', separated: true, onClick: () => setColumnMenu({ ...columnMenu, full: true }) },
     ]} />}
-    {columnMenu?.full && <div role="dialog" aria-label="Столбцы и порядок" className={`fixed z-[120] w-64 rounded-lg p-2 shadow-lg ${T.menu} ${T.text}`} style={{ left: Math.min(columnMenu.x, window.innerWidth - 268), top: Math.min(columnMenu.y, window.innerHeight - 500) }}>
+    {columnMenu?.full && <div role="dialog" aria-label="Столбцы и порядок" className={`fixed z-[120] w-64 rounded-lg p-2 shadow-[0_6px_24px_rgba(0,0,0,0.16)] ${T.menu} ${T.text}`} style={{ left: Math.min(columnMenu.x, window.innerWidth - 268), top: Math.min(columnMenu.y, window.innerHeight - 500) }}>
       <div className={`mb-1 px-2 text-xs font-semibold ${T.muted}`}>Столбцы таблицы</div>
       {FOLDER_COLUMNS.map(({ id, label }) => <div key={id} className="flex h-8 items-center gap-2 px-2 text-xs">
         <label className="flex min-w-0 flex-1 items-center gap-2"><input type="checkbox" checked={columns.includes(id)} disabled={id === 'name'} onChange={() => toggleColumn(id)} /><span className="truncate">{label}</span></label>

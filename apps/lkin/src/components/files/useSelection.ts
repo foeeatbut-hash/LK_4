@@ -154,10 +154,3 @@ export function useSelection(entries: WindowsFileEntry[], scope: string) {
   const isSelected = useCallback((entry: WindowsFileEntry) => chosen.has(entryKey(entry)), [chosen]);
   return { selected, focused, focusRequest, ids: state.ids, isSelected, click, context, only, all, clear, set, invert, move, edge };
 }
-
-/** Прокрутить список так, чтобы объект был виден — стрелками выбор уходит за край. */
-export function revealEntry(container: HTMLElement | null, key: string | null) {
-  if (!container || key === null) return;
-  const node = [...container.querySelectorAll<HTMLElement>('[data-entry-key]')].find((item) => item.dataset.entryKey === key);
-  node?.scrollIntoView({ block: 'nearest' });
-}

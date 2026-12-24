@@ -26,15 +26,15 @@ export const FONT_STACK = '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe
 
 export const X = {
   /** Полоса вкладок, она же заголовок окна */
-  strip: 'bg-[#e7ebef] dark:bg-[#202020]',
+  strip: 'bg-[#e9e9e9] dark:bg-[#202020]',
   /** Активная вкладка и строка адреса: один цвет, чтобы вкладка «росла» из строки */
-  surface: 'bg-[#f7f9fb] dark:bg-[#2c2c2c]',
+  surface: 'bg-[#f9f9f9] dark:bg-[#2c2c2c]',
   /** Поле адреса и поле поиска */
   field: 'bg-white dark:bg-[#383838]',
   fieldBorder: 'border border-[#dedfe2] border-b-[#c4c6cb] dark:border-[#454545] dark:border-b-[#606060] focus-within:border-b-[#0067c0] focus-within:shadow-[inset_0_-1px_#0067c0] dark:focus-within:border-b-[#4cc2ff] dark:focus-within:shadow-[inset_0_-1px_#4cc2ff]',
   /** Панель навигации и содержимое */
   pane: 'bg-white dark:bg-[#191919]',
-  paneSelected: 'bg-[#e9edf2] dark:bg-[#36383b]',
+  paneSelected: 'bg-[#e5e5e5] dark:bg-[#333333]',
   paneHover: 'hover:bg-[#f2f4f7] dark:hover:bg-[#2d2d2d] active:bg-sky-100 dark:active:bg-sky-900/50',
   /** Файл в списке: голубая плашка светлой темы и серая тёмной, без сетки — как в Windows 11 */
   item: 'hover:bg-[#e5f3ff] aria-selected:bg-[#cce8ff] data-[over]:bg-[#cce8ff] data-[focused]:aria-selected:shadow-[inset_0_0_0_1px_#99d1ff] dark:hover:bg-[#333333] dark:aria-selected:bg-[#4d4d4d] dark:data-[over]:bg-[#4d4d4d] dark:data-[focused]:aria-selected:shadow-[inset_0_0_0_1px_#6e6e6e]',

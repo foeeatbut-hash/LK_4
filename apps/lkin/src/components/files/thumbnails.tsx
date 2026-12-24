@@ -123,6 +123,6 @@ export const Thumbnail = React.memo(function Thumbnail({ entry, rootId, size }: 
     return () => { alive = false; controller.abort(); };
   }, [waiting, entry.modifiedAt, entry.relativePath, entry.draftId, actualRootId, size]);
   return url && waiting
-    ? <img src={url} alt="" draggable={false} width={size} height={size} className="shrink-0 rounded-sm object-contain" />
+    ? <img src={url} alt="" draggable={false} width={size} height={size} onError={() => setUrl(null)} className="shrink-0 rounded-sm object-contain" />
     : <WindowsFileIcon entry={entry} size={size} />;
 });

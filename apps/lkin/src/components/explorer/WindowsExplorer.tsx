@@ -26,6 +26,7 @@ import ContentsPane from '../files/ContentsPane';
 import { entryKey } from '../files/useSelection';
 import SelectionPane from '../files/SelectionPane';
 import RecyclePane from '../files/RecyclePane';
+import { forgetOpened, noteOpened, useRecentFiles, type RecentFile } from '../files/recentFiles';
 import UploadPanel from '../files/UploadPanel';
 import { downloadEntries } from '../../lib/explorerDownload';
 import { diskFileHref, openServerFile } from '../../lib/explorerOpen';
@@ -134,6 +135,7 @@ export default function WindowsExplorer() {
   const [pane, setPane] = React.useState<'none' | 'details' | 'preview'>('none');
   const [navShown, setNavShown] = React.useState(() => localStorage.getItem('explorer.nav') !== 'off');
   const toggleNav = () => setNavShown((old) => { localStorage.setItem('explorer.nav', old ? 'off' : 'on'); return !old; });
+  const recent = useRecentFiles();
   const recycle = place.kind === 'recycle';
   /** Вырезанное бледнеет, пока его не вставят */
   const faded = React.useMemo(() => new Set(ops.clip?.cut ? ops.clip.items.map((item) => `${item.ref.rootId}\0${item.ref.relativePath}`) : []), [ops.clip]);
@@ -255,6 +257,7 @@ export default function WindowsExplorer() {
     if (entry.kind === 'directory') go(search.results.active ? placeForRef(entryRef(entry, rootId), catalog) : childPlace(place, entry));
     else {
       const file = entryRef(entry, rootId);
+      void noteOpened(entry, file);
       const href = isProgramRoot(file.rootId) ? openServerFile(entry, file) : diskFileHref(entry.name, file);
       if (href) navigate(href); else void command({ action: 'open', ref: file });
     }
@@ -416,6 +419,11 @@ export default function WindowsExplorer() {
     try { await navigator.clipboard.writeText(answer.data.map((value) => `"${value}"`).join('\r\n')); toast(list.length === 1 ? 'Путь скопирован.' : `Скопировано путей: ${list.length}.`, 'success'); }
     catch { toast('Браузер не дал записать путь в буфер обмена. Разрешите доступ к буферу и повторите.', 'error'); }
   };
+  const openRecent = async (file: RecentFile, inFolder = false) => {
+    if (inFolder) { go(placeForRef({ rootId: file.ref.rootId, relativePath: file.ref.relativePath.split('/').slice(0, -1).join('/') }, catalog), file.name); return; }
+    const answer = await command<WindowsFileEntry>({ action: 'stat', ref: file.ref });
+    if ('error' in answer) forgetOpened(file.ref); else openEntry({ ...answer.data, rootId: file.ref.rootId });
+  };
   const extract = async (entry: WindowsFileEntry) => {
     if (!ref) return;
     const answer = await command<WindowsFileEntry>({ action: 'extract', ref: entryRef(entry, rootId), parent: ref });
@@ -499,13 +507,13 @@ export default function WindowsExplorer() {
                   onOpen={openEntry} onOpenAside={openAside} onPress={(entry) => readAhead(entryRef(entry, rootId))} onRename={canWrite || !isDiskRoot(rootId) ? (entry) => { if (!busy) setRename({ entry, rootId, name: entry.name }); } : undefined}
                   onContext={(e, entry) => { e.preventDefault(); e.stopPropagation(); selection.context(entry); openContext({ x: e.clientX, y: e.clientY, entry }); }} onDragStart={beginDrag} onDrop={(event, entry) => operations.drop(event, entryRef(entry, rootId))}
                   scrollRef={folder.scrollRef} {...(search.results.active ? {} : { initialScroll: folder.initialScroll, onScrolled: folder.noteScroll })} />}
-        </> : <PlacesPane place={place} catalog={catalog} quick={quick} loaded={loaded} error={placesError} shared={sharedSources.length} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onMenu={(x, y, items) => setHomeMenu({ x, y, items })} onRecycle={() => go(RECYCLE)} onShared={() => navigate('/explorer?view=shared')} onRetry={refresh} />}
+        </> : <PlacesPane place={place} catalog={catalog} quick={quick} loaded={loaded} error={placesError} shared={sharedSources.length} recent={recent} onOpenRecent={(file, inFolder) => void openRecent(file, inFolder)} onForgetRecent={(file) => forgetOpened(file.ref)} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onMenu={(x, y, items) => setHomeMenu({ x, y, items })} onRecycle={() => go(RECYCLE)} onShared={() => navigate('/explorer?view=shared')} onRetry={refresh} />}
       </main>
       {pane !== 'none' && !recycle && <SelectionPane entries={selection.selected} rootId={single?.rootId || rootId} mode={pane} onProperties={showProperties} docDetails={docflow.details} />}
       </>}
     </div>
     {net.path?<footer className="flex h-6 shrink-0 items-center border-t border-slate-400/20 bg-[#f6f7f9] px-3 text-xs dark:bg-[#1c1c1c]">Элементов: {net.entries.length}</footer>:<ExplorerStatus count={`${ref || search.results.active ? entries.length : placesCount(place, catalog, quick)}`} hidden={recycle} selected={selection.selected}
-      progress={ops.progress} onStop={ops.canCancel ? ops.cancel : undefined} note={note} onBindingUndo={lastBindingUndo && user?.id === lastBindingUndo.actorId ? () => void undoFolderBinding() : undefined} onLayout={(layout) => setView({ ...view, layout })} />}
+      progress={ops.progress} onStop={ops.canCancel ? ops.cancel : undefined} note={note} layout={ref || search.results.active ? view.layout : undefined} onBindingUndo={lastBindingUndo && user?.id === lastBindingUndo.actorId ? () => void undoFolderBinding() : undefined} onLayout={(layout) => setView({ ...view, layout })} />}
     {homeMenu && <ContextMenu {...homeMenu} onClose={()=>setHomeMenu(null)}/>}
     {context && <ContextMenu x={context.x} y={context.y} items={contextItems} onClose={closeContext} />}
     {properties && <PropertiesWindow key={`${properties.rootId}:${properties.entry.fileId}`} {...properties} onClose={() => setProperties(null)} />}

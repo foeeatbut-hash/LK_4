@@ -133,7 +133,7 @@ function Rows({ items, onClose, depth, bounds, auto }: { items: MenuItem[]; onCl
                 {it.checked ? <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" /> : it.icon}
               </span>
               <span className="flex-1 truncate">{it.label}</span>
-              {it.hint && <span className="ml-3 shrink-0 text-xs text-slate-400">{it.hint}</span>}
+              {it.hint && <span aria-hidden className="ml-3 shrink-0 text-xs text-slate-400">{it.hint}</span>}
               {hasSub && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
             </button>
 
@@ -164,9 +164,12 @@ export default function ContextMenu({ x, y, items, onClose }: {
   };
   const [position, setPosition] = useState(() => placeContextMenu(x, y, MIN_W, 1, bounds));
 
+  const [opened] = useState(() => performance.now());
   useEffect(() => {
     const close = (event:Event) => {
       if(event.target instanceof Element && event.target.closest('[data-context-menu]'))return;
+      // Щелчок по полускрытой строке подвигает список, и эта прокрутка приходит уже после меню
+      if (event.type === 'scroll' && performance.now() - opened < 250) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
