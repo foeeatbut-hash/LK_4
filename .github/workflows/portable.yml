@@ -59,9 +59,9 @@ jobs:
           & "$bin\mariadb-install-db.exe" "--datadir=$env:RUNNER_TEMP\dbdata" --password=test-only
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$bin\mariadbd.exe" -ArgumentList "--datadir=$env:RUNNER_TEMP\dbdata", '--port=33306', '--bind-address=127.0.0.1', '--max-allowed-packet=4M', '--character-set-server=utf8mb4'
-          foreach ($i in 1..60) { & "$bin\mariadb-admin.exe" -h127.0.0.1 -P33306 -uroot -ptest-only ping 2>$null; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
-          & "$bin\mariadb.exe" -h127.0.0.1 -P33306 -uroot -ptest-only -e 'CREATE DATABASE Flux CHARACTER SET utf8mb4'
-          cmd /c "`"$bin\mariadb.exe`" -h127.0.0.1 -P33306 -uroot -ptest-only --default-character-set=utf8mb4 Flux < deploy\mariadb\lk4-new.sql"
+          foreach ($i in 1..60) { & "$bin\mariadb-admin.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only ping 2>$null; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
+          & "$bin\mariadb.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only -e 'CREATE DATABASE Flux CHARACTER SET utf8mb4'
+          cmd /c "`"$bin\mariadb.exe`" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only --default-character-set=utf8mb4 Flux < deploy\mariadb\lk4-new.sql"
           exit $LASTEXITCODE
       - name: Весь путь версии
         working-directory: apps/lkin

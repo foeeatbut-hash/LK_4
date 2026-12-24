@@ -1162,6 +1162,8 @@ model MailSignatureImage {
   mimeType  String   @default("")
   size      Int      @default(0)
   width     Int      @default(0) // Ширина показа в письме, px
+  /// Сама картинка: файл на диске есть только у того компьютера, где её загрузили
+  data      Bytes?
   createdAt DateTime @default(now())
 
   @@index([ownerId])
@@ -1455,6 +1457,19 @@ model OpenRecord {
   @@unique([model, recordId, holderKey])
   @@index([holderKey])
   @@index([at])
+}
+
+/// Живые события для окон на соседних компьютерах (server/liveRelay.ts): сервер у каждого
+/// свой, и событие сокета дальше него не уходит. Строки живут несколько минут.
+model LiveEvent {
+  seq     Int      @id @default(autoincrement())
+  /// Какой сервер послал: своё он уже показал сам
+  origin  String
+  /// Пусто — всем; иначе номер человека
+  userId  String?
+  event   String
+  payload String
+  at      DateTime @default(now())
 }
 
 /// Журнал изменений: что и кто менял в версионных записях (docs/roadmap/offline-work.md, 1).

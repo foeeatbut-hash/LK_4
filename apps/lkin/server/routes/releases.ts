@@ -27,7 +27,6 @@ interface Job { kind: 'publish' | 'point' | 'portable'; stage: PublishStage | 'c
 export function registerReleaseRoutes(app: Express, deps: ReleaseRouteDeps): ReleaseUpdater {
   let lastUser = '';
   const updater = new ReleaseUpdater({ ...deps, user: () => lastUser }, deps.version);
-  if (updater.enabled) updater.noticeFailure();
   updater.start();
   let job: Job | null = null;
   const working = () => !!job && !['done', 'failed'].includes(job.stage);

@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { getPrisma } from '../context.js';
@@ -187,7 +185,7 @@ export async function verifySmtp(c: SmtpConn): Promise<{ ok: boolean; error: str
   }
 }
 
-export async function sendMail(accountId: string, input: SendInput, sigDir: string): Promise<SendResult> {
+export async function sendMail(accountId: string, input: SendInput, signatureFile: (id: string) => Promise<string>): Promise<SendResult> {
   const prisma = getPrisma();
   const acc = await prisma.mailAccount.findUnique({ where: { id: accountId } });
   if (!acc) return { ok: false, error: 'Ящик не найден', messageId: '', appended: false, rejected: [] };
@@ -205,15 +203,17 @@ export async function sendMail(accountId: string, input: SendInput, sigDir: stri
   const senderOwnerId = input.senderId || acc.ownerId || '';
   const images = referencedIds.length && senderOwnerId
     ? await prisma.mailSignatureImage.findMany({
-      where: { id: { in: referencedIds }, ownerId: senderOwnerId },
+      where: { id: { in: referencedIds }, ownerId: senderOwnerId }, omit: { data: true },
     }).catch(() => [] as any[])
     : [];
   const byId = new Map((images as any[]).map((i) => [i.id, i]));
+  const onDisk = new Map<string, string>();
+  for (const id of byId.keys()) onDisk.set(id, await signatureFile(id).catch(() => ''));
   const { html, parts } = inlineImages(input.html, (id) => {
     const img = byId.get(id);
     if (!img) return null;
-    const p = path.isAbsolute(img.filePath) ? img.filePath : path.join(sigDir, img.filePath);
-    if (!fs.existsSync(p)) return null;
+    const p = onDisk.get(id);
+    if (!p) return null;
     return { fileName: img.fileName, filePath: p, mimeType: img.mimeType };
   });
 

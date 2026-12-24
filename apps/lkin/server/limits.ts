@@ -15,6 +15,7 @@
  * честно, вопросом перед очень большим файлом, а не отказом.
  */
 import type { Express, Request, Response } from 'express';
+import { onDatabaseSwapped } from './context.js';
 import { getDialect } from './ddl.js';
 
 /**
@@ -91,6 +92,7 @@ export function registerLimitRoutes(app: Express, getPrisma: () => any): {
   // Ответ не меняется, пока работает программа: спрашивать базу на каждый
   // перенос незачем
   let cached = 0;
+  onDatabaseSwapped(() => { cached = 0; cachedFeedback = -1; });
 
   /**
    * Размер куска под эту базу. base64 учтён здесь, а не в окне: про раздувание

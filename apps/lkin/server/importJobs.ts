@@ -311,7 +311,7 @@ async function closeFinishedBatches(): Promise<void> {
 export function startImportJobs(): void {
   if (timer) return;
   timer = setInterval(() => {
-    if (working) return;   // проход длиннее интервала — не наслаиваем
+    if (working || !getPrisma()) return;   // проход длиннее интервала — не наслаиваем
     working = true;
     void drainImportJobs().finally(() => { working = false; });
   }, TICK_MS);

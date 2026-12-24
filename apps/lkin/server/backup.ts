@@ -473,6 +473,7 @@ export function initBackups(deps: BackupDeps) {
   // если за сегодня его ещё нет. Дальше проверка каждый час.
   const ready = startupSafetyCopy();
   const dailyCheck = async () => {
+    if (!getPrisma()) return; // адрес базы ещё не введён
     try {
       // Если настройки прочитать не удалось, архив не запускаем (исключение уйдёт в журнал)
       const settings = await loadSettings();

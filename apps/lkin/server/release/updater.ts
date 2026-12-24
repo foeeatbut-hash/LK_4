@@ -18,7 +18,9 @@ export interface UpdaterDeps {
   dialect: () => string;
   /** Номер схемы: сколько в базе, сколько знает эта программа и может ли программа дополнить базу сама */
   schemaInDb: (db: Db) => Promise<number>;
-  canUpgradeSchema: (db: Db) => Promise<boolean>;
+  canUpgradeSchema: () => boolean;
+  /** Сервер и имя базы, без пользователя и пароля */
+  target: () => string;
   /** Открыта ли программа хоть в одном окне */
   windows: () => number;
   user: () => string;
@@ -54,9 +56,13 @@ export class ReleaseUpdater {
   get last() { return readLocal<LastSwitch>('last.json'); }
   get code() { return this.offeredKey ? keyCode(this.offeredKey) : ''; }
 
+  /** Номер последней виденной записи — свой у каждой базы: в другой базе счёт начинается заново */
+  private seen(): number { return readLocal<Record<string, number>>('seen.json')?.[this.deps.target()] || 0; }
+  private setSeen(seq: number): void { writeLocal('seen.json', { ...readLocal<Record<string, number>>('seen.json'), [this.deps.target()]: seq }); }
+
   start(): void {
     if (!this.enabled) return;
-    const loop = () => { void this.check().finally(() => { this.timer = setTimeout(loop, POLL_MS * (0.9 + Math.random() * 0.2)); this.timer.unref(); }); };
+    const loop = () => { void this.check().finally(() => { this.timer = setTimeout(loop, this.phase === 'off' ? Math.min(5000, POLL_MS) : POLL_MS * (0.9 + Math.random() * 0.2)); this.timer.unref(); }); };
     this.timer = setTimeout(loop, 3000); this.timer.unref();
   }
 
@@ -77,6 +83,7 @@ export class ReleaseUpdater {
     if (!this.enabled || this.phase === 'switching') return;
     if (this.deps.dialect() !== 'mysql') { this.set('off'); return; }
     const db = this.deps.db();
+    if (!db) { this.set('off'); return; } // адрес ещё не введён или связи нет
     const { signed } = await readHead(db);
     if (!signed) { this.head = this.target = null; this.set('current'); return; }
     const keys = trustedKeys();
@@ -89,9 +96,10 @@ export class ReleaseUpdater {
       return;
     }
     this.offeredKey = '';
-    const head = parseHead(signed.payload), seen = readLocal<{ seq: number }>('seen.json')?.seq || 0;
+    const head = parseHead(signed.payload), seen = this.seen();
     if (head.seq < seen) throw new ReleaseError('В базе лежит старая запись об обновлении вместо новой. Сообщите администратору.', 'replay');
-    if (head.seq > seen) writeLocal('seen.json', { seq: head.seq });
+    this.noticeFailure(seen);
+    if (head.seq > seen) this.setSeen(head.seq);
     this.head = head;
     if (head.releaseId === this.currentId || (head.action === 'publish' && head.build < this.currentBuild)) { this.target = null; this.set('current'); await this.tidy(); return; }
 
@@ -104,7 +112,7 @@ export class ReleaseUpdater {
     const held = readLocal<Held>('held.json');
     if (held?.id === m.id && held.seq === head.seq) { this.set('held', held.reason); return; }
     // Программа дополняет базу сама, если ей дали на это права. Не дали — новая версия в этой базе не заработает
-    if (m.schema > await this.deps.schemaInDb(db) && !await this.deps.canUpgradeSchema(db)) {
+    if (m.schema > await this.deps.schemaInDb(db) && !this.deps.canUpgradeSchema()) {
       this.set('blocked', 'Новая версия ждёт, пока администратор дополнит базу.'); return;
     }
     if (this.phase !== 'ready') {
@@ -152,16 +160,19 @@ export class ReleaseUpdater {
   async accept(code: string): Promise<void> {
     if (!this.offeredKey) throw new ReleaseError('Подтверждать нечего.', 'state');
     if (!sameCode(code, this.offeredKey)) throw new ReleaseError('Код не подходит. Проверьте его с администратором: если он верный, а программа его не принимает, обновление подменили.', 'code');
-    trust(this.offeredKey); writeLocal('seen.json', { seq: 0 });
+    trust(this.offeredKey); this.setSeen(0);
     await this.check();
   }
 
   /** Версия не запустилась, и оболочка вернула прежнюю: не предлагать её снова, пока администратор не выложит новую. */
-  noticeFailure(): void {
+  private noticed = false;
+  private noticeFailure(seq: number): void {
+    // Один раз за запуск: после «Попробовать ещё раз» прошлая неудача уже не считается
+    if (this.noticed) return;
+    this.noticed = true;
     const last = this.last;
-    if (!last || last.ok || last.back || last.id === this.currentId) return;
-    const seq = readLocal<{ seq: number }>('seen.json')?.seq || 0;
-    if (readLocal<Held>('held.json')?.id !== last.id) writeLocal('held.json', { id: last.id, seq, reason: `Не запустилась на этом компьютере: ${last.reason}.` } satisfies Held);
+    if (!last || last.ok || last.id === this.currentId || readLocal<Held>('held.json')?.id === last.id) return;
+    writeLocal('held.json', { id: last.id, seq, reason: last.back ? 'Вы вернулись к прежней версии.' : `Не запустилась на этом компьютере: ${last.reason}.` } satisfies Held);
   }
 
   private tidied = false;

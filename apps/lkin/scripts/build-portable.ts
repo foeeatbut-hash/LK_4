@@ -15,7 +15,7 @@ async function main() {
   const { buildLocal } = await import('../server/release/publish.js');
   const { writePortable } = await import('../server/release/portable.js');
   const { readAppVersion } = await import('../server/presence.js');
-  const { SCHEMA_VERSION } = await import('../server/release/schema.js');
+  const { SCHEMA_VERSION } = await import('../server/schemaVersion.js');
   const names: Record<string, string> = { building: 'Сборка', packing: 'Разделение на части', testing: 'Пробный запуск' };
   let shown = '';
   const m = await buildLocal(process.cwd(), readAppVersion(process.cwd()), SCHEMA_VERSION, (stage) => { if (stage !== shown) { shown = stage; console.log(`> ${names[stage]}`); } });

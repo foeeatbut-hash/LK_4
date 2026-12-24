@@ -39,7 +39,7 @@ async function login(port: number, symbol = 'test.owner'): Promise<string> {
 }
 const freePort = () => new Promise<number>((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => r(port)); }); });
 
-const env = { ...process.env, DATABASE_URL: url, LKIN_DB: 'mysql', LKIN_TEST_PROFILES: '1', FLUX_LISTEN_HOST: '127.0.0.1', LKIN_NO_WINDOW: '1', LKIN_UPDATE_POLL_MS: '1000', LKIN_UPDATE_ALONE_MS: '1500', LKIN_START_MS: '40000', NODE_ENV: '' };
+const env: NodeJS.ProcessEnv = { ...process.env, LKIN_TEST_PROFILES: '1', FLUX_LISTEN_HOST: '127.0.0.1', LKIN_NO_WINDOW: '1', LKIN_UPDATE_POLL_MS: '1000', LKIN_UPDATE_ALONE_MS: '1500', LKIN_START_MS: '40000', NODE_ENV: '' };
 let admin: ChildProcess | null = null;
 const cmd = (action: string) => {
   const p = path.join(home, 'program'), node = path.join(p, 'layers', fs.readFileSync(path.join(p, 'runtime.txt'), 'utf8'), process.platform === 'win32' ? 'node.exe' : 'node');
@@ -70,7 +70,7 @@ async function main() {
 
   const adminPort = await freePort();
   const log = fs.openSync(path.join(root, 'admin.log'), 'w');
-  admin = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { env: { ...env, PORT: String(adminPort), LKIN_PORT: String(adminPort), LKIN_DATA_DIR: path.join(root, 'admin-data'), LKIN_RELEASES_DIR: process.env.LKIN_TEST_RELEASES || path.join(root, 'admin-releases'), DISABLE_HMR: 'true' }, stdio: ['ignore', log, log] });
+  admin = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { env: { ...env, DATABASE_URL: url, LKIN_DB: 'mysql', PORT: String(adminPort), LKIN_PORT: String(adminPort), LKIN_DATA_DIR: path.join(root, 'admin-data'), LKIN_RELEASES_DIR: process.env.LKIN_TEST_RELEASES || path.join(root, 'admin-releases'), DISABLE_HMR: 'true' }, stdio: ['ignore', log, log] });
   await until('сервер администратора', async () => (await call(adminPort, '', 'GET', '/api/health')).data?.ok);
   const boss = await login(adminPort);
   const A = (name: string, body: object = {}, token = boss) => call(adminPort, token, 'POST', `/api/releases/${name}`, body);
@@ -97,6 +97,13 @@ async function main() {
   await step('портабл запускается из папки с русским именем и пробелом', async () => {
     fs.cpSync(portable, home, { recursive: true });
     const r = cmd('start'); assert.equal(r.code, 0, r.out);
+  });
+  await step('адрес базы вводится в окне входа, дальше программа помнит его сама', async () => {
+    const p = JSON.parse(fs.readFileSync(path.join(home, 'data', 'port.json'), 'utf8')).port as number;
+    const health = (await call(p, '', 'GET', '/api/health')).data; assert.equal(health.database.state, 'not_configured');
+    const r = await fetch(`http://127.0.0.1:${p}/api/login/database`, { method: 'POST', headers: { Origin: `http://127.0.0.1:${p}`, 'Content-Type': 'application/json', 'X-Lkin-Settings': health.instance }, body: JSON.stringify({ uri: url, remember: true }) });
+    const data = await r.json(); assert.equal(r.status, 200, JSON.stringify(data)); assert.equal(data.saved, true);
+    assert.ok(!fs.readFileSync(path.join(home, 'program', 'active.json'), 'utf8').includes('mysql://'));
   });
   const port = () => JSON.parse(fs.readFileSync(path.join(home, 'data', 'port.json'), 'utf8')).port as number;
   let staff = await login(port());
@@ -142,7 +149,7 @@ async function main() {
   await step('сотрудник возвращается к выпуску 1 командой BACK, выпуск 2 сам не ставится', async () => {
     // BACK.cmd работает и тогда, когда страница не открывается
     const r = cmd('back'); assert.equal(r.code, 0, r.out);
-    await builds(1); await sleep(2500); assert.equal((await S()).current.build, 1);
+    await builds(1); await until('отложена', async () => (await S()).phase === 'held'); await sleep(2500); assert.equal((await S()).current.build, 1);
   });
   await step('снова на выпуск 2, затем администратор обязательно возвращает всех на 1', async () => {
     const s = await until('предложение', async () => { const x = await S(); if (x.phase === 'held') void W('retry').catch(() => {}); return x.phase === 'ready' && x; });
@@ -161,9 +168,9 @@ async function main() {
     const signed = JSON.parse(good), body = JSON.parse(signed.payload);
     await set(JSON.stringify({ ...signed, payload: JSON.stringify({ ...body, seq: body.seq + 1, releaseId: second.id, build: 2 }) }));
     await until('отказ', async () => /Подпись/.test((await S()).error)); assert.equal((await S()).current.build, 1);
-    const seen = local('seen.json').seq; fs.writeFileSync(path.join(home, 'program', 'seen.json'), JSON.stringify({ seq: seen + 5 }));
+    const seen = local('seen.json'), [target] = Object.keys(seen); fs.writeFileSync(path.join(home, 'program', 'seen.json'), JSON.stringify({ [target]: seen[target] + 5 }));
     await set(good); await until('отказ от старой записи', async () => /старая запись/.test((await S()).error));
-    fs.writeFileSync(path.join(home, 'program', 'seen.json'), JSON.stringify({ seq: seen }));
+    fs.writeFileSync(path.join(home, 'program', 'seen.json'), JSON.stringify(seen));
     assert.equal((await A('point', { id: second.id, password: PASSWORD })).status, 200);
     await until('готовность', async () => (await S()).phase === 'ready');
   });

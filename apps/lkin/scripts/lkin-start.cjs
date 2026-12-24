@@ -1,37 +1,18 @@
 // npm start. Только локальный запуск Windows может управлять своим профилем.
 const fs = require('node:fs');
 const path = require('node:path');
-const { fork, spawnSync } = require('node:child_process');
+const { fork } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const base = process.env;
-const enabled = process.platform === 'win32' && base.LKIN_DB === 'sqlite'
-  && base.FLUX_LISTEN_HOST === '127.0.0.1' && !!base.LKIN_DATA_DIR;
-const file = path.join(base.LKIN_DATA_DIR || '.', 'connection.dpapi');
+// Программа работает на MySQL. Адрес базы вводят в окне входа, хранит и меняет его сам
+// сервер (server/dbAddress.ts), перезапуск для этого не нужен. Другой движок — явно, LKIN_DB
+if (!base.LKIN_DB && !base.DATABASE_URL && !base.LKIN_DATABASE_URL) base.LKIN_DB = 'mysql';
+// Обновлением программы управляет только локальный запуск в Windows
+const enabled = process.platform === 'win32' && base.FLUX_LISTEN_HOST === '127.0.0.1' && !!base.LKIN_DATA_DIR;
 const port = Number(base.LKIN_PORT || base.PORT || 3000);
 // Запуск без сборки (local/lk.ps1): сервер исполняется из исходников рабочей копии, страницы отдаёт Vite.
 const home = process.cwd();
 const live = base.LKIN_LIVE === '1';
-function protect(input, decrypt) {
-  const op = decrypt ? 'Unprotect' : 'Protect';
-  const script = 'Add-Type -AssemblyName System.Security; $ErrorActionPreference="Stop";' +
-    '$b=[Convert]::FromBase64String([Console]::In.ReadToEnd());' +
-    '$v=[Security.Cryptography.ProtectedData]::' + op + '($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser);' +
-    '[Console]::Write([Convert]::ToBase64String($v))';
-  const r = spawnSync(path.join(base.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
-    ['-NoProfile','-NonInteractive','-Command',script],
-    { windowsHide:true, input:Buffer.from(input).toString('base64'), timeout:12000 });
-  if (r.status !== 0 || !r.stdout?.length) throw Error('Не удалось обработать профиль Windows');
-  return Buffer.from(r.stdout.toString().trim(),'base64');
-}
-function save(url) {
-  if (!url) { fs.rmSync(file,{force:true}); return; }
-  const next = file + '.' + randomUUID();
-  try {
-    fs.writeFileSync(next,protect(url,false),{flag:'wx'});
-    fs.renameSync(next,file);
-  } finally { fs.rmSync(next,{force:true}); }
-}
-
 const {spawn}=require('node:child_process');
 const cache=path.resolve(base.LK_LOCAL_ROOT||'C:\\LK_Cache');
 const slots=path.join(cache,'updates-lkin');
@@ -113,15 +94,11 @@ function rollbackFlag(old){
 }
 monitor();
 
-function start(url, previous, trial = false, remember = false) {
+function start() {
   const env = { ...base };
   const token = randomUUID();
   if (enabled) {
-    env.LKIN_CAN_SAVE = canSave ? "1" : "0";
-    env.LKIN_SETTINGS_ID = token; if(trial)delete env.LKIN_DB_RECOVERY;
-    if (url) {
-      env.LKIN_DB='mysql'; env.DATABASE_URL=url; env.LKIN_TEST_PROFILES='0';
-    } else delete env.DATABASE_URL;
+    env.LKIN_SETTINGS_ID = token;
   }
   // Здесь собирают версии для сотрудников (server/release): папка для частей и ключа обновлений
   if (enabled) env.LKIN_RELEASES_DIR = path.join(cache, 'releases');
@@ -131,22 +108,22 @@ function start(url, previous, trial = false, remember = false) {
     {cwd:activeDir,env,execArgv:live?['--import','tsx']:[],stdio:['inherit','inherit','inherit','ipc']});
   currentChild=child;
   let updating=false;
-  let switching = false, next, probing = false, persist = false;
+  let probing = false;
   const deadline = Date.now()+120000;
   let timer;
-  if (enabled && (trial || url || applying)) {
+  if (enabled && applying) {
     timer = setInterval(async()=>{
-      if (probing || switching) return;
+      if (probing) return;
       if (Date.now()>deadline) { child.kill(); return; }
       probing=true;
       try {
         const response=await fetch('http://127.0.0.1:'+port+'/api/health',{signal:AbortSignal.timeout(2500)});
         const data=await response.json();
         if (data.instance!==token || child.exitCode!==null || child.signalCode) return;
-        if (!response.ok || !data.ok || data.dialect!==(url?'mysql':'sqlite')) {child.kill();return;}
-        if(trial && remember!==null) {try {save(remember ? url : "")} catch {child.kill();return;}}
+        // Новая версия поднялась. Связь с базой сюда не входит: её отсутствие — не поломка версии
+        if (!response.ok) {child.kill();return;}
         if(applying){applying=null;candidate=null;publish('idle')}
-        clearInterval(timer); trial=false; timer=null;
+        clearInterval(timer); timer=null;
       } catch { /* загрузка ещё продолжается */ } finally { probing=false; }
     },600);
   }
@@ -154,7 +131,7 @@ function start(url, previous, trial = false, remember = false) {
   child.on('message',async msg=>{
     if(enabled && msg?.type==='lk-update'){
       if(msg.action==='status'){publish(buildState);return}
-      if(switching||timer||updating)return;
+      if(timer||updating)return;
       if(msg.action==='prepare'&&!['building','switching'].includes(buildState)){void prepare();return}
       if(msg.action==='apply'&&buildState==='ready'&&candidate&&candidate.id===msg.id){
         updating=true;publish('switching');
@@ -168,11 +145,6 @@ function start(url, previous, trial = false, remember = false) {
       }
       return;
     }
-    if(updating)return;
-    if (!enabled || switching || timer || msg?.type!=='lk-db-change') return;
-    if (msg.url!=='' && !/^mysql:\/\//.test(msg.url)) return;
-    switching=true;next=msg.url;persist=msg.temporary===true ? null : !!msg.remember;
-    setTimeout(()=>child.kill(),400);
   });
   child.once('exit',code=>{
     clearInterval(timer);
@@ -182,24 +154,19 @@ function start(url, previous, trial = false, remember = false) {
       void runUpdater('LiveClaim',id).then(ok=>{
         candidate=null;applying=ok?{old:home,slot:'base'}:null;
         if(!ok)publish('error');
-        start(url,'');
+        start();
       });
     }
-    else if(updating && applying)start(url,'');
+    else if(updating && applying)start();
     else if(applying){
       activeDir=applying.old;rollbackFlag(applying.slot);applying=null;candidate=null;
-      publish('error');start(url,'');
+      publish('error');start();
     }
-    else if (switching) start(next,url,true,persist);
-    else if (trial) {base.LKIN_DB_RECOVERY='1'; start(previous,'');}
-    else if (timer && url) {
-      console.error('Сохранённая база недоступна. Настройки подключения доступны в локальном режиме.');
-      base.LKIN_DB_RECOVERY='1'; start('','');
-    } else if (typeof code==='number' && code!==0 && crashRestartAllowed()) {
+    else if (typeof code==='number' && code!==0 && crashRestartAllowed()) {
       // S18: сервер упал сам (непойманная ошибка) — поднимаем снова с паузой,
       // но не бесконечно: больше 5 падений за 10 минут — значит, дело не в случайности
       console.error(`LKIN завершился с кодом ${code}, перезапуск через 3 с`);
-      setTimeout(()=>start(url,''),3000);
+      setTimeout(()=>start(),3000);
     } else process.exitCode=code??1;
   });
 }
@@ -210,10 +177,4 @@ function crashRestartAllowed(){
   if(crashTimes.length>=5) return false;
   crashTimes.push(now); return true;
 }
-let canSave=false; if(enabled){ try {canSave=protect(protect('test',false),true).toString()==='test'} catch {} }
-let url='';
-if(enabled && fs.existsSync(file)){
-  try {url=protect(fs.readFileSync(file),true).toString('utf8')}
-  catch {base.LKIN_DB_RECOVERY='1';console.error('Не удалось расшифровать подключение. Запущен локальный профиль.')}
-}
-start(url,'');
+start();

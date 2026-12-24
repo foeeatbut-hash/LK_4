@@ -149,7 +149,7 @@ export async function publish(db: Db, input: PublishInput): Promise<ReleaseManif
 
     const packed = await prepare(db, input.app, input.on);
     const last = head.signed ? currentHead(head.signed.payload, head.signed.signature, input.key).build : 0;
-    const manifest = describe(packed, { build: 1 + (await listReleases(db)).reduce((n, r) => Math.max(n, buildOf(r.version)), last), version: input.version, schema: input.schema, author: input.author, changelog });
+    const manifest = describe(packed, { build: 1 + (await listReleases(db)).reduce((n, r) => Math.max(n, buildOf(r.version)), Math.max(last, readLocal<{ build: number }>('published.json')?.build || 0)), version: input.version, schema: input.schema, author: input.author, changelog });
     input.on('testing');
     // Архивы понадобятся и для отправки: установка убирает свои копии, поэтому даём ей ссылки
     const keep = packed.filter((p) => p.list).map((p) => p.layer);

@@ -3,6 +3,10 @@ import { getPrisma } from './context.js';
 import { canSeeProject } from './routes/members.js';
 import { isAdminActor } from './projectAccess.js';
 
+/** Соседним компьютерам: там своя рассылка с той же проверкой состава (server/liveRelay.ts) */
+let toNeighbours: ((event: string, payload: unknown) => void) | null = null;
+export function setProjectRelay(fn: (event: string, payload: unknown) => void): void { toNeighbours = fn; }
+
 /** Событие проекта адресуется только текущему составу, без кэша комнат. */
 export async function emitProjectEvent(io: SocketIOServer, projectId: string, event: string, payload: unknown, excludeSocketId?: string): Promise<void> {
   try {
@@ -41,5 +45,6 @@ export async function relayProjectEvent(io: SocketIOServer, actor: any, socketId
   }
   if (!(await canSeeProject(actor.id, projectId, isAdminActor(actor)))) return false;
   await emitProjectEvent(io, projectId, event, payload, socketId);
+  toNeighbours?.(event, payload);
   return true;
 }

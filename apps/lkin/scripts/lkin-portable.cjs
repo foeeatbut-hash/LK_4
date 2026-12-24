@@ -209,7 +209,7 @@ async function run(home) {
     if (!info) return 'файлы версии не найдены';
     const app = versionApp(home, id), token = crypto.randomUUID();
     try { linkLayers(app, path.join(program(home), 'layers'), info.layers); } catch (e) { return `не собралась папка версии (${e.code || e.message})`; }
-    const env = { ...process.env, PORT: String(port), LKIN_PORT: String(port), FLUX_LISTEN_HOST: '127.0.0.1', LKIN_DB: process.env.LKIN_DB || 'sqlite',
+    const env = { ...process.env, PORT: String(port), LKIN_PORT: String(port), FLUX_LISTEN_HOST: '127.0.0.1', LKIN_DB: process.env.LKIN_DB || 'mysql',
       LKIN_DATA_DIR: path.join(home, 'data'), LKIN_SETTINGS_ID: token, LKIN_PORTABLE: '1', LKIN_RELEASES_DIR: program(home),
       LKIN_RELEASE_ID: id, LKIN_RELEASE_BUILD: String(info.build), LKIN_SHELL_RELEASE: shellVersion };
     delete env.NODE_OPTIONS;

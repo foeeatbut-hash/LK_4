@@ -4,6 +4,8 @@
  * Вынесено из маршрута, чтобы правила нумерации проверялись без сервера.
  */
 
+import { withDbLock } from './dbLock.js';
+
 /** Три знака, пока в проекте нет ни одного тега с этим префиксом */
 const DEFAULT_PAD = 3;
 
@@ -33,16 +35,7 @@ export function nextTagIdentifier(existing: string[], prefix: string, suffix = '
 }
 
 /**
- * Одна выдача номера за раз на проект. Повторяющиеся коды тегов в проекте
- * допустимы по замыслу (импорт «создать дубликат» выбирают осознанно), поэтому
- * уникальный индекс невозможен — гонку двух запросов закрывает очередь внутри
- * сервера: второй считает номер уже после записи первого.
+ * Одна выдача номера за раз на проект — на всю базу, а не на один компьютер:
+ * сервер у каждого свой, и очередь в его памяти соседа не остановит.
  */
-const queues = new Map<string, Promise<unknown>>();
-export async function serializeByProject<T>(projectId: string, job: () => Promise<T>): Promise<T> {
-  const previous = queues.get(projectId) || Promise.resolve();
-  const run = previous.then(job, job);
-  const tail = run.catch(() => undefined);
-  queues.set(projectId, tail);
-  try { return await run; } finally { if (queues.get(projectId) === tail) queues.delete(projectId); }
-}
+export const serializeByProject = <T>(projectId: string, job: () => Promise<T>): Promise<T> => withDbLock(`tag-number:${projectId}`, job);
