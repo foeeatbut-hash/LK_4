@@ -138,9 +138,15 @@ export function createLiveRelay(deps: LiveRelayDeps) {
 
   const schedule = (): void => {
     if (!running) return;
-    pollTimer = setTimeout(() => { void poll().finally(schedule); }, deps.io.of('/').sockets.size ? POLL_MS : IDLE_MS);
+    pollTimer = setTimeout(() => { pollTimer = null; void poll().finally(schedule); }, deps.io.of('/').sockets.size ? POLL_MS : IDLE_MS);
     pollTimer.unref?.();
   };
+  // Открылось первое окно после затишья: не досиживать десять секунд, оно уже ждёт новостей
+  deps.io.on('connection', () => {
+    if (!running || !pollTimer || deps.io.of('/').sockets.size > 1) return;
+    clearTimeout(pollTimer); pollTimer = null;
+    void poll().finally(schedule);
+  });
 
   onDatabaseSwapped(() => { generation++; cursor = -1; seen = new Set(); queue = []; });
 

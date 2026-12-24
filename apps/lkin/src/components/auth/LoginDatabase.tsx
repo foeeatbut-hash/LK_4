@@ -52,7 +52,7 @@ export default function LoginDatabase({ busy, setConnecting }: { busy: boolean; 
       onToggle={(e) => { const now = e.currentTarget.open; if (now !== (open ?? wrong)) setOpen(now); }}>
       <summary className="cursor-pointer font-medium">База данных · {title}</summary>
       <div className="space-y-3 py-2">
-        {wrong && health?.database?.message && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{health.database.message}</p>}
+        {wrong && health?.database?.message && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{health.database.message}</p>}
         {health?.managed ? <p className="text-xs">Адрес базы задан в настройках сервера.</p>
           : health?.instance ? <DatabaseAddressForm busy={busy} onConnect={(uri, remember) => void connect(uri, remember)} />
             : health && <p className="text-xs">Базу выбирают на том компьютере, где запущена программа.</p>}

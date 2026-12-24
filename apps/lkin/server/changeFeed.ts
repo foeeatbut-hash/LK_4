@@ -39,6 +39,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { VERSIONED_MODELS, keepsVersion } from './versionBump.js';
+import { shareSchemaClient } from './schemaRuntime.js';
 import { retryDeadlock } from './dbRetry.js';
 import { delegateOf, projectIdsOf, scopeField } from './changeFeedScope.js';
 
@@ -279,6 +280,8 @@ export function withChangeFeed<T>(client: T, build: (inner: T) => T = (c) => c):
     },
   }) as T;
   states.set(proxy as any, state);
+  // Замки и отдельное соединение для структуры описаны у исходного клиента, а работают с обёрткой
+  shareSchemaClient(client as any, proxy as any);
   // Клиент, на котором считает хук, — сам прокси: транзакция одиночной записи обёрнута так же
   final = proxy;
   return proxy;

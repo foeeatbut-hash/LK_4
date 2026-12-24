@@ -4,7 +4,6 @@ import { classifyDbError } from './server/dbError.js';
 import { withDbLock } from './server/dbLock.js';
 import { withDbRetry } from './server/dbRetry.js';
 import { createMysqlRuntime, databaseGate } from './server/mysqlStartup.js';
-import { shareSchemaClient } from './server/schemaRuntime.js';
 import { createLiveRelay } from './server/liveRelay.js';
 import { emitProjectEvent, setProjectRelay } from './server/projectEvents.js';
 import { appDataDir } from './server/dataDir.js';
@@ -332,11 +331,7 @@ async function syncRemoteSchema(client: any, dbUrl: string, forceDialect?: 'sqli
 // Все клиенты сервера (запуск и переключение базы) получаются здесь — второго
 // места, где версия не росла бы, а журнал не писался, нет
 function createPrismaClient(dbType: string, dbUrl: string) {
-  let raw: any;
-  const client = withChangeFeed(raw = buildPrismaClient(dbType, dbUrl), (inner) => traceDatabase(withVersionBump(withDbRetry(inner))));
-  // Замки и отдельное соединение для структуры описаны у исходного клиента, а работают с обёрткой
-  shareSchemaClient(raw, client);
-  return client;
+  return withChangeFeed(buildPrismaClient(dbType, dbUrl), (inner) => traceDatabase(withVersionBump(withDbRetry(inner))));
 }
 
 function buildPrismaClient(dbType: string, dbUrl: string) {

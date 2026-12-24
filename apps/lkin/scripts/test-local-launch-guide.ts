@@ -28,7 +28,7 @@ for (const side of ['SourceRoot', 'RunRoot']) for (const dir of ['apps\\lkin\\ge
 check('инструкция: нет адресов 192.168.*', !/192\.168\.\d+\.\d+/.test(guide));
 check('инструкция: нет строки подключения с паролем', !/(mysql|mariadb):\/\/[^:\s`]+:[^@\s`<]+@/.test(guide.replace(/пользователь:пароль@/g, '')));
 const passwords = [...guide.matchAll(/Пароль[^|\n]*\|[^|\n]*\|\s*`([^`]+)`/g)].map((m) => m[1]);
-check('инструкция: пароли только тестовые', guide.includes('`Test-Profile-2026`') && guide.includes('`test1234`') && passwords.every((p) => ['Test-Profile-2026', 'test1234'].includes(p)));
+check('инструкция: пароли только тестовые', guide.includes('`test1234`') && passwords.every((p) => p === 'test1234'));
 
 // 3. Что инструкция велит открыть или запустить — существует
 for (const rel of ['ЗАПУСК.cmd', 'СТОП.cmd', 'local/lk.ps1', 'local/LKIN-MySQL.cmd', 'local/LKIN-MySQL.ps1',
@@ -43,17 +43,10 @@ for (const cmd of ['status', 'logs', 'build', 'reset-data'])
   check(`lk.ps1 знает команду ${cmd}`, new RegExp(`ValidateSet\\([^)]*'${cmd}'`).test(ps));
 check('LKIN-MySQL.ps1: -DbUser, -Database, -Tls', /\[string\]\$DbUser/.test(read('local/LKIN-MySQL.ps1')) && /\[string\]\$Database/.test(read('local/LKIN-MySQL.ps1')) && /\[switch\]\$Tls/.test(read('local/LKIN-MySQL.ps1')));
 
-// 4. Число новых таблиц в готовом скрипте — как в инструкции
-const sql = read('deploy/mariadb/lk3-to-lk4.sql');
-const tables = (sql.match(/^CREATE TABLE IF NOT EXISTS/gm) || []).length;
-const said = /lk3-to-lk4\.sql`:\s*(\d+) нов(?:ых|ая|ые) таблиц/.exec(guide);
-check(`скрипт MariaDB: таблиц ${tables}, в инструкции ${said?.[1]}`, !!said && Number(said[1]) === tables);
-// 5. «Новые столбцы в N прежних таблицах»: таблицы, которым скрипт добавляет
-// столбцы, но не создаёт их сам (M2: было написано на одну больше)
-const created = new Set([...sql.matchAll(/^CREATE TABLE IF NOT EXISTS `(\w+)`/gm)].map((m) => m[1]));
-const altered = new Set([...sql.matchAll(/^ALTER TABLE `(\w+)` ADD COLUMN/gm)].map((m) => m[1]).filter((t) => !created.has(t)));
-const saidOld = /новые столбцы в (\d+) прежних таблиц/.exec(guide);
-check(`скрипт MariaDB: прежних таблиц со столбцами ${altered.size}, в инструкции ${saidOld?.[1]}`, !!saidOld && Number(saidOld[1]) === altered.size);
+// 4. Базу дополняет сама программа: инструкция обещает это и называет скрипт для ручного создания
+check('инструкция: таблицы LKIN создаёт и дополняет сам', /Таблицы LKIN создаёт и дополняет сам/.test(guide));
+check('инструкция: перед дополнением базы делается копия', /Базу прежней версии сначала скопируйте/.test(guide));
+check('инструкция называет скрипт для пустой базы, и он есть', guide.includes('lk4-new.sql') && fs.existsSync(path.join(root, 'deploy/mariadb/lk4-new.sql')));
 
 // 6. Корень папки (Z1): один способ запуска и остановки, журналы — в docs/, служебное — не в архиве
 const rootFiles = fs.readdirSync(root).filter((f) => fs.statSync(path.join(root, f)).isFile());

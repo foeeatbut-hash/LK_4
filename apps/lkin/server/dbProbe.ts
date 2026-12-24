@@ -9,11 +9,11 @@ import { mariaDatabaseOptions } from '../shared/companyDatabase.js';
 import { dbFailure, type DbFailure } from './dbError.js';
 
 const TEXT: Record<string, [DbFailure['code'], string]> = {
-  ENOTFOUND: ['DB_UNAVAILABLE', 'Сервер с таким именем не найден. Проверьте адрес и подключение к сети компании.'],
-  EAI_AGAIN: ['DB_UNAVAILABLE', 'Имя сервера не определяется. Проверьте подключение к сети компании.'],
+  ENOTFOUND: ['DB_UNAVAILABLE', 'Сервер с таким именем не найден. Проверьте адрес и подключение к рабочей сети.'],
+  EAI_AGAIN: ['DB_UNAVAILABLE', 'Имя сервера не определяется. Проверьте подключение к рабочей сети.'],
   ECONNREFUSED: ['DB_UNAVAILABLE', 'Сервер отвечает, но MySQL на этом порту не запущен. Проверьте порт (обычно 3306).'],
-  ETIMEDOUT: ['DB_UNAVAILABLE', 'Сервер не ответил вовремя. Проверьте адрес, порт и подключение к сети компании.'],
-  EHOSTUNREACH: ['DB_UNAVAILABLE', 'До сервера нет дороги по сети. Проверьте адрес и подключение к сети компании.'],
+  ETIMEDOUT: ['DB_UNAVAILABLE', 'Сервер не ответил вовремя. Проверьте адрес, порт и подключение к рабочей сети.'],
+  EHOSTUNREACH: ['DB_UNAVAILABLE', 'До сервера нет дороги по сети. Проверьте адрес и подключение к рабочей сети.'],
   ENETUNREACH: ['DB_UNAVAILABLE', 'Компьютер не подключён к сети.'],
   ER_ACCESS_DENIED_ERROR: ['DB_ACCESS', 'MySQL не принял имя пользователя или пароль.'],
   ER_ACCESS_DENIED_NO_PASSWORD_ERROR: ['DB_ACCESS', 'MySQL не принял имя пользователя или пароль.'],
