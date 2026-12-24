@@ -36,10 +36,23 @@ export function hintOf(item: DeskItem): string {
   ].filter(Boolean).join('\n');
 }
 
-export default function DeskIcon({
-  item, x, y, selected, dragged, dropInto, renaming, badge, metric = deskMetric(),
-  onRenameChange, onRenameCommit, onRenameCancel, ...rest
-}: {
+export interface DeskIconActions {
+  onRename: (item: DeskItem, value: string) => void;
+  onRenameCommit: (item: DeskItem) => void;
+  onRenameCancel: () => void;
+  onDragStart: (e: React.DragEvent, item: DeskItem) => void;
+  onDragEnd: () => void;
+  onDragOver: (e: React.DragEvent, item: DeskItem) => void;
+  onDragLeave: (item: DeskItem) => void;
+  onDrop: (e: React.DragEvent, item: DeskItem) => void;
+  onPress: (e: React.PointerEvent, item: DeskItem) => void;
+  onRelease: (e: React.MouseEvent, item: DeskItem) => void;
+  onOpen: (item: DeskItem) => void;
+  onMenu: (e: React.MouseEvent, item: DeskItem) => void;
+}
+
+/** На столе бывают сотни файлов: перерисовывается только тот значок, у которого что-то изменилось */
+export default React.memo(function DeskIcon({ item, x, y, selected, dragged, dropInto, renaming, badge, metric = deskMetric(), act }: {
   item: DeskItem;
   x: number; y: number;
   selected: boolean;
@@ -51,13 +64,10 @@ export default function DeskIcon({
   metric?: DeskMetric;
   /** Число на значке — сейчас только у корзины */
   badge?: number;
-  onRenameChange: (v: string) => void;
-  onRenameCommit: () => void;
-  onRenameCancel: () => void;
-} & Pick<
-  React.HTMLAttributes<HTMLDivElement>,
-  'onPointerDown' | 'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onDragStart' | 'onDragEnd' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'draggable'
->) {
+  /** Обработчики стола — ссылкой, а не значением: сама она не меняется никогда */
+  act: React.RefObject<DeskIconActions>;
+}) {
+  const takes = !dragged && (item.kind === 'folder' || item.kind === 'bin');
   /**
    * Поле переименования само решает, чем кончилось: Enter — сохранить, Escape —
    * отменить. Без этой отметки уход фокуса, который случается сразу после
@@ -68,7 +78,16 @@ export default function DeskIcon({
 
   return (
     <div
-      {...rest}
+      draggable={renaming === null}
+      onDragStart={(e) => act.current.onDragStart(e, item)}
+      onDragEnd={() => act.current.onDragEnd()}
+      onDragOver={takes ? (e) => act.current.onDragOver(e, item) : undefined}
+      onDragLeave={takes ? () => act.current.onDragLeave(item) : undefined}
+      onDrop={takes ? (e) => act.current.onDrop(e, item) : undefined}
+      onPointerDown={(e) => act.current.onPress(e, item)}
+      onClick={(e) => act.current.onRelease(e, item)}
+      onDoubleClick={() => act.current.onOpen(item)}
+      onContextMenu={(e) => act.current.onMenu(e, item)}
       data-desk-item={item.id}
       role="option"
       aria-selected={selected}
@@ -83,8 +102,6 @@ export default function DeskIcon({
         <IconBadges shared={item.shared && !isSystemKind(item.kind)} size={metric.icon}>
           <Glyph item={item} size={metric.icon} />
         </IconBadges>
-
-
         {badge !== undefined && badge > 0 && (
           <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-slate-600 text-white text-xs font-medium tabular-nums flex items-center justify-center">
             {badge > 99 ? '99+' : badge}
@@ -102,16 +119,16 @@ export default function DeskIcon({
             e.target.setSelectionRange(0, dot > 0 ? dot : renaming.length);
           }}
           value={renaming}
-          onChange={(e) => onRenameChange(e.target.value)}
+          onChange={(e) => act.current.onRename(item, e.target.value)}
           onPointerDown={(e) => e.stopPropagation()}
-          onBlur={() => { if (!finished.current) { finished.current = true; onRenameCommit(); } }}
+          onBlur={() => { if (!finished.current) { finished.current = true; act.current.onRenameCommit(item); } }}
           /* Клавиши поля дальше не идут: иначе Escape, отменяющий переименование,
              доходил до стола и снимал заодно выделение — а значок после отмены
              обязан остаться выбранным, чтобы можно было тут же нажать F2 снова */
           onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key === 'Enter') { finished.current = true; onRenameCommit(); }
-            if (e.key === 'Escape') { finished.current = true; onRenameCancel(); }
+            if (e.key === 'Enter') { finished.current = true; act.current.onRenameCommit(item); }
+            if (e.key === 'Escape') { finished.current = true; act.current.onRenameCancel(); }
           }}
           className="w-full text-2xs text-center rounded border border-emerald-500 outline-none px-1
                      bg-white dark:bg-slate-900 text-slate-900 dark:text-white select-text"
@@ -131,5 +148,4 @@ export default function DeskIcon({
 
     </div>
   );
-}
-
+});

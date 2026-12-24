@@ -48,6 +48,7 @@ async function main() {
   const [my, all, bin] = ['Рабочий стол', 'Общий', 'Корзина'].map((n) => { const d = path.join(directory, n); fs.mkdirSync(d); return d; });
   fs.writeFileSync(path.join(my, 'Отчёт.txt'), 'x'); fs.writeFileSync(path.join(my, 'desktop.ini'), ''); fs.mkdirSync(path.join(my, 'Проект'));
   fs.writeFileSync(path.join(all, 'Excel.lnk'), 'x');
+  const placesFile = path.join(directory, 'места Windows.json');
   const onDisk = () => fs.readdirSync(my).sort().join('|');
 
   const allocator = net.createServer();
@@ -55,7 +56,7 @@ async function main() {
   const port = (allocator.address() as net.AddressInfo).port;
   await new Promise<void>((r) => allocator.close(() => r()));
   const base = `http://127.0.0.1:${port}`;
-  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), FLUX_LISTEN_HOST: '127.0.0.1', DISABLE_HMR: 'true', LKIN_TEST_PROFILES: '1', LKIN_DESKTOP_DIR: my, LKIN_PUBLIC_DESKTOP_DIR: all, LKIN_TEST_BIN_DIR: bin, ...database(directory) };
+  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), FLUX_LISTEN_HOST: '127.0.0.1', DISABLE_HMR: 'true', LKIN_TEST_PROFILES: '1', LKIN_DESKTOP_DIR: my, LKIN_PUBLIC_DESKTOP_DIR: all, LKIN_TEST_BIN_DIR: bin, LKIN_TEST_DESK_PLACES: placesFile, ...database(directory) };
   delete env.NODE_ENV;
   const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
@@ -98,6 +99,8 @@ async function main() {
     };
     const icon = (page: any, id: string) => page.locator(`[data-desk-item="${id}"]`);
     const places = (page: any) => page.locator('[data-win]').evaluateAll((els: HTMLElement[]) => els.map((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight].join()).sort());
+    /** Стол показывает действие раньше, чем Windows его закончит: диск проверяем с ожиданием */
+    const eventually = async (test: () => boolean) => { for (let i = 0; i < 100 && !test(); i++) await new Promise((r) => setTimeout(r, 50)); return test(); };
     /** Записано в базу: ждём, пока запись перестанет меняться */
     const settled = (page: any) => page.waitForTimeout(1_500);
 
@@ -113,22 +116,22 @@ async function main() {
     await a.getByText('Папку', { exact: true }).click();
     await a.getByLabel('Имя').fill('Расчёты'); await a.keyboard.press('Enter');
     await icon(a, 'my:расчёты').waitFor();
-    check('созданная папка — настоящая и с набранным именем', onDisk().includes('Расчёты') && !onDisk().includes('Новая'), onDisk());
+    check('созданная папка — настоящая и с набранным именем', await eventually(() => onDisk().includes('Расчёты') && !onDisk().includes('Новая')), onDisk());
     await icon(a, 'my:отчёт.txt').click(); await a.keyboard.press('F2');
     await a.getByLabel('Имя').fill('Итог.txt'); await a.keyboard.press('Enter');
     await icon(a, 'my:итог.txt').waitFor();
-    check('переименовано на диске', onDisk().includes('Итог.txt') && !onDisk().includes('Отчёт'), onDisk());
+    check('переименовано на диске', await eventually(() => onDisk().includes('Итог.txt') && !onDisk().includes('Отчёт')), onDisk());
     fs.writeFileSync(path.join(my, 'Из Windows.txt'), 'x');
     await a.keyboard.press('F5');
     await icon(a, 'my:из windows.txt').waitFor();
     check('появившееся в Windows видно на столе', true);
     await icon(a, 'my:из windows.txt').dragTo(icon(a, 'my:расчёты'));
     await icon(a, 'my:из windows.txt').waitFor({ state: 'detached' });
-    check('перетащенное в папку лежит в папке', fs.existsSync(path.join(my, 'Расчёты', 'Из Windows.txt')));
+    check('перетащенное в папку лежит в папке', await eventually(() => fs.existsSync(path.join(my, 'Расчёты', 'Из Windows.txt'))));
     await icon(a, 'my:итог.txt').click(); await a.keyboard.press('Delete');
     await a.getByRole('button', { name: 'В корзину' }).click();
     await icon(a, 'my:итог.txt').waitFor({ state: 'detached' });
-    check('убранного на столе больше нет', !onDisk().includes('Итог.txt'));
+    check('убранного на столе больше нет', await eventually(() => !onDisk().includes('Итог.txt')));
 
     fs.writeFileSync(path.join(my, 'Живой.txt'), 'x');
     await icon(a, 'my:живой.txt').waitFor({ timeout: 15_000 });
@@ -250,6 +253,76 @@ async function main() {
     const race = await Promise.all([1, 2, 3, 4].map((x) => admin('PUT', '/api/shell/prefs', { version: version + 1, value: { x } })));
     check('из четырёх одновременных принята одна', race.filter((r) => r.status === 200).length === 1, race.map((r) => r.status));
     check('без входа стол не отдают', (await fetch(`${base}/api/shell`)).status === 401);
+    console.log('— Зеркало');
+    const m = await computer('test.engineer');
+    await m.keyboard.press('Control+Alt+KeyD');
+    const seen = async (id: string, there = true) => { const at = Date.now(); await icon(m, id).waitFor({ state: there ? 'attached' : 'detached', timeout: 10_000 }); return Date.now() - at; };
+    const times: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      fs.writeFileSync(path.join(my, `Зеркало ${i}.txt`), 'x'); times.push(await seen(`my:зеркало ${i}.txt`));
+      await m.waitForTimeout(400);
+      fs.unlinkSync(path.join(my, `Зеркало ${i}.txt`)); times.push(await seen(`my:зеркало ${i}.txt`, false));
+      await m.waitForTimeout(400);
+    }
+    times.sort((x, y) => x - y);
+    check(`созданное и удалённое в Windows видно за ${times[6]} мс (дольше всего ${times[11]} мс)`, times[6] < 250 && times[11] < 1_000, times);
+
+    let answered = 0;
+    const slowly = (refuse: boolean) => m.route('**/api/explorer/rpc', async (route: any) => {
+      if (JSON.parse(route.request().postData()).action !== 'trash') return route.continue();
+      await new Promise((r) => setTimeout(r, 2_000)); answered = Date.now();
+      return refuse ? route.fulfill({ json: { ok: false, error: { code: 'EBUSY', message: 'Файл занят.' } } }) : route.continue();
+    });
+    const remove = async (id: string) => {
+      await icon(m, id).click(); await m.keyboard.press('Delete'); await m.getByRole('button', { name: 'В корзину' }).click();
+      return seen(id, false);
+    };
+    fs.writeFileSync(path.join(my, 'Медленный.txt'), 'x'); await seen('my:медленный.txt');
+    await slowly(false); answered = 0;
+    const quick = await remove('my:медленный.txt');
+    check(`значок пропал за ${quick} мс, корзины не ждали`, quick < 500 && !answered);
+    fs.writeFileSync(path.join(my, 'Сосед.txt'), 'x'); await seen('my:сосед.txt');
+    check('список, прочитанный до ответа корзины, значок не возвращает', await icon(m, 'my:медленный.txt').count() === 0 && !answered);
+    check('и файл правда убран', await eventually(() => !onDisk().includes('Медленный')));
+    await m.unroute('**/api/explorer/rpc'); await slowly(true);
+    await remove('my:сосед.txt'); await seen('my:сосед.txt');
+    check('Windows отказала — значок вернулся и сказано почему', await m.getByText(/Файл занят/).first().isVisible() && onDisk().includes('Сосед'));
+    await m.unroute('**/api/explorer/rpc');
+
+    for (let i = 0; i < 400; i++) fs.writeFileSync(path.join(my, `Много ${i}.docx`), 'x');
+    await m.getByText(/Не поместилось/).waitFor();
+    await m.waitForTimeout(2_000);
+    /** Сколько значков тронули и сколько длился самый долгий кадр, пока шло действие */
+    const watch = (work: () => Promise<unknown>) => m.evaluate(() => {
+      const w = window as any; w.__touched = new Set(); w.__worst = 0; let prev = performance.now(); w.__on = true;
+      w.__see = new MutationObserver((list) => { for (const x of list) { const el = (x.target as Element).closest?.('[data-desk-item]'); if (el) w.__touched.add(el); } });
+      w.__see.observe(document.querySelector('[data-flux-desk]')!, { subtree: true, childList: true, attributes: true, characterData: true });
+      // Без имени: именованную функцию tsx оборачивает помощником, которого в странице нет
+      (function () { const next = arguments.callee as FrameRequestCallback; const now = performance.now(); w.__worst = Math.max(w.__worst, now - prev); prev = now; if (w.__on) requestAnimationFrame(next); })();
+    }).then(work).then(() => m.evaluate(() => { const w = window as any; w.__on = false; w.__see.disconnect(); return { touched: w.__touched.size, worst: Math.round(w.__worst) }; }));
+    const still = await watch(async () => { fs.writeFileSync(path.join(my, 'Расчёты', '..', 'Много 7.docx'), 'другое'); await m.waitForTimeout(1_000); });
+    check(`изменился один файл из 400 — тронут один значок, кадр не дольше ${still.worst} мс`, still.touched <= 1 && still.worst < 150, still);
+    const band = await watch(async () => { await m.mouse.move(1430, 830); await m.mouse.down(); await m.mouse.move(200, 100, { steps: 60 }); await m.mouse.up(); });
+    check(`рамка по полному столу: кадр не дольше ${band.worst} мс`, band.worst < 200 && await m.locator('[data-desk-item][aria-selected="true"]').count() > 100, band);
+    await m.mouse.click(1430, 830);
+    for (let i = 0; i < 400; i++) fs.unlinkSync(path.join(my, `Много ${i}.docx`));
+    await seen('my:много 3.docx', false);
+
+    // Места значков берутся из Windows, пока их не двигали здесь
+    fs.writeFileSync(placesFile, JSON.stringify({ step: { x: 100, y: 100 }, area: { w: 1920, h: 1080 }, items: [
+      { name: 'Сосед.txt', path: path.join(my, 'Сосед.txt'), x: 612, y: 305 }, { name: 'Проект', path: path.join(my, 'Проект'), x: 12, y: 5 },
+    ] }));
+    const kept = await icon(m, 'my:проект').boundingBox();
+    await m.mouse.click(1000, 840, { button: 'right' }); await m.getByText('Обновить', { exact: true }).click();
+    await m.waitForTimeout(800);
+    const cell = await icon(m, 'app:/explorer').evaluate((el: HTMLElement) => ({ w: el.offsetWidth, h: el.offsetHeight }));
+    const placedAt = await icon(m, 'my:сосед.txt').evaluate((el: HTMLElement) => ({ x: el.offsetLeft, y: el.offsetTop }));
+    check('значок стоит в той же клетке, что в Windows', Math.round((placedAt.x - 10) / cell.w) === 6 && Math.round((placedAt.y - 10) / cell.h) === 3, placedAt);
+    check('переставленный в LK-in остался, где поставили', JSON.stringify(await icon(m, 'my:проект').boundingBox()) === JSON.stringify(kept));
+    await m.reload({ waitUntil: 'domcontentloaded' }); await icon(m, 'my:сосед.txt').waitFor({ timeout: 60_000 });
+    check('после перезагрузки сразу там же', await icon(m, 'my:сосед.txt').evaluate((el: HTMLElement) => el.offsetLeft) === placedAt.x);
+    await m.screenshot({ path: '/tmp/desk-mirror.png' });
+
     check('ошибок на странице нет', !errors.length, errors.slice(0, 5));
     console.log(`\nРабочий стол: ${passed} проверок (${process.env.FLUX_TEST_DATABASE_URL ? 'MySQL' : 'SQLite'})`);
   } catch (e) {

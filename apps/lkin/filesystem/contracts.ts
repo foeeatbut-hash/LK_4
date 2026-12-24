@@ -57,6 +57,12 @@ export interface WindowsFileHistory {
 }
 /** Что можно создать в папке; причина — словами для человека */
 export interface WindowsFolderAccess { folders: boolean; files: boolean; reason: string }
+/** Раскладка рабочего стола Windows на главном мониторе, в точках самого стола */
+export interface WindowsDeskPlaces {
+  items: Array<{ name: string; /** Чей стол: личный или общий; null — значок самой Windows, не файл */ root: string | null; x: number; y: number }>;
+  step: { x: number; y: number };
+  area: { w: number; h: number };
+}
 export interface WindowsFilesChanged { rootId: string; relativePath: string; rescan?: true; entries?: WindowsFileEntry[]; folderIds?: string[]; fileIds?: string[] }
 /**
  * `itemId` в действиях — номер строки, которую человек видел (`fileId` из списка):
@@ -106,6 +112,8 @@ export type WindowsFilesRequest =
   | { action: 'copyPath'; refs: WindowsFileRef[] }
   | { action: 'reveal' | 'open'; ref: WindowsFileRef }
   | { action: 'watch' | 'unwatch'; ref: WindowsFileRef }
+  /** Где значки стоят на рабочем столе Windows: ответ — WindowsDeskPlaces или null */
+  | { action: 'deskPlaces' }
   | WindowsExplorerRequest;
 export type WindowsFilesResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: { code: string; message: string; nativeDiagnostic?: { stage?: string; hresult?: string } } };
 export interface ImportedFileBytes { name: string; size: number; base64: string }

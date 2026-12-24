@@ -120,7 +120,7 @@ const EXPLORER: Record<string, string> = {
   undo: 'Отменил действие в Проводнике', redo: 'Повторил действие в Проводнике',
 };
 const EXPLORER_READS = new Set([
-  'roots', 'volumes', 'draftTrash', 'cloudRoots', 'quickAccess', 'draftsList', 'addRoot', 'undoState', 'watch', 'unwatch',
+  'roots', 'volumes', 'draftTrash', 'cloudRoots', 'quickAccess', 'draftsList', 'addRoot', 'undoState', 'watch', 'unwatch', 'deskPlaces',
   'searchCancel', 'syncLinkLocks', 'releaseLinkLocks', 'list', 'children', 'stat', 'thumbnail', 'read', 'fileHash',
   'publishDraft', 'publishDraftTree', 'recycleBin', 'search', 'resolveAddress', 'copyPath',
 ]);
