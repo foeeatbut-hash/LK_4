@@ -15,7 +15,8 @@ const eq = (name: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) === JSON.stringify(want)) ok++;
   else { fail++; console.log(`✗ ${name}: ${JSON.stringify(got)} != ${JSON.stringify(want)}`); }
 };
-eq('администратор без личного права не создает профили', administratorPermission({ role: 'ADMIN' }, 'admin.users.create'), false);
+eq('администратор создает профили сразу после назначения', administratorPermission({ role: 'ADMIN' }, 'admin.users.create'), true);
+eq('снятое владельцем право не работает', administratorPermission({ role: 'ADMIN', permissions: { 'admin.users.create': { enabled: false } } }, 'admin.users.create'), false);
 eq('владелец выдает администраторам доступ', administratorPermission({ role: 'OWNER' }, 'admin.users.create'), true);
 eq('выданное личное право работает', administratorPermission({ role: 'ADMIN', permissions: JSON.stringify({ 'admin.users.create': { enabled: true } }) }, 'admin.users.create'), true);
 eq('просроченное право не работает', administratorPermission({ role: 'ADMIN', permissions: { 'admin.users.create': { enabled: true, until: '2000-01-01' } } }, 'admin.users.create'), false);
@@ -30,7 +31,7 @@ const fakeTables: Record<string, { cols: string[]; indexes: { name: string; cols
 async function runHttp() {
   const users = new Map<string, any>([
     ['owner', { id: 'owner', symbol: 'owner', name: 'Владелец', role: 'OWNER', password: '', isActive: true }],
-    ['admin', { id: 'admin', symbol: 'admin', role: 'ADMIN', permissions: '{}' }],
+    ['admin', { id: 'admin', symbol: 'admin', role: 'ADMIN', permissions: JSON.stringify({ 'admin.users.create': { enabled: false } }) }],
     ['staff', { id: 'staff', symbol: 'staff', role: 'ENGINEER_VENT', permissions: '{}' }],
     ['manager', { id: 'manager', symbol: 'manager', role: 'ADMIN', permissions: JSON.stringify({ 'admin.users.create': { enabled: true }, 'admin.users.manage': { enabled: true } }) }],
   ]);
@@ -82,7 +83,7 @@ async function runHttp() {
   const call = (url: string, method: string, user: string, body?: unknown) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Test-User': user }, body: body === undefined ? undefined : JSON.stringify(body) });
   try {
     eq('владелец без пароля не входит', (await call('/api/login', 'POST', '', { symbol: 'owner', password: '' })).status, 401);
-    eq('ADMIN без полномочий получает HTTP403 при создании', (await call('/api/users', 'POST', 'admin', { name: 'Инженер', symbol: 'n' })).status, 403);
+    eq('ADMIN со снятым полномочием получает HTTP403 при создании', (await call('/api/users', 'POST', 'admin', { name: 'Инженер', symbol: 'n' })).status, 403);
     eq('ADMIN не назначает ADMIN', (await call('/api/users', 'POST', 'manager', { name: 'Инженер', symbol: 'n', role: 'ADMIN' })).status, 403);
     eq('никто не создает второго OWNER через пользователей', (await call('/api/users', 'POST', 'owner', { name: 'Владелец 2', symbol: 'other-owner', role: 'OWNER' })).status, 403);
     eq('ADMIN не выдает admin.* сотруднику', (await call('/api/users', 'POST', 'manager', { name: 'Инженер', symbol: 'n', permissions: { 'admin.users.create': { enabled: true } } })).status, 403);

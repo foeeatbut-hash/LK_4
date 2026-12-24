@@ -54,7 +54,9 @@ const call = (route: string, token = '', method = 'GET', body?: any, origin?: st
     } finally { db.close(); }
     console.log('✓ администратор получает целостную копию с только что созданной записью');
   } finally {
-    if (employeeId) assert.equal((await call(`/api/users/${employeeId}`, admin.token, 'DELETE')).status, 200);
+    // Сотрудник уже входил, поэтому удалить его нельзя — только уволить
+    if (employeeId) assert.equal((await call(`/api/users/${employeeId}`, admin.token, 'DELETE')).status, 409);
+    if (employeeId) assert.equal((await call(`/api/users/${employeeId}/status`, admin.token, 'POST', { status: 'dismissed' })).status, 200);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
