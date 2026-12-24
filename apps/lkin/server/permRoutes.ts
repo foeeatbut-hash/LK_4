@@ -13,6 +13,7 @@
  * видно сразу, а не через полгода.
  */
 import { VDR_PERM_RULES } from './vdrPermissions.js';
+import { involvesServer, isDiskRoot } from './disk/refs.js';
 import { TAGGING_PERM_RULES } from './taggingPermissions.js';
 
 export type PermRequirement = { perm: string; title: string };
@@ -22,8 +23,20 @@ export type PermRule = PermRequirement & {
   when?: (body: unknown) => boolean;
 };
 /** Действия RPC Проводника, которые что-то пишут; чтение, поиск, отмена и архив отдельного права не требуют */
-const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'replaceCopy', 'recycleBinRestore', 'undo', 'redo']);
-const EXPLORER_DELETE = new Set(['trash', 'permanentDelete', 'recycleBinPurge', 'recycleBinEmpty']);
+const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'replaceCopy', 'recycleBinRestore']);
+const EXPLORER_DELETE = new Set(['trash', 'permanentDelete', 'recycleBinPurge']);
+/**
+ * Права программы относятся к файлам программы. Что можно с файлами на
+ * компьютере, решает сама Windows, поэтому запрос только о них права не требует.
+ * «Отменить» и «Очистить корзину» могут касаться и тех и других: право для них
+ * проверяет обработчик, когда уже известно, что именно меняется.
+ */
+const serverAction = (body: unknown, actions: Set<string>): boolean => {
+  const request = body as { action?: unknown; ids?: unknown } | null | undefined;
+  if (!actions.has(String(request?.action))) return false;
+  if (Array.isArray(request?.ids)) return !request.ids.length || request.ids.some((id) => !String(id).startsWith('win:'));
+  return involvesServer(request);
+};
 
 const EQUIPMENT = { perm: 'equipment.manage', title: 'Правка характеристик оборудования' };
 const TAGS = { perm: 'tags.manage', title: 'Создание и правка тегов' };
@@ -83,10 +96,11 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^(POST|PATCH)$/, path: /^\/api\/(files|folders)(?:\/|$)/, ...UPLOAD },
   // Проводник на сервере: одно окно — одна точка входа, право по действию в теле запроса, как у /api/files и /api/folders
   { method: /^POST$/, path: /^\/api\/explorer\/rpc\/?$/, ...UPLOAD,
-    when: (body) => EXPLORER_WRITE.has(String((body as { action?: unknown } | null | undefined)?.action)) },
+    when: (body) => serverAction(body, EXPLORER_WRITE) },
   { method: /^POST$/, path: /^\/api\/explorer\/rpc\/?$/, perm: 'files.delete', title: 'Удаление файлов и папок',
-    when: (body) => EXPLORER_DELETE.has(String((body as { action?: unknown } | null | undefined)?.action)) },
-  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|[^/]+\/(chunk|done))\/?$/, ...UPLOAD },
+    when: (body) => serverAction(body, EXPLORER_DELETE) },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/start\/?$/, ...UPLOAD, when: (body) => !isDiskRoot((body as { rootId?: unknown } | null | undefined)?.rootId) },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(?!disk-)[^/]+\/(chunk|done)\/?$/, ...UPLOAD },
   // R2S-5: рабочий стол — папки и перенос; «положить на стол» перекладывает файлы и папки
   { method: /^POST$/, path: /^\/api\/desktop\/(folder|move)\/?$/, ...UPLOAD },
   // M6: модуль кладёт файлы в проект так же, как загрузка
@@ -160,6 +174,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
     why: 'Почта: свой ящик или общий ящик, в который допущен (mail.shared.manage для настройки). Убрать письмо общего ящика для всех — вопрос C27' },
   { method: ANY, path: /^\/api\/file-sharing\//, kind: 'своё', why: 'Свои публикации файлов: пишет только владелец публикации' },
   { method: ANY, path: /^\/api\/e3\/(pair-code|bridges|cmd)(?:\/|$)/, kind: 'своё', why: 'Свои мосты E3 и команды им' },
+  { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|disk-[^/]+\/(chunk|done))$/, kind: 'обработчик', why: 'Загрузка в папку этого компьютера: только с него самого, права на папку проверяет Windows' },
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/(equipment\/view-templates|table-templates)(?:\/|$)/, kind: 'своё',
     why: 'Виды таблиц: личный шаблон меняет только хозяин; общий вид таблицы — общий для отдела' },

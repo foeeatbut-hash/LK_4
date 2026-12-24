@@ -119,6 +119,38 @@ const reveal = (tx: any, c: Ctx, staged: Staged, name: string, folder: Row) => t
   data: { name, type: staged.type, department: 'Unassigned', filePath: `/explorer/${name}`, size: staged.size, folderId: folder.id, ...ownershipIn(folder), updatedById: by(c) },
 });
 
+/** Файл с диска компьютера → папка программы. Содержимое идёт кусками, имя занимается последним. */
+export async function putStream(c: Ctx, parentNode: Node, rawName: string, read: () => AsyncIterable<Buffer>, mode: 'refuse' | 'free' | 'replace', targetId?: string): Promise<{ rootId: string; relativePath: string }> {
+  const target = asContainer(parentNode, true), folder = target.folder!, name = cleanName(rawName);
+  await mayWriteNode(c, parentNode);
+  const victim = mode === 'replace' ? await fileByName(c, folder.id, name) : null;
+  if (victim) {
+    if (targetId && targetId !== victim.id) throw new Refusal('CONFLICT', `В папке уже другой «${name}». Обновите список и решите ещё раз.`);
+    await mayWriteNode(c, { t: 'file', rootId: parentNode.rootId, path: join(parentNode.path, victim.name), file: victim, folder });
+    await mayReplace(c, victim);
+  } else if (mode !== 'free') await claimName(c, target, name, 'refuse');
+  const step = Math.max(64 * 1024, await c.deps.chunkBytes());
+  const hidden = await c.prisma.fileNode.create({ data: { name, type: 'CHAT_FILE', department: STAGE, filePath: `/explorer-copy/${by(c)}`, size: 0, createdById: by(c), content: null } });
+  try {
+    let size = 0, idx = 0;
+    for await (const part of read()) {
+      for (let from = 0; from < part.length; from += step) await c.prisma.fileChunk.create({ data: { fileId: hidden.id, idx: idx++, data: part.subarray(from, from + step) } });
+      size += part.length;
+    }
+    const staged = { id: hidden.id, size, type: 'FILE' };
+    const made = await withParent(c, target, async (inside) => {
+      if (victim) { await replaceContent(inside.prisma, c, victim, staged); return victim.name as string; }
+      const free = await claimName(inside, target, name, mode === 'free' ? 'free' : 'refuse');
+      await reveal(inside.prisma, c, staged, free, folder);
+      return free;
+    });
+    if (victim) await trimVersions(c.prisma, victim.id);
+    const path = join(parentNode.path, made);
+    changed(c, parentNode.rootId, path, folder, victim?.id || hidden.id);
+    return { rootId: parentNode.rootId, relativePath: path };
+  } catch (err) { await dropStaged(c, [hidden.id]).catch(() => null); throw err; }
+}
+
 // ── Замена ────────────────────────────────────────────────────────────────
 
 /** Всё, что надо проверить о заменяемом файле до транзакции */

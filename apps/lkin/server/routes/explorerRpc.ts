@@ -1,5 +1,8 @@
 /**
- * Проводник на серверном хранилище: `POST /api/explorer/rpc`.
+ * Проводник: `POST /api/explorer/rpc`.
+ *
+ * Файлы этого компьютера (рабочий стол, документы, диски, сеть) обслуживает
+ * server/disk, файлы программы в базе — код ниже; выбирает `dispatch` по месту.
  *
  * Интерфейс Проводника говорит с «мостом» запросами `WindowsFilesRequest`
  * (filesystem/contracts.ts). В браузере моста нет, поэтому те же запросы идут
@@ -38,6 +41,16 @@ import {
 import { createFile, mayReplace, mkdir, moveOrCopy, rename, replaceCopy, storeChunks, trash } from '../explorerChange.js';
 import { recycleEmpty, recycleItems, recyclePurge, recycleRestore } from '../explorerBin.js';
 import { search } from '../explorerSearch.js';
+import { DiskError, asDiskError } from '../disk/errors.js';
+import { DISK_DENIED, mayUseDisk } from '../disk/guard.js';
+import { diskBin } from '../disk/bin.js';
+import { diskHandle, type DiskCaller } from '../disk/rpc.js';
+import { involvesDisk, involvesServer } from '../disk/refs.js';
+import { diskRoots } from '../disk/saved.js';
+import { locateRef } from '../disk/resolve.js';
+import { searchDisk } from '../disk/search.js';
+import { diskEnabled } from '../disk/places.js';
+import { transfer } from '../explorerTransfer.js';
 import type { WindowsFileEntry, WindowsFileRef, WindowsFilesRequest } from '../../filesystem/contracts.js';
 
 /** Файл, который отдаём одним ответом JSON; больше — потоком через /api/files/:id/raw */
@@ -198,7 +211,7 @@ function resolveAddress(c: Ctx, text: string) {
 }
 
 /** Отмена и повтор: обратная команда проходит обычный путь со всеми проверками прав */
-async function runUndo(c: Ctx, kind: 'undo' | 'redo') {
+async function runUndo(c: Ctx, kind: 'undo' | 'redo', disk: DiskCaller | null) {
   const userId = String(c.user.id);
   const record = takeUndo(userId, kind);
   if (!record) throw new Refusal('ENOENT', kind === 'undo' ? 'Отменять нечего.' : 'Повторять нечего.');
@@ -207,19 +220,55 @@ async function runUndo(c: Ctx, kind: 'undo' | 'redo') {
     // Право — по действию, которое выполняется, а не по слову «undo»/«redo» (S27): шлюз
     // пускает отмену по «Загрузке файлов», а внутри может оказаться удаление в корзину,
     // для которого нужно «Удаление файлов и папок». Таблица прав та же, что у шлюза
+    if (record.local && !disk) throw new Refusal('ELOCAL', DISK_DENIED);
     const rule = permRuleFor('POST', '/api/explorer/rpc', replay);
     for (const need of rule ? [rule, ...(rule.also || [])] : []) {
       if (!(await hasFeature(c.deps, c.user, need.perm))) throw new Refusal('EACCES', `Недостаточно прав: «${need.title}». Обратитесь к администратору.`);
     }
-    await handle({ ...c, replaying: true }, replay);
+    await dispatch({ ...c, replaying: true }, replay, disk && { ...disk, replaying: true });
   } catch (err) {
     // Запись возвращаем: отказ из-за чужой блокировки или сети не должен стирать историю
-    if (err instanceof Refusal && err.code === 'ENOENT') throw new Refusal('ENOENT', 'Отменить не удалось: файл или папку с тех пор изменили.');
+    if ((err instanceof Refusal || err instanceof DiskError) && err.code === 'ENOENT') throw new Refusal('ENOENT', 'Отменить не удалось: файл или папку с тех пор изменили.');
     moveUndo(userId, kind === 'undo' ? 'redo' : 'undo', record);
     throw err;
   }
   moveUndo(userId, kind, record);
   return { label: record.label, state: undoStateOf(userId) };
+}
+
+/** Номера корзины Windows в общем списке отличаются приставкой: восстановить и стереть надо там, где объект лежит */
+const WIN = 'win:';
+async function bothBins(c: Ctx, disk: DiskCaller, request: any): Promise<unknown> {
+  const ids: string[] = Array.isArray(request.ids) ? request.ids.map(String) : [];
+  const own = ids.filter((id) => id.startsWith(WIN)).map((id) => id.slice(WIN.length)), rest = ids.filter((id) => !id.startsWith(WIN));
+  if (request.action === 'recycleBin') {
+    const [windows, server] = await Promise.all([diskBin.list(disk.owner), recycleItems(c)]);
+    const items = [...windows.items.map((item) => ({ ...item, id: WIN + item.id })), ...server].sort((a, b) => String(b.deletedAt || '').localeCompare(String(a.deletedAt || '')));
+    return { ...windows, supported: true, items };
+  }
+  if (request.action === 'recycleBinRestore') { if (own.length) await diskBin.bringBack(disk.owner, own); return rest.length ? recycleRestore(c, rest) : { done: own.length, failed: [] }; }
+  if (request.action === 'recycleBinPurge') { if (own.length) await diskBin.purge(disk.owner, own); return rest.length ? recyclePurge(c, rest) : { done: own.length, failed: [] }; }
+  await diskBin.empty();
+  // Без права «Удаление файлов и папок» корзина программы остаётся как есть
+  return await hasFeature(c.deps, c.user, 'files.delete') ? recycleEmpty(c) : { done: 0, failed: [] };
+}
+
+/** Файлы компьютера, файлы программы или и то и другое. `disk` — null, если запрос пришёл с другого компьютера. */
+async function dispatch(c: Ctx, request: WindowsFilesRequest, disk: DiskCaller | null): Promise<unknown> {
+  const action = request.action;
+  if (action === 'undo' || action === 'redo') return runUndo(c, action, disk);
+  if (disk) {
+    if (action === 'roots') return [...await diskRoots(), ...ROOTS];
+    if (action.startsWith('recycleBin')) return bothBins(c, disk, request);
+  }
+  if (!involvesDisk(request)) return handle(c, request);
+  // Без дисков (другой компьютер, не Windows) окно получает прежние пустые ответы, а адрес на диске — ясный отказ
+  if (!disk) {
+    if (['volumes', 'cloudRoots', 'quickAccess', 'addRoot', 'resolveAddress'].includes(action)) return handle(c, request);
+    throw diskEnabled() ? new Refusal('ELOCAL', DISK_DENIED) : new Refusal('EOUTSIDE', NO_DISK);
+  }
+  if (involvesServer(request)) return transfer(c, disk, request);
+  return diskHandle(disk, request);
 }
 
 async function handle(c: Ctx, request: WindowsFilesRequest): Promise<unknown> {
@@ -232,7 +281,6 @@ async function handle(c: Ctx, request: WindowsFilesRequest): Promise<unknown> {
     case 'draftsList': return { entries: [], total: 0, nextOffset: null, unreadableCount: 0 };
     case 'addRoot': return { canceled: true };
     case 'undoState': return undoStateOf(String(c.user.id));
-    case 'undo': case 'redo': return runUndo(c, request.action);
     case 'watch': case 'unwatch': case 'searchCancel': case 'syncLinkLocks': case 'releaseLinkLocks': return {};
     case 'list': return list(c, req);
     case 'children': return children(c, req);
@@ -256,7 +304,9 @@ async function handle(c: Ctx, request: WindowsFilesRequest): Promise<unknown> {
     case 'recycleBin': return { supported: true, items: await recycleItems(c) };
     case 'recycleBinRestore': return recycleRestore(c, Array.isArray(req.ids) ? req.ids.map(String) : []);
     case 'recycleBinPurge': return recyclePurge(c, Array.isArray(req.ids) ? req.ids.map(String) : []);
-    case 'recycleBinEmpty': return recycleEmpty(c);
+    case 'recycleBinEmpty':
+      if (!(await hasFeature(c.deps, c.user, 'files.delete'))) throw new Refusal('EACCES', 'Недостаточно прав: «Удаление файлов и папок». Обратитесь к администратору.');
+      return recycleEmpty(c);
     case 'search': return search(c, req);
     case 'resolveAddress': return resolveAddress(c, String(req.text || ''));
     case 'copyPath': return (req.refs as WindowsFileRef[]).map((r) => [rootName(r.rootId), ...String(r.relativePath).split('/').filter(Boolean)].join('\\'));
@@ -274,14 +324,32 @@ export function registerExplorerRpcRoutes(app: Express, deps: ExplorerRpcDeps): 
     if (!request || typeof request !== 'object' || typeof (request as any).action !== 'string') {
       return res.status(400).json({ ok: false, error: { code: 'EINVAL', message: 'Не указано действие' } });
     }
+    const client = String(req.header('x-explorer-client') || '').slice(0, 100);
+    // Закрыли окно или нажали «Остановить» — длинная копия прекращается, исходники на месте
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+    const disk: DiskCaller | null = mayUseDisk(req)
+      ? { userId: String(user.id), owner: createHash('sha256').update(`${user.id}|${client}`).digest().readUInt32BE(0), signal: gone.signal, changes: [] } : null;
     try {
+      if (disk && request.action === 'search' && involvesDisk(request)) {
+        await locateRef(request.ref); // недоступное место — обычный отказ, а не пустой поиск
+        // Найденное идёт строками JSON по мере обхода: ждать весь диск не нужно
+        res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
+        await searchDisk(request, gone.signal, (event) => { if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`); });
+        return res.end();
+      }
       const c = await buildCtx(user, deps);
-      const data = await handle(c, request);
-      announceChanges(c, String(req.header('x-explorer-client') || ''));
-      res.json({ ok: true, data, changes: c.changes.map(({ rootId, relativePath, folderId, fileId }) => ({ rootId, relativePath, folderIds: folderId ? [folderId] : [], fileIds: fileId ? [fileId] : [] })) });
+      const data = await dispatch(c, request, disk);
+      announceChanges(c, client);
+      res.json({ ok: true, data, changes: [
+        ...c.changes.map(({ rootId, relativePath, folderId, fileId }) => ({ rootId, relativePath, folderIds: folderId ? [folderId] : [], fileIds: fileId ? [fileId] : [] })),
+        ...(disk?.changes || []),
+      ] });
     } catch (err: any) {
+      if (res.headersSent) { res.end(`${JSON.stringify({ requestId: (request as any).requestId, hits: [], done: true, scanned: 0, elapsedMs: 0, reason: 'error', error: { code: 'EIO', message: 'Поиск прервался. Повторите.' } })}\n`); return; }
       res.locals.refused = true;
-      if (err instanceof Refusal) return res.json({ ok: false, error: { code: err.code, message: err.message } });
+      if (err instanceof Refusal || err instanceof DiskError) return res.json({ ok: false, error: { code: err.code, message: err.message } });
+      if (disk && involvesDisk(request)) { const known = asDiskError(err); return res.json({ ok: false, error: { code: known.code, message: known.message } }); }
       console.warn('[explorer/rpc]', (request as any).action, err?.message);
       res.status(500).json({ ok: false, error: { code: 'EIO', message: 'Не удалось выполнить действие на сервере. Повторите позже.' } });
     }

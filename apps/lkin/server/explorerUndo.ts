@@ -14,6 +14,8 @@ export interface UndoRecord {
   id: string;
   label: string;
   at: string;
+  /** Действие с файлами этого компьютера: отменить его может только окно на нём же */
+  local?: boolean;
   /** Что выполнить, чтобы отменить */
   inverse: WindowsFilesRequest;
   /** Что выполнить, чтобы вернуть отменённое */
@@ -30,9 +32,9 @@ const stackOf = (userId: string) => {
   return s;
 };
 
-export function rememberUndo(userId: string, label: string, forward: WindowsFilesRequest, inverse: WindowsFilesRequest): void {
+export function rememberUndo(userId: string, label: string, forward: WindowsFilesRequest, inverse: WindowsFilesRequest, local = false): void {
   const s = stackOf(userId);
-  s.undo.push({ id: `u${++counter}`, label, at: new Date().toISOString(), forward, inverse });
+  s.undo.push({ id: `u${++counter}`, label, at: new Date().toISOString(), forward, inverse, ...(local ? { local } : {}) });
   if (s.undo.length > LIMIT) s.undo.shift();
   // Новое действие обрывает «повтор»: вернуть можно только то, что отменили последним
   s.redo = [];

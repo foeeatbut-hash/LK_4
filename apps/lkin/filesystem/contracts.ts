@@ -22,7 +22,7 @@ export type WindowsEquipmentSourcePick =
 export type WindowsEquipmentSourceFolderPick =
   | { canceled: true }
   | { canceled: false; folder: WindowsFileRef };
-export type WindowsKnownFolder = 'desktop' | 'documents' | 'downloads' | 'custom';
+export type WindowsKnownFolder = 'desktop' | 'publicDesktop' | 'documents' | 'downloads' | 'pictures' | 'custom';
 export interface WindowsRoot { id: string; name: string; kind: WindowsKnownFolder; available: boolean; network?: boolean; /** Место только для чтения (Каталог ВЕЗА) */ readOnly?: boolean }
 export interface WindowsVolume {
   id: string; name: string; kind: 'fixed' | 'removable' | 'network' | 'optical' | 'ram'; networkPath?: string; size: number | null; free: number | null; root: WindowsRoot;
@@ -77,7 +77,9 @@ export type WindowsFilesRequest =
   | { action: 'pickEquipmentSource' }
   | { action: 'pickEquipmentSourceFolder' }
   | { action: 'restoreDraft'; ref: WindowsFileRef }
-  | { action: 'addRoot' }
+  /** Сетевая папка по адресу: остаётся в списке «Сеть», пока человек её не уберёт */
+  | { action: 'addRoot'; path?: string }
+  | { action: 'forgetRoot'; rootId: string }
   | { action: 'list'; ref: WindowsFileRef; offset?: number; limit?: number }
   | { action: 'fileHash'; ref: WindowsFileRef }
   | { action: 'read' | 'stat'; ref: WindowsFileRef }
@@ -144,7 +146,7 @@ export interface WindowsFolderNode { name: string; relativePath: string; storage
 
 export interface WindowsQuickAccessItem { name: string; pinned: boolean; ref: WindowsFileRef }
 export interface WindowsQuickAccessList { supported: boolean; items: WindowsQuickAccessItem[]; message?: string }
-export interface WindowsCloudRoot { id: string; name: string; provider: 'yandex' | 'other'; icon: string | null; root: WindowsRoot }
+export interface WindowsCloudRoot { id: string; name: string; provider: 'yandex' | 'other'; icon: string | null; root: WindowsRoot; /** Папка облака, когда она лежит внутри диска */ ref?: WindowsFileRef }
 export interface WindowsCloudRoots { supported: boolean; items: WindowsCloudRoot[]; message?: string }
 export interface WindowsThumbnail { dataUrl: string; width: number; height: number; /** false — Windows дала значок типа, а не содержимое файла. */ thumbnail: boolean }
 export interface WindowsOpenWithHandler { id: string; name: string; recommended: boolean; icon: string | null }
