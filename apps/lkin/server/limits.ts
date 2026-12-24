@@ -17,7 +17,6 @@
 import type { Express, Request, Response } from 'express';
 import { onDatabaseSwapped } from './context.js';
 import { getDialect } from './ddl.js';
-import { onDatabaseSwapped } from './context.js';
 
 /**
  * Выше этого спрашиваем подтверждение, а не отказываем.

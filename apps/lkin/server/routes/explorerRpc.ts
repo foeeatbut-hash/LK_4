@@ -239,7 +239,10 @@ async function undoOne(c: Ctx, kind: 'undo' | 'redo', record: UndoRecord, disk: 
     for (const need of rule ? [rule, ...(rule.also || [])] : []) {
       if (!(await hasFeature(c.deps, c.user, need.perm))) throw new Refusal('EACCES', `Недостаточно прав: «${need.title}». Обратитесь к администратору.`);
     }
-    await dispatch({ ...c, replaying: true }, replay, disk && { ...disk, replaying: true });
+    const made: any = await dispatch({ ...c, replaying: true }, replay, disk && { ...disk, replaying: true });
+    // Повтор создаёт файл заново, с новым номером: по старому следующая отмена приняла бы его за чужой
+    const back: any = kind === 'undo' ? record.forward : record.inverse;
+    if (record.local && back.itemId && made?.fileId) back.itemId = made.fileId;
   } catch (err) {
     // Запись возвращаем: отказ из-за чужой блокировки или сети не должен стирать историю
     if ((err instanceof Refusal || err instanceof DiskError) && err.code === 'ENOENT') throw new Refusal('ENOENT', 'Отменить не удалось: файл или папку с тех пор изменили.');

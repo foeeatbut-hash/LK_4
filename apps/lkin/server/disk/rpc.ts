@@ -95,9 +95,32 @@ async function trash(c: DiskCaller, req: any) {
 }
 
 async function replace(c: DiskCaller, req: any) {
-  const { from, ref } = await replaceDisk({ ref: req.ref, itemId: req.itemId, targetId: req.targetId, parent: req.parent, name: req.name, move: req.move === true }, diskBin, c.signal);
-  if (req.move) touched(c, from);
-  return { ...await answer(c, ref), replaced: true };
+  const move = req.move === true;
+  const { from, ref, trashed } = await replaceDisk({ ref: req.ref, itemId: req.itemId, targetId: req.targetId, parent: req.parent, name: req.name, move }, diskBin, c.signal);
+  if (move) touched(c, from);
+  const done = await answer(c, ref);
+  // На сетевой папке корзины нет: прежний файл вернуть неоткуда, и отмену не обещаем
+  if (trashed && !c.replaying) rememberUndo(c.userId, `Замена «${done.name}»`,
+    { action: 'replaceCopy', ref: from, parent: place(req.parent), name: done.name, ...(move ? { move: true } : {}) },
+    { action: 'undoReplace', ref, itemId: done.fileId, path: trashed.path, at: trashed.at, ...(move ? { back: from } : {}) } as never, true);
+  return { ...done, replaced: true };
+}
+
+/**
+ * Отмена замены. Новый файл сначала освобождает место, и только потом прежний
+ * возвращается из корзины: не вернулся — новый встаёт обратно, оба целы.
+ */
+async function undoReplace(c: DiskCaller, req: { ref: WindowsFileRef; itemId: string; path: string; at: number; back?: WindowsFileRef }) {
+  const parent = parentOf(req.ref), name = baseRel(req.ref.relativePath);
+  const step = async (ref: WindowsFileRef, to: WindowsFileRef, keepBoth = false, itemId?: string) =>
+    (await moveDisk({ ref, itemId, parent: parentOf(to), name: baseRel(to.relativePath), keepBoth }, c.signal)).ref;
+  const spare = name.replace(/(\.[^.]*)?$/u, (ext) => ` (отменённая замена)${ext}`);
+  const aside = await step(req.ref, req.back || { rootId: parent.rootId, relativePath: parent.relativePath ? `${parent.relativePath}/${spare}` : spare }, !req.back, req.itemId);
+  try { await diskBin.restore(req.path, req.at); }
+  catch (cause) { await step(aside, req.ref); throw cause; }
+  finally { touched(c, req.ref, aside); }
+  if (!req.back) await trashDisk(aside, diskBin);
+  return {};
 }
 
 async function read(ref: WindowsFileRef) {
@@ -231,6 +254,9 @@ export async function diskHandle(c: DiskCaller, request: WindowsFilesRequest): P
       if (!c.replaying) throw new DiskError('UNSUPPORTED', 'Это действие недоступно.');
       await diskBin.restore(req.path, req.at); touched(c, req.ref); return {};
     }
+    case 'undoReplace':
+      if (!c.replaying) throw new DiskError('UNSUPPORTED', 'Это действие недоступно.');
+      return undoReplace(c, req);
     case 'archive': return archive(c, req);
     case 'resolveAddress': return resolveAddress(String(req.text || ''));
     case 'copyPath': return Promise.all((req.refs as WindowsFileRef[]).map(async (ref) => (await locateRef(ref)).path));

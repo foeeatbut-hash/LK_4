@@ -63,6 +63,7 @@ async function main() {
     await win.focus(); await page.keyboard.press('Control+l');
     const field = win.getByRole('combobox', { name: 'Адрес' });
     await field.fill(target); await field.press('Enter');
+    await until(async () => await field.count() === 0);
     await until(async () => await win.locator('[data-explorer-status]').isVisible() && !/Открываю/u.test(await main.textContent() || ''));
     await page.waitForTimeout(350);
   };
@@ -122,8 +123,7 @@ async function main() {
     await dialog('Совпадающие имена').getByRole('combobox').first().selectOption('replace');
     await dialog('Совпадающие имена').getByRole('button', { name: 'Продолжить' }).click();
     check('замена: новый на месте, исходник цел', await until(() => text(docs, 'Отчёт.txt') === 'первый отчёт') && text(desk, 'Отчёт.txt') === 'первый отчёт');
-    await until(async () => !/из/u.test(await status.getByRole('status').textContent({ timeout: 100 }).catch(() => '')));
-    await focus(); await page.keyboard.press('Control+z');
+    await page.waitForTimeout(500); await focus(); await page.keyboard.press('Control+z');
     check('Ctrl+Z возвращает прежний файл', await until(() => text(docs, 'Отчёт.txt') === 'старый отчёт в документах'), fs.readdirSync(docs));
     await open('desktop');
     await row('Письмо.txt').click(); await row('Смета 2027.txt').click({ modifiers: ['Control'] }); await focus(); await page.keyboard.press('Control+x'); await open('documents'); await focus(); await page.keyboard.press('Control+v');
@@ -153,6 +153,7 @@ async function main() {
     await win.locator('[role="treeitem"]', { hasText: 'Корзина' }).first().click();
     const gone = page.getByRole('listbox', { name: 'Удалённые объекты' }).getByRole('option', { name: /Проект/u });
     check('в корзине видно, что и откуда удалено', await until(() => gone.isVisible()) && (await gone.textContent() || '').includes('Рабочий стол') && (await gone.textContent() || '').includes('Windows'), await gone.textContent().catch(() => ''));
+    check('корзина — обычное место: имя на вкладке и в адресе', await page.locator('[data-explorer-tabs] [role="tab"]', { hasText: 'Корзина' }).count() === 1);
     await shot('05-bin');
     await gone.click(); await win.getByRole('button', { name: 'Восстановить', exact: true }).click();
     check('восстановлено вместе с содержимым', await until(() => has(path.join(desk, 'Проект'), 'внутри.txt')));
@@ -202,7 +203,7 @@ async function main() {
     check('после остановки копирование не идёт дальше', copied < 3000 && fs.readdirSync(downloads).filter((name) => name.startsWith('файл')).length === copied, copied);
     await open('desktop', 'Чертежи'); fs.renameSync(path.join(desk, 'Чертежи'), path.join(desk, 'Чертежи 2'));
     await focus(); await page.keyboard.press('F5'); await page.waitForTimeout(600); await shot('10-gone-open');
-    await open('desktop'); await focus(); await page.keyboard.press('Alt+ArrowLeft');
+    await open('desktop'); await shot('10-before-back'); await focus(); await page.keyboard.press('Alt+ArrowLeft');
     check('пропавшая папка: понятные слова и «Повторить»', await until(() => main.getByRole('alert').getByRole('button', { name: 'Повторить' }).isVisible()), await main.textContent());
     await shot('10-missing'); fs.renameSync(path.join(desk, 'Чертежи 2'), path.join(desk, 'Чертежи'));
     await main.getByRole('button', { name: 'Повторить' }).click();
