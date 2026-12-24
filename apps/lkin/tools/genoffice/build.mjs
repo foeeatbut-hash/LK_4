@@ -27,7 +27,9 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, statSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// cpSync на Windows молча обрывает Node, если в пути есть русские буквы
+import { cp } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyPatches } from './patches.mjs';
@@ -158,14 +160,14 @@ async function buildOne(which, src) {
     ['apps/sheets', 'sheets-collab.ts'], ['apps/sheets', 'sheets-grid-grow.ts'], ['apps/sheets', 'sheets-collab-policy.ts'], ['apps/sheets', 'sheets-token-overlay.ts'], ['apps/sheets', 'editor-readiness.ts'], ['apps/sheets', 'flux-ribbon.tsx'], ['apps/sheets', 'sheets-idle-chips.ts'], ['apps/sheets', 'sheets-history-marks.ts'], ['apps/sheets', 'parameter-chip-style.ts'], ['apps/sheets', 'sheets-save-checkpoint.ts'],
   ]) {
     mkdirSync(join(src, dir, 'src', 'renderer', 'flux'), { recursive: true });
-    cpSync(join(injectDir, file), join(src, dir, 'src', 'renderer', 'flux', file));
+    await cp(join(injectDir, file), join(src, dir, 'src', 'renderer', 'flux', file));
   }
   if (which === 'sheets') {
     // Главный процесс использует только узкое расширение Electron-заглушки;
     // обычные типы редактора остаются из установленного electron-пакета.
     const typesDir = join(src, 'apps/sheets/src/types');
     mkdirSync(typesDir, { recursive: true });
-    cpSync(join(injectDir, 'flux-electron.d.ts'), join(typesDir, 'flux-electron.d.ts'));
+    await cp(join(injectDir, 'flux-electron.d.ts'), join(typesDir, 'flux-electron.d.ts'));
   }
 
   // Правки Flux — до сборки (tools/genoffice/patches.mjs)
@@ -180,9 +182,9 @@ async function buildOne(which, src) {
   if (spec.kind === 'ipc') await buildIpc(which, spec, src, out);
 
   const base = join(output, 'public', 'genoffice');
-  for (const b of ['flux-bridge.js', 'md-bridge.js']) cpSync(join(here, b), join(base, b));
+  for (const b of ['flux-bridge.js', 'md-bridge.js']) await cp(join(here, b), join(base, b));
   // Значки Lucide и Lobe встроены в редакторы, на их лицензии ссылается NOTICE
-  for (const f of ['LICENSE', 'NOTICE', 'LICENSE-LUCIDE.txt', 'LICENSE-LOBE-ICONS.txt']) if (existsSync(join(src, f))) cpSync(join(src, f), join(base, f));
+  for (const f of ['LICENSE', 'NOTICE', 'LICENSE-LUCIDE.txt', 'LICENSE-LOBE-ICONS.txt']) if (existsSync(join(src, f))) await cp(join(src, f), join(base, f));
   writeFileSync(join(base, 'SOURCE.txt'), `GenOffice ${RELEASE} ${REPO}\nкоммит ${COMMIT}\nлицензия Apache-2.0 (LICENSE, NOTICE)\n`);
   console.log(`Flux Office: «${which}» собран в ${out}`);
 }
@@ -205,7 +207,7 @@ async function buildIpc(which, spec, src, out) {
     // Браузерный preload не имеет Node process; флаг отладки всегда выключен.
     define: { 'process.env.GENOFFICE_DEBUG_HOOKS': '"0"' },
   });
-  cpSync(join(here, 'inject', spec.host), join(appDir, 'src', 'flux-host.ts'));
+  await cp(join(here, 'inject', spec.host), join(appDir, 'src', 'flux-host.ts'));
   const server = join(output, 'genoffice-server');
   mkdirSync(join(server, 'wasm'), { recursive: true });
   await build({
@@ -222,12 +224,12 @@ async function buildIpc(which, spec, src, out) {
     const exe = process.platform === 'win32' ? 'xlsx-sidecar.exe' : 'xlsx-sidecar';
     const built = join(crate, 'target', 'release', exe);
     if (!existsSync(built) || process.env.GENOFFICE_REBUILD_SIDECAR) run('cargo', ['build', '--release', '--locked'], crate);
-    cpSync(built, join(server, exe));
+    await cp(built, join(server, exe));
   }
   for (const [from, to] of spec.wasm || []) {
     const hit = [join(appDir, 'node_modules', from), join(src, 'node_modules', from)].find((p) => existsSync(p));
     if (!hit) throw new Error(`нет ${from}: без него ${which} на сервере не заработает`);
-    cpSync(hit, join(server, to));
+    await cp(hit, join(server, to));
   }
   console.log(`  ${which}: preload для страницы и главный процесс для сервера собраны`);
 }
@@ -278,7 +280,7 @@ async function main() {
   }
   if(automatic){
     for(const name of ['public/genoffice','genoffice-server']){
-      cpSync(join(output,name),join(root,name),{recursive:true,force:true});
+      await cp(join(output,name),join(root,name),{recursive:true,force:true});
     }
     verify(root);
     console.log('Flux Office '+RELEASE+' ready ('+(valid?'cache':'built')+')');
