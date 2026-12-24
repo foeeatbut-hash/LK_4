@@ -29,10 +29,10 @@ export const login = (symbol: string, password: string) => send('/login', { symb
 export const createOwner = (values: { code?: string; symbol: string; name: string; password: string }) => send('/owner/setup', values);
 export const changeOwnPassword = (currentPassword: string, password: string) => rotateSession(() => send('/auth/password', { currentPassword, password }));
 
-export async function ownerSetupState(): Promise<{ needed: boolean; codeRequired: boolean }> {
+export async function ownerSetupState(): Promise<{ needed: boolean; codeRequired: boolean; canLogin: boolean }> {
   try {
     const response = await fetch(`${ENV_CONFIG.apiUrl}/owner/setup`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     const data = response.ok ? await response.json() : null;
-    return { needed: data?.needed === true, codeRequired: data?.codeRequired !== false };
-  } catch { return { needed: false, codeRequired: true }; }
+    return { needed: data?.needed === true, codeRequired: data?.codeRequired !== false, canLogin: data?.canLogin === true };
+  } catch { return { needed: false, codeRequired: true, canLogin: true }; }
 }
