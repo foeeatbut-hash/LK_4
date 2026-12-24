@@ -347,6 +347,44 @@ export const PATCHES = [
     find: '      definedNamesState: splitSave ? null : definedNamesState,\n',
     replace: '      definedNamesState: heldNames !== null ? null : definedNamesState,\n',
   },
+  {
+    // Не открывшийся файл редактор подменяет чистым листом. Сохранить такой лист
+    // значит стереть документ, поэтому окно программы узнаёт об этом сразу,
+    // закрывает лист сообщением и записи не принимает.
+    id: 'flux-docs-open-failed',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    if (outcome === 'failed' && !fileCtxRef.current.doc) await newFileImpl(fileCtxRef.current)\n    return outcome\n",
+    replace: "    if (outcome === 'failed') (window.desktop as any).fluxTell?.('openFailed', null)\n    if (outcome === 'failed' && !fileCtxRef.current.doc) await newFileImpl(fileCtxRef.current)\n    return outcome\n",
+  },
+  {
+    // «Файл → Создать» заводит настоящий файл рядом: документа без файла в программе нет
+    id: 'flux-docs-new-file',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    () => runGuardedDocumentAction(() => window.desktop.confirmDocumentReplace(), resetFile),\n    [resetFile],\n",
+    replace: "    () => (window.desktop as any).fluxTell ? Promise.resolve((window.desktop as any).fluxTell('newFile', null)) : runGuardedDocumentAction(() => window.desktop.confirmDocumentReplace(), resetFile),\n    [resetFile],\n",
+  },
+  {
+    // Печать в браузере берёт все листы разом: размер каждого задаёт мост
+    // (правило @page). Делить на части и склеивать, как в оболочке, нечем.
+    id: 'flux-docs-print-one-job',
+    file: 'apps/docs/src/renderer/file-actions.ts',
+    find: '      if (pvPages.length > PRINT_CHUNK) groups = chunkPrintGroups(groups, PRINT_CHUNK)\n',
+    replace: '      if ((window as any).__fluxPrint) groups = [{ w: groups[0].w, h: groups[0].h, from: 0, to: pvPages.length - 1 }]\n      else if (pvPages.length > PRINT_CHUNK) groups = chunkPrintGroups(groups, PRINT_CHUNK)\n',
+  },
+  {
+    // Когда человек остановился, решает окно программы. Само автосохранение
+    // остаётся родным: оно знает, что правится ячейка или идёт набор иероглифом.
+    id: 'flux-docs-autosave-now',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    window.addEventListener('blur', tick)\n    return () => {\n      window.clearInterval(id)\n      cancelWait()\n",
+    replace: "    window.addEventListener('blur', tick)\n    window.addEventListener('flux-autosave', tick)\n    return () => {\n      window.removeEventListener('flux-autosave', tick)\n      window.clearInterval(id)\n      cancelWait()\n",
+  },
+  {
+    id: 'flux-sheets-autosave-now',
+    file: 'apps/sheets/src/renderer/App.tsx',
+    find: "    window.addEventListener('blur', tick)\n    return () => {\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
+    replace: "    window.addEventListener('blur', tick)\n    window.addEventListener('flux-autosave', tick)\n    return () => {\n      window.removeEventListener('flux-autosave', tick)\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
+  },
 ];
 
 /**

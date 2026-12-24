@@ -148,6 +148,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/local\/update$/, kind: 'обработчик', why: 'Обновление рабочего места: только с этой же машины, из окна оболочки (connection.ts)' },
   { method: ANY, path: /^\/api\/service\//, kind: 'обработчик', why: 'Служебные адреса портала проектировщиков: проверяет ключ сервиса, а не сотрудник' },
   { method: ANY, path: /^\/api\/portal\//, kind: 'обработчик', why: 'Кабинет проектировщика (LKOUT) — посредник: права сотрудника проверяет сам LKOUT' },
+  { method: ANY, path: /^\/api\/office\/disk\//, kind: 'обработчик', why: 'Файлы самого компьютера: только с этой же машины (diskOffice/routes.ts), права на файл проверяет Windows' },
   // ── своё ──
   { method: ANY, path: /^\/api\/chat\//, kind: 'своё', why: 'Мессенджер: свои сообщения и беседы; автора и участника проверяет обработчик' },
   { method: ANY, path: /^\/api\/notes(?:\/|$)/, kind: 'своё', why: 'Блокнот: свои заметки и выданный к ним доступ' },

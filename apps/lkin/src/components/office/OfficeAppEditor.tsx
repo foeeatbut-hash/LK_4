@@ -43,6 +43,8 @@ import { rememberDoc } from '../../store/recentStore';
 import { editorHref } from '../../lib/officeFiles';
 import { useWindowTitle, usePaneId } from '../../lib/paneTitle';
 import { guardClose } from '../../lib/closeGuard';
+import { OFFICE_LINKS, hideOfficeLinks } from '../../lib/officeLinks';
+import { sheetOutput } from '../../lib/officePrint';
 import { useStore } from '../../store/store';
 import { useModalStore } from '../../store/modalStore';
 import { useToastStore } from '../../store/toastStore';
@@ -207,7 +209,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       const channel = String(m.payload?.channel || '');
       const args = Array.isArray(m.payload?.args) ? m.payload.args : [];
       if (m.op === 'ipc-send' && channel.startsWith('flux:')) {
-        if (channel === 'flux:cell-actions') { void cellActionsRef.current?.open(args[0]); return; }
+        if (channel === 'flux:cell-actions') { if (OFFICE_LINKS) void cellActionsRef.current?.open(args[0]); return; }
         if (channel === 'flux:header-formula-edit-started' && args[0]?.ok) inlineEditingRef.current = true;
         if (channel === 'flux:header-formula-edit-cancelled') { inlineEditingRef.current = false; return; }
         if (channel === 'flux:begin-cell-edit') { void cellActionsRef.current?.beginEdit(args[0]); return; }
@@ -248,6 +250,8 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       if (m.op !== 'ipc' || m.id === undefined) return;
       const local = localAnswer(channel, themeRef.current);
       if (local.hit) { respond(local.error ? { reply: m.id, error: local.error } : { reply: m.id, result: local.value }); return; }
+      const printed = app === 'sheets' ? await sheetOutput(channel, args[0]) : undefined;
+      if (printed !== undefined) { respond({ reply: m.id, result: printed }); return; }
       try {
         const id = await ensureSession();
         // Общая книга: сеанс правок и журнал с начала сеанса
@@ -332,6 +336,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
       const title = frame.current?.contentDocument?.title;
       // «Офис» — новая сборка редактора, «Flux Office» — сборка до переименования
       if (title !== undefined && !isOfficeFrameTitle(title)) { setPhase('missing'); return; }
+      hideOfficeLinks(frame.current?.contentDocument);
     } catch (_) { /* с диска документ фрейма закрыт — ждём приветствия */ }
     setTimeout(() => { if (phaseRef.current === 'loading') setPhase('missing'); }, EDITOR_READY_MS);
   }, []);
@@ -457,7 +462,7 @@ const OfficeAppEditor = forwardRef<OfficeAppEditorHandle, EditorProps>(function 
           {failure}
         </div>
       )}
-      {app === 'sheets' && fileId && <FluxStaleBar source={fileId} ready={phase === 'ready'}
+      {app === 'sheets' && fileId && <FluxStaleBar source={fileId} ready={OFFICE_LINKS && phase === 'ready'}
         readOnly={issued || (!!collabKey.current && !room.holding) || !(room.mode === 'edit' || room.mode === 'alone' || (room.mode === 'together' && together))}
         onShow={() => ribbon.handle({ op: 'flux:open-panel', command: 'changes' })} onRefresh={() => ribbon.handle({ op: 'flux:open-panel', command: 'refresh' })} />}
       <div className="relative flex min-h-0 min-w-0 flex-1">

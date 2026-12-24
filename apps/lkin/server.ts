@@ -51,6 +51,8 @@ import { projectWriteRefusal } from './server/fileWriteGuard.js';
 import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
+import { registerDiskOfficeRoutes } from './server/diskOffice/routes.js';
+import { startDiskOffice } from './server/diskOffice/store.js';
 import { ensureRemoteSchema } from './server/schema-sync.js';
 import { preparePostgresSchema } from './server/postgresSchema.js';
 import { ensureSchemaColumns as ensureLocalSchema } from './server/localSchema.js';
@@ -1044,6 +1046,7 @@ registerOfficeFileRoutes(app, {
   chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile, can: userCan,
   holderOf: (fileId) => officeHub.holderOf(fileId),
 });
+registerDiskOfficeRoutes(app); // файлы самого компьютера: открыть, записать, создать
 registerProjectDataRoutes(app, { mayWrite: mayWriteFile }); // поля, подписи и блоки файлов Офиса
 registerOfficeConvertRoutes(app, { chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile }); // .xls/.csv → копия .xlsx
 registerOfficeRevisionRoutes(app, { chunkBytes: limits.chunkBytes, holderOf: (fileId) => officeHub.holderOf(fileId), mayWrite: mayWriteFile, mayWriteDraftPermissions: (req, fileId) => mayWriteFile(req, fileId, true) });
@@ -1417,6 +1420,10 @@ async function startServer() {
   seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
   setInterval(tendExplorer, 6 * 60 * 60 * 1000).unref();
 
+  // Довести записи, прерванные выключением, — до того, как файлы откроют снова.
+  // Недоступная сетевая папка отвечает десятки секунд: запуск её не ждёт
+  const recovered = startDiskOffice().catch((e) => console.error('[Офис] Незаконченные записи не разобраны:', e?.message || e));
+  await Promise.race([recovered, new Promise((r) => setTimeout(r, 3000))]);
   httpServer.listen(PORT, listenHost(), () => {
     logInit(`[Server listener started] Express backend server successfully running on port ${PORT}`);
     // Подключённые ящики начинают ждать письма: раздел показывает новое сам,
