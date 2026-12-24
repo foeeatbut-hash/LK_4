@@ -172,6 +172,7 @@ export async function deleteProjectData(
   await e.where('projectTagPolicy', { projectId });
   await e.where('docFormula', { projectId });
   await e.whereIfTable('projectValue', { projectId });
+  await e.whereIfTable('projectParam', { projectId });
   await e.whereIfTable('projectFieldChange', { projectId });
 
   // ── Оборудование: источники XML, позиции, моноблоки, установки ──

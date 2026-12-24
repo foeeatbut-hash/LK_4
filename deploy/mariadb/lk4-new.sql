@@ -72,8 +72,9 @@ CREATE TABLE `ProjectValue` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `ProjectFieldDef` (
+CREATE TABLE `ProjectParam` (
     `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
     `code` VARCHAR(191) NOT NULL,
     `title` TEXT NOT NULL,
     `type` VARCHAR(191) NOT NULL DEFAULT 'text',
@@ -84,7 +85,7 @@ CREATE TABLE `ProjectFieldDef` (
     `archivedAt` DATETIME(3) NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-    UNIQUE INDEX `ProjectFieldDef_code_key`(`code`),
+    UNIQUE INDEX `ProjectParam_projectId_code_key`(`projectId`, `code`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

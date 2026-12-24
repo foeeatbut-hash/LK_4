@@ -5,21 +5,20 @@
  * (shared/projectCard.ts). Адрес `/projects?id=<номер>` открывает нужный проект.
  */
 import React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, History, Plus, Search, Trash2, Users } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 import { useModalStore } from '../store/modalStore';
 import { dataService, WriteRefusal, type Project, type ProjectInput } from '../services/dataService';
-import { can } from '../lib/permissions';
+import { can, canAdmin } from '../lib/permissions';
 import { guardClose } from '../lib/closeGuard';
 import { usePaneId } from '../lib/paneTitle';
 import ProjectFormModal from '../components/ProjectFormModal';
 import ProjectMembers from '../components/ProjectMembers';
 import RefusalView from '../components/equipment/RefusalView';
 import { useRefusalDialog } from '../components/equipment/useRefusalDialog';
-import OwnFieldsDialog from '../components/projects/OwnFieldsDialog';
 import ProjectCard from '../components/projects/ProjectCard';
 import ProjectHistoryDialog from '../components/projects/ProjectHistoryDialog';
 import { splitProjects } from '../components/projects/projectList';
@@ -29,7 +28,7 @@ import { useProjectOpenRecords } from '../components/projects/useProjectOpenReco
 import { SectionHead, Btn, IconBtn, Input, Status, Empty } from '../components/ui';
 import RecordOrigin from '../components/ui/RecordOrigin';
 
-type Panel = 'create' | 'members' | 'history' | 'fields' | null;
+type Panel = 'create' | 'members' | 'history' | null;
 
 export default function ProjectsManagement() {
   const { user, activeProject, setActiveProject } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, activeProject: s.activeProject, setActiveProject: s.setActiveProject })));
@@ -38,6 +37,7 @@ export default function ProjectsManagement() {
   const [params, setParams] = useSearchParams();
   const paneId = usePaneId();
   const canManage = can(user, 'project.manage');
+  const navigate = useNavigate();
 
   const [projects, setProjects] = React.useState<Project[] | null>(null);
   const [listError, setListError] = React.useState('');
@@ -212,7 +212,7 @@ export default function ProjectsManagement() {
                   {card.error && !card.card ? (
                     <div className="py-4"><p role="alert" className="fx-error">{card.error}</p><Btn className="mt-2" onClick={() => void card.reload()}>Повторить</Btn></div>
                   ) : !card.card ? <p className="fx-hint py-4">Загрузка…</p>
-                    : <ProjectCard state={card} canEdit={canManage} onOwnFields={() => setPanel('fields')} />}
+                    : <ProjectCard state={card} canEdit={canManage} onParams={canAdmin(user, 'admin.projects.manage') ? () => navigate(`/settings?section=project-params&project=${encodeURIComponent(selected?.id ?? '')}`) : undefined} />}
                 </div>
               </div>
               {canManage && (
@@ -231,7 +231,6 @@ export default function ProjectsManagement() {
 
       {refusals.element}
       {panel === 'create' && <ProjectFormModal title="Новый проект" onClose={() => setPanel(null)} onSave={create} />}
-      {panel === 'fields' && <OwnFieldsDialog onClose={() => setPanel(null)} />}
       {panel === 'members' && project && <ProjectMembers projectId={project.id} projectName={project.name} onClose={() => setPanel(null)} />}
       {panel === 'history' && project && <ProjectHistoryDialog projectId={project.id} projectName={project.name} onClose={() => setPanel(null)} />}
     </div>

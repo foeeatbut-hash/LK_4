@@ -1,5 +1,5 @@
 /**
- * Данные проекта по группам: объект, договор, участники, ответственные, условия, свои поля.
+ * Данные проекта по группам: объект, договор, участники, ответственные, условия, параметры администратора.
  *
  * Состав и порядок полей — shared/projectCard.ts. Отсюда же значения берут бланки и документы,
  * поэтому подсказка у подписи говорит постоянное имя поля.
@@ -12,7 +12,7 @@ import { CardField, CardInput, fieldHint, type CardPerson } from './CardField';
 import type { ProjectCardState } from './useProjectCard';
 
 /** Сотрудники для полей «Ответственные». Однофамильцев различает логин */
-function usePeople(enabled: boolean): CardPerson[] {
+export function usePeople(enabled: boolean): CardPerson[] {
   const [people, setPeople] = React.useState<CardPerson[]>([]);
   React.useEffect(() => {
     if (!enabled) return;
@@ -27,7 +27,11 @@ function usePeople(enabled: boolean): CardPerson[] {
   return people;
 }
 
-export default function ProjectCard({ state, canEdit, onOwnFields }: { state: ProjectCardState; canEdit: boolean; onOwnFields: () => void }) {
+export default function ProjectCard({ state, canEdit, onParams }: {
+  state: ProjectCardState; canEdit: boolean;
+  /** Открыть «Параметры проекта» в Настройках; нет — человек не администратор */
+  onParams?: () => void;
+}) {
   const people = usePeople(canEdit);
   const uid = React.useId();
   const fields = state.card?.fields ?? [];
@@ -43,10 +47,10 @@ export default function ProjectCard({ state, canEdit, onOwnFields }: { state: Pr
     <>
       {PROJECT_SECTIONS.map(({ id, title }) => {
         const own = fields.filter((f) => f.section === id && (canEdit || f.value));
-        if (!own.length && !(id === 'own' && canEdit)) return null;
+        if (!own.length && !(id === 'own' && onParams)) return null;
         return (
           <section key={id} aria-label={title}>
-            <SectionTitle right={id === 'own' && canEdit ? <Btn size="sm" onClick={onOwnFields}>Настроить поля</Btn> : undefined}>{title}</SectionTitle>
+            <SectionTitle right={id === 'own' && onParams ? <Btn size="sm" onClick={onParams}>Настроить параметры</Btn> : undefined}>{title}</SectionTitle>
             {!canEdit ? <ReadOnly fields={own} /> : id === 'parties' ? (
               <div className="overflow-x-auto pt-1">
                 <table className="w-full min-w-[640px]">
@@ -68,7 +72,7 @@ export default function ProjectCard({ state, canEdit, onOwnFields }: { state: Pr
               <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-x-3 gap-y-2.5 pt-1">
                 {own.map((f) => <CardField key={f.code} {...props(f)} />)}
               </div>
-            ) : <p className="fx-hint py-1">Добавьте то, чего не хватает в карточке. Поле появится во всех проектах.</p>}
+            ) : <p className="fx-hint py-1">Добавьте то, чего не хватает в карточке: параметр появится только в этом проекте.</p>}
           </section>
         );
       })}
