@@ -53,7 +53,8 @@ function killAll() {
   let pids: number[];
   if (process.platform === 'win32') {
     const all = JSON.parse(spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId,ExecutablePath | ConvertTo-Json -Compress"], { encoding: 'utf8' }).stdout);
-    pids = [all].flat().filter((p: any) => String(p.ExecutablePath).toLowerCase().startsWith(fs.realpathSync.native(home).toLowerCase())).map((p: any) => p.ProcessId);
+    // PowerShell портит русские буквы в пути: узнаём папку по её случайному окончанию
+    pids = [all].flat().filter((p: any) => String(p.ExecutablePath).includes(root.slice(-6))).map((p: any) => p.ProcessId);
   } else {
     pids = fs.readdirSync('/proc').map(Number).filter((p) => { try { return fs.readlinkSync(`/proc/${p}/exe`).startsWith(home); } catch { return false; } });
   }
