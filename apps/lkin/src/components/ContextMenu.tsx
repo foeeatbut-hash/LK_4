@@ -39,6 +39,8 @@ export interface MenuItem {
   /** Подсказка при наведении; у отключённого пункта — почему он отключён */
   title?: string;
   onClick?: () => void;
+  /** Ряд значков одной строкой, как вверху меню Windows 11: вырезать, копировать, переименовать… Подпись пункта становится подсказкой */
+  row?: MenuItem[];
 }
 
 const MIN_W = 224;
@@ -93,6 +95,14 @@ function Rows({ items, onClose, depth, bounds, auto }: { items: MenuItem[]; onCl
   return (
     <>
       {items.map((it, i) => {
+        if (it.row) return (
+          <div key={i} role="group" aria-label={it.label} className="mb-1 flex items-center gap-1 border-b border-[var(--flux-line)] px-1 pb-1" onMouseEnter={() => { clearTimeout(timer.current); setOpen(null); }}>
+            {it.row.map((tool) => (
+              <button key={tool.label} type="button" aria-label={tool.label} title={tool.title || (tool.hint ? `${tool.label} (${tool.hint})` : tool.label)} disabled={tool.disabled}
+                onClick={() => { onClose(); tool.onClick?.(); }} className="fx-menu-item !h-9 !w-10 justify-center !rounded-md !px-0 [&>svg]:!text-current">{tool.icon}</button>
+            ))}
+          </div>
+        );
         const hasSub = !!it.items?.length;
         return (
           <div key={i} ref={(node) => { rowRefs.current[i] = node; }} className="relative">

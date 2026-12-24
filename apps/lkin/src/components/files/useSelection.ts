@@ -88,6 +88,14 @@ export function applyMove(state: SelectionState, entries: WindowsFileEntry[], de
   return pack(entries, rangeBetween(entries, anchor, key), anchor, key);
 }
 
+/** Home и End: к краю списка, даже если ещё ничего не выбрано. */
+export function applyEdge(state: SelectionState, entries: WindowsFileEntry[], last: boolean, extend: boolean): SelectionState {
+  const entry = entries[last ? entries.length - 1 : 0];
+  if (!entry) return state;
+  const key = entryKey(entry), anchor = extend ? state.anchor ?? state.focus ?? key : key;
+  return pack(entries, extend ? rangeBetween(entries, anchor, key) : [key], anchor, key);
+}
+
 /**
  * Выбор после обновления списка: что есть, остаётся; что пропало по `fileId`,
  * ищется по имени среди ещё не занятых; чего нет совсем, уходит.
@@ -142,8 +150,9 @@ export function useSelection(entries: WindowsFileEntry[], scope: string) {
   const invert = useCallback(() => setState((previous) => invertSelection(previous, entriesRef.current)), []);
   const move = useCallback((delta: number, extend = false) => { setState((previous) => applyMove(previous, entriesRef.current, delta, extend)); setFocusRequest((n) => n + 1); }, []);
 
+  const edge = useCallback((last: boolean, extend = false) => { setState((previous) => applyEdge(previous, entriesRef.current, last, extend)); setFocusRequest((n) => n + 1); }, []);
   const isSelected = useCallback((entry: WindowsFileEntry) => chosen.has(entryKey(entry)), [chosen]);
-  return { selected, focused, focusRequest, ids: state.ids, isSelected, click, context, only, all, clear, set, invert, move };
+  return { selected, focused, focusRequest, ids: state.ids, isSelected, click, context, only, all, clear, set, invert, move, edge };
 }
 
 /** Прокрутить список так, чтобы объект был виден — стрелками выбор уходит за край. */

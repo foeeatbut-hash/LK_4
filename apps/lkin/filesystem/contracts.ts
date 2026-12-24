@@ -101,6 +101,8 @@ export type WindowsFilesRequest =
   | { action: 'copy'; ref: WindowsFileRef; itemId?: string; parent: WindowsFileRef; name: string; /** Имя занято — взять следующее свободное, а не отказать */ keepBoth?: boolean; baseSha256?: string; group?: string }
   | { action: 'trash'; ref: WindowsFileRef; itemId?: string; itemVersion?: number; baseSha256?: string; group?: string }
   | { action: 'replaceCopy'; ref: WindowsFileRef; itemId?: string; targetId?: string; parent: WindowsFileRef; name: string; targetSha256?: string; baseSha256?: string; move?: boolean; group?: string }
+  /** Раскрыть архив в новую папку внутри `parent` */
+  | { action: 'extract'; ref: WindowsFileRef; parent: WindowsFileRef; group?: string }
   | { action: 'archive'; refs: WindowsFileRef[]; parent: WindowsFileRef; name: string; group?: string }
   | { action: 'purgeDraft'; ref: WindowsFileRef }
   | { action: 'systemProperties'; ref: WindowsFileRef }
