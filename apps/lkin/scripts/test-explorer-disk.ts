@@ -126,6 +126,15 @@ async function main() {
       fs.unlinkSync(path.join(desk, 'Проект', 'ссылка'));
     }
 
+    // ── Строка адреса ──
+    const shelf = windows ? desk : drive, typed = (...parts: string[]) => [windows ? desk : 'C:', ...parts].join('\\');
+    fs.mkdirSync(path.join(shelf, 'Полка')); file(path.join(shelf, 'Полка'), 'адрес.txt', 'x');
+    const typedPath = (...parts: string[]) => ok({ action: 'resolveAddress', text: typed(...parts) });
+    check('адрес папки и файла', (await typedPath('Полка')).kind === 'directory' && (await typedPath('Полка', 'адрес.txt')).kind === 'file' && (await typedPath('Полка')).relativePath === 'Полка');
+    check('в адресе с опечаткой названо звено, которого нет', !!(await refused({ action: 'resolveAddress', text: typed('Полка', 'Нет такой', 'a', 'b') }))?.message.includes('«Нет такой»'));
+    if (windows) check('имена в адресе — как на диске, а не как набрали', (await typedPath('пОЛКА', 'АДРЕС.TXT')).relativePath === 'Полка/адрес.txt', await typedPath('пОЛКА', 'АДРЕС.TXT'));
+    fs.rmSync(path.join(shelf, 'Полка'), { recursive: true });
+
     // ── Замена ──
     file(desk, 'новый.txt', 'новое'); file(docs, 'цель.txt', 'старое');
     await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'documents'), name: 'цель.txt' });

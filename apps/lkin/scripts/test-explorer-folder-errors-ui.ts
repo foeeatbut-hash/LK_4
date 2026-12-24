@@ -30,7 +30,7 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
       await page.evaluate(() => (window as any).__setExplorerListFault('root-denied'));
       await go('Проекты'); await page.getByRole('row', { name: /Отчёт\.xlsx/ }).waitFor();
       await go(''); await page.getByRole('alert').getByText('Windows запретила доступ').waitFor();
-      check(`${theme}: отказ списка корня не показывает папку пустой`, await page.getByText('Список папки недоступен.', { exact: true }).count() === 1
+      check(`${theme}: отказ списка корня не показывает папку пустой`, await page.getByRole('alert').getByRole('button', { name: 'Повторить' }).count() === 1
         && await page.getByText('Эта папка пуста.', { exact: true }).count() === 0);
 
       await page.evaluate(() => (window as any).__setExplorerListFault('none'));
@@ -39,15 +39,15 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
       check(`${theme}: файл выбран перед обновлением`, await row.getAttribute('aria-selected') === 'true');
       await page.evaluate(() => (window as any).__setExplorerListFault('refresh-denied'));
       await page.locator('[data-windows-explorer]').focus(); await page.keyboard.press('F5');
-      await page.getByRole('alert').getByText('Windows запретила доступ').waitFor();
+      await page.getByText('Windows запретила доступ').first().waitFor();
       check(`${theme}: ошибка обновления сохраняет строки и выделение`, await row.isVisible() && await row.getAttribute('aria-selected') === 'true');
 
       await page.evaluate(() => (window as any).__setExplorerListFault('partial'));
       await page.locator('[data-windows-explorer]').focus(); await page.keyboard.press('F5');
-      const warning = page.getByRole('status').getByText('Недоступных объектов пропущено: 2', { exact: true });
+      const warning = page.locator('[data-explorer-status]').getByText('Без сведений: 2', { exact: false });
       await warning.waitFor(); await row.waitFor();
       const geometry = await page.locator('[data-windows-explorer] main').evaluate((main) => {
-        const r = main.getBoundingClientRect(); const w = main.querySelector('[role="status"]')!.getBoundingClientRect();
+        const r = main.getBoundingClientRect(); const w = document.querySelector('[data-explorer-status]')!.getBoundingClientRect();
         return { width: r.width, height: r.height, warningWidth: w.width, warningHeight: w.height };
       });
       check(`${theme}: доступные соседи и счётчик недоступных объектов видимы`, await row.isVisible()

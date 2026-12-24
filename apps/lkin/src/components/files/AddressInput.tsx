@@ -61,10 +61,12 @@ export default function AddressInput({ place, catalog, onOpen, onCancel }: {
     let live = true;
     void windowsFilesRequest<string[]>({ action: 'copyPath', refs: [place.ref] }).then((answer) => {
       if (!live || version.current || !answer.ok || typeof answer.data?.[0] !== 'string') return;
-      setText(answer.data[0]); requestAnimationFrame(() => { if (live && !version.current) input.current?.select(); });
+      setText(answer.data[0]);
     });
     return () => { live = false; };
   }, []);
+  // Выделение ставится в том же кадре, что и настоящий путь: иначе буква, нажатая в этот миг, дописалась бы к адресу, а не заменила его
+  React.useLayoutEffect(() => { if (!version.current) input.current?.select(); }, [text]);
 
   const typed = (value: string) => {
     setText(value); setNotice(null); setChosen(-1);
@@ -103,7 +105,9 @@ export default function AddressInput({ place, catalog, onOpen, onCancel }: {
         setNotice({ kind: 'text', text: 'Диски видны только в программе на своём компьютере.' }); return;
       }
       setBusy(true); setNotice(null);
-      try { await openPath(relative); } finally { setBusy(false); }
+      // Сетевая папка, подключённая буквой диска, открывается этим диском, а не вторым местом в «Сети»
+      const mapped = relative.startsWith('\\\\') ? parseTypedPath(relative, catalog) : null;
+      try { await openPath(mapped?.kind === 'place' ? [pathText(mapped.place), ...mapped.rest].join('\\') : relative); } finally { setBusy(false); }
       return;
     }
     let parsed = parseTypedPath(value, catalog);

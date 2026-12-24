@@ -207,13 +207,13 @@ export default function WindowsExplorer() {
   const renameBusy = React.useRef(false);
   const cancelRename = () => {
     // Уход фокуса из поля сам приходит как «щёлкнули мимо» и сохранил бы отменённое имя
-    renameBusy.current = true; setRename(null); screen.current?.focus(); renameBusy.current = false;
+    renameBusy.current = true; setRename(null); screen.current?.focus({ preventScroll: true }); renameBusy.current = false;
   };
   const commitRename = async (left = false) => {
     if (!rename || renameBusy.current) return;
     const name = rename.name.trim(), old = rename.entry.name;
     // Правка закончена: клавиши снова у списка. Щелчок мимо сам выбирает, куда уйти
-    const close = () => { setRename(null); if (!left) screen.current?.focus(); };
+    const close = () => { setRename(null); if (!left) screen.current?.focus({ preventScroll: true }); };
     if (!name || name === old) { close(); return; }
     renameBusy.current = true;
     const again = () => { if (left) close(); else main.current?.querySelector<HTMLInputElement>('[aria-label="Новое имя"]')?.focus(); };

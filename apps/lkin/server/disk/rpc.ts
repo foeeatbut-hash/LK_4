@@ -14,7 +14,7 @@ import { copyDisk, createDiskFile, deleteDisk, hashFile, makeDiskFolder, moveDis
 import { DiskError, asDiskError } from './errors.js';
 import { diskChildren, diskEntry, hiddenNames, listDisk } from './list.js';
 import { baseRel, freeNames, nameKey, parentRel } from './names.js';
-import { asVolume, volumes } from './places.js';
+import { asVolume, locatePath, volumes } from './places.js';
 import { locateRef } from './resolve.js';
 import { addPlace, forgetPlace, refForText } from './saved.js';
 import { shell, shellHost } from './shell.js';
@@ -205,8 +205,22 @@ async function reveal(ref: WindowsFileRef) {
 async function resolveAddress(text: string) {
   const ref = await refForText(text);
   if (!ref) return null;
-  const entry = await diskEntry(ref);
-  return { ...ref, kind: entry.kind };
+  let entry: WindowsFileEntry;
+  try { entry = await diskEntry(ref); }
+  catch (cause: any) {
+    if (cause?.code !== 'ENOENT') throw cause;
+    // Называем первое звено, которого нет: в длинном адресе опечатку иначе не найти
+    const parts = ref.relativePath.split('/').filter(Boolean);
+    for (let index = 0; index < parts.length; index++) {
+      const found = await diskEntry({ rootId: ref.rootId, relativePath: parts.slice(0, index + 1).join('/') }).then(() => true, (error: any) => error?.code !== 'ENOENT');
+      if (!found) throw new DiskError('ENOENT', `Не удаётся найти «${parts[index]}». Проверьте адрес.`);
+    }
+    throw cause;
+  }
+  // Набрали «c:\проекты», на диске «Проекты»: показываем имена как на диске. Ссылки при этом не раскрываем
+  const real = await fs.realpath((await locateRef(ref)).path).then(locatePath, () => null);
+  const same = real && real.rootId === ref.rootId && real.relativePath.toLowerCase() === ref.relativePath.toLowerCase();
+  return { ...(same ? real : ref), kind: entry.kind };
 }
 
 export async function diskHandle(c: DiskCaller, request: WindowsFilesRequest): Promise<unknown> {
