@@ -1,8 +1,8 @@
 import { dialectOf, type Dialect } from './ddl';
 import { validateDatabaseUri } from '../shared/databaseUri';
-import { mariaDatabaseOptions } from '../shared/companyDatabase';
+import { mariaDatabaseOptions, poolOptions } from '../shared/companyDatabase';
 import { postgresOptions, schemaOfUrl } from './postgresSchema';
-import { mariaDbSchemaCoordinator, postgresSchemaCoordinator, registerSchemaClient } from './schemaRuntime';
+import { mariaDbNamedLock, mariaDbSchemaCoordinator, postgresNamedLock, postgresSchemaCoordinator, registerSchemaClient } from './schemaRuntime';
 
 interface ClientDependencies {
   load: (name: string) => any;
@@ -22,19 +22,22 @@ export function buildDatabaseClient(mode: string, url: string, deps: ClientDepen
       const { PrismaClient } = deps.load(process.cwd() + '/prisma-clients/client-mysql');
       const { PrismaMariaDb } = deps.load('@prisma/adapter-mariadb');
       const options = mariaDatabaseOptions(url);
-      const client = new PrismaClient({ adapter: new PrismaMariaDb(options) });
-      registerSchemaClient(client, dialect, mariaDbSchemaCoordinator(() => deps.load('mariadb').createConnection(options)));
+      // База по сети и общая: стандартных 2 и 5 секунд транзакции не хватает, когда работают сразу несколько человек
+      const client = new PrismaClient({ adapter: new PrismaMariaDb(poolOptions(url)), transactionOptions: { maxWait: 10_000, timeout: 60_000 } });
+      const connect = () => deps.load('mariadb').createConnection(options);
+      registerSchemaClient(client, dialect, mariaDbSchemaCoordinator(connect), mariaDbNamedLock(connect));
       return client;
     }
     const { PrismaClient } = deps.load('@prisma/client-pg');
     const { PrismaPg } = deps.load('@prisma/adapter-pg');
     const options = postgresOptions(url);
     const client = new PrismaClient({ adapter: new PrismaPg(options, { schema: schemaOfUrl(url) }) });
-    registerSchemaClient(client, dialect, postgresSchemaCoordinator(async () => {
+    const connect = async () => {
       const connection = new (deps.load('pg').Client)(options);
       try { await connection.connect(); return connection; }
       catch (error) { await connection.end(); throw error; }
-    }));
+    };
+    registerSchemaClient(client, dialect, postgresSchemaCoordinator(connect), postgresNamedLock(connect));
     return client;
   }
   const { PrismaClient } = deps.load('@prisma/client-sqlite');

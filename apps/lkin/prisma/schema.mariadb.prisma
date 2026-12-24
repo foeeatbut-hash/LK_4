@@ -14,18 +14,18 @@ model User {
   id                String        @id @default(uuid())
   symbol            String        @unique // Табельный номер сотрудника, используемый как логин
   password          String        // Пароль доступа
-  name              String // ФИО сотрудника
-  lastName          String        @default("") // Фамилия — храним по частям, в именительном падеже
-  firstName         String        @default("") // Имя
-  middleName        String        @default("") // Отчество
+  name              String  @db.Text // ФИО сотрудника
+  lastName          String        @default("") @db.Text // Фамилия — храним по частям, в именительном падеже
+  firstName         String        @default("") @db.Text // Имя
+  middleName        String        @default("") @db.Text // Отчество
   gender            String        @default("") // "M" | "F" — нужен для склонения и поздравления
-  position          String? // Должность сотрудника
-  department        String? // Подразделение сотрудника (старый свободный текст; подсказка при переносе)
+  position          String?  @db.Text // Должность сотрудника
+  department        String?  @db.Text // Подразделение сотрудника (старый свободный текст; подсказка при переносе)
   departmentId      String? // Основное подразделение — одно на человека (Department.id)
-  email             String? // Рабочая почта
+  email             String?  @db.Text // Рабочая почта
   birthDate         DateTime? // День рождения: поздравление на главном экране
   role              String        @default("ENGINEER_VENT") // Уровень доступа: "OWNER" | "ADMIN" | иначе сотрудник, и тогда здесь код его основной должности
-  positionCode      String? // Основная должность — код из Role; у старых записей пусто, тогда её даёт role (shared/positions.ts)
+  positionCode      String?  @db.Text // Основная должность — код из Role; у старых записей пусто, тогда её даёт role (shared/positions.ts)
   extraPositions    String?  @db.Text // Дополнительные должности: JSON-массив кодов Role, без основной и без дублей
   isActive          Boolean       @default(true) // Профиль включен администратором
   validUntil        DateTime? // Срок действия профиля; null = бессрочно
@@ -49,10 +49,10 @@ model Project {
   id          String   @id @default(uuid())
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
-  name        String
-  code        String   @default("") // Код проекта
-  customer    String   @default("") // Заказчик
-  contractor  String   @default("") // Подрядчик
+  name        String  @db.Text
+  code        String   @default("") @db.Text // Код проекта
+  customer    String   @default("") @db.Text // Заказчик
+  contractor  String   @default("") @db.Text // Подрядчик
   description String   @default("") @db.Text // Примечание
   info        String   @default("") @db.Text
   status      String   @default("ACTIVE")
@@ -61,7 +61,7 @@ model Project {
   origin          String   @default("internal")
   externalId      String?  @unique
   externalOrgId   String?
-  externalOrgName String?
+  externalOrgName String?  @db.Text
   createdAt   DateTime @default(now())
 
   folders          Folder[]
@@ -82,12 +82,12 @@ model ConstructorDoc {
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
   projectId   String
-  name        String    @default("Без названия")
+  name        String    @default("Без названия") @db.Text
   kind        String    @default("DOC") // "DOC" | "TEMPLATE"
   scope       String    @default("SHARED") // "SHARED" | "PERSONAL"
   ownerId     String? // владелец личного документа (= createdById)
   named       Boolean   @default(false) // имя дано человеком (гасит диалог при закрытии)
-  description String    @default("")
+  description String    @default("") @db.Text
   workbook    String    @default("") @db.LongText // JSON-снапшот книги
   bindings    String    @default("[]") @db.Text // JSON: умные блоки
   settings    String    @default("{}") @db.Text // JSON: печать/ориентация и т.п.
@@ -111,7 +111,7 @@ model ConstructorDocVersion {
   version   Int // порядковый номер в документе
   workbook  String   @default("") @db.LongText
   bindings  String   @default("[]") @db.Text
-  comment   String   @default("") // «перед обновлением данных», «ручное сохранение»…
+  comment   String   @default("") @db.Text // «перед обновлением данных», «ручное сохранение»…
   authorId  String?
   createdAt DateTime @default(now())
 
@@ -128,24 +128,24 @@ model DocRegister {
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
   projectId           String
-  name                String   @default("ВДР")
-  vendor              String   @default("")
-  contractor          String   @default("")
-  owner               String   @default("")
-  poNumber            String   @default("")
+  name                String   @default("ВДР") @db.Text
+  vendor              String   @default("") @db.Text
+  contractor          String   @default("") @db.Text
+  owner               String   @default("") @db.Text
+  poNumber            String   @default("") @db.Text
   standardId          String? // применённый стандарт документооборота (DocStandard)
-  ownerProjectNo      String   @default("")
-  contractorProjectNo String   @default("")
-  materialRequisition String   @default("")
-  equipmentTitle      String   @default("")
-  contractorDocNo     String   @default("") // номер самого ВДР у трёх сторон
-  ownerDocNo          String   @default("")
-  vendorDocNo         String   @default("")
-  revision            String   @default("A") // текущая ревизия самого ВДР
+  ownerProjectNo      String   @default("") @db.Text
+  contractorProjectNo String   @default("") @db.Text
+  materialRequisition String   @default("") @db.Text
+  equipmentTitle      String   @default("") @db.Text
+  contractorDocNo     String   @default("") @db.Text // номер самого ВДР у трёх сторон
+  ownerDocNo          String   @default("") @db.Text
+  vendorDocNo         String   @default("") @db.Text
+  revision            String   @default("A") @db.Text // текущая ревизия самого ВДР
   revisions           String   @default("[]") @db.Text // история ревизий ВДР (JSON)
-  preparedBy          String   @default("")
-  checkedBy           String   @default("")
-  approvedBy          String   @default("")
+  preparedBy          String   @default("") @db.Text
+  checkedBy           String   @default("") @db.Text
+  approvedBy          String   @default("") @db.Text
   /// Кто именно подписывает: по ним берутся подписи на титул документа (§42).
   /// Имя рядом остаётся: в импортированных реестрах человек указан строкой,
   /// и терять её нельзя — сотрудника с таким именем может не быть в программе
@@ -169,22 +169,22 @@ model DocRegisterItem {
   version Int @default(1)
   registerId     String
   projectId      String
-  contractorNo   String    @default("")
-  ownerNo        String    @default("")
-  vendorNo       String    @default("")
+  contractorNo   String    @default("") @db.Text
+  ownerNo        String    @default("") @db.Text
+  vendorNo       String    @default("") @db.Text
   titleEn        String    @default("") @db.Text
   titleRu        String    @default("") @db.Text
-  vdrCode        String    @default("") // тип: C01, E02, K32…
-  revision       String    @default("A") // буквы = черновые, цифры = утверждённые
+  vdrCode        String    @default("") @db.Text // тип: C01, E02, K32…
+  revision       String    @default("A") @db.Text // буквы = черновые, цифры = утверждённые
   issueDate      DateTime?
-  reasonForIssue String    @default("") // IFR | IFI | CEF
+  reasonForIssue String    @default("") @db.Text // IFR | IFI | CEF
   language       String    @default("")
   equipmentTags  String    @default("[]") @db.Text // JSON: идентификаторы тегов
   status         String    @default("DRAFT") // DRAFT | READY | REMARKS | ACCEPTED
   docId          String? // ConstructorDoc сформированного документа
   assigneeId     String? // инженер-исполнитель (получает «замечания»)
   remarks        String    @default("") @db.Text
-  reviewCode     String    @default("") // код рассмотрения заказчика (A/B/C/D/Q…)
+  reviewCode     String    @default("") @db.Text // код рассмотрения заказчика (A/B/C/D/Q…)
   dueDate        DateTime? // срок следующей ревизии (по коду и дедлайнам стандарта)
   extra          String    @default("{}") @db.LongText // значения нестандартных колонок (columnsConfig)
   meta           String    @default("{}") @db.Text
@@ -220,7 +220,7 @@ model DocflowKitRow {
 model DocRegisterItemTag {
   itemId        String
   tagId         String
-  tagIdentifier String @default("")
+  tagIdentifier String @default("") @db.Text
 
   // @@unique, а не @@id: автомиграция общей базы строит составной ключ только из @@unique
   @@unique([itemId, tagId])
@@ -234,7 +234,7 @@ model DocRegisterItemTag {
 // применяется к реестрам любых проектов (DocRegister.standardId).
 model DocStandard {
   id        String   @id @default(uuid())
-  name      String   @default("Стандарт")
+  name      String   @default("Стандарт") @db.Text
   config    String   @default("{}") @db.LongText // JSON: reviewCodes, reasons, revisionRules, masks, vdrTypes, columns
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -266,7 +266,7 @@ model DocFileLink {
   id           String    @id @default(uuid())
   itemId       String
   projectId    String
-  revision     String    @default("")
+  revision     String    @default("") @db.Text
   role         String    @default("file") // file | remarks
   /// Для замечаний: к какой связи-файлу выданной ревизии они относятся
   toLinkId     String?
@@ -276,7 +276,7 @@ model DocFileLink {
   sha256       String    @default("")
   size         Float     @default(0)
   /// Код рассмотрения заказчика и дата получения — у файла замечаний
-  reviewCode   String    @default("")
+  reviewCode   String    @default("") @db.Text
   receivedAt   DateTime?
   pathKey      String?   @unique
   /// Файл не найден там, где его оставили (удалён или перемещён); пусто — на месте
@@ -309,10 +309,10 @@ model DocFileLink {
 model DocRegisterItemRevision {
   id          String   @id @default(uuid())
   itemId      String
-  revision    String
+  revision    String  @db.Text
   date        DateTime @default(now())
-  reason      String   @default("") // IFR | IFI | IFU | CEF | VOID | SUPERSEDED
-  place       String   @default("") // место изменения
+  reason      String   @default("") @db.Text // IFR | IFI | IFU | CEF | VOID | SUPERSEDED
+  place       String   @default("") @db.Text // место изменения
   description String   @default("") @db.Text // описание изменения
   authorId    String?
   createdAt   DateTime @default(now())
@@ -348,11 +348,11 @@ model DocRegisterItemEvent {
   itemId    String
   projectId String
   kind      String   @default("status")
-  fromValue String   @default("")
-  toValue   String   @default("")
+  fromValue String   @default("") @db.Text
+  toValue   String   @default("") @db.Text
   /// Откуда смена: edit | issue | issue-undo | return | next-revision
   source    String   @default("")
-  revision  String   @default("")
+  revision  String   @default("") @db.Text
   actorId   String?
   createdAt DateTime @default(now())
 
@@ -370,14 +370,14 @@ model DocRemark {
   itemId       String
   projectId    String
   number       Int
-  revision     String   @default("")
+  revision     String   @default("") @db.Text
   returnLinkId String?
-  sheet        String   @default("")
+  sheet        String   @default("") @db.Text
   text         String   @default("") @db.Text
   answer       String   @default("") @db.Text
   /// OPEN | ACCEPTED | REJECTED | FIXED
   status       String   @default("OPEN")
-  fixedIn      String   @default("")
+  fixedIn      String   @default("") @db.Text
   authorId     String?
   answeredById String?
   createdAt    DateTime @default(now())
@@ -398,7 +398,7 @@ model DocObjectBinding {
   program      String
   objectId     String
   docType      String    @default("")
-  objectLabel  String    @default("")
+  objectLabel  String    @default("") @db.Text
   itemId       String
   createdById  String?
   objectGoneAt DateTime?
@@ -414,7 +414,7 @@ model Dictionary {
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
   projectId String
-  name      String
+  name      String  @db.Text
   items     DictionaryItem[]
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -425,8 +425,8 @@ model DictionaryItem {
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
   dictionaryId String
-  code         String
-  nameRu       String
+  code         String  @db.Text
+  nameRu       String  @db.Text
   parentId     String?
   parent       DictionaryItem?  @relation("HierarchicalItems", fields: [parentId], references: [id], onDelete: Cascade)
   children     DictionaryItem[] @relation("HierarchicalItems")
@@ -446,7 +446,7 @@ model TagTemplate {
 
 model Folder {
   id        String  @id @default(uuid())
-  name      String
+  name      String  @db.Text
   projectId String
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scope     String  @default("SHARED") // "SHARED" — общий раздел, "PERSONAL" — личный раздел пользователя
@@ -467,15 +467,15 @@ model FileNode {
   id          String   @id @default(uuid())
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
-  name        String
+  name        String  @db.Text
   filePath    String @db.Text
   /// Откуда файл принесли из Windows — по этому пути выгрузка предложит ту же папку
   origin      String   @default("") @db.VarChar(500)
   size        Int      @default(0)
   type        String   @default("FILE")
-  department  String?
-  statusCode  String   @default("D")
-  revision    String   @default("1")
+  department  String?  @db.Text
+  statusCode  String   @default("D") @db.Text
+  revision    String   @default("1") @db.Text
   scope       String   @default("SHARED") // "SHARED" | "PERSONAL" (для файлов в корне раздела)
   ownerId     String? // Владелец личного файла (User.id); null для общих
   createdAt   DateTime @default(now())
@@ -566,11 +566,11 @@ model Tag {
   id          String    @id @default(uuid())
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
-  identifier  String // e.g. AHU-2
-  brand       String? // Марка
-  department  String?
-  wbs         String?
-  fluid       String?
+  identifier  String  @db.Text // e.g. AHU-2
+  brand       String?  @db.Text // Марка
+  department  String?  @db.Text
+  wbs         String?  @db.Text
+  fluid       String?  @db.Text
   projectId   String
   equipmentId String?
   metadata    String? @db.Text
@@ -593,10 +593,10 @@ model EquipmentSystem {
   id         String      @id @default(uuid())
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
-  name       String // e.g. "у1"
+  name       String  @db.Text // e.g. "у1"
   projectId  String
   category   String      @default("AHU") // Возможные значения: "AHU", "FAN", "VALVE", "CURTAIN"
-  fileName   String? // Added to keep different imported files separate
+  fileName   String?  @db.Text // Added to keep different imported files separate
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   monoblocks Monoblock[]
   createdAt  DateTime    @default(now())
@@ -606,7 +606,7 @@ model Monoblock {
   id         String             @id @default(uuid())
   // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
   version Int @default(1)
-  name       String // e.g. "мн1"
+  name       String  @db.Text // e.g. "мн1"
   systemId   String
   system     EquipmentSystem    @relation(fields: [systemId], references: [id], onDelete: Cascade)
   components ComponentElement[]
@@ -615,8 +615,8 @@ model Monoblock {
 
 model ComponentElement {
   id             String             @id @default(uuid())
-  name           String // e.g. "бл2.1"
-  itemCode       String // Stable unique business code (e.g., "бл2.1")
+  name           String  @db.Text // e.g. "бл2.1"
+  itemCode       String  @db.Text // Stable unique business code (e.g., "бл2.1")
   monoblockId    String
   monoblock      Monoblock          @relation(fields: [monoblockId], references: [id], onDelete: Cascade)
   specs          String? @db.LongText // JSON: { groups: [{title, params:[{key,value,unit}]}] }
@@ -647,10 +647,10 @@ model ComponentElement {
   // Ручная позиция файл не знает и удалить не может: повторный импорт её не трогает
   manual          Boolean @default(false)
   createdById     String? // кто завёл вручную
-  tagNotes        String? // JSON: свидетельства о тегах из примечания [{identifier,verdict,why,phrase}]
+  tagNotes        String?  @db.Text // JSON: свидетельства о тегах из примечания [{identifier,verdict,why,phrase}]
   // Ручная поправка типа и вида (equipment/classes.ts). Пусто — угадывать по
   // роли, названию и характеристикам: поправка человека сильнее правил
-  equipClass      String?
+  equipClass      String?  @db.Text
   equipKind       String?
 }
 
@@ -678,11 +678,11 @@ model EquipmentXmlSource {
   targetType          String   // system | component
   systemId            String?
   elementId           String
-  tagIdentifier       String
+  tagIdentifier       String  @db.Text
   // Явно выбранный путь к узлу XML; не является придуманным ID поставщика.
   xmlTargetIdentity   String?
   revisionOrder       String   @default("alphabetical")
-  selectedRule        String   @default("exact-tag")
+  selectedRule        String   @default("exact-tag") @db.Text
   lastImportedRevision String?
   lastImportedSha256  String?
   lastImportedAt      DateTime?
@@ -704,8 +704,8 @@ model EquipmentXmlCandidate {
   id               String   @id @default(uuid())
   sourceId         String
   projectId        String
-  revision         String
-  fileName         String
+  revision         String  @db.Text
+  fileName         String  @db.Text
   sha256           String
   parsedSpecs      String @db.LongText
   changes          String @db.LongText
@@ -764,20 +764,20 @@ model EquipmentXmlApplication {
 
 model UserNote {
   id          String   @id @default(uuid())
-  title       String   @default("Новая заметка")
+  title       String   @default("Новая заметка") @db.Text
   ownerId     String? // Владелец заметки; null — заметка из версий до личного блокнота
   content     String @db.LongText // Хранение HTML-строки или JSON-дерева Rich-text редактора
   color       String   @default("bg-amber-50 dark:bg-amber-950/20 border-amber-200") // Набор в разделе «Блокнот»: amber, rose, emerald, slate
   equipmentId String? // Опциональная привязка к тегу/оборудованию
-  groupName   String? // Пользовательская группа заметок в блокноте
+  groupName   String?  @db.Text // Пользовательская группа заметок в блокноте
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
 
 model SystemChangeLog {
   id          String   @id @default(uuid())
-  userName    String // Кто изменил (например, "Главный Администратор")
-  userSymbol  String // Символ/ID (например, "test.user")
+  userName    String  @db.Text // Кто изменил (например, "Главный Администратор")
+  userSymbol  String  @db.Text // Символ/ID (например, "test.user")
   description String @db.Text // Что изменено ("Обновлены спецификации вентилятора по тегу AHU-2")
   targetRoute String @db.Text // Маршрут/параметры для сквозного перехода (например, "/equipment?tag=AHU-2")
   createdAt   DateTime @default(now())
@@ -785,7 +785,7 @@ model SystemChangeLog {
 
 model ChatGroup {
   id          String        @id @default(uuid())
-  name        String
+  name        String  @db.Text
   type        String        @default("PROJECT") // "DIRECT" | "PROJECT" | "CUSTOM" | "CHANNEL"
   description String        @default("") @db.Text
   color       String        @default("indigo")
@@ -808,8 +808,8 @@ model ChatTopic {
   departmentId  String?
   requestId     String?
   requestNumber Int?
-  title         String
-  hashtag       String
+  title         String  @db.Text
+  hashtag       String    @db.VarChar(255)
   visibility    String        @default("veza_only")
   closedAt      DateTime?
   order         Int           @default(0)
@@ -845,7 +845,7 @@ model ChatMessage {
   editedAt        DateTime? // Когда сообщение было отредактировано
   reactions       String? @db.Text // JSON: { "👍": ["userId", ...], ... }
   pinned          Boolean           @default(false)
-  forwardedFrom   String?
+  forwardedFrom   String?  @db.Text
   // Мессенджер LK_4 (M1): ветка, удаление «у всех», цитата фрагмента
   threadRootId    String? // Ответ в ветке: id сообщения, с которого ветка началась
   threadInFeed    Boolean           @default(false) // Ответ ветки продублирован в общую ленту
@@ -860,7 +860,7 @@ model ChatAttachment {
   id        String      @id @default(uuid())
   messageId String
   message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  fileName  String
+  fileName  String  @db.Text
   filePath  String @db.Text
   fileSize  Int         @default(0)
 }
@@ -896,7 +896,7 @@ model ChatMemberSetting {
 model ChatFolder {
   id        String   @id @default(uuid())
   userId    String
-  name      String
+  name      String  @db.Text
   rules     String @db.Text   @default("{}")
   order     Int      @default(0)
   createdAt DateTime @default(now())
@@ -999,8 +999,8 @@ model Notification {
 model Role {
   id          String   @id @default(uuid())
   code        String   @unique // ADMIN, MANAGER, ENGINEER_VENT… и пользовательские
-  name        String // «Инженер ОВиК»
-  description String   @default("")
+  name        String  @db.Text // «Инженер ОВиК»
+  description String   @default("") @db.Text
   color       String   @default("slate") // цвет значка роли
   icon        String   @default("user") // имя значка lucide
   level       Int      @default(50) // порядок в справочнике; уровнем доступа не служит
@@ -1036,7 +1036,7 @@ model NoteShare {
 model DocFormula {
   id          String   @id @default(uuid())
   projectId   String // Проект-владелец
-  name        String // То, что видно в документе
+  name        String  @db.Text // То, что видно в документе
   kind        String // value | text | compose | expr | signature
   config      String   @default("{}") @db.Text // JSON настройки: формат даты, части сборки и т.д.
   sortOrder   Int      @default(0)
@@ -1064,17 +1064,17 @@ model MailAccount {
   // ownerId пуст, настраивается один раз и видна всем.
   scope       String    @default("PERSONAL") // PERSONAL | SHARED
   ownerId     String    @default("") // User.id для личного; пусто для общего
-  label       String    @default("") // Как назвать ящик в списке слева
+  label       String    @default("") @db.Text // Как назвать ящик в списке слева
   sortOrder   Int       @default(100) // Порядок в списке ящиков
-  email       String // Обратный адрес
-  displayName String    @default("") // Имя в поле «От кого»
-  imapHost    String
+  email       String  @db.Text // Обратный адрес
+  displayName String    @default("") @db.Text // Имя в поле «От кого»
+  imapHost    String  @db.Text
   imapPort    Int       @default(993)
   imapSecure  Boolean   @default(true)
-  smtpHost    String
+  smtpHost    String  @db.Text
   smtpPort    Int       @default(465)
   smtpSecure  Boolean   @default(true)
-  login       String // Обычно совпадает с email, но не всегда
+  login       String  @db.Text // Обычно совпадает с email, но не всегда
   secret      String @db.Text // Пароль под AES-256-GCM; наружу не отдаётся
   secretNonce String    @default("")
   syncDays    Int       @default(90) // На сколько дней вглубь тянуть при первом входе
@@ -1091,8 +1091,8 @@ model MailAccount {
 model MailFolder {
   id          String    @id @default(uuid())
   accountId   String
-  path        String // Путь IMAP как есть: "INBOX", "[Gmail]/Drafts"
-  name        String // Как показываем человеку
+  path        String @db.VarChar(500) // Путь IMAP как есть: "INBOX", "[Gmail]/Drafts"
+  name        String  @db.Text // Как показываем человеку
   kind        String    @default("CUSTOM") // INBOX SENT DRAFTS TRASH SPAM ARCHIVE CUSTOM
   // Метка поколения папки. Сервер сменил её — все сохранённые uid указывают
   // на другие письма, и папку надо перечитать целиком.
@@ -1113,11 +1113,11 @@ model MailMessage {
   folderId   String
   uid        Int // Номер письма в папке
   messageId  String    @default("") // Message-ID из заголовка
-  inReplyTo  String    @default("") // In-Reply-To
+  inReplyTo  String    @default("") @db.Text // In-Reply-To
   refs       String    @default("") @db.Text // References, через пробел
-  threadKey  String    @default("") // Корень цепочки — считаем сами
+  threadKey  String    @default("") @db.VarChar(500) // Корень цепочки — считаем сами
   fromName   String    @default("") @db.Text
-  fromAddr   String    @default("")
+  fromAddr   String    @default("") @db.Text
   toAddrs    String    @default("") @db.Text // «Имя <адрес>» через запятую
   ccAddrs    String    @default("") @db.Text
   subject    String    @default("") @db.Text
@@ -1183,7 +1183,7 @@ model MailSignature {
   id        String   @id @default(uuid())
   ownerId   String // Чья подпись (User.id)
   accountId String   @default("") // Пусто — годится для всех ящиков
-  name      String   @default("Подпись") // Как называется в списке
+  name      String   @default("Подпись") @db.Text // Как называется в списке
   html      String   @default("") @db.LongText // Разметка подписи
   isDefault Boolean  @default(false) // Подставлять в новое письмо
   createdAt DateTime @default(now())
@@ -1198,8 +1198,8 @@ model MailSignature {
 model MailSignatureImage {
   id        String   @id @default(uuid())
   ownerId   String
-  fileName  String   @default("")
-  filePath  String   @default("")
+  fileName  String   @default("") @db.Text
+  filePath  String   @default("") @db.Text
   mimeType  String   @default("")
   size      Int      @default(0)
   width     Int      @default(0) // Ширина показа в письме, px
@@ -1218,7 +1218,7 @@ model MailSeenLocal {
   userId    String
   // Message-ID письма, а не наш id: он переживает пересинхронизацию папки
   // и смену uidValidity, после которых наши строки создаются заново.
-  msgKey    String
+  msgKey    String   @db.VarChar(380)
   seenAt    DateTime @default(now())
 
   @@unique([accountId, userId, msgKey])
@@ -1230,13 +1230,13 @@ model MailSeenLocal {
 model MailThreadState {
   id            String    @id @default(uuid())
   accountId     String
-  threadKey     String
+  threadKey     String    @db.VarChar(500)
   status        String    @default("NEW") // NEW | IN_PROGRESS | ANSWERED | CLOSED
   claimedById   String    @default("")
-  claimedByName String    @default("")
+  claimedByName String    @default("") @db.Text
   claimedAt     DateTime?
   repliedById   String    @default("")
-  repliedByName String    @default("")
+  repliedByName String    @default("") @db.Text
   repliedAt     DateTime?
   updatedAt     DateTime  @updatedAt
 
@@ -1248,11 +1248,11 @@ model MailThreadState {
 model MailActivity {
   id        String   @id @default(uuid())
   accountId String
-  threadKey String
+  threadKey String   @db.VarChar(500)
   userId    String   @default("")
-  userName  String   @default("")
+  userName  String   @default("") @db.Text
   kind      String   @default("NOTE") // CLAIMED RELEASED REPLIED FORWARDED STATUS NOTE
-  note      String   @default("")
+  note      String   @default("") @db.Text
   createdAt DateTime @default(now())
 
   @@index([accountId, threadKey])
@@ -1266,10 +1266,10 @@ model MailActivity {
 model TermEntry {
   id        String   @id @default(uuid())
   projectId String?
-  ru        String   @default("")
-  en        String   @default("")
-  zh        String   @default("")
-  note      String   @default("") // «по требованию заказчика» и прочие пометки
+  ru        String   @default("") @db.Text
+  en        String   @default("") @db.Text
+  zh        String   @default("") @db.Text
+  note      String   @default("") @db.Text // «по требованию заказчика» и прочие пометки
   source    String   @default("hand") // hand | vdr | standard | pack | import
   locked    Boolean  @default(false) // менять нельзя: согласовано с заказчиком
   authorId  String?
@@ -1285,9 +1285,9 @@ model TmUnit {
   projectId String?
   fromLang  String   @default("ru")
   toLang    String   @default("en")
-  srcKey    String   @default("") // нормализованный ключ поиска
-  src       String   @default("")
-  dst       String   @default("")
+  srcKey    String   @default("") @db.Text // нормализованный ключ поиска
+  src       String   @default("") @db.Text
+  dst       String   @default("") @db.Text
   origin    String   @default("hand") // hand | doc | vdr | mail | pack
   docId     String? // документ, из которого пришла пара
   authorId  String?
@@ -1295,7 +1295,7 @@ model TmUnit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([fromLang, toLang, srcKey])
+  @@index([fromLang, toLang, srcKey(length: 191)])
   @@index([projectId])
 }
 
@@ -1306,7 +1306,7 @@ model TransLink {
   sourceDocId String
   targetDocId String   @default("")
   mode        String   @default("file") // file | column | lines | sheet
-  fingerprint String   @default("") // отпечаток русского текста на момент перевода
+  fingerprint String   @default("") @db.Text // отпечаток русского текста на момент перевода
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1325,14 +1325,14 @@ model CalEvent {
   id          String     @id @default(uuid())
   projectId   String? // личное событие живёт без проекта
   kind        String     @default("meeting") // meeting | reminder | note
-  title       String     @default("")
+  title       String     @default("") @db.Text
   description String     @default("") @db.Text
   startsAt    DateTime
   endsAt      DateTime
   allDay      Boolean    @default(false)
-  rrule       String     @default("") // повтор по RFC 5545, подмножество
-  place       String     @default("")
-  joinUrl     String     @default("") // ссылка на встречу: Телемост, МТС Линк, Teams
+  rrule       String     @default("") @db.Text // повтор по RFC 5545, подмножество
+  place       String     @default("") @db.Text
+  joinUrl     String     @default("") @db.Text // ссылка на встречу: Телемост, МТС Линк, Teams
   createdBy   String     @default("")
   source      String     @default("hand") // hand | mail | assistant
   sourceId    String     @default("") // письмо, из которого родилось событие
@@ -1368,7 +1368,7 @@ model ProjectMember {
   id        String   @id @default(uuid())
   projectId String
   userId    String
-  addedBy   String   @default("")
+  addedBy   String   @default("") @db.Text
   addedAt   DateTime @default(now())
 
   @@unique([projectId, userId])
@@ -1384,16 +1384,16 @@ model ProjectMember {
 /// См. docs/departments.md.
 model Department {
   id         String    @id @default(uuid())
-  name       String
-  shortName  String?
+  name       String  @db.Text
+  shortName  String?  @db.Text
   kind       String    @default("division") // "company" | "branch" | "division" | "group"
-  city       String?
+  city       String?  @db.Text
   timezone   String? // IANA, например "Asia/Novosibirsk"
   parentId   String?
   sortOrder  Int       @default(0)
   archivedAt DateTime?
   createdAt  DateTime  @default(now())
-  createdBy  String    @default("")
+  createdBy  String    @default("") @db.Text
 
   @@index([parentId])
 }
@@ -1406,9 +1406,9 @@ model UserDepartmentHistory {
   userId  String
   fromId  String?
   toId    String?
-  by      String   @default("")
+  by      String   @default("") @db.Text
   at      DateTime @default(now())
-  reason  String?
+  reason  String?  @db.Text
   batchId String   @default("")
 
   @@index([userId, at])
@@ -1428,9 +1428,9 @@ model AssistantChat {
   ownerId   String
   /// О каком проекте говорили; пусто — разговор вне проекта
   projectId String   @default("")
-  title     String   @default("")
+  title     String   @default("") @db.Text
   /// Начало последнего ответа: вторая строка в списке разговоров
-  preview   String   @default("")
+  preview   String   @default("") @db.Text
   /// Реплики целиком: JSON-массив AssistantMessage
   messages  String   @default("[]") @db.LongText
   /// Все реплики строчными буквами — по нему ищут «о чём я спрашивал»
@@ -1525,7 +1525,7 @@ model ChangeFeed {
   kind      String
   /// Кто: из запроса (server/changeFeed.ts); вне запроса пусто — «система»
   userId    String?
-  userName  String   @default("")
+  userName  String   @default("") @db.Text
   /// Время сервера
   at        DateTime @default(now())
 
@@ -1560,7 +1560,7 @@ model AppUpdateChunk {
 model ActionLog {
   id        String   @id @default(uuid())
   userId    String   @default("")
-  userName  String   @default("")
+  userName  String   @default("") @db.Text
   what      String   @default("") @db.VarChar(191)
   target    String   @default("") @db.VarChar(191)
   route     String   @default("") @db.VarChar(191)
@@ -1649,13 +1649,13 @@ model OfficeBlock {
   id          String   @id @default(uuid())
   fileId      String
   /// Имя диапазона в книге: FLUX_BLOCK_1, FLUX_BLOCK_2…
-  name        String
+  name        String  @db.Text
   /// Запрос: сущность, колонки, отбор, порядок (JSON)
   query       String   @default("{}") @db.LongText
   /// Вид: подписи колонок, шапка (JSON)
   layout      String   @default("{}") @db.LongText
   /// Отпечаток данных проекта на момент последней сборки
-  fingerprint String   @default("")
+  fingerprint String   @default("") @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1716,7 +1716,7 @@ model FeedbackReport {
   moduleVersion             String?
   moduleChannel             String?
   moduleApiVersion          String?
-  moduleDeveloper           String?
+  moduleDeveloper           String?  @db.Text
   moduleDiagnosticsJson     String    @default("{}") @db.LongText
   moduleForwarded           Boolean   @default(false)
   moduleKnown               Boolean   @default(false)
@@ -1879,7 +1879,7 @@ model FeedbackAttachment {
   /// IMAGE | FILE | DIAGNOSTICS
   kind          String    @default("FILE")
   displayName   String @db.Text
-  mime          String    @default("application/octet-stream")
+  mime          String    @default("application/octet-stream") @db.Text
   byteLength    Int       @default(0)
   sha256        String
   width         Int?
@@ -1903,7 +1903,7 @@ model FeedbackDiagnosticBundle {
   manifestJson String    @default("{}") @db.Text
   summaryJson  String    @default("{}") @db.Text
   /// Отпечаток технического дубля: предлагает совпадение, но не объединяет
-  fingerprint  String?
+  fingerprint  String?  @db.Text
   createdAt    DateTime  @default(now())
   /**
    * Что со сборкой: PENDING | READY | PARTIAL | FAILED.
@@ -2037,7 +2037,7 @@ model TableTemplate {
 
 model EquipmentViewTemplate {
   id          String   @id @default(uuid())
-  name        String
+  name        String  @db.Text
   /// SHARED | PERSONAL
   scope       String   @default("SHARED")
   /// Владелец личного шаблона; у общих пусто
@@ -2060,7 +2060,7 @@ model ImportBatch {
   projectId   String
   category    String
   /// Как назвать партию человеку: «Расчёт, 23 файла»
-  title       String
+  title       String  @db.Text
   /// RUNNING | DONE | FAILED | CANCELLED
   state       String   @default("RUNNING")
   createdById String?
@@ -2075,7 +2075,7 @@ model ImportJob {
   batchId     String
   projectId   String
   category    String
-  fileName    String
+  fileName    String  @db.Text
   /// QUEUED | RUNNING | DONE | FAILED | CANCELLED
   state       String    @default("QUEUED")
   /// JSON: {units, tagLinks, selection, edits} — всё, что нужно для записи
@@ -2162,7 +2162,7 @@ model TagChange {
   /// создан | изменён | удалён | связь добавлена | связь убрана | комментарий добавлен | комментарий изменён | комментарий удалён
   kind      String
   /// Что менялось: поле тега или ключ metadata
-  field     String   @default("")
+  field     String   @default("") @db.Text
   before    String? @db.Text
   after     String? @db.Text
 
@@ -2188,7 +2188,7 @@ model CatalogClass {
 
 model CatalogManufacturer {
   id        String   @id @default(uuid())
-  name      String
+  name      String  @db.Text
   dataJson  String   @default("{}") @db.LongText
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2205,7 +2205,7 @@ model CatalogFamily {
   overridesJson   String    @default("{}") @db.LongText
   classId        String
   manufacturerId String
-  code           String
+  code           String  @db.Text
   /// JSON: Family — позиции, коды, правила, профиль подбора, характеристики
   dataJson       String    @default("{}") @db.LongText
   /// full | partial | draft
@@ -2230,7 +2230,7 @@ model CatalogComponent {
   classId   String
   /// actuator | box | gland | heater | frame | other
   kind      String   @default("other")
-  code      String
+  code      String  @db.Text
   dataJson  String   @default("{}") @db.LongText
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2241,7 +2241,7 @@ model CatalogComponent {
 model CatalogTagRule {
   id        String   @id @default(uuid())
   classId   String
-  code      String
+  code      String  @db.Text
   dataJson  String   @default("{}") @db.LongText
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2253,7 +2253,7 @@ model CatalogTagRule {
 model CatalogLearn {
   id          String   @id @default(uuid())
   classId     String
-  signature   String
+  signature   String   @db.Text
   familyId    String
   valuesJson  String   @default("{}") @db.LongText
   count       Int      @default(1)
@@ -2261,7 +2261,7 @@ model CatalogLearn {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([classId, signature])
+  @@index([classId, signature(length: 191)])
 }
 
 /// История правок Каталога и шаблонов бланков — снимок ДО правки, для отката
@@ -2271,7 +2271,7 @@ model CatalogRevision {
   entity       String
   entityId     String
   /// update | delete | restore | seed
-  action       String   @default("update")
+  action       String   @default("update") @db.Text
   snapshotJson String   @default("{}") @db.LongText
   userId       String?
   createdAt    DateTime @default(now())
@@ -2282,7 +2282,7 @@ model CatalogRevision {
 /// Шаблон выходного бланка (catalog/blank/model.ts)
 model BlankTemplate {
   id          String   @id @default(uuid())
-  name        String
+  name        String  @db.Text
   classId     String?
   /// SHARED | PERSONAL
   scope       String   @default("SHARED")
@@ -2300,14 +2300,14 @@ model BlankTemplate {
 /// Профиль формата таблицы заказчика: какие колонки что значат
 model ImportProfile {
   id          String   @id @default(uuid())
-  name        String
-  signature   String
+  name        String  @db.Text
+  signature   String   @db.Text
   mappingJson String   @default("{}") @db.LongText
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([signature])
+  @@index([signature(length: 191)])
 }
 
 // ── Конструктор: ведомости подбора проекта ──────────────────────────────────
@@ -2319,7 +2319,7 @@ model SelectionList {
   id          String    @id @default(uuid())
   projectId   String
   classId     String
-  name        String    @default("Ведомость")
+  name        String    @default("Ведомость") @db.Text
   /// JSON: реквизиты документа (catalog/selection.ts HEADER_FIELDS)
   headerJson  String    @default("{}") @db.LongText
   /// JSON: номер бланк-заказа по листам (ключ группы → номер)
@@ -2359,12 +2359,12 @@ model SelectionIssue {
   id           String   @id @default(uuid())
   listId       String
   projectId    String
-  rev          String
-  date         String   @default("")
+  rev          String 
+  date         String   @default("") @db.Text
   reason       String   @default("") @db.Text
-  prepared     String   @default("")
-  checked      String   @default("")
-  approved     String   @default("")
+  prepared     String   @default("") @db.Text
+  checked      String   @default("") @db.Text
+  approved     String   @default("") @db.Text
   snapshotJson String   @default("{}") @db.LongText
   diffText     String   @default("") @db.LongText
   fileId       String?
@@ -2379,7 +2379,7 @@ model SelectionBatch {
   id          String   @id @default(uuid())
   listId      String
   projectId   String
-  title       String
+  title       String  @db.Text
   /// JSON: прежние строки изменённых позиций и id созданных
   beforeJson  String   @default("{}") @db.LongText
   undone      Boolean  @default(false)
@@ -2398,7 +2398,7 @@ model OfficeSession {
   /// docs | sheets | pdf: кто открыл первым; на правила не влияет
   app          String    @default("")
   /// Опознаватель сеанса: сменился — окна открывают файл заново
-  key          String
+  key          String  @db.Text
   /// Исходник сеанса: с него начинают все окна, свежее берут из журнала
   baseData     Bytes? @db.LongBlob
   baseSha      String    @default("")
@@ -2449,7 +2449,7 @@ model OfficePeer {
   serverId String
   clientId String
   userId   String
-  name     String    @default("")
+  name     String    @default("") @db.Text
   color    String    @default("")
   mayWrite Boolean   @default(false)
   app      String    @default("")
@@ -2472,7 +2472,7 @@ model OfficeHolder {
   socketId  String    @default("")
   clientId  String    @default("")
   userId    String    @default("")
-  name      String    @default("")
+  name      String    @default("") @db.Text
   color     String    @default("")
   lostAt    DateTime?
   version   Int       @default(0)
@@ -2487,10 +2487,10 @@ model E3Project {
   fluxProjectId String
   /// Значение FLUX_PROJECT (uuid связи)
   key          String
-  name         String   @default("")
-  path         String   @default("")
+  name         String   @default("") @db.Text
+  path         String   @default("") @db.Text
   e3Version    String   @default("")
-  partsDb      String   @default("")
+  partsDb      String   @default("") @db.Text
   lastSeenAt   DateTime @default(now())
   createdAt    DateTime @default(now())
 
@@ -2504,8 +2504,8 @@ model E3Project {
 model E3Export {
   id                String   @id @default(uuid())
   e3ProjectId       String
-  sheet             String   @default("")
-  by                String?
+  sheet             String   @default("") @db.Text
+  by                String?  @db.Text
   at                DateTime @default(now())
   /// Последняя запись о ходе: по ней зависшую RUNNING отличают от идущей
   updatedAt         DateTime @default(now())
@@ -2531,8 +2531,8 @@ model E3Binding {
   solutionId    String   @default("")
   answersJson   String   @default("{}") @db.LongText
   manualSolution Boolean @default(false)
-  designation   String   @default("")
-  sheet         String   @default("")
+  designation   String   @default("") @db.Text
+  sheet         String   @default("") @db.Text
   x             Float    @default(0)
   y             Float    @default(0)
   rotation      Float    @default(0)
@@ -2564,7 +2564,7 @@ model ModuleRequest {
   authorId      String    @default("")
   byOwner       Boolean   @default(false)
   parentId      String?
-  baseRelease   String?
+  baseRelease   String?  @db.Text
   size          Int
   sha256        String
   chunkCount    Int
@@ -2572,7 +2572,7 @@ model ModuleRequest {
   state         String    @default("pending")
   /// Замечания и причина решения владельца (JSON)
   review        String    @default("") @db.LongText
-  decidedBy     String    @default("")
+  decidedBy     String    @default("") @db.Text
   decidedAt     DateTime?
   createdAt     DateTime  @default(now())
 
@@ -2620,7 +2620,7 @@ model ModuleCertificate {
   id        String   @id @default(uuid())
   keyHex    String   @unique
   userId    String
-  name      String   @default("")
+  name      String   @default("") @db.Text
   signature String @db.LongText
   createdAt DateTime @default(now())
 }
@@ -2674,7 +2674,7 @@ model ModuleStoreEntry {
   requiredRoles   String   @default("[]") @db.LongText
   requiredVersion String   @default("")
   note            String   @default("") @db.LongText
-  updatedBy       String   @default("")
+  updatedBy       String   @default("") @db.Text
   updatedAt       DateTime @default(now()) @updatedAt
 }
 
@@ -2689,7 +2689,7 @@ model ModuleInstall {
   /// user | required | dependency
   source      String   @default("user")
   /// "" — как общий переключатель, on | off — свой у программы
-  autoUpdate  String   @default("")
+  autoUpdate  String   @default("") @db.Text
   installedAt DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
@@ -2702,14 +2702,14 @@ model ModuleInstall {
 model ModuleJournal {
   id         String   @id
   userId     String
-  userName   String   @default("")
+  userName   String   @default("") @db.Text
   moduleId   String
   version    String
   category   String
   level      String
-  event      String
+  event      String  @db.Text
   detail     String   @default("") @db.VarChar(255)
-  outcome    String   @default("")
+  outcome    String   @default("") @db.Text
   ms         Int      @default(0)
   bytesIn    Int      @default(0)
   bytesOut   Int      @default(0)
@@ -2725,9 +2725,9 @@ model ModuleJournal {
 model ModuleStoreLog {
   id          String   @id @default(uuid())
   userId      String
-  userName    String   @default("")
+  userName    String   @default("") @db.Text
   moduleId    String
-  action      String
+  action      String  @db.Text
   fromVersion String   @default("")
   toVersion   String   @default("")
   detail      String   @default("") @db.LongText
@@ -2742,7 +2742,7 @@ model ModuleReview {
   id        String   @id @default(uuid())
   moduleId  String
   userId    String
-  userName  String   @default("")
+  userName  String   @default("") @db.Text
   rating    Int
   text      String   @default("") @db.LongText
   version   String   @default("")
@@ -2764,7 +2764,7 @@ model TagScheme {
   id          String   @id @default(uuid())
   projectId   String?
   code        String
-  name        String
+  name        String  @db.Text
   objectType  String   @default("")
   /// Базовая схема, на которой построена эта (наследование)
   extendsId      String?
@@ -2793,10 +2793,10 @@ model TagSchemeVersion {
   status         String    @default("draft")
   /// JSON: SchemeDef
   definitionJson String    @default("{}") @db.LongText
-  changelog      String    @default("")
+  changelog      String    @default("") @db.Text
   /// Номер решения об утверждении (владелец)
-  approvalRef    String    @default("")
-  checksum       String    @default("")
+  approvalRef    String    @default("") @db.Text
+  checksum       String    @default("") @db.Text
   rev            Int       @default(1)
   createdById    String?
   publishedById  String?
@@ -2806,7 +2806,7 @@ model TagSchemeVersion {
   /// Правило четырёх глаз (п. 3.3): отправка на проверку и решение рецензента
   submittedById  String?
   submittedAt    DateTime?
-  reviewNote     String    @default("")
+  reviewNote     String    @default("") @db.Text
   reviewedById   String?
   reviewedAt     DateTime?
   createdAt      DateTime  @default(now())
@@ -2838,7 +2838,7 @@ model TagDict {
   id        String   @id @default(uuid())
   projectId String?
   code      String
-  name      String
+  name      String  @db.Text
   /// Справочник приложен не целиком: пользователь загружает его сам
   external  Boolean  @default(false)
   rev       Int      @default(1)
@@ -2853,17 +2853,17 @@ model TagDictItem {
   id          String  @id @default(uuid())
   dictId      String
   code        String
-  name        String  @default("")
-  nameEn      String  @default("")
-  parentCode  String  @default("")
-  groupName   String  @default("")
-  validFrom   String  @default("")
-  validTo     String  @default("")
+  name        String  @default("") @db.Text
+  nameEn      String  @default("") @db.Text
+  parentCode  String  @default("") @db.Text
+  groupName   String  @default("") @db.Text
+  validFrom   String  @default("") @db.Text
+  validTo     String  @default("") @db.Text
   /// active | deprecated | retired
   status      String  @default("active")
   /// JSON: список прежних написаний
   aliasesJson String  @default("[]") @db.LongText
-  replacedBy  String  @default("")
+  replacedBy  String  @default("") @db.Text
   sort        Int     @default(0)
 
   @@unique([dictId, code])
@@ -2895,7 +2895,7 @@ model TagSandboxItem {
   schemeVersion String   @default("")
   attrsJson     String   @default("{}") @db.LongText
   valuesJson    String   @default("{}") @db.LongText
-  tag           String   @default("")
+  tag           String   @default("") @db.Text
   tagKey        String   @default("")
   parentId      String?
   /// draft | active | frozen | issued | retired
@@ -2920,9 +2920,9 @@ model TagAlias {
   /// sandbox | registry
   source      String   @default("sandbox")
   itemId      String
-  oldCode     String
+  oldCode     String  @db.Text
   oldKey      String
-  newCode     String
+  newCode     String  @db.Text
   /// renamed | kept-alias
   kind        String   @default("renamed")
   migrationId String?
@@ -2978,12 +2978,12 @@ model TagHistory {
   itemId      String
   at          DateTime @default(now())
   userId      String?
-  userName    String   @default("")
+  userName    String   @default("") @db.Text
   /// created | changed | override | override-removed | frozen | migrated | rolledback | deleted
   kind        String
   beforeJson  String   @default("") @db.LongText
   afterJson   String   @default("") @db.LongText
-  reason      String   @default("")
+  reason      String   @default("") @db.Text
   migrationId String?
 
   @@index([itemId, at])
@@ -2998,8 +2998,8 @@ model TagClassCode {
   id          String   @id @default(uuid())
   code        String   @unique
   /// ov | el | kip
-  rule        String
-  name        String
+  rule        String  @db.Text
+  name        String  @db.Text
   /// unit | aggregate | component
   level       String   @default("aggregate")
   /// Тегируется ли позиция этого класса по умолчанию
@@ -3010,8 +3010,8 @@ model TagClassCode {
   mapJson     String   @default("{}") @db.LongText
   /// active | deprecated | retired
   status      String   @default("active")
-  replacedBy  String   @default("")
-  note        String   @default("")
+  replacedBy  String   @default("") @db.Text
+  note        String   @default("") @db.Text
   sort        Int      @default(0)
   rev         Int      @default(1)
   createdById String?
@@ -3026,24 +3026,24 @@ model TagKipRule {
   /// Ключ правила, например F-PDS
   code         String   @unique
   /// Код агрегата-владельца; пусто — установка в целом
-  ownerClass   String   @default("")
+  ownerClass   String   @default("") @db.Text
   /// Вид владельца: части слов через «|» (пластинчат|пластин), пусто — любой
   ownerKind    String   @default("")
   /// Класс того, внутри чего стоит владелец (термоконтакт — у двигателя M вентилятора V)
-  ownerUnder   String   @default("")
+  ownerUnder   String   @default("") @db.Text
   /// Код прибора КИП из справочника классов (TT, PDS…)
-  kipCode      String
+  kipCode      String  @db.Text
   /// Назначение прибора: оно же различает два прибора одного кода у владельца
-  purpose      String
-  place        String   @default("")
+  purpose      String  @db.Text
+  place        String   @default("") @db.Text
   /// Обязательный — отмечен в списке сразу
   required     Boolean  @default(false)
   /// Обязателен, если в установке есть: коды через запятую, вид через двоеточие (N,R или Y:паров)
-  requiredWhen String   @default("")
+  requiredWhen String   @default("") @db.Text
   /// Признаки проекта, при которых правило вообще предлагается: nuclear, drainage через запятую (любой); пусто — всегда
-  projectWhen  String   @default("")
+  projectWhen  String   @default("") @db.Text
   /// Место по ходу воздуха для прибора установки: start — в начале, иначе в конце
-  airPos       String   @default("")
+  airPos       String   @default("") @db.Text
   why          String   @default("") @db.LongText
   /// active | retired
   status       String   @default("active")
@@ -3063,11 +3063,11 @@ model TagPosition {
   level          String
   /// Номер установки 0–999 (0 — общепроектное оборудование U000)
   unitNo         Int
-  classCode      String    @default("")
+  classCode      String    @default("") @db.Text
   seq            Int       @default(0)
   /// Настоящий владелец (может быть компонентом: термозащита — у двигателя)
   parentId       String?
-  code           String
+  code           String  @db.Text
   codeKey        String
   /// draft | approved | issued | void
   status         String    @default("draft")
@@ -3077,23 +3077,23 @@ model TagPosition {
   elementId      String?
   /// Связь с тегом раздела «Теги», если есть; запись в Tag — только после пилота (флаг)
   tagId          String?
-  name           String    @default("")
+  name           String    @default("") @db.Text
   airOrder       Int       @default(0)
-  line           String    @default("")
+  line           String    @default("") @db.Text
   attrsJson      String    @default("{}") @db.LongText
   /// Снимок характеристик из XML, который последний раз видел человек («было → стало»)
   paramsJson     String    @default("{}") @db.LongText
-  paramsPrint    String    @default("")
+  paramsPrint    String    @default("") @db.Text
   /// Основной проектный тег (копия подтверждённого обозначения), пусто — нет
-  projectTag     String    @default("")
+  projectTag     String    @default("") @db.Text
   approvedAt     DateTime?
   approvedById   String?
-  approvedByName String    @default("")
+  approvedByName String    @default("") @db.Text
   issuedAt       DateTime?
   voidAt         DateTime?
-  voidReason     String    @default("")
+  voidReason     String    @default("") @db.Text
   createdById    String?
-  createdByName  String    @default("")
+  createdByName  String    @default("") @db.Text
   rev            Int       @default(1)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @default(now()) @updatedAt
@@ -3111,16 +3111,16 @@ model TagDesignation {
   projectId     String
   positionId    String
   /// INTERNAL | PROJECT | PROJECT_DERIVED | E3 | CUSTOMER_UNIT
-  scheme        String
-  value         String
-  valueNorm     String
+  scheme        String  @db.Text
+  value         String  @db.Text
+  valueNorm     String  @db.Text
   /// confirmed | superseded | withdrawn | disputed | void
   status        String    @default("confirmed")
   uniqueKey     String?
   batchId       String?
-  note          String    @default("")
+  note          String    @default("") @db.Text
   createdById   String?
-  createdByName String    @default("")
+  createdByName String    @default("") @db.Text
   createdAt     DateTime  @default(now())
   validTo       DateTime?
   /// Откуда тег: строка пакета, реестр-владелец и вторые источники (JSON: [{registryId, batchId, rowNo}])
@@ -3141,12 +3141,12 @@ model TagIssueBatch {
   /// kp | questionnaire | registry | request | excel | json
   kind          String
   external      Boolean  @default(true)
-  target        String   @default("")
-  docRef        String   @default("")
+  target        String   @default("") @db.Text
+  docRef        String   @default("") @db.Text
   total         Int      @default(0)
   drafts        Int      @default(0)
   createdById   String?
-  createdByName String   @default("")
+  createdByName String   @default("") @db.Text
   createdAt     DateTime @default(now())
   /// Документ к переизданию: проектный тег в нём сняли или откатили
   reissue       Boolean  @default(false)
@@ -3160,9 +3160,9 @@ model TagIssue {
   batchId    String
   projectId  String
   positionId String
-  code       String
-  projectTag String   @default("")
-  statusAt   String   @default("")
+  code       String  @db.Text
+  projectTag String   @default("") @db.Text
+  statusAt   String   @default("") @db.Text
   createdAt  DateTime @default(now())
 
   @@index([positionId])
@@ -3175,11 +3175,11 @@ model TagAck {
   id          String   @id @default(uuid())
   projectId   String
   positionId  String   @default("")
-  checkCode   String
+  checkCode   String  @db.Text
   fingerprint String
-  comment     String
+  comment     String  @db.Text
   userId      String?
-  userName    String   @default("")
+  userName    String   @default("") @db.Text
   createdAt   DateTime @default(now())
 
   @@index([projectId, fingerprint])
@@ -3190,13 +3190,13 @@ model TagImportBatch {
   id            String    @id @default(uuid())
   projectId     String
   kind          String    @default("registry")
-  fileName      String    @default("")
+  fileName      String    @default("") @db.Text
   sha256        String    @default("")
   /// planned | applied | rolledback | cancelled
   status        String    @default("planned")
   summaryJson   String    @default("{}") @db.LongText
   createdById   String?
-  createdByName String    @default("")
+  createdByName String    @default("") @db.Text
   appliedById   String?
   appliedAt     DateTime?
   rolledBackAt  DateTime?
@@ -3205,20 +3205,20 @@ model TagImportBatch {
   /// Реестр — поток ревизий одного источника (part2); пусто у пакетов до ревизий
   registryId    String?
   /// Буква ревизии (A, B…) и объём: full — полный реестр, partial — частичный (пусто — старый пакет)
-  revision      String    @default("")
+  revision      String    @default("") @db.Text
   scope         String    @default("")
   scopeJson     String    @default("{}") @db.Text
   maskVersion   Int       @default(0)
   /// Блокировка: кто ведёт пакет сейчас и когда последний раз что-то делал (8 часов — «Продолжить за него»)
   holderId      String?
-  holderName    String    @default("")
+  holderName    String    @default("") @db.Text
   lastActionAt  DateTime?
   /// Снимок «до» применения: обозначения, основной тег, версии позиций — откат на сервере
   snapshotJson  String    @default("") @db.LongText
   comment       String    @default("") @db.Text
-  appliedByName String    @default("")
+  appliedByName String    @default("") @db.Text
   rollbackComment String  @default("") @db.Text
-  rolledBackByName String @default("")
+  rolledBackByName String @default("") @db.Text
   /// Копия файла реестра (base64) для истории
   fileBase64    String    @default("") @db.LongText
   fileSize      Int       @default(0)
@@ -3230,36 +3230,36 @@ model TagImportRow {
   id            String  @id @default(uuid())
   batchId       String
   rowNo         Int
-  sheet         String  @default("")
-  rawValue      String  @default("")
-  valueNorm     String  @default("")
+  sheet         String  @default("") @db.Text
+  rawValue      String  @default("") @db.Text
+  valueNorm     String  @default("") @db.Text
   fieldsJson    String  @default("{}") @db.LongText
   findingsJson  String  @default("[]") @db.LongText
   candidatesJson String @default("[]") @db.LongText
   positionId    String?
-  rule          String  @default("")
-  why           String  @default("")
+  rule          String  @default("") @db.Text
+  why           String  @default("") @db.Text
   score         Float   @default(0)
   /// green | yellow | red | gray
   color         String  @default("red")
   /// proposed | accepted | rejected | disputed | deferred
   decision      String  @default("proposed")
   decidedById   String?
-  decidedByName String  @default("")
-  reason        String  @default("")
+  decidedByName String  @default("") @db.Text
+  reason        String  @default("") @db.Text
   /// Что поменялось против прошлой применённой ревизии реестра: same | new | renamed | moved | withdrawn | nopair | disputed | second-source
-  change        String  @default("")
-  currentTag    String  @default("")
+  change        String  @default("") @db.Text
+  currentTag    String  @default("") @db.Text
   /// Вопрос проектировщику и ответ из возвращённого «Запроса»: agree | next-rev | disagree
   question      String  @default("") @db.Text
-  questionState String  @default("")
-  answer        String  @default("")
+  questionState String  @default("") @db.Text
+  answer        String  @default("") @db.Text
   answerNote    String  @default("") @db.Text
   answeredAt    DateTime?
   decidedAt     DateTime?
   /// «Создать кандидата по реестру»: владелец и код; созданная при применении позиция
   ownerId       String?
-  classCode     String  @default("")
+  classCode     String  @default("") @db.Text
   createdPositionId String?
   nuclear       Boolean @default(false)
   positionRev   Int     @default(0)
@@ -3271,13 +3271,13 @@ model TagImportRow {
 model TagRegistry {
   id            String   @id @default(uuid())
   projectId     String
-  name          String
-  designer      String   @default("")
-  discipline    String   @default("")
+  name          String  @db.Text
+  designer      String   @default("") @db.Text
+  discipline    String   @default("") @db.Text
   /// Объём реестра: {} — весь проект, {"units":[1,2]} — перечень установок
   scopeJson     String   @default("{}") @db.Text
   createdById   String?
-  createdByName String   @default("")
+  createdByName String   @default("") @db.Text
   createdAt     DateTime @default(now())
   rev           Int      @default(1)
 
@@ -3293,7 +3293,7 @@ model TagRegistryMask {
   sampleJson    String   @default("[]") @db.Text
   note          String   @default("") @db.Text
   createdById   String?
-  createdByName String   @default("")
+  createdByName String   @default("") @db.Text
   createdAt     DateTime @default(now())
 
   @@unique([projectId, version])

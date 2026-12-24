@@ -3,7 +3,10 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { registerConnection } from './connection.js';
-import { getPrisma } from '../context.js';
+import { getPrisma, sendError } from '../context.js';
+import { classifyDbError, dbFailure } from '../dbError.js';
+import type { DbStatus } from '../dbRuntime.js';
+import type { MysqlRuntime } from '../mysqlStartup.js';
 import { isLoopbackAddress, requireOwnerMiddleware } from '../accessPolicy.js';
 import { maskDbUrl } from '../security.js';
 import { getDialect } from '../ddl.js';
@@ -27,12 +30,12 @@ interface SystemDeps {
   appDataPath: string;
   loadAppConfig: () => AppConfigLike;
   resolveLocalDbPath: (config: AppConfigLike) => string;
-  ensureHealthyLocalDb: (dbFile: string, schemaReady?: boolean) => void;
   ensureSchemaColumns: (dbFile: string) => void;
   syncRemoteSchema: (client: any, dbUrl: string, forceDialect?: 'sqlite') => Promise<string[]>;
-  hashPassword: (plain: string) => string | Promise<string>;
-  /** Подменить клиента базы: server.ts обновляет свою переменную и вызывает setPrisma() */
-  replaceClient: (client: any) => void;
+  /** Подключение MySQL; null — программа работает на другой базе */
+  databaseRuntime?: MysqlRuntime | null;
+  /** Почему не открылась база другого вида */
+  startupFailure?: () => { code: string; message: string } | null;
 }
 
 export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
@@ -42,36 +45,43 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
   } = deps;
 
   app.use(['/api/db', '/api/admin/sync-schema'], requireOwnerMiddleware);
-  registerConnection(app, () => loadAppConfig().database_url);
+  const runtime = deps.databaseRuntime || null;
+  registerConnection(app, () => loadAppConfig().database_url, runtime);
 
-  // Готовность сервера: порт начинает слушать только после инициализации БД,
-  // так что успешный ответ = приложение полностью готово (для стартовой заставки)
-  // Готовность сервера и его версия: сервер Flux обновляют отдельно, и
-  // программа должна сама заметить, что он старее её (см. server/presence.ts)
+  // Жив ли сервер и что с базой. Отвечает 200 всегда, пока сервер работает: окно должно
+  // отличать «сервера нет» от «сервер есть, базы нет», — во втором случае оно показывает
+  // экран входа с адресом базы. Версия здесь же: по ней программа замечает старый сервер.
   app.get('/api/health', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const databaseMode = loadAppConfig().current_db_type;
     const dialect = getDialect();
-    try {
-      // Время одного запроса к базе отдельно от дороги до сервера: индикатор
-      // связи в трее отличает «медленная сеть» от «медленная база»
-      const started = performance.now();
-      const needsSetup = await getPrisma().user.count() === 0;
-      const dbMs = Math.round((performance.now() - started) * 10) / 10;
-      res.setHeader('Cache-Control', 'no-store');
-      // S11: секрет смены базы (instance) и адрес общей базы — только окну на этой же машине;
-      // по сети /api/health их не отдаёт. Полностью секрет закроет только передача оболочке
-      // без HTTP (см. заметки SEC): локальная программа по-прежнему может спросить с 127.0.0.1
-      const fetchSite = req.headers?.['sec-fetch-site'];
-      const local = isLoopbackAddress(String(req.socket?.remoteAddress || '')) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');
-      const instance = local ? process.env.LKIN_SETTINGS_ID : undefined;
-      // V2: адрес общей базы может прийти из DATABASE_URL, а в config быть пустым или кривым —
-      // это не повод отвечать «база недоступна»: просто не показываем адрес
-      let loginTarget: string | undefined;
-      if (instance && dialect === 'mysql') {
-        try { const u = new URL(String(loadAppConfig().database_url || process.env.DATABASE_URL || '')); loginTarget = u.host + u.pathname; } catch { loginTarget = undefined; }
+    // S11: ключ смены базы и её адрес — только окну на этой же машине, по сети их не отдаём
+    const fetchSite = req.headers?.['sec-fetch-site'];
+    const local = isLoopbackAddress(String(req.socket?.remoteAddress || '')) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');
+    const failure = deps.startupFailure?.();
+    let database: DbStatus = runtime ? runtime.status()
+      : failure ? { state: 'unavailable', code: failure.code, message: failure.message, target: '' } : { state: 'ready', code: null, message: '', target: '' };
+    let needsSetup: boolean | null = null;
+    let dbMs: number | undefined;
+    if (database.state === 'ready') {
+      try {
+        // Время запроса к базе отдельно от дороги до сервера: индикатор связи отличает
+        // «медленная сеть» от «медленная база»
+        const started = performance.now();
+        needsSetup = await getPrisma().user.count() === 0;
+        dbMs = Math.round((performance.now() - started) * 10) / 10;
+      } catch (error) {
+        runtime?.report();
+        const known = classifyDbError(error) || dbFailure('DB_UNAVAILABLE');
+        database = { ...database, state: 'unavailable', code: known.code, message: known.message };
       }
-      res.json({ ok: true, loginTarget, instance, recovery: process.env.LKIN_DB_RECOVERY === '1', uptime: Math.round(process.uptime()), version: appVersion, needsSetup, databaseMode, dialect, dbMs });
-    } catch (_) { res.status(503).json({ ok: false, version: appVersion, needsSetup: null, databaseMode, dialect, error: 'База временно недоступна' }); }
+    }
+    res.json({
+      ok: database.state === 'ready', version: appVersion, uptime: Math.round(process.uptime()), needsSetup, databaseMode, dialect, dbMs,
+      database: { ...database, target: local ? database.target : '' },
+      instance: local ? runtime?.instance || process.env.LKIN_SETTINGS_ID : undefined,
+      managed: runtime ? runtime.managed : undefined,
+    });
   });
 
   // Ручная проверка/обновление структуры базы (только администратор). Проходит
@@ -86,10 +96,11 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
       if (cfg.current_db_type === 'REMOTE') {
         const prisma = getPrisma();
         if (getDialect() === 'mysql') {
-          await prisma.$queryRawUnsafe('SELECT origin, externalId FROM Project LIMIT 0');
-          await prisma.$queryRawUnsafe('SELECT id FROM ChatTopic LIMIT 0');
-          await prisma.$queryRawUnsafe('SELECT id FROM TagHistory LIMIT 0');
-          return res.json({mode:'REMOTE',applied:[],message:'Основные таблицы MySQL доступны. Изменения не вносились.'});
+          const done = await runtime!.upgrade(prisma);
+          return res.json({
+            mode: 'REMOTE', applied: done.applied, warnings: done.warnings,
+            message: done.applied.length ? `База дополнена: ${done.applied.join(', ')}` : 'База соответствует программе, изменений нет.',
+          });
         }
         const applied = await syncRemoteSchema(prisma, cfg.database_url || process.env.DATABASE_URL || '');
         return res.json({
@@ -108,7 +119,7 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
         message: 'Локальная база синхронизируется автоматически при каждом запуске.',
       });
     } catch (e: any) {
-      return res.status(500).json({ error: e.message });
+      return sendError(res, e);
     }
   });
 

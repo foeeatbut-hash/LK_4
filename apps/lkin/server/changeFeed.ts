@@ -39,6 +39,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { VERSIONED_MODELS, keepsVersion } from './versionBump.js';
+import { retryDeadlock } from './dbRetry.js';
 import { delegateOf, projectIdsOf, scopeField } from './changeFeedScope.js';
 
 export type FeedKind = 'create' | 'update' | 'delete';
@@ -252,7 +253,7 @@ export function withChangeFeed<T>(client: T, build: (inner: T) => T = (c) => c):
         // Одиночная запись: сама запись и строка журнала — одна короткая транзакция
         // (обёртка `$transaction` ниже сама кладёт клиент транзакции в хранилище)
         // (`await` обязателен: запрос Prisma ленив и без него выполнится уже вне хранилища)
-        return final.$transaction(async (tx: any) => await tx[delegateOf(model)][op](args), SINGLE_TX);
+        return retryDeadlock(() => final.$transaction(async (tx: any) => await tx[delegateOf(model)][op](args), SINGLE_TX));
       }
       if (transaction.kind !== 'itx') {
         throw new ChangeFeedError(`Запись ${model}.${op} в пакетной $transaction([…]): журнал изменений в неё не попадёт. Используйте $transaction(async (tx) => …).`);

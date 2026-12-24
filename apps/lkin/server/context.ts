@@ -10,6 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Response } from 'express';
 import { nextProjectId } from './entityIds.js';
 import { isCodeKeyViolation } from './tagCodeKey.js';
+import { classifyDbError } from './dbError.js';
 
 let _prisma: any = null;
 
@@ -91,6 +92,10 @@ function isDriverError(err: any): boolean {
   return /^PrismaClient/.test(name) || /^P\d{4}$/.test(String(err?.code || '')) || /Invalid `[\w.]*prisma\d*\./i.test(msg);
 }
 
+/** Кому сообщить, что запрос не достучался до базы: состояние связи ведёт server/dbRuntime.ts */
+let onDbFailure: ((code: string) => void) | null = null;
+export function setDbFailureListener(fn: (code: string) => void): void { onDbFailure = fn; }
+
 // Единый ответ об ошибке (сохраняет привычный формат { error }).
 // Код берётся из самой ошибки (err.status), иначе из параметра. Если ответ уже
 // начат (файл идёт потоком), JSON дописать некуда: res.status().json() бросил бы
@@ -105,6 +110,14 @@ export function sendError(res: Response, err: any, code = 500): void {
   // Любой путь записи, не поймавший нарушение ключа кода сам, отвечает отказом, а не 500
   if (isCodeKeyViolation(err)) {
     res.status(409).json({ error: 'Тег с таким кодом уже заведён в этом проекте. Укажите другой код.', duplicate: true });
+    return;
+  }
+  // Нет связи, база занята или старее программы — своим кодом: окно отличает это от отказа в записи
+  const database = classifyDbError(err);
+  if (database) {
+    console.error('[sendError] база:', err?.message || err);
+    onDbFailure?.(database.code);
+    res.status(database.status).json({ error: database.message, code: database.code });
     return;
   }
   const status = statusOf(err, code);
@@ -168,11 +181,17 @@ export function forgetSessionUser(userId?: string): void {
 // Настройка приложения: глобальная (userId=null) или персональная.
 // Используется и в server.ts, и в вынесенных роутах — живёт здесь, чтобы не
 // дублироваться.
+//
+// Ключ (key, userId) при userId = NULL база не сторожит: NULL не равен NULL, и два
+// компьютера завели бы две строки. Поэтому у новой общей настройки номер назначен
+// заранее: второй получит отказ первичного ключа и обновит уже созданную строку.
 export async function upsertSetting(key: string, userId: string | null, value: string) {
   const prisma = getPrisma();
-  const existing = await prisma.appSetting.findFirst({ where: { key, userId: userId || null } });
-  if (existing) {
-    return prisma.appSetting.update({ where: { id: existing.id }, data: { value } });
+  const owner = userId || null;
+  for (let attempt = 1; ; attempt++) {
+    const existing = await prisma.appSetting.findFirst({ where: { key, userId: owner }, orderBy: { id: 'asc' } });
+    if (existing) return prisma.appSetting.update({ where: { id: existing.id }, data: { value } });
+    try { return await prisma.appSetting.create({ data: { ...(owner ? {} : { id: `global:${key}`.slice(0, 191) }), key, userId: owner, value } }); }
+    catch (error: any) { if (attempt > 2 || error?.code !== 'P2002') throw error; }
   }
-  return prisma.appSetting.create({ data: { key, userId: userId || null, value } });
 }
