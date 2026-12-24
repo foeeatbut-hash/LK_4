@@ -235,6 +235,13 @@ async function main() {
 
     // ── Архив, адресная строка ──
     check('архив ложится в ту же папку', (await ok({ action: 'archive', refs: [at('Проект А'), at('Отчёт.txt')], parent: at(), name: 'Сборка' })).ref.relativePath === 'Сборка.zip' && fs.statSync(path.join(desk, 'Сборка.zip')).size > 200);
+    const unpacked = (await ok({ action: 'extract', ref: at('Сборка.zip'), parent: at() })).ref;
+    check('архив раскрывается в новую папку рядом, содержимое то же', unpacked.relativePath === 'Сборка' && fs.readFileSync(path.join(desk, 'Сборка', 'Отчёт.txt')).equals(fs.readFileSync(path.join(desk, 'Отчёт.txt'))) && fs.statSync(path.join(desk, 'Сборка', 'Проект А')).isDirectory());
+    check('второй раз прежняя папка не тронута', (await ok({ action: 'extract', ref: at('Сборка.zip'), parent: at() })).ref.relativePath !== 'Сборка' && fs.existsSync(path.join(desk, 'Сборка', 'Отчёт.txt')));
+    fs.writeFileSync(path.join(desk, 'битый.zip'), 'это не архив');
+    check('битый архив: понятный отказ, лишней папки нет', /[а-я]/u.test((await refused({ action: 'extract', ref: at('битый.zip'), parent: at() }))?.message || '') && !fs.existsSync(path.join(desk, 'битый')) && leftovers(desk).length === 0, leftovers(desk));
+    check('извлечение из папок программы отклонено', await refused({ action: 'extract', ref: { rootId: 'srv-shared', relativePath: 'а.zip' }, parent: at() }));
+    for (const name of fs.readdirSync(desk).filter((x) => /^(Сборка|битый)/u.test(x) && x !== 'Сборка.zip')) fs.rmSync(path.join(desk, name), { recursive: true });
     check('«Копировать как путь» даёт настоящий путь', (await ok({ action: 'copyPath', refs: [at('Отчёт.txt')] }))[0] === path.join(desk, 'Отчёт.txt'));
 
     // ── Между компьютером и программой ──
@@ -287,6 +294,10 @@ async function main() {
       check('программы для «Открыть с помощью»', Array.isArray(await ok({ action: 'openWithList', ref: at('точка.png') })));
       execFileSync('attrib', ['+h', path.join(desk, 'замена.txt')]);
       check('скрытый в Windows файл помечен', (await ok({ action: 'list', ref: at() })).entries.find((x: any) => x.name === 'замена.txt').hidden === true);
+      execFileSync('attrib', ['-h', path.join(desk, 'замена.txt')]); fs.utimesSync(desk, new Date(), new Date());
+      const listed = Date.now();
+      check('снятая пометка видна сразу', !(await ok({ action: 'list', ref: at() })).entries.find((x: any) => x.name === 'замена.txt').hidden);
+      console.log(`чтение папки со скрытыми именами: ${Date.now() - listed} мс`);
     }
     closeWatches(); closeShell();
     assert.equal(failed.length, 0, `не прошло: ${failed.join('; ')}`);

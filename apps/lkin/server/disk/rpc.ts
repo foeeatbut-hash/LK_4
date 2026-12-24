@@ -18,6 +18,7 @@ import { asVolume, locatePath, volumes } from './places.js';
 import { locateRef } from './resolve.js';
 import { addPlace, forgetPlace, refForText } from './saved.js';
 import { shell, shellHost } from './shell.js';
+import { extractDisk } from './extract.js';
 import { desktopPlaces } from './desktopPlaces.js';
 import { announceDisk, unwatchDisk, watchDisk } from './watch.js';
 
@@ -273,6 +274,11 @@ export async function diskHandle(c: DiskCaller, request: WindowsFilesRequest): P
       if (!c.replaying) throw new DiskError('UNSUPPORTED', 'Это действие недоступно.');
       return undoReplace(c, req);
     case 'archive': return archive(c, req);
+    case 'extract': {
+      const { ref, name } = await extractDisk(req.ref, req.parent, c.signal), done = await answer(c, ref);
+      await rememberCreated(c, `Извлечение «${name}»`, { action: 'extract', ref: place(req.ref), parent: place(req.parent) }, ref, done.fileId);
+      return done;
+    }
     case 'resolveAddress': return resolveAddress(String(req.text || ''));
     case 'copyPath': return Promise.all((req.refs as WindowsFileRef[]).map(async (ref) => (await locateRef(ref)).path));
     case 'open': return open(req.ref);

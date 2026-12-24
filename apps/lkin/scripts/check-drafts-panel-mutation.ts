@@ -23,7 +23,7 @@ const MUTATIONS: Mutation[] = [
   { name: 'stale-hover', file: 'src/components/drafts/DraftsLayer.tsx', from: 'if (hover && !entries.some((entry) => entry.draftId === hover.entry.draftId)) setHover(null);', to: '', expect: 'to be detached' },
   { name: 'snooze', file: 'src/components/drafts/DraftsLayer.tsx', from: 'now >= settings.snoozeUntil', to: 'true', expect: '«Позже» скрывает напоминание' },
   { name: 'close-outside', file: 'src/components/drafts/DraftsLayer.tsx', from: '|| !useDraftsSettings.getState().closeOutside', to: '', expect: 'без «закрывать щелчком вне» панель остаётся' },
-  { name: 'drop-highlight', file: 'src/components/files/ContentsPane.tsx', from: 'role="row" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind}', to: 'role="row" data-entry-key={entryKey(entry)}', expect: 'подсвечена «опубликовать сюда»' },
+  { name: 'drop-highlight', file: 'src/components/files/EntryItem.tsx', from: 'role="row" data-entry-key={entryKey(entry)} data-entry-kind={entry.kind}', to: 'role="row" data-entry-key={entryKey(entry)}', expect: 'подсвечена «опубликовать сюда»' },
   { name: 'name-retry', file: 'src/lib/draftsActions.ts', from: "if (answer.error.code === 'EEXIST') continue;", to: '', script: 'scripts/test-drafts-actions.ts', expect: 'Документ (3).docx' },
   { name: 'keep-copy', file: 'src/lib/draftsActions.ts', from: 'const answer = opts.keepCopy', to: 'const answer = false', script: 'scripts/test-drafts-actions.ts', expect: "'copy'" },
   { name: 'pinned-group', file: 'src/lib/draftsPanel.ts', from: 'if (pinnedItems.length) {', to: 'if (false) {', script: 'scripts/test-drafts-view.ts', expect: 'Закреплённые' },

@@ -646,6 +646,13 @@ input, textarea, [contenteditable="true"], [contenteditable=""],
 }
 
 /* Custom scrollbar utility classes */
+/* Проводник: полосы прокрутки Windows 11 — тонкая черта, толще под мышью; место под неё постоянное */
+/* Кольцо вокруг всего списка не нужно: с клавиатуры место показывает рамка самого файла */
+[data-windows-explorer] .fx-explorer-scroll:focus-visible { outline: none; }
+[data-windows-explorer] .fx-explorer-scroll::-webkit-scrollbar, [data-nav-pane] .scrollbar-thin::-webkit-scrollbar { width: 12px; height: 12px; }
+[data-windows-explorer] .fx-explorer-scroll::-webkit-scrollbar-thumb, [data-nav-pane] .scrollbar-thin::-webkit-scrollbar-thumb { background: #8a8a8a; background-clip: content-box; border: 5px solid transparent; border-radius: 8px; min-height: 40px; }
+[data-windows-explorer] .fx-explorer-scroll::-webkit-scrollbar-thumb:hover, [data-nav-pane] .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #7a7a7a; background-clip: content-box; border-width: 3px; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;

@@ -40,8 +40,8 @@ const bySize: FolderView = { ...DEFAULT_VIEW, sort: 'size' };
 check(orderedEntries(source, bySize).map((item) => item.name).join(',') === 'Folder,alpha.docx,report.pdf,zeta.txt', 'Сортировка по размеру использует размер с именем как tie-breaker');
 check(orderedEntries(source, { ...DEFAULT_VIEW, sort: 'modified', descending: true }).map((item) => item.name).join(',') === 'Folder,report.pdf,zeta.txt,alpha.docx',
   'Обратная сортировка не переносит папки за файлы');
-const grouped = contentsRows(source, { ...DEFAULT_VIEW, group: 'type' });
-check(grouped[0].kind === 'group' && grouped[0].label === 'Папки · Папки' && grouped.some((row) => row.kind === 'group' && row.label === 'Файлы · DOCX'),
+const grouped = contentsRows(orderedEntries(source, { ...DEFAULT_VIEW, group: 'type' }), { ...DEFAULT_VIEW, group: 'type' });
+check(grouped[0].kind === 'group' && grouped[0].label === 'Папка с файлами' && grouped.some((row) => row.kind === 'group' && row.label === 'Документ Microsoft Word' && row.count === 1),
   'Группы следуют тому же порядку, что и клавиатурная навигация');
 check(grouped.filter((row) => row.kind === 'group').length === 4, 'Заголовок появляется при смене группы в отсортированном списке');
 check(source[0].name === 'zeta.txt', 'Построение модели не меняет исходный массив');

@@ -137,6 +137,6 @@ for (const file of [
   assert.ok(!/\.getIcon\b|getIcon\?\.|action: 'placeIcon'|NativeWindowsFileIcon|icon\.dataUrl/.test(source), `${file}: без системных значков`);
 }
 // Миниатюры содержимого просят только настоящие снимки: оболочка не подсунет свой значок
-assert.match(readFileSync('src/components/files/ContentsPane.tsx', 'utf8'), /action: 'thumbnail'[^}]*thumbnailOnly: true/);
+assert.match(readFileSync('src/components/files/thumbnails.tsx', 'utf8'), /action: 'thumbnail'[^}]*thumbnailOnly: true/);
 
 console.log('Значки Flux: всё верно');
