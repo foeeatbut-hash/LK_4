@@ -94,7 +94,9 @@ export default function AddressInput({ place, catalog, onOpen, onCancel }: {
   const [busy, setBusy] = React.useState(false);
   const submit = async (value: string) => {
     if (busy) return;
-    const relative = value.trim().replace(/^"(.*)"$/, '$1').replace(/\//g, '\\');
+    // Ссылка из письма или браузера: file:///C:/папка, file://сервер/папка
+    const plain = value.trim().replace(/^"(.*)"$/, '$1').replace(/^file:\/\/\/(?=[a-z]:)/iu, '').replace(/^file:(?=\/\/)/iu, '');
+    const relative = plain.replace(/\//g, '\\');
     if (/^(?:[a-z]:|\\\\)|%[^%]+%/iu.test(relative)) {
       if (!hasDisks(catalog)) {
         if (net && relative.startsWith('\\\\')) { onCancel(); net.open(relative); return; }
