@@ -24,7 +24,7 @@ import { getPrisma, sendError } from '../context.js';
 import { shareOf } from '../fileSharing.js';
 import { FILE_NOT_FOUND, canReadFile, canWriteFile } from '../fileAccess.js';
 import { isIssuedOfficeFile, immutableOfficeFileError } from '../officeRevisions.js';
-import { MAX_VERSION_BYTES, ensureVersionTable, saveVersionBefore, trimVersions } from '../fileVersions.js';
+import { ensureVersionTable, keepBefore, trimVersions } from '../fileVersions.js';
 
 /** Самый большой файл, который принимают куски: от него считается предел номера куска */
 const MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024;
@@ -54,13 +54,25 @@ async function chunksOf(fileId: string): Promise<Buffer[]> {
 }
 
 /**
+ * Содержимое прежнего вида — строкой в записи. Списки и поиск по пути берут
+ * запись без него (server/explorerCore.ts, LIGHT): `undefined` значит «не
+ * читали», а не «пусто», и тогда спрашиваем базу. Иначе старый файл скачался
+ * бы пустым.
+ */
+async function oldContent(file: any): Promise<string> {
+  if (file.content !== undefined) return String(file.content || '');
+  const row = await getPrisma().fileNode.findUnique({ where: { id: file.id }, select: { content: true } });
+  return String(row?.content || '');
+}
+
+/**
  * Байты файла: из кусков, а если их нет — из строки прежнего вида.
  * Экспортируется: тем же способом файл читают выгрузка и резервная копия.
  */
 export async function fileBytes(file: any): Promise<Buffer> {
   const parts = await chunksOf(file.id);
   if (parts.length) return Buffer.concat(parts);
-  const raw = String(file.content || '');
+  const raw = await oldContent(file);
   if (!raw) return Buffer.alloc(0);
   const b64 = raw.includes(',') ? raw.slice(raw.indexOf(',') + 1) : raw;
   return Buffer.from(b64, 'base64');
@@ -83,7 +95,7 @@ export async function* fileParts(file: any): AsyncGenerator<Buffer> {
     for (const p of page) { sent++; last = p.idx; yield Buffer.from(p.data); }
   }
   if (sent) return;
-  const raw = String(file.content || '');
+  const raw = await oldContent(file);
   if (!raw) return;
   const b64 = raw.includes(',') ? raw.slice(raw.indexOf(',') + 1) : raw;
   yield Buffer.from(b64, 'base64');
@@ -226,13 +238,12 @@ export function registerFileChunkRoutes(app: Express, deps: FileChunkDeps): void
       if (!hasDraft && count > 0) {
         return res.status(409).json({ error: `Файл загружен не полностью: не хватает кусков (получено 0 из ${count}). Отправьте файл ещё раз` });
       }
-      // Прежнее содержимое — в версии: читаем до транзакции, а захват строки по updatedAt
-      // внутри неё гарантирует, что в версию легло именно то, что заменяем
+      // Прежнее содержимое — в версии внутри транзакции: строка захвачена по updatedAt,
+      // поэтому в версию ложится именно то, что заменяем
       const before = await prisma.fileNode.findUnique({ where: { id: fileId } });
       if (!before) return res.status(404).json({ error: FILE_NOT_FOUND });
       const why = await ensureVersionTable();
-      const keepBefore = !why && Number(before.size) <= MAX_VERSION_BYTES;
-      const beforeBytes = keepBefore ? await fileBytes(before) : null;
+      const had = !why && Number(before.size) > 0;
 
       const result = await prisma.$transaction(async (tx: any) => {
         const claim = await tx.fileNode.updateMany({ where: { id: fileId, updatedAt: before.updatedAt, deletedAt: null }, data: { updatedAt: new Date(Math.max(Date.now(), new Date(before.updatedAt).getTime() + 1)) } });
@@ -258,9 +269,7 @@ export function registerFileChunkRoutes(app: Express, deps: FileChunkDeps): void
           }
           chunks = present.length;
         }
-        if (beforeBytes && beforeBytes.length) {
-          await saveVersionBefore(tx, { fileId, before: beforeBytes, beforeSha: createHash('sha256').update(beforeBytes).digest('hex'), userId: userId || null });
-        }
+        if (had) await keepBefore(tx, { fileId, size: Number(before.size), userId: userId || null });
         await tx.fileChunk.deleteMany({ where: { fileId } });
         // Куски переезжают на файл строками, без копирования содержимого
         if (hasDraft) {
@@ -273,7 +282,7 @@ export function registerFileChunkRoutes(app: Express, deps: FileChunkDeps): void
         });
         return { file: savedFile, size, chunks };
       }, { timeout: 120_000, maxWait: 10_000 });
-      if (beforeBytes && beforeBytes.length) await trimVersions(prisma, fileId);
+      if (had) await trimVersions(prisma, fileId);
       res.json(result);
     } catch (err: any) { sendError(res, err); }
   });

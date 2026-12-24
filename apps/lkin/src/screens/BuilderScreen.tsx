@@ -2,6 +2,7 @@
  * Конструктор — проектная спецификация, подбор изделий и выпуск документов.
  * Каталог задаёт доступные классы и модели; здесь хранятся решения проекта.
  */
+import { OFFICE_LINKS } from '../lib/officeLinks';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Download, FileOutput, Link2, Plus, Upload, Undo2 } from 'lucide-react';
@@ -164,7 +165,7 @@ export default function BuilderScreen() {
           {b.list && canEdit && <Btn onClick={() => setAction('import')}><Upload className="w-3.5 h-3.5" /> Загрузить ведомость</Btn>}
           {b.list && <Btn onClick={() => setAction('issue')} disabled={!b.items.length}><FileOutput className="w-3.5 h-3.5" /> Выпустить документы</Btn>}
           {b.list && <Btn tone="ghost" onClick={() => setAction('templates')} title="Выбрать или настроить шаблоны документов">Шаблоны</Btn>}
-          {b.list && project && <Btn tone={officeOpen ? 'primary' : 'ghost'} data-office-toggle onClick={() => setOfficeOpen((v) => !v)} title="Документ спецификации справа: создать по шаблону, править, выпустить через Документооборот">Документ</Btn>}
+          {OFFICE_LINKS && b.list && project && <Btn tone={officeOpen ? 'primary' : 'ghost'} data-office-toggle onClick={() => setOfficeOpen((v) => !v)} title="Документ спецификации справа: создать по шаблону, править, выпустить через Документооборот">Документ</Btn>}
           {b.list && canEdit && <Btn tone="ghost" onClick={renameList} aria-label="Переименовать спецификацию">Переименовать</Btn>}
           {b.list && canEdit && <Btn tone="ghost" data-builder-copy onClick={() => void copyToProject()} title="Копия спецификации с позициями в другой проект">В другой проект</Btn>}
           {b.list && canEdit && <Btn tone="ghost" onClick={deleteList} aria-label="Удалить спецификацию">Удалить</Btn>}

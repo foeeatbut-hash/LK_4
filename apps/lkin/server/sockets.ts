@@ -1,6 +1,7 @@
 import type { Server as SocketIOServer } from 'socket.io';
 import { setupPresence } from './presence.js';
 import { setupOfficeSockets } from './officeSockets.js';
+import { setupDiskOffice } from './diskOffice/sockets.js';
 import { relayProjectEvent } from './projectEvents.js';
 
 // Подключения по socket.io: присутствие, трансляции тегов и оборудования,
@@ -117,11 +118,14 @@ export function registerSockets(io: SocketIOServer, deps: SocketDeps): void {
 
     // Flux Office: комната файла, совместная правка, редакторы на сервере (server/officeSockets.ts)
     const office = setupOfficeSockets(io, socket, { getAuthUser, mayWriteFile });
+    // Редакторы над файлами самого компьютера
+    const diskOffice = setupDiskOffice(io, socket, { getAuthUser });
 
     socket.on('disconnect', (reason) => {
       if (debug) console.log(`[Socket] client disconnected: ${socket.id}`);
       if (rosterTimer) { clearTimeout(rosterTimer); rosterTimer = null; }
       office.gone(String(reason || ''));
+      diskOffice.gone(String(reason || ''));
       if (uid) {
         const set = online.get(uid);
         set?.delete(socket.id);

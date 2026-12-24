@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsThumbnail } from '../../lib/windowsFiles';
+import { isProgramRoot, windowsFilesRequest, type WindowsFileEntry, type WindowsFileRef, type WindowsThumbnail } from '../../lib/windowsFiles';
 import WindowsFileIcon from '../explorer/WindowsFileIcon';
 import { ICON_SIZE, explorerIconSize } from '../../lib/metrics';
 import { X as T, FONT_STACK } from './explorerTheme';
@@ -256,7 +256,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
       case 'size': return entry.kind === 'directory' ? '' : formatSize(entry.size);
       case 'created': return formatDate(entry.createdAt || systemValues[entryMetadataKey(rootId, entry)]?.createdAt || '');
       case 'author': return entry.author || systemValues[entryMetadataKey(rootId, entry)]?.author || '—';
-      case 'storage': return entry.storage === 'flux' ? 'Только в Flux' : 'Windows';
+      case 'storage': return entry.storage === 'flux' ? 'Только в Flux' : isProgramRoot(entry.rootId || rootId) ? 'Программа' : 'Этот компьютер';
       case 'project': return entry.projectNames?.join(', ') || '—';
       case 'cipher': case 'docType': case 'docRev': case 'docStatus': case 'inRegistry': return doc?.cell(entry, column) ?? '—';
     }

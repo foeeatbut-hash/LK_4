@@ -78,7 +78,7 @@ export default function DraftsLayer() {
     return () => { active = false; };
   }, [displayId, desktop]);
   const creator = useCreatePanel({
-    parent: desktop ? { rootId: desktop.id, relativePath: '' } : null, windows: false,
+    parent: desktop ? { rootId: desktop.id, relativePath: '' } : null, upload: false,
     onCreated: () => useDraftsPanelStore.getState().reload(),
   });
   React.useEffect(() => {
@@ -208,7 +208,7 @@ export default function DraftsLayer() {
     {sheet && <DraftsSettingsPanel style={sheetFrame} onClose={() => store.setSheet(false)} />}
     {hover && !menu && <DraftDetails entry={hover.entry} rect={hover.rect} state={draftState(hover.entry, openDrafts, projectOf)} projects={model.projectNames(hover.entry)} />}
     {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={draftMenuItems(menu.entry, isPinned(menu.entry))} />}
-    {createMenu && <ContextMenu x={createMenu.left} y={createMenu.top} onClose={() => setCreateMenu(null)} items={creator.sections()[0]?.items ?? []} />}
+    {createMenu && <ContextMenu x={createMenu.left} y={createMenu.top} onClose={() => setCreateMenu(null)} items={creator.sections()} />}
     {creator.element}
     {publishDialog}
     {hint}

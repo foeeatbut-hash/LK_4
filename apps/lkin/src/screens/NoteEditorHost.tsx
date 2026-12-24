@@ -22,6 +22,8 @@ import { usePaneId } from '../lib/paneTitle';
 import { guardClose } from '../lib/closeGuard';
 import { isOfficeMsg, targetOrigin, fromOwnFrame, isOfficeFrameTitle } from '../lib/officeBridge';
 import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { OFFICE_LINKS, hideOfficeLinks } from '../lib/officeLinks';
+import { printHtml } from '../lib/officePrint';
 import { dataService } from '../services/dataService';
 import { useTagNavigationStore } from '../store/tagNavigationStore';
 import FluxPanel from '../components/office/FluxPanel';
@@ -49,11 +51,15 @@ interface Props {
   name: string;
   load: () => Promise<string>;
   save: (text: string) => Promise<void>;
+  /** Куда положить выгруженный .docx; без неё — «Выгрузки» */
+  exportFile?: (bytes: Uint8Array, name: string) => Promise<{ name: string; href: string }>;
   /** Стикер: без ленты */
   compact?: boolean;
   /** Открыта только на чтение: правка и запись закрыты */
   readOnly?: boolean;
   onState?: (s: NoteSaveState) => void;
+  /** Страница редактора загрузилась: можно слушать её клавиши */
+  onFrame?: (frame: HTMLIFrameElement | null) => void;
   /** Редактор открыл текст — можно просить его о выгрузке и печати */
   onReady?: (ed: NoteEditorHandle) => void;
 }
@@ -64,21 +70,6 @@ const b64ToBytes = (b64: string): Uint8Array => {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 };
-
-/** Напечатать готовую страницу, не печатая окно Flux целиком */
-function printHtml(html: string): Promise<void> {
-  return new Promise((resolve) => {
-    const f = document.createElement('iframe');
-    f.style.cssText = 'position:fixed;right:100%;bottom:100%;width:0;height:0;border:0';
-    f.onload = () => {
-      try { f.contentWindow?.focus(); f.contentWindow?.print(); } finally {
-        setTimeout(() => { f.remove(); resolve(); }, 1000);
-      }
-    };
-    f.srcdoc = html;
-    document.body.appendChild(f);
-  });
-}
 
 const fileName = (name: string) => (String(name || '').replace(/[\\/:*?"<>|]/g, '_').trim() || 'Заметка').slice(0, 120);
 
@@ -106,7 +97,7 @@ function tagAtClick(doc: Document, event: MouseEvent): string | null {
 }
 
 const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHost(
-  { path, name, load, save, compact = false, readOnly = false, onState, onReady }, ref,
+  { path, name, load, save, exportFile, compact = false, readOnly = false, onState, onReady, onFrame }, ref,
 ) {
   const navigate = useNavigate();
   const paneId = usePaneId();
@@ -123,15 +114,15 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waits = useRef(new Map<string, (v: any) => void>());
   // Последние load/save/name — без перезапуска переписки на каждую отрисовку
-  const io = useRef({ load, save, name, onState, onReady, readOnly });
-  io.current = { load, save, name, onState, onReady, readOnly };
+  const io = useRef({ load, save, name, onState, onReady, readOnly, exportFile, onFrame });
+  io.current = { load, save, name, onState, onReady, readOnly, exportFile, onFrame };
   const handle = useRef<NoteEditorHandle | null>(null);
   const tagClickOpener = useRef<(value: string, byId?: boolean) => void>(() => {});
   const clickBinding = useRef<{ doc: Document; handler: (event: MouseEvent) => void } | null>(null);
 
   const openKnownTag = useCallback(async (value: string, byId = false) => {
     const projectId = activeProjectId;
-    if (!projectId || !value) return;
+    if (!OFFICE_LINKS || !projectId || !value) return;
     try {
       const result = await dataService.getTags(projectId);
       const tags = result?.tags || [];
@@ -184,7 +175,7 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
         send({ event: 'readOnly', payload: readOnly });
         return;
       }
-      if (m.op === 'flux:open-panel') { setFluxOpen(true); return; }
+      if (m.op === 'flux:open-panel') { if (OFFICE_LINKS) setFluxOpen(true); return; }
       const wait = waits.current.get(m.op);
       if (wait) { wait(m.payload); return; }
       if (m.op === 'dirty') {
@@ -219,9 +210,12 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
           state('saved');
           reply({ ok: true });
         } else if (m.op === 'exportDocx') {
-          const made = await saveNewFile(b64ToBytes(String(m.payload?.base64 || '')), `${fileName(io.current.name)}.docx`, 'exports');
-          addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
-          navigate(editorHref(made));
+          const bytes = b64ToBytes(String(m.payload?.base64 || ''));
+          const wanted = `${fileName(io.current.name)}.docx`;
+          const own = io.current.exportFile;
+          const made = own ? await own(bytes, wanted) : await saveNewFile(bytes, wanted, 'exports').then((f) => ({ name: f.name, href: editorHref(f) }));
+          addToast(own ? `Выгружено рядом: ${made.name}` : `Выгружено в «Выгрузки»: ${made.name}`, 'success');
+          navigate(made.href);
           reply({ ok: true, path: made.name });
         } else if (m.op === 'print') {
           // «Выгрузить в PDF» редактора: страница печати — в системную печать,
@@ -240,6 +234,8 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
 
   useEffect(() => { if (phase === 'ready') send({ event: 'theme', payload: theme }); }, [theme, phase, send]);
   useEffect(() => { if (phase === 'ready') send({ event: 'compact', payload: compact || readOnly }); }, [compact, readOnly, phase, send]);
+  // Файл освободился или занят, пока окно открыто: замок снимается и ставится сразу
+  useEffect(() => { if (phase === 'ready') send({ event: 'readOnly', payload: readOnly }); }, [readOnly, phase, send]);
 
   // Закрытие окна: несохранённое записывается, окно не закрывается, пока
   // запись не удалась
@@ -260,10 +256,19 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
       const doc = frame.current?.contentDocument;
       const title = doc?.title;
       if (title !== undefined && !isOfficeFrameTitle(title)) { setPhase('missing'); return; }
+      hideOfficeLinks(doc);
+      io.current.onFrame?.(frame.current);
       if (doc) {
         const handler = (event: MouseEvent) => {
           const target = event.target as Element | null;
           if (target?.nodeType === 1 && typeof target.closest === 'function' && target.closest('a')) return;
+          // Щелчок по пустому месту листа ставит курсор в конец текста, как в Word
+          if (target?.matches?.('.doc-page, .editor-scroll')) {
+            const text = doc.querySelector<HTMLElement>('.ProseMirror');
+            const selection = doc.getSelection();
+            if (text?.isContentEditable && selection && event.clientY > text.getBoundingClientRect().bottom) { text.focus(); selection.selectAllChildren(text); selection.collapseToEnd(); }
+            return;
+          }
           const identifier = tagAtClick(doc, event);
           if (identifier) tagClickOpener.current(identifier);
         };

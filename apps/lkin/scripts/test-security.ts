@@ -176,6 +176,10 @@ async function httpChecks() {
   eq('PWA assets immutable', /immutable/.test(ah['cache-control'] || ''), true);
   eq('PWA CSP разрешает manifest-src и worker-src', PWA_APP_CSP.includes("manifest-src 'self'") && PWA_APP_CSP.includes("worker-src 'self'"), true);
   eq('PWA CSP не открывает произвольный connect-src http:/https:', !/connect-src[^;]*\bhttps?:/.test(PWA_APP_CSP), true);
+  const eh = runHeaders('/dist/genoffice/docs/index.html')['content-security-policy'] || '';
+  eq('редактору Офиса можно читать blob: — иначе документ открывается пустым', /connect-src[^;]*\bblob:/.test(eh), true);
+  eq('редактору Офиса наружу ходить нельзя', !/connect-src[^;]*\bhttps?:/.test(eh), true);
+  eq('у самой программы connect-src прежний', runHeaders('/dist/index.html')['content-security-policy'], PWA_APP_CSP);
   eq('PWA CSP запрещает object-src и задаёт frame-ancestors', PWA_APP_CSP.includes("object-src 'none'") && PWA_APP_CSP.includes("frame-ancestors 'self'"), true);
 }
 

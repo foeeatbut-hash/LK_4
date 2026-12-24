@@ -28,7 +28,7 @@ import { useOfficeRoom } from '../components/collab/useOfficeRoom';
 import { useDocCollab } from '../components/collab/useDocCollab';
 import OfficePresence from '../components/collab/OfficePresence';
 import { rememberDoc } from '../store/recentStore';
-import { editorHref } from '../lib/officeFiles';
+import { editorHref, saveNewFile } from '../lib/officeFiles';
 import { useFluxRibbon } from '../components/office/useFluxRibbon';
 import FluxOfficePanel from '../components/office/FluxOfficePanel';
 import FluxStaleBar from '../components/office/FluxStaleBar';
@@ -37,6 +37,8 @@ import { docsEditorLink, useOfficeFluxBridge } from '../components/office/useOff
 import type { OfficeHeaderSchema } from '../lib/officeModel';
 import { openEditorTag } from '../lib/editorTag';
 import { useWindowTitle, usePaneId } from '../lib/paneTitle';
+import { OFFICE_LINKS, hideOfficeLinks } from '../lib/officeLinks';
+import { useWindowStore } from '../store/windowStore';
 import { guardClose } from '../lib/closeGuard';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
@@ -75,6 +77,7 @@ export default function OfficeHost() {
   /** Ответы редактора на вопросы окна: закрытие ждёт их */
   const waits = useRef(new Map<string, (v: any) => void>());
   const replyQueue = useRef(new Map<string, Promise<unknown>>());
+  const openFailed = useRef(false);
   const phaseRef = useRef<Phase>('loading');
   phaseRef.current = phase;
   const themeRef = useRef(theme);
@@ -145,6 +148,8 @@ export default function OfficeHost() {
   }, [fileId]);
 
   const save = useCallback(async (p: { path?: string; bytes: ArrayBuffer; auto?: boolean }) => {
+    // Чистый лист вместо неоткрывшегося документа записывать нельзя: это стёрло бы файл
+    if (openFailed.current) return { ok: false, error: 'Документ не открылся, поэтому и не записан. Файл остаётся прежним' };
     const id = fileIdOf(p?.path) || fileId;
     const from = base.current.get(id);
     if (!id || !from) return { ok: false, error: 'Файл не открыт — сохранять некуда' };
@@ -250,7 +255,10 @@ export default function OfficeHost() {
       if (!isOfficeMsg(m)) return;
       if (isOfficeEditorReadyMessage('docs', m)) { setPhase('ready'); return; }
       if (ribbonRef.current?.handle(m)) return;
-      if (m.op === 'flux:cell-actions') { void cellActionsRef.current?.open(m.payload); return; }
+      if (m.op === 'openFailed') { openFailed.current = true; addToast('Документ не открылся: он повреждён или редактор его не понимает. Файл не изменён, запись отключена', 'error'); return; }
+      if (m.op === 'newFile') { useWindowStore.getState().open('/office-doc'); return; }
+      if (m.op === 'openFile') { useWindowStore.getState().open('/explorer'); return; }
+      if (m.op === 'flux:cell-actions') { if (OFFICE_LINKS) void cellActionsRef.current?.open(m.payload); return; }
       if (m.op === 'flux:formula-edited') { void cellActionsRef.current?.syncFromNative(); return; }
       if (m.op === 'flux:begin-cell-edit') { void cellActionsRef.current?.beginEdit(m.payload); return; }
       if (m.op === 'flux:header-schema-edited') { void cellActionsRef.current?.edited(m.payload); return; }
@@ -266,6 +274,12 @@ export default function OfficeHost() {
         if (m.op === 'open') reply(await open());
         else if (m.op === 'isBlank') reply(false);
         else if (m.op === 'theme') reply(themeRef.current);
+        else if (m.op === 'autoSave') reply(false);
+        else if (m.op === 'exportText') {
+          const made = await saveNewFile(new TextEncoder().encode(String(m.payload?.text || '')), name.replace(/\.[^.]+$/, '') + String(m.payload?.ext || '.txt'), 'exports');
+          addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
+          reply({ ok: true, path: made.name });
+        }
         else if (m.op === 'save') reply(await save(m.payload));
         else if (m.op === 'saveCopy') {
           const from = fileIdOf(m.payload?.path) || fileId;
@@ -358,6 +372,7 @@ export default function OfficeHost() {
     try {
       const title = frame.current?.contentDocument?.title;
       if (title !== undefined && !isOfficeFrameTitle(title)) { setPhase('missing'); return; }
+      hideOfficeLinks(frame.current?.contentDocument);
     } catch (_) { /* с диска документ фрейма закрыт — ждём моста */ }
     setTimeout(() => { if (phaseRef.current === 'loading') setPhase('missing'); }, EDITOR_READY_MS);
   }, []);
@@ -488,7 +503,7 @@ export default function OfficeHost() {
   return (
     <div className="flex h-full w-full flex-col">
       <OfficePresence roster={room.roster} clientId={room.clientId} mode={room.mode} editable={editable} onTake={takeEdit} />
-      <FluxStaleBar source={fileId} ready={phase === 'ready'} readOnly={!editable || issued}
+      <FluxStaleBar source={fileId} ready={OFFICE_LINKS && phase === 'ready'} readOnly={!editable || issued}
         onShow={() => ribbon.handle({ op: 'flux:open-panel', command: 'changes' })} onRefresh={() => ribbon.handle({ op: 'flux:open-panel', command: 'refresh' })} />
       <div className="relative flex min-h-0 min-w-0 flex-1">
       <div className="relative min-h-0 flex-1">

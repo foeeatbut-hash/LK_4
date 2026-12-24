@@ -3,7 +3,7 @@
  * дерева. Один способ спросить, а не три — иначе правила «что считать
  * вложенной папкой» (черновики, ссылки, скрытое) разошлись бы между ними.
  */
-import { windowsFilesRequest, type WindowsFileRef, type WindowsFolderNode } from '../../lib/windowsFiles';
+import { isDiskRoot, isProgramRoot, windowsFilesRequest, type WindowsFileRef, type WindowsFolderNode } from '../../lib/windowsFiles';
 import { childPlace, placeForRoot, type Place, type PlaceCatalog } from './places';
 
 type ChildrenAnswer = { folders: WindowsFolderNode[]; truncated: boolean };
@@ -14,17 +14,22 @@ export async function listFolders(ref: WindowsFileRef, peek = false): Promise<Wi
   return answer.ok ? answer.data.folders : null;
 }
 
+/** Видны ли этому окну диски компьютера: с чужого компьютера сервер отдаёт только папки программы. */
+export const hasDisks = (catalog: PlaceCatalog): boolean => catalog.volumes.length > 0 || catalog.roots.some((root) => isDiskRoot(root.id));
+/** Папки программы в общей базе */
+export const programPlaces = (catalog: PlaceCatalog): Place[] => catalog.roots.filter((root) => isProgramRoot(root.id) && root.available).map((root) => placeForRoot(root.id, catalog));
+
 /** Тома, чьи корни сетевые, — для «Сети» и списка у её стрелки. */
 export const networkRootIds = (catalog: PlaceCatalog): string[] => [...new Set([
   ...catalog.volumes.filter((volume) => volume.kind === 'network').map((volume) => volume.root.id),
-  ...catalog.roots.filter((root) => root.network).map((root) => root.id),
+  ...catalog.roots.filter((root) => root.network && root.kind === 'custom').map((root) => root.id),
 ])];
 
 /** Диски «Этого компьютера» и подключённые папки, не относящиеся ни к облаку, ни к известным местам, ни к сети. */
 export function computerPlaces(catalog: PlaceCatalog): Place[] {
   const disks = catalog.volumes.filter((volume) => volume.kind !== 'network').map((volume) => placeForRoot(volume.root.id, catalog));
   const taken = new Set([...catalog.volumes.map((volume) => volume.root.id), ...catalog.cloud.map((item) => item.root.id), ...networkRootIds(catalog)]);
-  const custom = catalog.roots.filter((root) => root.kind === 'custom' && root.available && !taken.has(root.id)).map((root) => placeForRoot(root.id, catalog));
+  const custom = catalog.roots.filter((root) => root.kind === 'custom' && root.available && !isProgramRoot(root.id) && !taken.has(root.id)).map((root) => placeForRoot(root.id, catalog));
   return [...disks, ...custom];
 }
 

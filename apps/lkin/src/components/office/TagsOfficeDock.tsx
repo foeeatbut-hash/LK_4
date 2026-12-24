@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { FileText } from 'lucide-react';
+import { OFFICE_LINKS } from '../../lib/officeLinks';
 import OfficeSidePanel, { type OfficeDocType } from './OfficeSidePanel';
 
 /**
@@ -36,7 +37,7 @@ export default function TagsOfficeDock({ projectId, projectName }: { projectId?:
     if (head) observer.observe(head);
     return () => observer.disconnect();
   }, [projectId]);
-  if (!projectId) return null;
+  if (!projectId || !OFFICE_LINKS) return null;
   return (
     <div ref={anchor} className="relative z-20 h-0 shrink-0">
       {slot && createPortal(<button type="button" data-tags-office-toggle className={`fx-btn ${open ? 'fx-btn-primary' : ''}`} aria-pressed={open}

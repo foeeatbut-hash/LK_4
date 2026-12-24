@@ -255,6 +255,13 @@ function verify(dir){
 }
 async function main() {
   const arg=process.argv[2]||'docs';
+  // Проверка готовой сборки перед упаковкой: `build.mjs verify [папка программы]`
+  if(arg==='verify'){
+    const dir=resolve(process.argv[3]||root);
+    try{verify(dir);console.log('Flux Office '+RELEASE+' на месте: '+dir);}
+    catch(e){console.error('Редакторы Офиса собраны не полностью: '+(e?.message||e));process.exitCode=1;}
+    return;
+  }
   const list=automatic||arg==='all'?Object.keys(APPS):[arg];
   for(const w of list)if(!Object.hasOwn(APPS,w))throw Error('Неизвестный редактор '+w);
   const key=fingerprint(), marker=join(cache,'complete');

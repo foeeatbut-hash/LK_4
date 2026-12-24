@@ -34,9 +34,12 @@ const WindowsFileHost = lazy(() => import('../screens/WindowsFileHost'));
 const UsersManagement = lazy(() => import('../screens/UsersManagement'));
 const NotesManagement = lazy(() => import('../screens/NotesManagement'));
 const MdFileHost = lazy(() => import('../screens/MdFileHost'));
+// Настоящий файл компьютера (?root=…&path=…) — у всех программ Офиса одинаково
+const DiskFileHost = lazy(() => import('../screens/DiskFileHost'));
 // Блокнот: без файла — заметки, с ?file= — файл Markdown из Проводника
 function NotesEntry() {
   const [params] = useSearchParams();
+  if (params.get('root') && params.get('path')) return <DiskFileHost kind="text" />;
   return params.get('file') ? <MdFileHost /> : <NotesManagement />;
 }
 const ProjectsManagement = lazy(() => import('../screens/ProjectsManagement'));
@@ -60,6 +63,7 @@ const OfficeHome = lazy(() => import('../screens/OfficeHome'));
 const SheetCopyEntry = lazy(() => import('../screens/SheetCopyEntry'));
 const officeEntry = (kind: 'doc' | 'sheet' | 'pdf', Editor: React.ComponentType) => function OfficeEntry() {
   const [params] = useSearchParams();
+  if (params.get('root') && params.get('path')) return <DiskFileHost kind={kind === 'doc' ? 'docs' : kind === 'sheet' ? 'sheets' : 'pdf'} />;
   if (params.get('file')) return <Editor />;
   if (kind === 'sheet' && params.get('convert')) return <SheetCopyEntry />;
   return <OfficeHome kind={kind} />;
@@ -181,8 +185,8 @@ export const SECTIONS: SectionDef[] = [
   // окном; пометки пишутся в сам файл
   { path: '/pdf', title: 'PDF', icon: PdfAppIcon, scope: 'global', scroll: 'fixed', pad: false, fileOnly: true, multi: true, Component: PdfEntry },
   // Прежние адреса редакторов файлов (ссылки из 1.16) — синонимы /doc и /sheet
-  { path: '/office-sheet', title: 'Таблица', icon: SheetAppIcon, scope: 'global', scroll: 'fixed', pad: false, multi: true, fileOnly: true, Component: OfficeSheet },
-  { path: '/office-doc', title: 'Документ', icon: DocAppIcon, scope: 'global', scroll: 'fixed', pad: false, multi: true, fileOnly: true, Component: OfficeHost },
+  { path: '/office-sheet', title: 'Таблица', icon: SheetAppIcon, scope: 'global', scroll: 'fixed', pad: false, multi: true, fileOnly: true, Component: SheetEntry },
+  { path: '/office-doc', title: 'Документ', icon: DocAppIcon, scope: 'global', scroll: 'fixed', pad: false, multi: true, fileOnly: true, Component: DocEntry },
   // Flux Guide — единая программа справки, вопросов и пошагового обучения
   // (заменил старый «Помощник» и отдельное «Руководство»: один продукт вместо
   // двух оболочек над одними знаниями). Спросить на секунду по-прежнему можно
