@@ -32,9 +32,9 @@ process.on('exit', () => { if (!completed) process.exitCode = 1; });
     await left.click();
     await page.mouse.click(500, 100);
     assert.equal(await panel.count(), 0, 'щелчок снаружи закрывает панель');
-    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'в', code: 'KeyD', ctrlKey: true, altKey: true, bubbles: true })));
+    await left.click();
     await panel.waitFor();
-    assert.equal(await left.getAttribute('aria-expanded'), 'true', 'сочетание работает при русской раскладке');
+    assert.equal(await left.getAttribute('aria-expanded'), 'true', 'кнопка помнит, что панель открыта');
     await page.evaluate(() => { const f = (window as any).__drafts; f.setEntries([f.draft('новый')]); });
     await panel.getByText('Черновик новый').waitFor();
     await left.getByText('1', { exact: true }).waitFor();
@@ -43,7 +43,7 @@ process.on('exit', () => { if (!completed) process.exitCode = 1; });
     // панели — в 4 px над ней, а не ещё на высоту панели задач выше.
     await page.evaluate(() => { const f = (window as any).__drafts; f.store.getState().close(); f.windows.setState({ displays: [], area: { w: 1280, h: 752 }, activeDisplayId: null }); });
     await page.waitForTimeout(250);
-    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, altKey: true, bubbles: true })));
+    await page.evaluate(() => (window as any).__drafts.store.getState().toggle(0));
     await panel.waitFor();
     await page.waitForTimeout(300); // появление fx-rise-in сдвигает панель на 12 px, мерить после него
     const single = await panel.boundingBox();

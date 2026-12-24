@@ -34,6 +34,20 @@ export interface WinState extends Rect {
   /** Развёрнуто на весь стол; при этом помним, куда вернуть */
   maximized: boolean;
   restore: Rect | null;
+  /** Окно стоит в доле экрана (половина, треть): на другом экране это та же доля, а не те же точки */
+  share?: Rect | null;
+  /**
+   * Место, которое человек выбрал сам, если сейчас оно на экран не помещается.
+   *
+   * На ноутбуке окно с большого монитора ужато, но выбор не забыт: вернулись к
+   * большому монитору — окно встаёт как стояло. Любое движение окна руками
+   * заменяет этот выбор новым.
+   */
+  home?: Rect | null;
+  /** Как окно назвал его раздел: имя документа, чтобы подписать окно, пока оно не открыто */
+  title?: string;
+  /** Компьютер, на диске которого лежит открытое; у окна без файлов с диска пусто */
+  pc?: string;
 }
 
 export interface Area { w: number; h: number }
@@ -41,6 +55,8 @@ export interface Area { w: number; h: number }
 /** Ниже этого таблица перестаёт быть таблицей; программа может поднять порог */
 export const MIN_W = 420;
 export const MIN_H = 260;
+/** Уже этого — маленький экран: новое окно занимает почти весь стол */
+export const SMALL_W = 1100;
 
 /** Насколько окно обязано остаться видимым, если его тащат за край */
 const KEEP_VISIBLE = 96;
@@ -53,8 +69,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 /** Первое окно занимает большую часть стола, но не весь: стол должен быть виден */
 export function initialRect(area: Area, index: number): Rect {
-  const w = Math.round(clamp(area.w * 0.72, MIN_W, Math.max(MIN_W, area.w - 80)));
-  const h = Math.round(clamp(area.h * 0.78, MIN_H, Math.max(MIN_H, area.h - 60)));
+  // На маленьком экране 72 % ширины — это узкая щель с таблицей: берём почти всё
+  const part = area.w < SMALL_W ? 0.94 : 0.72;
+  const w = Math.round(clamp(area.w * part, MIN_W, Math.max(MIN_W, area.w - (area.w < SMALL_W ? 24 : 80))));
+  const h = Math.round(clamp(area.h * (area.w < SMALL_W ? 0.88 : 0.78), MIN_H, Math.max(MIN_H, area.h - 40)));
   // Каскад по кругу: пятое окно ложится туда же, где первое, а не уезжает вниз
   const step = (index % 6) * CASCADE;
   const x = Math.round(clamp(area.w * 0.06 + step, 0, Math.max(0, area.w - w)));
@@ -124,17 +142,38 @@ export function snapRect(zone: Exclude<SnapZone, null>, area: Area): Rect {
   return { x: zone === 'left' ? 0 : area.w - w, y: 0, w, h: area.h };
 }
 
+/** Прямоугольник доли: 0..1 от стола — в точки */
+export const shareToRect = (share: Rect, area: Area): Rect => ({
+  x: Math.round(share.x * area.w), y: Math.round(share.y * area.h),
+  w: Math.round(share.w * area.w), h: Math.round(share.h * area.h),
+});
+
+export const rectOf = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+
+/** Целиком на столе: сначала ужать, потом сдвинуть */
+export function fitRect(r: Rect, area: Area): Rect {
+  const w = Math.min(r.w, Math.max(MIN_W, area.w));
+  const h = Math.min(r.h, Math.max(MIN_H, area.h));
+  return {
+    w, h,
+    x: Math.round(clamp(r.x, 0, Math.max(0, area.w - w))),
+    y: Math.round(clamp(r.y, 0, Math.max(0, area.h - h))),
+  };
+}
+
 /** Развернуть или вернуть на место — одна кнопка и двойное нажатие по заголовку */
 export function toggleMaximize(win: WinState, area: Area): WinState {
   if (win.maximized) {
-    const r = win.restore || initialRect(area, 0);
-    return { ...win, ...r, maximized: false, restore: null };
+    // Прежнее место могло остаться от другого экрана: возвращаем его на видимую часть
+    const r = win.restore ? fitRect(win.restore, area) : initialRect(area, 0);
+    return { ...win, ...r, maximized: false, restore: null, share: null, home: null };
   }
   return {
     ...win,
-    restore: { x: win.x, y: win.y, w: win.w, h: win.h },
+    // Из доли разворачивают, помня размер до неё, а не саму долю
+    restore: win.share && win.restore ? win.restore : win.home || rectOf(win),
     x: 0, y: 0, w: area.w, h: area.h,
-    maximized: true,
+    maximized: true, share: null, home: null,
   };
 }
 
@@ -161,15 +200,16 @@ export function topWindow(list: WinState[]): WinState | null {
 export function refit(list: WinState[], area: Area): WinState[] {
   return list.map((w) => {
     if (w.maximized) return { ...w, x: 0, y: 0, w: area.w, h: area.h };
-    const width = Math.min(w.w, Math.max(MIN_W, area.w));
-    const height = Math.min(w.h, Math.max(MIN_H, area.h));
-    return {
-      ...w,
-      w: width,
-      h: height,
-      x: Math.round(clamp(w.x, 0, Math.max(0, area.w - width))),
-      y: Math.round(clamp(w.y, 0, Math.max(0, area.h - height))),
-    };
+    if (w.share) {
+      const r = shareToRect(w.share, area);
+      return { ...w, ...(r.w < MIN_W || r.h < MIN_H ? fitRect({ ...r, w: Math.max(r.w, MIN_W), h: Math.max(r.h, MIN_H) }, area) : r) };
+    }
+    // Отталкиваемся от выбранного человеком места, а не от прошлого ужатого:
+    // иначе каждое сужение окна браузера навсегда съедало бы кусок раскладки
+    const want = w.home || rectOf(w);
+    const r = fitRect(want, area);
+    const moved = r.x !== want.x || r.y !== want.y || r.w !== want.w || r.h !== want.h;
+    return { ...w, ...r, home: moved ? rectOf(want) : null };
   });
 }
 
@@ -187,6 +227,6 @@ export function tile(list: WinState[], area: Area): WinState[] {
   });
   return list.map((win) => {
     const r = place.get(win.id);
-    return r ? { ...win, ...r, maximized: false, restore: null } : win;
+    return r ? { ...win, ...r, maximized: false, restore: null, share: null, home: null } : win;
   });
 }

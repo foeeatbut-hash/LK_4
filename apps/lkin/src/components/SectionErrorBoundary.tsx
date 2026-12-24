@@ -8,12 +8,16 @@
  * внутри своей панели: остальные разделы продолжают работать, а упавший можно
  * перезапустить или закрыть.
  *
- * Сюда же попадают сбои подгрузки чанка (раздел грузится лениво): если файл не
- * прочитался, «Перезапустить» повторяет загрузку, а не требует перезапуска exe.
+ * Сюда же попадают сбои подгрузки раздела (он грузится лениво). Повтор тут не
+ * помогает: браузер запоминает неудачу, а после обновления прежнего файла уже
+ * нет. Помогает перезагрузить страницу — с сохранением открытого.
  */
 import React, { Component, ReactNode, ErrorInfo } from 'react';
 import { RotateCcw, X, AlertTriangle } from 'lucide-react';
 import { writeCrash } from '../lib/crashLog';
+import { prepareSessionClose } from '../lib/closeGuard';
+
+const notLoaded = (error: Error) => /dynamically imported module|module script failed|Loading chunk|preload CSS/i.test(String(error?.message));
 
 interface Props {
   /** Название раздела — попадает в журнал и в текст сообщения */
@@ -51,8 +55,23 @@ export default class SectionErrorBoundary extends Component<Props, State> {
     this.setState((s) => ({ error: null, attempt: s.attempt + 1 }));
   };
 
+  /** Соседние окна спрашиваем о несохранённом: перезагрузка закроет и их */
+  private reload = async () => { if (await prepareSessionClose()) window.location.reload(); };
+
   render() {
     const { error, attempt } = this.state;
+    if (error && notLoaded(error)) {
+      return (
+        <div className="fx-empty h-full">
+          <div className="fx-empty-title">«{this.props.title}» не загрузилась</div>
+          <div className="fx-empty-text">Пропала связь или LK-in обновился. Перезагрузка вернёт окна на свои места.</div>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => { void this.reload(); }} className="fx-btn fx-btn-primary">Перезагрузить LK-in</button>
+            {this.props.onClose && <button type="button" onClick={this.props.onClose} className="fx-btn">Закрыть</button>}
+          </div>
+        </div>
+      );
+    }
     if (error) {
       return (
         <div className="w-full h-full overflow-y-auto">

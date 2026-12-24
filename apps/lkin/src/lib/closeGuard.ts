@@ -53,6 +53,13 @@ export function clearGuards(): void { guards.clear(); }
 /** Сколько стражей стоит сейчас: проверке нужно видеть, что они снимаются. */
 export const guardCount = (): number => guards.size;
 
+const closing = new Set<() => Promise<unknown>>();
+/** Дописать перед выходом или обновлением то, что не вправе их остановить: раскладку, настройки. */
+export function beforeSessionClose(work: () => Promise<unknown>): () => void {
+  closing.add(work);
+  return () => { closing.delete(work); };
+}
+
 let preparing: Promise<boolean> | null = null;
 /** Save every mounted editor before logout or an update; cancellation keeps it mounted. */
 export function prepareSessionClose(): Promise<boolean> {
@@ -64,7 +71,10 @@ export function prepareSessionClose(): Promise<boolean> {
       try { if (!await guard()) return false; } catch { return false; }
     }
     // An editor opened during saving has not been asked yet.
-    return [...guards.entries()].every(([id, guard]) => snapshot.some(([oldId, oldGuard]) => oldId === id && oldGuard === guard));
+    if (![...guards.entries()].every(([id, guard]) => snapshot.some(([oldId, oldGuard]) => oldId === id && oldGuard === guard))) return false;
+    // Оболочка дописывает своё последней; её неудача человека не удерживает
+    for (const last of closing) { try { await last(); } catch { /* копия осталась на этом компьютере */ } }
+    return true;
   };
   preparing = run().finally(() => { preparing = null; });
   return preparing;

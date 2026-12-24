@@ -114,7 +114,7 @@ npx vite build && npm run build:electron
 `test-update-ui`, `test-update-share`, `test-update-repair`, `test-mail-shared`,
 `test-office-open`, `test-panels-live`, `test-tours-live`, `test-walkthrough`,
 `test-labels-live`, `test-sign-live`, `test-tag-tree-live`, `test-tag-canvas-live`,
-`test-pin-live`, `test-notify-live`, `test-diagnostics-live`,
+`test-notify-live`, `test-diagnostics-live`,
 `test-feedback-chunks`, `test-feedback-idempotency`, `test-feedback-privacy`,
 `test-feedback-multi-server`, `test-feedback-live`, `test-builder-live`
 (Конструктор и Каталог через HTTP: пакеты и отмена, две правки одной позиции,
@@ -297,9 +297,6 @@ npx tsx scripts/walkthroughReport.ts <ui-scenarios.json>   # → docs/audit-walk
 ```ts
 if ((e.target as Element)?.closest?.('[data-context-menu]')) return;
 ```
-
-Проверяется живой пробой `scripts/test-pin-live.ts`: она не смотрит в код, а
-нажимает пункт меню и требует, чтобы значок появился на столе.
 
 ### Холст внутри AnimatePresence появляется не сразу
 
