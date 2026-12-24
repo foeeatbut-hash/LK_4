@@ -1,5 +1,5 @@
 /**
- * Карточка проекта на сервере: поля по постоянным именам, сверка по полям, свои поля, история.
+ * Карточка проекта на сервере: поля по постоянным именам, сверка по полям, параметры администратора, история.
  *
  * Настоящие маршруты и база: одноразовая SQLite, а с LKIN_TEST_MYSQL ещё и временная MySQL/MariaDB
  * (два клиента базы, как два компьютера).
@@ -19,7 +19,7 @@ import { withVersionBump } from '../server/versionBump.js';
 import { registerProjectRoutes } from '../server/routes/projects.js';
 import { deleteProjectData } from '../server/projectDelete.js';
 import { resolveKeys } from '../server/projectFields.js';
-import { createOwnField, saveProjectCard } from '../server/projectCard.js';
+import { createParam, saveProjectCard } from '../server/projectCard.js';
 import { parseKey } from '../office/fieldKeys.js';
 import { PROJECT_CARD, cleanProjectValue, ownCodeFrom, parseProjectPath } from '../shared/projectCard.js';
 import { NEW_DB_FILE } from './build-mariadb-sql';
@@ -56,7 +56,7 @@ async function suite(label: string, raw: any, second: any) {
   await raw.user.create({ data: { id: 'u1', symbol: 'anna', password: 'x', name: 'Анна Белова', lastName: 'Белова', firstName: 'Анна', middleName: 'Игоревна' } });
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => { (req as any).authUser = { id: 'u1', name: req.header('x-name') ? decodeURIComponent(req.header('x-name')!) : 'Анна', role: 'ADMIN', isActive: true }; next(); });
+  app.use((req, _res, next) => { (req as any).authUser = { id: 'u1', name: req.header('x-name') ? decodeURIComponent(req.header('x-name')!) : 'Анна', role: decodeURIComponent(req.header('x-name') || '') === 'Инженер' ? 'ENGINEER_VENT' : 'ADMIN', isActive: true }; next(); });
   registerProjectRoutes(app, { enforce: async () => true, notifyAll: async () => {} });
   const server: any = await new Promise((resolve) => { const l = app.listen(0, '127.0.0.1', () => resolve(l)); });
   const send = async (method: string, url: string, body?: unknown, name = 'Анна') => {
@@ -110,23 +110,32 @@ async function suite(label: string, raw: any, second: any) {
     say('проект проектировщика: его поля закрыты, наши открыты', (await put('LK', { name: { was: 'Из кабинета', value: 'x' } })).status === 403 && (await put('LK', { contractNo: { was: '', value: '5' } })).status === 200);
     say('плохое значение названо', /нужно число/.test((await put('P1', { seismic: { was: '', value: 'семь' } })).body.error) && (await put('P1', { zzz: { was: '', value: '1' } })).status === 400 && (await put('P1', { gip: { was: 'user:u1', value: 'user:nobody' } })).status === 400);
 
-    // Свои поля
-    r = await send('POST', '/api/project-fields', { title: 'Мощность ввода', type: 'number', unit: 'кВт' });
-    const own = r.body.field;
-    say('своё поле получило код', own?.code === 'own.moschnostVvoda' && events.at(-1)?.projectId === '', r.body);
-    say('второе с тем же названием — отказ', (await send('POST', '/api/project-fields', { title: 'мощность ВВОДА', type: 'text' })).status === 409 && (await send('POST', '/api/project-fields', { title: 'Заказчик' })).status === 409);
-    const twins = await Promise.all([createOwnField(prisma, { title: 'Цех один', type: 'text' }), createOwnField(other, { title: 'Цех, один', type: 'text' })]);
-    say('одновременно созданные поля получили разные коды', twins[0].code !== twins[1].code, twins.map((t) => t.code));
-    await put('P1', { 'own.moschnostVvoda': { was: '', value: '0' } });
-    r = await send('PUT', `/api/project-fields/${own.ownId}`, { rev: 1, title: 'Мощность на вводе' });
-    say('переименовали: код прежний', r.body.field?.code === own.code && r.body.field?.title === 'Мощность на вводе' && r.body.field?.unit === 'кВт', r.body);
-    say('чужая правка поля замечена', (await send('PUT', `/api/project-fields/${own.ownId}`, { rev: 1, title: 'X' })).status === 409);
-    await send('PUT', `/api/project-fields/${own.ownId}`, { rev: 2, archived: true });
-    r = await send('GET', '/api/projects/P1/card');
-    const gone = await send('GET', '/api/projects/P2/card');
-    say('убранное поле видно только там, где заполнено', at(r, own.code)?.archived === true && !at(gone, own.code));
-    say('документ его значение не теряет', (await resolveKeys([`project.${own.code}`, `project.${own.code}.unit`], { projectId: 'P1' }))[`project.${own.code}`] === '0');
-    say('в перечне для шаблонов его нет', !(await send('GET', '/api/project-fields')).body.fields.some((f: any) => f.code === own.code));
+    // Параметры администратора: у каждого проекта свои
+    const P1 = '/api/projects/P1/params';
+    r = await send('POST', P1, { title: 'Мощность ввода', type: 'number', unit: 'кВт', value: { was: '', value: '7,5' } });
+    const own = r.body.param;
+    say('параметр заведён сразу со значением', own?.code === 'own.moschnostVvoda' && events.at(-1)?.projectId === 'P1' && at(await send('GET', '/api/projects/P1/card'), own.code).text === '7,5', r.body);
+    say('в другом проекте его нет', !at(await send('GET', '/api/projects/P2/card'), own.code) && (await send('GET', '/api/projects/P2/params')).body.params.length === 0 && (await put('P2', { [own.code]: { was: '', value: '1' } })).status === 400);
+    say('чужой проект в адресе — отказ', (await send('PUT', `/api/projects/P2/params/${own.ownId}`, { rev: 1, title: 'X' })).status === 404);
+    say('второй с тем же названием — отказ', (await send('POST', P1, { title: 'мощность ВВОДА', type: 'text' })).status === 409 && (await send('POST', P1, { title: 'Заказчик' })).status === 409);
+    const twin = (await send('POST', '/api/projects/P2/params', { title: 'Мощность ввода', type: 'text', value: { was: '', value: 'нет' } })).body.param;
+    say('одно название в двух проектах — одно имя, значения раздельные', twin?.code === own.code && at(await send('GET', '/api/projects/P1/card'), own.code).value === '7.5' && at(await send('GET', '/api/projects/P2/card'), own.code).value === 'нет', twin);
+    const before = (await send('GET', P1)).body.params.length;
+    say('плохое значение: параметр не заводится', (await send('POST', P1, { title: 'Расход', type: 'number', value: { was: '', value: 'много' } })).status === 400 && (await send('GET', P1)).body.params.length === before);
+    say('не администратору — отказ', (await send('POST', P1, { title: 'Цех' }, 'Инженер')).status === 403);
+    const twins = await Promise.all([createParam(prisma, 'P1', { title: 'Цех один', type: 'text' }, actor), createParam(other, 'P1', { title: 'Цех, один', type: 'text' }, actor)]);
+    say('одновременно созданные получили разные коды', twins[0].code !== twins[1].code, twins.map((t) => t.code));
+    r = await send('PUT', `${P1}/${own.ownId}`, { rev: 1, title: 'Мощность на вводе', value: { was: '7.5', value: '0' } });
+    say('переименовали и сменили значение: код прежний', r.body.param?.code === own.code && r.body.param?.title === 'Мощность на вводе' && r.body.param?.unit === 'кВт' && at(await send('GET', '/api/projects/P1/card'), own.code).value === '0', r.body);
+    say('чужая правка параметра замечена', (await send('PUT', `${P1}/${own.ownId}`, { rev: 1, title: 'X' })).status === 409);
+    r = await send('PUT', `${P1}/${own.ownId}`, { rev: 2, value: { was: '7.5', value: '9' } });
+    say('чужая правка значения замечена', r.status === 409 && r.body.code === 'PROJECT_FIELDS_CHANGED', r.body);
+    const rev = (await send('GET', P1)).body.params.find((p: any) => p.ownId === own.ownId).rev;
+    await send('PUT', `${P1}/${own.ownId}`, { rev, archived: true });
+    say('убранный виден, пока заполнен, а документ значение не теряет', at(await send('GET', '/api/projects/P1/card'), own.code)?.archived === true && (await resolveKeys([`project.${own.code}`], { projectId: 'P1' }))[`project.${own.code}`] === '0');
+    say('убранный не отдаёт своё имя новому', (await send('POST', P1, { title: 'Мощность, ввода' })).body.param?.code === 'own.moschnostVvoda2');
+    const empty = await resolveKeys(['project.own.tsehOdin', 'project.own.net'], { projectId: 'P1' });
+    say('«параметра нет» отличается от «не заполнен»', empty['project.own.tsehOdin'] === '—' && !('project.own.net' in empty), empty);
 
     // История и прежний адрес записи
     say('прежний PUT тоже пишет историю', (await send('PUT', '/api/projects/P1', { description: 'Новое' }, 'Пётр')).status === 200);

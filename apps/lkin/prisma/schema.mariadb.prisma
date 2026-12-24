@@ -91,11 +91,12 @@ model ProjectValue {
   @@unique([projectId, code])
 }
 
-/// Свои поля карточки: общие для всех проектов. Код не меняется, поле не удаляется, а уходит в архив —
-/// код записан внутри документов
-model ProjectFieldDef {
+/// Параметры, которые администратор завёл в проекте: у каждого проекта свой набор. Код внутри проекта не меняется,
+/// параметр не удаляется, а уходит в архив — код записан внутри документов и новому параметру не достаётся
+model ProjectParam {
   id        String    @id @default(uuid())
-  code      String    @unique
+  projectId String
+  code      String
   title     String @db.Text
   type      String    @default("text") // text | long | number | date | choice | person
   unit      String    @default("")
@@ -104,6 +105,8 @@ model ProjectFieldDef {
   rev       Int       @default(1)
   archivedAt DateTime?
   createdAt DateTime  @default(now())
+
+  @@unique([projectId, code])
 }
 
 /// Кто и когда изменил поле карточки: было — стало

@@ -235,7 +235,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('socket:shell:changed', { detail: data }));
     };
 
-    // Карточку, свои поля или список проектов изменили здесь или на другом компьютере
+    // Карточку, параметры или список проектов изменили здесь или на другом компьютере
     const handleProjectChanged = (data: { projectId?: string }) => {
       window.dispatchEvent(new CustomEvent('socket:project:changed', { detail: data }));
     };

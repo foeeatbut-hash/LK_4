@@ -4,7 +4,7 @@
  * Один перечень на окно, сервер и поля документов. Код поля — имя, по которому значение
  * берут «Теги», «Оборудование», бланки и документы Офиса: ключ `project.<код>` записан
  * внутри файлов Word и Excel, поэтому код не меняется и не удаляется никогда, а подпись
- * менять можно. Свои поля отдела — с приставкой `own.`, чтобы новое поле программы не
+ * менять можно. Параметры, которые администратор завёл в проекте, — с приставкой `own.`, чтобы новое поле программы не
  * совпало с уже заведённым.
  */
 
@@ -29,7 +29,7 @@ export const PROJECT_SECTIONS: ReadonlyArray<{ id: string; title: string }> = [
   { id: 'parties', title: 'Участники' },
   { id: 'people', title: 'Ответственные' },
   { id: 'conditions', title: 'Условия площадки' },
-  { id: 'own', title: 'Свои поля' },
+  { id: 'own', title: 'Параметры проекта' },
 ];
 
 /** Стороны проекта: у каждой одни и те же данные, на экране это таблица */
@@ -115,7 +115,7 @@ const LETTERS: Record<string, string> = {
   р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
 };
 
-/** Код своего поля из подписи: «Номер спецификации» → own.nomerSpetsifikatsii. Занятый получает номер */
+/** Код параметра из подписи: «Номер спецификации» → own.nomerSpetsifikatsii. Занятый получает номер */
 export function ownCodeFrom(title: string, taken: Iterable<string>): string {
   const words = title.toLowerCase().replace(/[а-яё]/g, (c) => LETTERS[c] ?? '').split(/[^a-z0-9]+/).filter(Boolean);
   let base = words.map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join('').slice(0, 50);
@@ -169,7 +169,7 @@ export interface ProjectCardField extends ProjectFieldSpec {
   value: string;
   /** Как показать и напечатать */
   text: string;
-  /** Номер записи своего поля */
+  /** Номер записи параметра, который завёл администратор */
   ownId?: string;
   archived?: boolean;
   changed: { by: string; at: string } | null;

@@ -224,7 +224,7 @@ export async function searchProject(q: string, ctx: ResolveCtx): Promise<PanelGr
   const hit = (...vals: unknown[]) => !needle || vals.some((v) => String(v ?? '').toLowerCase().includes(needle));
   const groups: PanelGroup[] = [];
 
-  const card = (await projectFieldSpecs(prisma)).filter((f) => !f.archived);
+  const card = (await projectFieldSpecs(prisma, ctx.projectId)).filter((f) => !f.archived);
   const projectKeys = card.map((f) => `project.${f.code}`);
   const docKeys = DOC_FIELDS.map(([f]) => `doc.${f}`);
   const values = await resolveKeys([...projectKeys, ...docKeys], ctx);
