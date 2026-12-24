@@ -4,18 +4,18 @@ import { isPrivilegedUser } from '../accessPolicy.js';
 import { sendGuardRefusal, sendRecordGone } from '../versionGuard.js';
 import { canSeeProject } from './members.js';
 import {
-  CardRefusal, createOwnField, ownFields, projectCard, projectFieldSpecs, projectHistory, saveProjectCard, updateOwnField, type CardActor,
+  CardRefusal, createParam, projectCard, projectParams, projectHistory, saveProjectCard, updateParam, type CardActor, type ParamInput,
 } from '../projectCard.js';
 import type { ProjectCardChanges } from '../../shared/projectCard.js';
 
 /**
- * Карточка проекта и свои поля отдела (server/projectCard.ts). Видимость проекта в адресе
+ * Карточка проекта и параметры, которые заводит администратор (server/projectCard.ts). Видимость проекта в адресе
  * проверяет общий страж registerProjectEntityGuard, право записи — шлюз permRoutes.ts и `enforce`.
  */
 
 type Enforce = (req: Request, res: Response, feature: string) => Promise<boolean>;
 
-/** Карточка, свои поля или сам проект изменились: окна перечитывают. Пустой номер — перемена касается всех проектов */
+/** Карточка, параметры или сам проект изменились: окна перечитывают. */
 export const announceProject = (projectId: string): void => broadcast('project:changed', { projectId });
 
 export const cardActor = (req: Request): CardActor => {
@@ -33,6 +33,17 @@ export function sendCardRefusal(res: Response, err: any): void {
   if (err instanceof CardRefusal) { res.status(err.status).json({ ...err.body, code: err.code, error: err.message }); return; }
   if (sendGuardRefusal(res, err)) return;
   sendError(res, err);
+}
+
+/** Состав параметров проекта ведёт администратор, а значения в карточке — каждый, кто правит проекты */
+function assertAdmin(req: Request): void {
+  if (!isPrivilegedUser((req as any).authUser)) throw new CardRefusal(403, 'ADMIN_ONLY', 'Параметры проекта настраивает администратор');
+}
+
+function paramInput(body: any): ParamInput {
+  const { title, type, unit, options, value, archived } = body || {};
+  if (value !== undefined && (typeof value !== 'object' || !value || typeof value.value !== 'string')) throw new CardRefusal(400, 'PROJECT_FIELD_INVALID', 'Значение не прочитано');
+  return Object.fromEntries(Object.entries({ title, type, unit, options, value, archived }).filter(([, v]) => v !== undefined));
 }
 
 export function registerProjectCardRoutes(app: Express, enforce: Enforce): void {
@@ -62,27 +73,23 @@ export function registerProjectCardRoutes(app: Express, enforce: Enforce): void 
     res.json(await projectCard(getPrisma(), projectId));
   }));
 
-  // Перечень полей без значений: из чего собирать шаблон, когда проект ещё не выбран
-  app.get('/api/project-fields', route(async (_req, res) => {
-    const prisma = getPrisma();
-    const specs = await projectFieldSpecs(prisma);
-    res.json({ fields: specs.filter((s) => !s.archived).map(({ rev: _r, sort: _s, ...f }) => ({ ...f, key: `project.${f.code}` })), own: await ownFields(prisma) });
+  // Все параметры администратора, вместе с убранными: из них настройка и состоит
+  app.get('/api/projects/:projectId/params', route(async (req, res) => res.json({ params: await projectParams(getPrisma(), req.params.projectId) })));
+
+  app.post('/api/projects/:projectId/params', route(async (req, res) => {
+    if (!(await enforce(req, res, 'project.manage'))) return;
+    assertAdmin(req);
+    const param = await createParam(getPrisma(), req.params.projectId, paramInput(req.body), cardActor(req));
+    announceProject(req.params.projectId);
+    res.json({ param });
   }));
 
-  app.post('/api/project-fields', route(async (req, res) => {
+  app.put('/api/projects/:projectId/params/:id', route(async (req, res) => {
     if (!(await enforce(req, res, 'project.manage'))) return;
-    const field = await createOwnField(getPrisma(), req.body || {});
-    announceProject('');
-    res.json({ field });
-  }));
-
-  app.put('/api/project-fields/:id', route(async (req, res) => {
-    if (!(await enforce(req, res, 'project.manage'))) return;
-    const { rev, title, unit, options, archived } = req.body || {};
-    if (!Number.isInteger(rev)) throw new CardRefusal(400, 'PROJECT_FIELD_INVALID', 'Не указано, какую запись поля правят');
-    const input = Object.fromEntries(Object.entries({ title, unit, options, archived }).filter(([, v]) => v !== undefined));
-    const field = await updateOwnField(getPrisma(), req.params.id, rev, input);
-    announceProject('');
-    res.json({ field });
+    assertAdmin(req);
+    if (!Number.isInteger(req.body?.rev)) throw new CardRefusal(400, 'PROJECT_FIELD_INVALID', 'Не указано, какую запись параметра правят');
+    const param = await updateParam(getPrisma(), req.params.projectId, req.params.id, req.body.rev, paramInput(req.body), cardActor(req));
+    announceProject(req.params.projectId);
+    res.json({ param });
   }));
 }

@@ -8,7 +8,7 @@
  * Иванов меняет тот же проект; событие «запись изменили» до экрана не доходит — карточка держит старую версию.
  *   1. Правка: сверка идёт по полям. Отказ — только из-за поля, которое правили оба; набранное цело, нетронутые
  *      поля обновились до записи Иванова, карточка не сдвинулась; повтор проходит и чужого не затирает.
- *   1а. Свои поля, история, вопрос о несохранённом, выбор проекта справа внизу (поиск по коду, Enter).
+ *   1а. Параметры проекта, история, вопрос о несохранённом, выбор проекта справа внизу (поиск по коду, Enter).
  *   2. Проект уже удалили: правка не записана, окно с текстом службы.
  *   3. Удаление проекта, который успели изменить: окно с перечнем, проект цел; повтор проходит.
  *   0. Карточка проекта, заведённого Ивановым: «Создал: Иванов И. И., дата» (автор из журнала изменений службы);
@@ -122,7 +122,7 @@ async function main() {
       p.on('pageerror', (e: Error) => pageErrors.push(`${symbol}: ${e.message}`));
       // Событие «запись изменили» до экрана не доходит — как при обрыве связи: карточка держит старую версию
       await p.addInitScript(() => {
-        for (const name of ['socket:entity:changed', 'socket:project:changed']) window.addEventListener(name, (e) => { e.stopImmediatePropagation(); }, true);
+        for (const name of ['socket:entity:changed', 'socket:project:changed']) window.addEventListener(name, (e) => { if (!(window as any).__live) e.stopImmediatePropagation(); }, true);
       });
       await p.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
       await p.waitForSelector('input', { timeout: 90000 });
@@ -231,26 +231,40 @@ async function main() {
     same('договор, температура и сотрудник записаны как данные', values, { contractNo: 'Д-17/26', tempMin: '-40.5', gip: 'user:pr-ivanov' });
     check('сотрудник показан именем', (await field(page, 'ГИП').inputValue()) === 'Иванов И. И.');
 
-    // ── 1а. Свои поля, история, закрытие с несохранённым, выбор проекта справа внизу ──
-    console.log('1а. Свои поля, история, выбор проекта');
-    await page.getByRole('button', { name: 'Настроить поля' }).click();
-    const fieldsDialog = page.getByRole('dialog', { name: 'Свои поля проектов' });
-    await fieldsDialog.getByLabel('Название поля').fill('Мощность ввода');
-    await fieldsDialog.getByLabel('Вид').selectOption('number');
-    await fieldsDialog.getByLabel('Единица').fill('кВт');
-    await fieldsDialog.getByRole('button', { name: 'Добавить поле' }).click();
-    await fieldsDialog.getByText('Мощность ввода, кВт').waitFor({ timeout: 15000 });
-    await shot('own-fields');
-    await fieldsDialog.getByRole('button', { name: 'Готово' }).click();
-    await page.reload();
-    await openProject(page, 'pr-school', 'Школа №5А');
+    // ── 1а. Параметры проекта, история, закрытие с несохранённым, выбор проекта справа внизу ──
+    console.log('1а. Параметры проекта, история, выбор проекта');
+    await page.getByRole('button', { name: 'Настроить параметры' }).click();
+    await page.evaluate(() => { (window as any).__live = true; });
+    const params = page.getByRole('table', { name: 'Параметры проекта' });
+    await page.getByRole('button', { name: 'Добавить параметр' }).click();
+    const paramDialog = page.getByRole('dialog', { name: /Новый параметр/ });
+    check('настройка открылась на проекте из карточки', (await paramDialog.textContent())!.includes('Школа №5А'));
+    await paramDialog.getByLabel('Вид').selectOption('number');
+    await paramDialog.getByLabel('Название').fill('Мощность ввода');
+    await paramDialog.getByLabel('Значение').fill('много');
+    await paramDialog.getByLabel('Единица').fill('кВт');
+    await paramDialog.getByRole('button', { name: 'Добавить' }).click();
+    await paramDialog.getByRole('alert').waitFor({ timeout: 15000 });
+    await shot('param-dialog');
+    await paramDialog.getByLabel('Значение').fill('7,5');
+    await paramDialog.getByRole('button', { name: 'Добавить' }).click();
+    await params.getByText('7,5 кВт').waitFor({ timeout: 15000 });
+    await shot('params');
+    await page.locator('label', { hasText: /^Проект/ }).locator('select').selectOption('pr-depot');
+    await page.getByText('В этом проекте своих параметров пока нет.').waitFor({ timeout: 15000 });
+    check('у другого проекта параметров нет', await params.count() === 0);
+    // Окно настроек верхнее: закрываем его, и карточка под ним уже показывает новый параметр
+    await page.locator('.fx-win', { hasText: 'Правила тегов' }).getByRole('button', { name: 'Закрыть', exact: true }).first().click();
+    await field(page, 'Мощность ввода, кВт').waitFor({ timeout: 15000 });
+    await page.evaluate(() => { (window as any).__live = false; });
+    check('значение из настроек стоит в карточке', (await field(page, 'Мощность ввода, кВт').inputValue()) === '7,5');
     await field(page, 'Мощность ввода, кВт').fill('0');
     await save();
     await page.getByText('Карточка проекта сохранена').first().waitFor({ timeout: 15000 });
-    check('своё поле хранит ноль как ноль', (sql.prepare('SELECT value FROM "ProjectValue" WHERE code = ?').get('own.moschnostVvoda') as any)?.value === '0');
+    check('параметр хранит ноль как ноль', (sql.prepare('SELECT value FROM "ProjectValue" WHERE code = ?').get('own.moschnostVvoda') as any)?.value === '0');
     await page.getByRole('button', { name: 'История карточки' }).click();
     const history = page.getByRole('dialog', { name: /История карточки/ });
-    await history.getByText('Мощность ввода').waitFor({ timeout: 15000 });
+    await history.getByText('Мощность ввода').first().waitFor({ timeout: 15000 });
     check('в истории видно, что Иванов сменил заказчика', /Иванов И\. И\..*Заказчик.*Управление образования.*Мэрия/.test((await history.locator('tr', { hasText: 'Заказчик' }).first().textContent())!));
     await shot('history');
     await history.getByRole('button', { name: 'Закрыть окно' }).click();
