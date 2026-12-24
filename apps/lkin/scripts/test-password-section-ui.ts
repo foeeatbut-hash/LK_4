@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 /**
- * Настройки → «Пароль»: человек меняет свой пароль (PUT своего профиля с
- * currentPassword). Ответы сервера заданы сценарием; настоящие правила пароля
- * проверяет scripts/test-review-auth-live.ts.
+ * Настройки → «Пароль»: человек меняет свой пароль (POST /api/auth/password). Ответы сервера заданы сценарием; настоящие правила пароля
+ * проверяет scripts/test-login-live.ts.
  * Ждём состояния страницы (появился текст, пропала кнопка), а не таймеры.
  * SHOT=путь — снимки в обеих темах.
  */
@@ -18,14 +17,13 @@ async function open(browser: any, role: string, answer: (body: any) => { status:
   const puts: any[] = [];
   await page.route('**/api/**', async (route: any) => {
     const url = route.request().url();
-    if (route.request().method() === 'PUT' && url.endsWith('/api/users/u-self')) {
+    if (route.request().method() === 'POST' && url.endsWith('/api/auth/password')) {
       const body = route.request().postDataJSON();
       puts.push(body);
       const reply = answer(body);
       if (!reply) return route.abort('connectionrefused');
       return route.fulfill({ status: reply.status, json: reply.json });
     }
-    if (url.endsWith('/api/logout')) return route.fulfill({ json: { success: true } });
     return route.fulfill({ json: [] });
   });
   await page.goto(`${BASE}/scripts/fixtures/password-section-ui.html?role=${role}`);
@@ -35,21 +33,27 @@ async function open(browser: any, role: string, answer: (body: any) => { status:
 async function run() {
   const browser = await chromium.launch({ executablePath: process.env.FLUX_CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    // Владельцу раздела нет: у него нет входа по паролю
+    // Владелец меняет пароль там же, но короче 10 символов ему нельзя
     {
-      const { page } = await open(browser, 'OWNER', () => ({ status: 200, json: {} }));
-      await page.getByRole('navigation', { name: 'Категории настроек' }).waitFor();
-      check('владельцу пункт «Пароль» не показан', await page.locator('[data-tour="settings-password"]').count() === 0);
-      check('и прямой адрес не открывает форму', await page.getByTestId('password-section').count() === 0);
+      const { page, puts } = await open(browser, 'OWNER', () => ({ status: 200, json: {} }));
+      const section = page.getByTestId('password-section');
+      await section.waitFor({ timeout: 15000 });
+      check('владельцу пункт «Пароль» показан', await page.locator('[data-tour="settings-password"]').count() === 1);
+      await section.getByLabel(/^Текущий пароль/).fill('old-password');
+      await section.getByLabel(/^Новый пароль/).fill('ninechars');
+      await section.getByLabel(/^Повторите новый пароль/).fill('ninechars');
+      await section.getByRole('button', { name: 'Сменить пароль' }).click();
+      await section.getByText('Новый пароль не короче 10 символов.').waitFor();
+      check('короткий пароль владельца на сервер не ушёл', puts.length === 0, puts);
       await page.close();
     }
 
     const mode = { value: 'wrong' as 'wrong' | 'short' | 'offline' | 'ok' };
     const { page, errors, puts } = await open(browser, 'ADMIN', () => mode.value === 'wrong'
-      ? { status: 403, json: { success: false, message: 'Для смены своего пароля введите текущий пароль.' } }
+      ? { status: 403, json: { success: false, field: 'current', message: 'Текущий пароль указан неверно.' } }
       : mode.value === 'offline' ? null
-      : mode.value === 'short' ? { status: 400, json: { success: false, message: 'Пароль не короче 8 символов.' } }
-      : { status: 200, json: { success: true, user: { id: 'u-self' } } });
+      : mode.value === 'short' ? { status: 400, json: { success: false, field: 'next', message: 'Пароль не короче 8 символов.' } }
+      : { status: 200, json: { success: true, user: { id: 'u-self', name: 'Иванова Мария', symbol: '3310', role: 'ADMIN', isActive: true } } });
     const section = page.getByTestId('password-section');
     await section.waitFor({ timeout: 15000 });
     const current = section.getByLabel(/^Текущий пароль/);
@@ -113,23 +117,18 @@ async function run() {
     // Нет связи: пароль не менялся, и «успеха» из автономной копии быть не должно
     mode.value = 'offline';
     await submit.click();
-    await section.getByText('Нет связи с сервером. Пароль не изменён, повторите позже.').waitFor();
+    await section.getByText('Программа не отвечает. Проверьте, что LK-in запущена, и повторите.').waitFor();
     check('при обрыве связи форма остаётся, успех не показан', await page.getByTestId('password-done').count() === 0 && await submit.isEnabled());
 
-    // Успех: рассказано про завершение сессий; форма очищена и закрыта
+    // Успех: человек остаётся в программе, а про другие компьютеры сказано
     mode.value = 'ok';
     await submit.click();
     await page.getByTestId('password-done').waitFor();
     const done = await page.getByTestId('password-done').innerText();
-    check('после смены сказано, что сессии завершены везде и здесь', /Пароль изменён/.test(done) && /завершены везде/.test(done) && /войдите с новым паролем/.test(done), done);
+    check('после смены сказано, что здесь работа продолжается, а в других местах нужен новый вход', /Пароль изменён/.test(done) && /продолжаете работать/.test(done) && /войти заново/.test(done), done);
     check('поля пароля убраны вместе с введённым', await page.locator('input[type=password]').count() === 0);
+    check('человек остался в своём профиле', await page.evaluate(() => (window as any).__user()) === 'u-self');
     await snap('done');
-    check('уведомление об этом же осталось', (await page.evaluate(() => (window as any).__toasts() as string[])).includes('Пароль изменён. Все сессии завершены — войдите с новым паролем.'));
-
-    // «Войти заново» выводит из профиля
-    await page.getByRole('button', { name: 'Войти заново' }).click();
-    await page.waitForFunction(() => (window as any).__user() === null, null, { timeout: 10000 });
-    check('кнопка завершает вход в этом окне', true);
     check('в консоли страницы нет ошибок', errors.length === 0, errors);
   } finally {
     await browser.close();

@@ -168,13 +168,13 @@ async function main() {
     const listed1 = JSON.parse(list.find((u) => u.id === e1c.id).rolePermissions);
     check('список сотрудников отдаёт права набора должностей', listed1['equipment.manage']?.enabled === true && listed1['tags.manage']?.enabled === true);
     check('профиль с этими правами проходит can() для расширенного права', can({ ...e1c, rolePermissions: JSON.stringify(eff) } as any, 'equipment.manage') && !can({ ...e1c, rolePermissions: JSON.stringify(eff) } as any, 'project.manage'));
-    const stamp1 = credentialStamp(e1c, await positionPermissionsString(e1c, loader));
+    const stamp1 = credentialStamp(e1c);
     await call('PUT', `/api/users/${e1c.id}`, { extraPositions: ['MANAGER'] });
     const e1d = await row('e1');
-    const stamp2 = credentialStamp(e1d, await positionPermissionsString(e1d, loader));
-    check('смена дополнительных должностей меняет штамп — сессия и кэш сбрасываются', stamp1 !== stamp2);
+    const stamp2 = credentialStamp(e1d);
+    check('смена дополнительных должностей не закрывает сеанс: права и так читаются из базы на каждый запрос', stamp1 === stamp2);
     const legacyPlain = await prisma.user.create({ data: { id: 'legacy-1', symbol: 'legacy-1', password: 'x', name: 'Старый Сотрудник', role: 'MANAGER' } });
-    check('у записи до разделения штамп и права как раньше (без должностей в штампе)', (await positionPermissionsString(legacyPlain, loader)) === grant('project.manage') && credentialStamp(legacyPlain, grant('project.manage')) === credentialStamp({ ...legacyPlain, positionCode: null, extraPositions: null }, grant('project.manage')));
+    check('у записи до разделения права как раньше', (await positionPermissionsString(legacyPlain, loader)) === grant('project.manage'));
 
     console.log('8. Удаление должности: назначенную — нельзя, хоть как дополнительную');
     const cad = await prisma.role.findUnique({ where: { code: 'CAD' } });

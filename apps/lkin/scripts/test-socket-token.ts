@@ -71,7 +71,7 @@ const ok = (n: string, c: boolean, d?: any) =>
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(login),
       });
       const d = await r.json();
-      return d.success && document.cookie.includes('flux_csrf=') ? 'cookie-session' : '';
+      return d.success && document.cookie.includes('flux_csrf') ? 'cookie-session' : '';
     }, LOGIN);
     ok('новая cookie-сессия получена', !!fresh, fresh);
 

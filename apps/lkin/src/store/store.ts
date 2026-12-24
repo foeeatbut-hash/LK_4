@@ -13,6 +13,7 @@ type User = {
   login?: string;
   role: string;
   permissions?: string | null;
+  mustChangePassword?: boolean;
 };
 
 type Project = {

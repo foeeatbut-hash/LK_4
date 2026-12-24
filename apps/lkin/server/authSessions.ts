@@ -17,14 +17,24 @@ interface SessionDeps {
   now?: () => number;
 }
 
-/** Имя, аватар и последний вход сессию не отзывают; изменения прав и пароля — отзывают. */
-export function credentialStamp(user: any, rolePermissions: string | null = null): string {
-  const until = user?.validUntil ? new Date(user.validUntil).toISOString() : null;
-  // Должности добавляются в штамп, только если записаны: у профилей до их
-  // появления штамп прежний, и обновление программы не закрывает сессии. Смена
-  // основной или дополнительной должности штамп меняет и сессию отзывает.
-  const positions = user?.positionCode || user?.extraPositions ? [user.positionCode ?? null, user.extraPositions ?? null] : [];
-  return crypto.createHash('sha256').update(JSON.stringify([user?.id, user?.password, user?.role, user?.isActive !== false, until, user?.permissions || null, rolePermissions, ...positions])).digest('base64url');
+/**
+ * Что закрывает сеанс сразу: другой пароль, отключение профиля, смена уровня
+ * доступа (владелец / администратор / сотрудник). Срок профиля проверяется отдельно.
+ *
+ * Права и должности сюда не входят: они читаются из базы на каждый запрос и
+ * действуют немедленно и так. Раньше любая правка прав выбрасывала работающего
+ * человека на экран входа вместе с несохранённым.
+ */
+export function credentialStamp(user: any): string {
+  const level = user?.role === 'OWNER' || user?.role === 'ADMIN' ? user.role : 'EMPLOYEE';
+  return crypto.createHash('sha256').update(JSON.stringify([user?.id, user?.password, level, user?.isActive !== false])).digest('base64url');
+}
+/** Открыто, пока человек не сменил временный пароль; всё прочее — отказ с этим кодом */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+const TEMPORARY_PASSWORD_ROUTES = new Set(['/api/auth/me', '/api/auth/check', '/api/auth/password', '/api/logout']);
+/** route — в нижнем регистре и без хвостового слеша, как в шлюзе server.ts */
+export function mustChangePasswordFirst(user: any, route: string): boolean {
+  return user?.mustChangePassword === true && !TEMPORARY_PASSWORD_ROUTES.has(route);
 }
 function signature(payload: string, secret: string): string { return crypto.createHmac('sha256', secret).update(payload).digest('base64url'); }
 function same(a: string, b: string): boolean { const left = Buffer.from(a); const right = Buffer.from(b); return left.length === right.length && crypto.timingSafeEqual(left, right); }
@@ -134,7 +144,7 @@ export function createAuthSessions(deps: SessionDeps) {
     const now = Date.now();
     for (const [sid, grant] of ownerGrants) if (grant.exp <= now) ownerGrants.delete(sid);
     if (owner && ownerGrants.size >= 1000) throw new Error('Достигнут предел активных входов владельца');
-    const claims: Claims = { v: 2, uid: userId, iat: now, exp: now + SESSION_TTL_MS, stamp: credentialStamp(user, await rolePermissions(user)), sid: crypto.randomBytes(16).toString('hex') };
+    const claims: Claims = { v: 2, uid: userId, iat: now, exp: now + SESSION_TTL_MS, stamp: credentialStamp(user), sid: crypto.randomBytes(16).toString('hex') };
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
     const token = `${payload}.${signature(payload, deps.secret)}`;
     if (owner) ownerGrants.set(claims.sid, { token, exp: claims.exp });
@@ -158,7 +168,7 @@ export function createAuthSessions(deps: SessionDeps) {
     const [user, revoked] = await Promise.all([getUser(c.uid), getPrisma().appSetting.findUnique({ where: { id: revocationId(c) }, select: { id: true } })]);
     if (!user || revoked || user.isActive === false || isLegacyBootstrapAdmin(user) || (user.role !== 'OWNER' && user.validUntil && new Date(user.validUntil).getTime() < (deps.now ?? Date.now)())) return null;
     if (user.role === 'OWNER' && !ownerConfirmed(token, c)) return null;
-    if (!same(c.stamp, credentialStamp(user, await rolePermissions(user)))) return null;
+    if (!same(c.stamp, credentialStamp(user))) return null;
     return user;
   };
   const validate = async (token: string): Promise<any | null> => {
@@ -171,6 +181,17 @@ export function createAuthSessions(deps: SessionDeps) {
     const started = checkSession(token, c).finally(() => inflight.delete(key));
     inflight.set(key, started);
     return started;
+  };
+  /** Почему сеанс не действует — словами для экрана входа. Отвечает только тому, у кого есть наша подпись. */
+  const explain = async (token: string): Promise<string> => {
+    const ended = 'Сеанс закончился. Войдите заново.';
+    const c = sessionClaims(token, deps.secret);
+    if (!c || locallyRevoked(c)) return ended;
+    const user = await getUser(c.uid);
+    if (!user || user.isActive === false) return 'Ваш профиль отключён администратором.';
+    if (user.role !== 'OWNER' && user.validUntil && new Date(user.validUntil).getTime() < (deps.now ?? Date.now)()) return 'Срок действия профиля истёк. Обратитесь к администратору.';
+    if (!same(c.stamp, credentialStamp(user))) return 'Пароль или уровень доступа изменён. Войдите заново.';
+    return ended;
   };
   const revoke = async (token: string): Promise<boolean> => {
     const c = sessionClaims(token, deps.secret);
@@ -189,7 +210,7 @@ export function createAuthSessions(deps: SessionDeps) {
     catch (error) { pendingRevocations.set(c.sid, c); scheduleRetry(); throw error; }
     return true;
   };
-  return { issue, issueOwner, verify, validate, revoke, flushRevocations };
+  return { issue, issueOwner, verify, validate, explain, revoke, flushRevocations };
 }
 
 /** Выход отзывает именно эту сессию, остальные окна/машины продолжают работу. */

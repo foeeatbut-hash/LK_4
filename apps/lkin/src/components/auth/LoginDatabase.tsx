@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import DatabaseAddressForm from './DatabaseAddressForm';
 import { connectDatabase, readServerHealth, type ServerHealth } from '../../lib/serverHealth';
 
@@ -6,13 +6,15 @@ import { connectDatabase, readServerHealth, type ServerHealth } from '../../lib/
  * База данных в окне входа. Пока связи нет, блок раскрыт и сам следит за её возвратом;
  * когда всё в порядке, это одна строка с адресом.
  */
-export default function LoginDatabase({ busy, setConnecting }: { busy: boolean; setConnecting: (value: boolean) => void }) {
+export default function LoginDatabase({ busy, setConnecting, onReady }: { busy: boolean; setConnecting: (value: boolean) => void; onReady: () => void }) {
   const [health, setHealth] = useState<ServerHealth>();
   const [message, setMessage] = useState('');
   const [open, setOpen] = useState<boolean>();
   const state = health?.database?.state;
   const wrong = !!state && state !== 'ready' && state !== 'connecting';
 
+  const ready = useRef(onReady);
+  ready.current = onReady;
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -22,8 +24,8 @@ export default function LoginDatabase({ busy, setConnecting }: { busy: boolean; 
       if (!alive) return;
       if (next) {
         setHealth(next); setMessage('');
-        // База появилась: окно входа перечитывает себя, в ней может ещё не быть владельца
-        if (was && was !== 'ready' && next.database?.state === 'ready') { window.location.reload(); return; }
+        // База появилась: в ней может ещё не быть владельца. Страницу не перезагружаем, набранное остаётся
+        if (was && was !== 'ready' && next.database?.state === 'ready') ready.current();
         was = next.database?.state;
       } else setMessage('Программа не отвечает. Запустите её заново.');
       timer = setTimeout(check, was === 'ready' ? 15_000 : 2000);

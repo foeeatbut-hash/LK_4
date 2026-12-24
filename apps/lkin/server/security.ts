@@ -242,6 +242,41 @@ export function loginSucceeded(symbol: string, addr = '') {
   byLogin.delete(loginKey(symbol));
 }
 
+/**
+ * Попытка входа целиком: промах записывается ДО проверки пароля и снимается, если
+ * попытка промахом не была. Счёт «после ответа» обходился пачкой одновременных
+ * запросов: все они проходили проверку паузы раньше, чем первый промах был учтён.
+ */
+export interface LoginAttempt {
+  /** Сколько ждать, мс; больше нуля — пароль не проверяем */
+  wait: number;
+  /** Пароль верный: счёт этого человека начинается заново */
+  succeeded: () => void;
+  /** Попытка не удалась не из-за пароля (нет базы, сбой): в счёт не идёт */
+  release: () => void;
+}
+export function beginLoginAttempt(symbol: string, addr: string, now = Date.now()): LoginAttempt {
+  const wait = loginWait(symbol, addr, now);
+  if (wait > 0) return { wait, succeeded: () => {}, release: () => {} };
+  loginFailed(symbol, addr, now);
+  let open = true;
+  const undo = (map: Map<string, Slot>, key: string, free: number) => {
+    const slot = map.get(key);
+    if (!slot) return;
+    if (slot.fails <= 1) { map.delete(key); return; }
+    slot.fails--;
+    slot.until = slot.last + lockFor(slot.fails, free);
+  };
+  const release = () => {
+    if (!open) return;
+    open = false;
+    undo(byPair, pairKey(symbol, addr), PAIR_FREE);
+    undo(byLogin, loginKey(symbol), LOGIN_FREE);
+    undo(byAddr, addrKey(addr), ADDR_FREE);
+  };
+  return { wait: 0, release, succeeded: () => { release(); loginSucceeded(symbol, addr); } };
+}
+
 /** Только для проверок: начать счёт заново */
 export function resetLoginLimits() { byPair.clear(); byLogin.clear(); byAddr.clear(); }
 

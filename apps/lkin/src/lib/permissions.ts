@@ -146,6 +146,7 @@ export const ADMIN_FEATURES: FeatureDef[] = [
   { id: 'admin.users.create', group: 'Администрирование', label: 'Добавление сотрудников', desc: 'Заводить рабочие профили сотрудников' },
   { id: 'admin.users.manage', group: 'Администрирование', label: 'Управление сотрудниками', desc: 'Менять и отключать рабочие профили', risky: true },
   { id: 'admin.backup.run', group: 'Администрирование', label: 'Ручная резервная копия', desc: 'Запускать резервную копию общей базы данных', risky: true },
+  { id: 'admin.updates.publish', group: 'Администрирование', label: 'Выкладывать версии программы', desc: 'Выпускать новую версию LK-in для всех компьютеров и возвращать прежнюю', risky: true },
   { id: 'admin.projects.manage', group: 'Администрирование', label: 'Управление проектами', desc: 'Создавать и менять проекты', risky: true },
   { id: 'admin.roles.manage', group: 'Администрирование', label: 'Должности: справочник', desc: 'Заводить и менять должности и их права; полномочия администратора назначает только владелец', risky: true },
 ];
