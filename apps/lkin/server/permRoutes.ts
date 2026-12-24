@@ -22,7 +22,7 @@ export type PermRule = PermRequirement & {
   when?: (body: unknown) => boolean;
 };
 /** Действия RPC Проводника, которые что-то пишут; чтение, поиск, отмена и архив отдельного права не требуют */
-const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'recycleBinRestore', 'undo', 'redo']);
+const EXPLORER_WRITE = new Set(['write', 'publish', 'createDraft', 'publishDraft', 'publishDraftTree', 'createDraftFolder', 'mkdir', 'rename', 'move', 'copy', 'replaceCopy', 'recycleBinRestore', 'undo', 'redo']);
 const EXPLORER_DELETE = new Set(['trash', 'permanentDelete', 'recycleBinPurge', 'recycleBinEmpty']);
 
 const EQUIPMENT = { perm: 'equipment.manage', title: 'Правка характеристик оборудования' };

@@ -42,6 +42,10 @@ export interface WindowsFileEntry {
   uiKey?: string;
   rootId?: string; createdAt?: string; hidden?: boolean; author?: string;
   detailsPending?: boolean;
+  /** Версия записи: по ней безвозвратное удаление узнаёт, что файл с тех пор изменили */
+  version?: number;
+  /** Место программы (папка проекта, рабочий стол): не переименовать и не удалить */
+  system?: boolean;
   /** Названия проектов для показа: проект берётся из привязки папки (общей для всех), своих проектов у файла нет. */
   projectNames?: string[];
 }
@@ -51,7 +55,13 @@ export interface WindowsFileHistory {
   fileId: string;
   history: { at: string; action: string; relativePath: string; sha256?: string }[];
 }
-export interface WindowsFilesChanged { rootId: string; relativePath: string; rescan?: true; entries?: WindowsFileEntry[] }
+/** Что можно создать в папке; причина — словами для человека */
+export interface WindowsFolderAccess { folders: boolean; files: boolean; reason: string }
+export interface WindowsFilesChanged { rootId: string; relativePath: string; rescan?: true; entries?: WindowsFileEntry[]; folderIds?: string[]; fileIds?: string[] }
+/**
+ * `itemId` в действиях — номер строки, которую человек видел (`fileId` из списка):
+ * по одному имени можно попасть в другой файл, если коллега успел их поменять.
+ */
 export type WindowsFilesRequest =
   | { action: 'roots' }
   | { action: 'volumes' }
@@ -78,17 +88,19 @@ export type WindowsFilesRequest =
   | { action: 'createDraftFolder'; parent: WindowsFileRef; name: string; group?: string }
   | { action: 'publishDraft' | 'publishDraftTree'; ref: WindowsFileRef; choices?: WindowsPublishChoices; group?: string }
   | { action: 'mkdir'; parent: WindowsFileRef; name: string; group?: string }
-  | { action: 'rename'; ref: WindowsFileRef; name: string; group?: string }
-  | { action: 'move'; ref: WindowsFileRef; parent: WindowsFileRef; name: string; baseSha256?: string; group?: string }
-  | { action: 'copy'; ref: WindowsFileRef; parent: WindowsFileRef; name: string; baseSha256?: string; group?: string }
-  | { action: 'trash'; ref: WindowsFileRef; baseSha256?: string; group?: string }
-  | { action: 'replaceCopy'; ref: WindowsFileRef; parent: WindowsFileRef; name: string; targetSha256: string; baseSha256?: string; move?: boolean; group?: string }
+  | { action: 'rename'; ref: WindowsFileRef; itemId?: string; name: string; group?: string }
+  | { action: 'move'; ref: WindowsFileRef; itemId?: string; parent: WindowsFileRef; name: string; /** Имя занято — взять следующее свободное, а не отказать */ keepBoth?: boolean; baseSha256?: string; group?: string }
+  | { action: 'copy'; ref: WindowsFileRef; itemId?: string; parent: WindowsFileRef; name: string; /** Имя занято — взять следующее свободное, а не отказать */ keepBoth?: boolean; baseSha256?: string; group?: string }
+  | { action: 'trash'; ref: WindowsFileRef; itemId?: string; itemVersion?: number; baseSha256?: string; group?: string }
+  | { action: 'replaceCopy'; ref: WindowsFileRef; itemId?: string; targetId?: string; parent: WindowsFileRef; name: string; targetSha256?: string; baseSha256?: string; move?: boolean; group?: string }
   | { action: 'archive'; refs: WindowsFileRef[]; parent: WindowsFileRef; name: string; group?: string }
   | { action: 'purgeDraft'; ref: WindowsFileRef }
   | { action: 'systemProperties'; ref: WindowsFileRef }
   | { action: 'resolveAddress'; text: string }
   | { action: 'placeIcon'; place: 'home' | 'computer' | 'network'; size: number }
-  | { action: 'permanentDelete'; ref: WindowsFileRef; baseSha256?: string }
+  | { action: 'permanentDelete'; ref: WindowsFileRef; itemId?: string; itemVersion?: number; baseSha256?: string }
+  /** Место папки или файла по номеру: ссылки из других программ знают номер, а не путь */
+  | { action: 'locate'; folderId?: string; fileId?: string }
   | { action: 'copyPath'; refs: WindowsFileRef[] }
   | { action: 'reveal' | 'open'; ref: WindowsFileRef }
   | { action: 'watch' | 'unwatch'; ref: WindowsFileRef }

@@ -23,14 +23,13 @@ import type { Express, Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import { getPrisma } from '../context.js';
 import { canWriteFile } from '../fileAccess.js';
-import { fileBytes } from './fileChunks.js';
-import { ensureOfficeRevisionTable, immutableOfficeFileError, isIssuedOfficeFile } from '../officeRevisions.js';
-import { ensureVersionTable, MAX_VERSION_BYTES, saveVersionBefore, trimVersions } from '../fileVersions.js';
+import { trimVersions } from '../fileVersions.js';
+import { mayReplace, replaceContent } from '../explorerChange.js';
 import { getUploadLimit } from '../projectFolders.js';
 import {
-  Refusal, announceChanges, asContainer, buildCtx, changed, childFiles, cleanName, freeName, join, mayWriteNode, nameTaken, resolve,
+  LIGHT, Refusal, announceChanges, asContainer, buildCtx, changed, claimName, cleanName, fileByName, freeName, join, mayWriteNode, nameTaken, ownershipIn, resolve, withParent,
   type Ctx, type ExplorerRpcDeps,
-} from './explorerRpc.js';
+} from '../explorerCore.js';
 
 const UPLOADING = 'EXPLORER_UPLOAD';
 const PAGE = 4;
@@ -42,7 +41,7 @@ const STALE_MS = 24 * 60 * 60 * 1000;
 
 interface Meta { key: string; rootId: string; path: string; name: string; mode: 'new' | 'replace'; replaceId?: string; piece: number; lastModified: number }
 
-const STATUS: Record<string, number> = { ENOENT: 404, EACCES: 403, EEXIST: 409, EINVAL: 400, E2BIG: 413, CONFLICT: 409, EOUTSIDE: 400 };
+const STATUS: Record<string, number> = { ENOENT: 404, EACCES: 403, EBUSY: 423, EEXIST: 409, EINVAL: 400, E2BIG: 413, CONFLICT: 409, EOUTSIDE: 400 };
 const metaOf = (node: any): Meta | null => { try { return JSON.parse(node.origin); } catch { return null; } };
 
 function fail(res: Response, err: any) {
@@ -107,8 +106,7 @@ export function registerExplorerUploadRoutes(app: Express, deps: ExplorerRpcDeps
 
       // Решение при совпадении имени
       let finalName = name; let mode: Meta['mode'] = 'new'; let replaceId: string | undefined;
-      const files: any[] = target.folder ? await childFiles(c, target.folder.id) : [];
-      const sameFile = files.find((f) => f.name.localeCompare(name, 'ru', { sensitivity: 'base' }) === 0);
+      const sameFile = target.folder ? await fileByName(c, target.folder.id, name) : null;
       if (sameFile) {
         if (conflict === 'ask') {
           return res.status(409).json({ conflict: true, name: sameFile.name, existing: { size: Number(sameFile.size) || 0, modifiedAt: sameFile.updatedAt }, error: `«${sameFile.name}» уже есть в этой папке.` });
@@ -124,8 +122,8 @@ export function registerExplorerUploadRoutes(app: Express, deps: ExplorerRpcDeps
       if (mode === 'replace') {
         const victim = sameFile;
         if (!(await canWriteFile(prisma, user, victim))) throw new Refusal('ENOENT', 'Файл не найден');
-        await ensureOfficeRevisionTable();
-        if (await isIssuedOfficeFile(prisma, victim.id)) throw new Refusal('EACCES', immutableOfficeFileError().message);
+        // Отказ до загрузки, а не после неё: незачем везти гигабайт ради «нельзя»
+        await mayReplace(c, victim);
       }
 
       const piece = Math.max(64 * 1024, await deps.chunkBytes());
@@ -225,49 +223,32 @@ export function registerExplorerUploadRoutes(app: Express, deps: ExplorerRpcDeps
       let finalName = meta.name;
       let savedName = meta.name;
       if (meta.mode === 'replace' && meta.replaceId) {
-        const victim = await prisma.fileNode.findUnique({ where: { id: meta.replaceId } });
+        const victim = await prisma.fileNode.findUnique({ where: { id: meta.replaceId }, select: LIGHT });
         if (!victim || victim.deletedAt || victim.folderId !== target.folder?.id || !(await canWriteFile(prisma, user, victim))) {
           throw new Refusal('ENOENT', 'Заменяемый файл исчез или изменился. Загрузите файл заново.');
         }
-        await ensureOfficeRevisionTable();
-        if (await isIssuedOfficeFile(prisma, victim.id)) throw new Refusal('EACCES', immutableOfficeFileError().message);
-        const why = await ensureVersionTable();
-        if (why) throw new Refusal('EIO', `Не удалось подготовить хранилище версий: ${why}`);
-        const before = Number(victim.size) <= MAX_VERSION_BYTES ? await fileBytes(victim) : null;
-        await prisma.$transaction(async (tx: any) => {
-          // Сверка и «выпущен ли» — внутри транзакции (S17), как в fileChunks.ts: между
-          // проверкой выше и заменой файл могли выпустить или сохранить из Офиса. Строка
-          // захватывается по updatedAt, который мы прочли: изменили — замена отказывает,
-          // а не затирает чужое сохранение, и версия «до» не расходится с тем, что заменили
-          const claim = await tx.fileNode.updateMany({ where: { id: victim.id, updatedAt: victim.updatedAt, deletedAt: null }, data: { updatedAt: new Date(Math.max(Date.now(), new Date(victim.updatedAt).getTime() + 1)) } });
-          if (!claim.count) throw new Refusal('CONFLICT', `«${victim.name}» изменили, пока шла загрузка. Загрузите файл ещё раз, чтобы не затереть чужие правки.`);
-          if (await isIssuedOfficeFile(tx, victim.id)) throw new Refusal('EACCES', immutableOfficeFileError().message);
-          if (before) {
-            await saveVersionBefore(tx, { fileId: victim.id, before, beforeSha: createHash('sha256').update(before).digest('hex'), userId: String(user.id) });
-          }
-          await tx.fileChunk.deleteMany({ where: { fileId: victim.id } });
-          // Куски переезжают на файл строками, без копирования содержимого
-          await tx.fileChunk.updateMany({ where: { fileId: node.id }, data: { fileId: victim.id } });
-          await tx.fileNode.update({ where: { id: victim.id }, data: { size: sum, content: null, updatedById: String(user.id) } });
-          await tx.fileNode.delete({ where: { id: node.id } });
-        }, { timeout: 120_000, maxWait: 10_000 });
+        await mayReplace(c, victim);
+        await withParent(c, target, (inside) => replaceContent(inside.prisma, c, victim, { id: node.id, size: sum }));
         await trimVersions(prisma, victim.id);
         savedName = victim.name;
       } else {
-        // Пока шла загрузка, имя могли занять: «оставить оба» и тут
-        if (await nameTaken(c, target, finalName)) finalName = await freeName(c, target, finalName);
         const folder = target.folder!;
-        await prisma.fileNode.update({
-          where: { id: node.id },
-          data: {
-            name: finalName, type: 'FILE', department: 'Unassigned', filePath: `/explorer/${finalName}`, origin: '', folderId: folder.id,
-            scope: folder.scope === 'PERSONAL' ? 'PERSONAL' : 'SHARED', ownerId: folder.scope === 'PERSONAL' ? folder.ownerId : null,
-            updatedById: String(user.id), content: null,
-          },
+        // Пока шла загрузка, имя могли занять: «оставить оба» и тут. Под замком папки его уже не перехватят
+        finalName = await withParent(c, target, async (inside) => {
+          const name = await claimName(inside, target, meta.name, 'free');
+          const shown = await inside.prisma.fileNode.updateMany({
+            where: { id: node.id, type: 'CHAT_FILE' },
+            data: {
+              name, type: 'FILE', department: 'Unassigned', filePath: `/explorer/${name}`, origin: '', folderId: folder.id,
+              ...ownershipIn(folder), updatedById: String(user.id), content: null,
+            },
+          });
+          if (!shown.count) throw new Refusal('CONFLICT', 'Эту загрузку уже завершило другое окно.');
+          return name;
         });
         savedName = finalName;
       }
-      changed(c, parent.rootId, join(parent.path, savedName));
+      changed(c, parent.rootId, join(parent.path, savedName), target.folder, meta.mode === 'replace' ? meta.replaceId : node.id);
       announceChanges(c);
       res.json({ ok: true, name: savedName, size: sum, replaced: meta.mode === 'replace', changes: c.changes });
     } catch (err) { fail(res, err); }
