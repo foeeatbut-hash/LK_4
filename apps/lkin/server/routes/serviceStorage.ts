@@ -12,7 +12,7 @@ import type { ServiceOutbox } from '../service/outbox.js';
 import { fileBytes, fileParts, writeBuffer } from './fileChunks.js';
 import { isArchivedProject } from '../explorerNames.js';
 import { getFolderTemplate, getUploadLimit } from '../projectFolders.js';
-import { ensureVersionTable, MAX_VERSION_BYTES, saveVersionBefore, trimVersions } from '../fileVersions.js';
+import { ensureVersionTable, keepBefore, trimVersions } from '../fileVersions.js';
 import { ensureOfficeRevisionTable, isIssuedOfficeFile } from '../officeRevisions.js';
 import { writeZip, zipLimitProblem, type ZipItem } from '../zipStream.js';
 
@@ -469,7 +469,6 @@ export function registerServiceStorageRoutes(app: Express, deps: ServiceStorageD
             const { file: victim } = await resolveFileById(prisma, project.id, meta.replaceId);
             if (victim.createdById !== dKey) throw new StorageErr('forbidden', OWN_ONLY, 403);
             await ensureVersionTable();
-            const before = Number(victim.size) <= MAX_VERSION_BYTES ? await fileBytes(victim) : null;
             await prisma.$transaction(async (tx: any) => {
               // «Выпущен ли» и сверка — внутри транзакции (S10, S17): проверка на start
               // была минуты назад, за это время документ могли выпустить или сохранить
@@ -477,12 +476,12 @@ export function registerServiceStorageRoutes(app: Express, deps: ServiceStorageD
               if (!claim.count) throw new StorageErr('conflict', 'Файл изменили, пока шла загрузка. Загрузите его ещё раз.', 409);
               await ensureOfficeRevisionTable();
               if (await isIssuedOfficeFile(tx, victim.id)) throw new StorageErr('forbidden', 'Утверждённый документ нельзя заменить.', 403);
-              if (before) await saveVersionBefore(tx, { fileId: victim.id, before, beforeSha: createHash('sha256').update(before).digest('hex'), userId: dKey });
+              await keepBefore(tx, { fileId: victim.id, size: Number(victim.size) || 0, userId: dKey });
               await tx.fileChunk.deleteMany({ where: { fileId: victim.id } });
               await tx.fileChunk.updateMany({ where: { fileId: node.id }, data: { fileId: victim.id } });
               saved = await tx.fileNode.update({ where: { id: victim.id }, data: { size: sum, content: null, updatedById: dKey } });
               await tx.fileNode.delete({ where: { id: node.id } });
-            });
+            }, { timeout: 120_000, maxWait: 10_000 });
             await trimVersions(prisma, victim.id);
           } else {
             const finalName = (await nameTaken(prisma, project.id, folder.id, meta.name)) ? await freeName(prisma, project.id, folder.id, meta.name) : meta.name;

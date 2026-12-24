@@ -9,6 +9,15 @@
 import { appsFor, canOpenInFlux } from './fileTypes';
 import { fileRefHref, type WindowsFileEntry, type WindowsFileRef } from './windowsFiles';
 
+/**
+ * Каким окном программы открыть файл с диска этого компьютера; null — программой,
+ * назначенной в Windows, как при двойном нажатии в самой Windows. Сюда
+ * подключается Офис.
+ */
+export function diskFileHref(_name: string, _ref: WindowsFileRef): string | null {
+  return null;
+}
+
 export function openServerFile(entry: WindowsFileEntry, ref: WindowsFileRef): string {
   const like = { id: entry.fileId, name: entry.name };
   // Файлы «Каталога ВЕЗА» не строки базы: у них нет номера для программ, они открываются в окне файла

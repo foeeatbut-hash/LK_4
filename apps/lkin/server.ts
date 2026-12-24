@@ -106,6 +106,10 @@ import { registerImportDictRoutes } from './server/routes/importDict.js';
 import { registerEquipmentDraftRoutes } from './server/routes/equipmentDraft.js';
 import { registerExplorerRoutes } from './server/routes/explorer.js';
 import { registerExplorerRpcRoutes } from './server/routes/explorerRpc.js';
+import { registerDiskRoutes } from './server/disk/routes.js';
+import { setDiskEmitter } from './server/disk/watch.js';
+import { isLocalRequest } from './server/disk/guard.js';
+import { warmUpPlaces } from './server/disk/places.js';
 import { registerExplorerUploadRoutes } from './server/routes/explorerUpload.js';
 import { registerExplorerDownloadRoutes } from './server/routes/explorerDownload.js';
 import { registerExplorerSettingsRoutes } from './server/routes/explorerSettings.js';
@@ -1176,6 +1180,9 @@ function pushNotification(userId: string, row: any) {
 }
 setNotifier(notify); // вынесенные роуты (ВДР и др.) шлют уведомления через контекст
 setBroadcaster((event, payload) => { io.emit(event, payload); });
+// Папки компьютера изменились: об этом знают только окна на нём же, чужим адрес ничего не скажет
+setDiskEmitter((change) => { for (const socket of io.sockets.sockets.values()) if (socket.data.userId && isLocalRequest(socket.request)) socket.emit('explorer:disk', change); });
+warmUpPlaces();
 // Событие одному человеку: очередь обращений сама пишет в базу, а сюда отдаёт
 // только «посмотри, там изменилось» — чтобы не ждать следующего опроса
 setUserPush((userId, event, payload) => { try { io.to(`user:${userId}`).emit(event, payload); } catch (_) {} });
@@ -1212,6 +1219,7 @@ const explorerDeps = {
   catalogDocsDirs: () => [path.join(distDirectory(__dirname), 'catalog-documents'), path.join(process.cwd(), 'public', 'catalog-documents')],
 };
 registerExplorerRpcRoutes(app, explorerDeps);
+registerDiskRoutes(app); // файлы этого компьютера: загрузка и показ; стоит раньше загрузки в базу
 registerExplorerUploadRoutes(app, explorerDeps); // загрузка частями с докачкой
 registerExplorerDownloadRoutes(app, explorerDeps); // скачивание файла, архив zip, показ в окне
 registerExplorerSettingsRoutes(app); // шаблон папки проекта и предел загрузки
