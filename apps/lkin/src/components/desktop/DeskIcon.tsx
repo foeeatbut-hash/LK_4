@@ -1,70 +1,51 @@
 /**
- * Один значок рабочего стола: картинка, пометки и подпись.
+ * Один значок рабочего стола: картинка и подпись.
  *
- * Пометки — не украшение. Значок с одним именем отвечает только на «как
- * называется», а в системе документации спрашивают другое: на какой он стадии,
- * какая ревизия, чей тег и видят ли его коллеги. Всё это на значке и стоит,
- * иначе за каждым ответом придётся открывать документ.
- *
- * Картинки те же, что в Проводнике (FileBadge): один
- * документ обязан выглядеть одинаково там и там, иначе его примут за разные файлы.
+ * Картинки — из Flux и те же, что в Проводнике (FileBadge): один документ обязан
+ * выглядеть одинаково там и там, иначе его примут за разные файлы.
  */
 import React from 'react';
 import { SECTIONS } from '../../workspace/sections';
 import FileBadge from '../ui/FileBadge';
 import { isSystemKind, type DeskItem } from '../../lib/desktop';
-import { DESK, deskMetric, type DeskMetric } from '../../lib/metrics';
+import type { DeskFile } from '../../lib/deskFiles';
+import { formatSize } from '../explorer/FileItems';
+import { deskMetric, type DeskMetric } from '../../lib/metrics';
 import { AppIcon, FileIcon, IconBadges } from '../icons/FluxIcons';
 
 function Glyph({ item, size }: { item: DeskItem; size: number }) {
-  // Папка-виджет показывает, что в ней лежит: четыре точки вместо картинки
-  // папки. Иначе две папки на столе неразличимы, пока их не открыть
-  if (item.kind === 'group') {
-    const count = Math.min(4, (item.members || []).length);
-    return (
-      <span
-        style={{ width: size, height: size }}
-        className="grid grid-cols-2 gap-[2px] p-[3px] rounded-[6px] bg-slate-200/80 dark:bg-slate-800"
-      >
-        {Array.from({ length: 4 }).map((_, i) => (
-          <span key={i} className={`rounded-[2px] ${i < count ? 'bg-emerald-500/80' : 'bg-slate-300 dark:bg-slate-700'}`} />
-        ))}
-      </span>
-    );
-  }
-  if (item.kind === 'app') {
-    return <AppIcon path={item.path || ''} size={size} />;
-  }
+  if (item.kind === 'app') return <AppIcon path={item.path || ''} size={size} />;
   if (item.kind === 'bin') return <FileIcon kind="bin" size={size} />;
   if (item.kind === 'folder') return <FileIcon kind="folder" size={size} />;
-  // Файлы — значком Flux Office по виду файла (lib/fileBadge.ts): тот же,
-  // что в Проводнике, Пуске и окне. Раньше стол рисовал любой файл серым листом
-  if (item.kind === 'note') return <FileBadge file={item.name} kind="note" size={size} />;
-  return <FileBadge file={item.name} size={size} />;
+  // Вид файла — по полному имени: у ярлыка подпись расширения не показывает
+  return <FileBadge file={(item as Partial<DeskFile>).entry?.name || item.name} size={size} />;
 }
 
 export const titleOf = (item: DeskItem): string =>
   item.kind === 'app' ? (SECTIONS.find((s) => s.path === item.path)?.title || item.path || '') : item.name;
 
-/** Подсказка при наведении: то же, что в «Свойствах», но одной строкой */
+/** Подсказка при наведении: полное имя, размер и когда изменён — как в Windows */
 export function hintOf(item: DeskItem): string {
-  const t = titleOf(item);
-  if (isSystemKind(item.kind)) return t;
-  const parts = [t];
-  if (item.tag) parts.push(`тег ${item.tag}`);
-  if (item.shared) parts.push('на общем столе');
-  if (item.updatedBy) parts.push(`менял: ${item.updatedBy}`);
-  return parts.join(' · ');
+  if (isSystemKind(item.kind)) return titleOf(item);
+  const when = item.updatedAt ? new Date(item.updatedAt) : null;
+  return [
+    (item as Partial<DeskFile>).entry?.name || item.name,
+    item.kind === 'file' && item.size ? formatSize(item.size) : '',
+    when && !Number.isNaN(when.getTime()) ? `изменён ${when.toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '',
+    item.shared ? 'общий стол этого компьютера' : '',
+  ].filter(Boolean).join('\n');
 }
 
 export default function DeskIcon({
-  item, x, y, selected, dragged, renaming, badge, metric = deskMetric(),
+  item, x, y, selected, dragged, dropInto, renaming, badge, metric = deskMetric(),
   onRenameChange, onRenameCommit, onRenameCancel, ...rest
 }: {
   item: DeskItem;
   x: number; y: number;
   selected: boolean;
   dragged: boolean;
+  /** Над папкой или корзиной держат файлы: отпустят — лягут внутрь */
+  dropInto?: boolean;
   renaming: string | null;
   /** Размер клетки и значка: крупные, обычные или мелкие */
   metric?: DeskMetric;
@@ -75,7 +56,7 @@ export default function DeskIcon({
   onRenameCancel: () => void;
 } & Pick<
   React.HTMLAttributes<HTMLDivElement>,
-  'onPointerDown' | 'onDoubleClick' | 'onContextMenu' | 'onDragStart' | 'onDragEnd' | 'draggable'
+  'onPointerDown' | 'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onDragStart' | 'onDragEnd' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'draggable'
 >) {
   /**
    * Поле переименования само решает, чем кончилось: Enter — сохранить, Escape —
@@ -89,14 +70,17 @@ export default function DeskIcon({
     <div
       {...rest}
       data-desk-item={item.id}
+      role="option"
+      aria-selected={selected}
+      aria-label={titleOf(item)}
       style={{ left: x, top: y, width: metric.w, height: metric.h, zIndex: dragged ? 5 : 1 }}
       title={hintOf(item)}
-      className={`absolute flex flex-col items-center gap-1 pt-2 px-1 rounded-lg cursor-default
-                  ${dragged ? 'opacity-70' : ''}
+      className={`absolute flex flex-col items-center gap-1 pt-2 rounded-lg cursor-default
+                  ${dragged ? 'opacity-50' : ''} ${dropInto ? 'ring-2 ring-emerald-500' : ''}
                   ${selected ? 'bg-emerald-500/15 ring-1 ring-emerald-500/50' : 'hover:bg-slate-500/10'}`}
     >
-      <span className="relative shrink-0">
-        <IconBadges flux={!isSystemKind(item.kind) && item.kind !== 'group'} shared={item.shared && !isSystemKind(item.kind)} size={metric.icon}>
+      <span className="relative shrink-0 flex">
+        <IconBadges shared={item.shared && !isSystemKind(item.kind)} size={metric.icon}>
           <Glyph item={item} size={metric.icon} />
         </IconBadges>
 
@@ -111,6 +95,12 @@ export default function DeskIcon({
       {renaming !== null ? (
         <input
           autoFocus
+          aria-label="Имя"
+          onFocus={(e) => {
+            // Как в Windows: выделено имя без расширения, его и набирают заново
+            const dot = item.kind === 'file' ? renaming.lastIndexOf('.') : -1;
+            e.target.setSelectionRange(0, dot > 0 ? dot : renaming.length);
+          }}
           value={renaming}
           onChange={(e) => onRenameChange(e.target.value)}
           onPointerDown={(e) => e.stopPropagation()}
@@ -131,8 +121,8 @@ export default function DeskIcon({
           style={{ fontSize: metric.label }}
           /* Две строки и обрыв: «Ведомость оборудования системы В-1» не должна
              наезжать на соседний значок */
-          className={`w-full text-center leading-tight line-clamp-2 break-words ${
-            selected ? 'text-emerald-900 dark:text-emerald-100 font-semibold' : 'text-slate-700 dark:text-slate-150'
+          className={`-mx-1 w-[calc(100%+8px)] shrink-0 text-center leading-tight text-balance line-clamp-2 break-words ${
+            selected ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-700 dark:text-slate-150'
           }`}
         >
           {titleOf(item)}

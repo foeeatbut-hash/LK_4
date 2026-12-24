@@ -22,7 +22,7 @@ export type WindowsEquipmentSourcePick =
 export type WindowsEquipmentSourceFolderPick =
   | { canceled: true }
   | { canceled: false; folder: WindowsFileRef };
-export type WindowsKnownFolder = 'desktop' | 'documents' | 'downloads' | 'custom';
+export type WindowsKnownFolder = 'desktop' | 'publicDesktop' | 'documents' | 'downloads' | 'pictures' | 'custom';
 export interface WindowsRoot { id: string; name: string; kind: WindowsKnownFolder; available: boolean; network?: boolean; /** Место только для чтения (Каталог ВЕЗА) */ readOnly?: boolean }
 export interface WindowsVolume {
   id: string; name: string; kind: 'fixed' | 'removable' | 'network' | 'optical' | 'ram'; networkPath?: string; size: number | null; free: number | null; root: WindowsRoot;

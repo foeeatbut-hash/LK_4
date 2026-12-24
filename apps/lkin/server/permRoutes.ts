@@ -163,6 +163,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/(equipment\/view-templates|table-templates)(?:\/|$)/, kind: 'своё',
     why: 'Виды таблиц: личный шаблон меняет только хозяин; общий вид таблицы — общий для отдела' },
+  { method: /^PUT$/, path: /^\/api\/shell\/[^/]+$/, kind: 'своё', why: 'Свой рабочий стол: окна, значки и личные настройки; чей — решает сессия (shellState.ts)' },
   { method: /^POST$/, path: /^\/api\/settings\/[^/]+$/, kind: 'обработчик', why: 'Свои настройки; общие — только администратор или правило ключа (settings.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+\/signature$/, kind: 'обработчик', why: 'Своя подпись; чужая — с правом «Управление сотрудниками» (users.ts)' },
   { method: /^POST$/, path: re(`${P}\\/access-request$`), kind: 'обработчик', why: 'Запрос доступа к проекту: не чаще раза в 10 минут, только к существующему проекту' },

@@ -15,10 +15,11 @@ import React from 'react';
 import {
   Bell, BellOff, Monitor, LayoutGrid, MessageCircleQuestion, ArrowUpCircle,
 } from 'lucide-react';
-import { SECTIONS } from '../workspace/sections';
-import { visibleSections } from '../lib/appPolicy';
+import { SECTIONS, sectionForPath } from '../workspace/sections';
+import { deskAction } from '../lib/deskKeys';
+import { sectionAccess, visibleSections } from '../lib/appPolicy';
 import { useAppContext } from '../store/policyStore';
-import { openSectionWindow, rememberSectionUse } from '../store/workspaceStore';
+import { openSecondScreen, rememberSectionUse } from '../store/workspaceStore';
 import { useStore } from '../store/store';
 import { hasAdminRole } from '../lib/permissions';
 import { useNotificationStore } from '../store/notificationStore';
@@ -29,6 +30,7 @@ import { useMailStore } from '../store/mailStore';
 import { useWindowStore, openPaths, activeWindowPath, windowsOf } from '../store/windowStore';
 import TaskbarRunMark from './TaskbarRunMark';
 import DraftsButton from './drafts/DraftsButton';
+import { useDraftsPanelStore } from '../store/draftsPanelStore';
 import { useDesktopStore } from '../store/desktopStore';
 import { buildTaskbar, clockLabel, deadlineLabel, badgeLabel, trayFit, runState, PEEK_DELAY, PEEK_GRACE } from '../lib/taskbar';
 import { snapshotWindows, useThumbKeeper } from './useWindowThumbs';
@@ -43,6 +45,7 @@ import DbStatusTray from './shell/DbStatusTray';
 import AppVersionBadge from './shell/AppVersionBadge';
 import { useAssistantDockStore } from '../store/assistantDockStore';
 import { displayForRect } from '../../workspace/displays';
+import { isSecondScreen } from '../lib/shell';
 
 /** Минута — самый крупный шаг, который видно на часах без секунд */
 function useNow(): Date {
@@ -58,8 +61,11 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   const user = useStore((s) => s.user);
   const activeProject = useStore((s) => s.activeProject);
   const allWindows = useWindowStore(s => s.windows);
+  const rights = useAppContext();
+  // Программа, закрытая правом, не показывает и своих окон (см. WindowsLayer)
+  const permitted = React.useMemo(() => allWindows.filter((w) => sectionAccess(sectionForPath(w.path), rights) !== 'hide'), [allWindows, rights]);
   const displays = useWindowStore(s => s.displays);
-  const windows = React.useMemo(() => displayId === undefined ? allWindows : allWindows.filter(w => displayForRect(displays, w)?.id === displayId), [allWindows, displays, displayId]);
+  const windows = React.useMemo(() => displayId === undefined ? permitted : permitted.filter(w => displayForRect(displays, w)?.id === displayId), [permitted, displays, displayId]);
   const desk = useWindowStore((s) => s.desk);
   const toggleWindow = useWindowStore((s) => s.toggle);
   const minimizeAll = useWindowStore((s) => s.minimizeAll);
@@ -76,6 +82,18 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   const now = useNow();
   const [menu, setMenu] = React.useState<{ x: number; y: number; path: string } | null>(null);
   const [startOpen, setStartOpen] = React.useState(false);
+  const draftsLeft = useDraftsPanelStore((s) => s.total > 0 || s.displayId !== null);
+  // «Пуск» с клавиатуры — на том мониторе, где человек сейчас работает
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (deskAction(e, { typing: false }) !== 'start') return;
+      if (displayId !== undefined && useWindowStore.getState().activeDisplayId !== displayId) return;
+      e.preventDefault();
+      setStartOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [displayId]);
   // Наведение раскрывает карточки окон программы. 400 мс — столько же, сколько
   // ждёт всплывающая подсказка: быстрое движение мимо кнопки ничего не открывает.
   // Когда карточки уже на экране, соседняя кнопка переключает их сразу — иначе
@@ -244,7 +262,7 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
     ...(SECTIONS.find((s) => s.path === menu.path)?.multi && !SECTIONS.find((s) => s.path === menu.path)?.fileOnly
       ? [{ label: 'Новое окно', onClick: () => useWindowStore.getState().openAnother(menu.path) }] : []),
     ...(SECTIONS.find((s) => s.path === menu.path)?.fileOnly ? [] : [
-      { label: 'Открыть в отдельном окне', onClick: () => openSectionWindow(menu.path) },
+      ...(isSecondScreen ? [] : [{ label: 'Открыть на втором экране', onClick: () => openSecondScreen(menu.path) }]),
       barPins.includes(menu.path)
       ? { label: 'Открепить от панели', separated: true, onClick: () => unpinBar(menu.path) }
       : { label: 'Закрепить на панели', separated: true, onClick: () => pinBar(menu.path) },
@@ -304,7 +322,8 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
         <LayoutGrid size={BAR_ICON} className="shrink-0" />
       </button>
 
-      <DraftsButton displayId={displayId} />
+      {/* Новых черновиков нет: файл создаётся сразу настоящим. Кнопка нужна, пока не разобраны прежние */}
+      {draftsLeft && <DraftsButton displayId={displayId} />}
       <div className="shrink-0" style={{ width: BAR_GAP }} />
 
       {/* Полоса кнопок не прокручивается. Прокрутка здесь давала скроллбар во

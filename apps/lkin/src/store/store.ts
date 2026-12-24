@@ -4,6 +4,7 @@ import { logoutSession, markSessionEstablished } from '../config/env';
 import { useToastStore } from './toastStore';
 import { prepareSessionClose } from '../lib/closeGuard';
 import { pageState } from '../lib/pageStateMemory';
+import { setPref } from '../lib/userPrefs';
 import { applyGlass, readGlass, type GlassState } from '../lib/glass';
 
 type User = {
@@ -142,6 +143,7 @@ export const useStore = create<AppState>((set, get) => {
     setActiveProject: (project) => {
       const state = get();
       if (state.user) {
+        setPref('shell.project', project);
         if (project) {
           localStorage.setItem(`max_active_project_${state.user.id}`, JSON.stringify(project));
         } else {
@@ -154,6 +156,7 @@ export const useStore = create<AppState>((set, get) => {
     theme: initialTheme,
     toggleTheme: () => {
       const nextTheme = get().theme === 'light' ? 'dark' : 'light';
+      setPref('shell.theme', nextTheme);
       localStorage.setItem('theme', nextTheme);
       
       const state = get();
@@ -172,6 +175,7 @@ export const useStore = create<AppState>((set, get) => {
     density: initialDensity,
     setDensity: (d) => {
       localStorage.setItem(DENSITY_KEY, d);
+      setPref('shell.density', d);
       applyDensity(d);
       set({ density: d });
     },

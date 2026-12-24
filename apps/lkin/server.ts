@@ -108,6 +108,7 @@ import { registerModuleAttachRoutes } from './server/routes/moduleAttach.js';
 import { registerProjectFolderBindingRoutes } from './server/routes/projectFolderBindings.js';
 import { registerFileSharingRoutes } from './server/routes/fileSharing.js';
 import { registerDesktopRoutes } from './server/routes/desktop.js';
+import { registerShellStateRoutes } from './server/routes/shellState.js';
 import { registerMailRoutes } from './server/routes/mail.js';
 import { registerMailSharedRoutes } from './server/routes/mailShared.js';
 import { registerMailComposeRoutes } from './server/routes/mailCompose.js';
@@ -1181,6 +1182,7 @@ registerExplorerSettingsRoutes(app); // шаблон папки проекта �
 registerModuleAttachRoutes(app, { can: userCan });
 registerProjectFolderBindingRoutes(app, { mayManage: req => mayFeature(req, 'project.manage') });
 registerDesktopRoutes(app, { can: userCan }); // запись на стол — по праву «Загрузка файлов» (вторая защита после шлюза)
+registerShellStateRoutes(app); // окна, значки и личные настройки сотрудника в общей базе
 registerInsightRoutes(app);
 registerGuideRoutes(app, { io });
 registerTranslateRoutes(app, { mayFeature });

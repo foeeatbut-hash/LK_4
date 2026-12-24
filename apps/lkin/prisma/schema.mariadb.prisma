@@ -41,6 +41,7 @@ model User {
   sentMessages      ChatMessage[] @relation("SentMessages")
   receivedMessages  ChatMessage[] @relation("ReceivedMessages")
   chatGroups        ChatGroup[]   @relation("GroupMembers")
+  shellState        UserShellState[]
 
   @@index([departmentId])
 }
@@ -951,6 +952,20 @@ model ChatTyping {
   @@index([chatKey, at])
 }
 
+
+/// Рабочий стол и личные настройки сотрудника: окна, значки, панель, «Пуск» (server/routes/shellState.ts).
+/// Одна строка на часть; version — сверка, когда человек работает на двух компьютерах сразу
+model UserShellState {
+  id        String   @id @default(uuid())
+  userId    String
+  part      String // "windows" | "windows-2" | "desk" | "prefs"
+  value     String   @db.LongText // JSON
+  version   Int      @default(1)
+  updatedAt DateTime @default(now()) @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, part])
+}
 
 model AppSetting {
   id        String   @id @default(uuid())

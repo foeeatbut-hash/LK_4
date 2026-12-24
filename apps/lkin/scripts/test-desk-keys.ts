@@ -2,10 +2,8 @@
  * Проверки клавиш рабочего стола и окон.
  *
  * Здесь ошибка не видна глазом и не падает: сочетание, перехваченное не
- * вовремя, просто отнимает клавишу у того, кто печатает. Инженер стирает букву
- * в имени файла клавишей Delete, а стол понимает это как «удалить документ» —
- * и документ уходит в корзину молча. Поэтому проверяется прежде всего то, чего
- * стол делать НЕ должен.
+ * вовремя, просто отнимает клавишу у того, кто печатает. Поэтому проверяется
+ * прежде всего то, чего оболочка делать НЕ должна.
  */
 import { deskAction, isTyping, nextInCycle } from '../src/lib/deskKeys';
 
@@ -16,19 +14,17 @@ const check = (name: string, cond: boolean, got?: unknown) => {
   console.error(`  ✗ ${name}${got === undefined ? '' : ` — получили ${JSON.stringify(got)}`}`);
 };
 
-const sel = { typing: false, hasSelection: true };
-const empty = { typing: false, hasSelection: false };
-const typing = { typing: true, hasSelection: true };
+const empty = { typing: false };
+const typing = { typing: true };
 
-console.log('Пока печатают — стол молчит');
+console.log('Пока печатают — окна не трогаем');
 {
-  check('Delete во время набора не удаляет', deskAction({ key: 'Delete' }, typing) === null);
-  check('F2 во время набора не переименовывает', deskAction({ key: 'F2' }, typing) === null);
-  check('Enter во время набора не открывает', deskAction({ key: 'Enter' }, typing) === null);
-  check('Ctrl+A во время набора выделяет текст, а не значки', deskAction({ key: 'a', ctrlKey: true }, typing) === null);
-  check('Escape во время набора не наш', deskAction({ key: 'Escape' }, typing) === null);
+  check('Ctrl+F4 во время набора не закрывает', deskAction({ key: 'F4', ctrlKey: true }, typing) === null);
+  check('Ctrl+Shift+N во время набора не наш', deskAction({ key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true }, typing) === null);
+  check('Delete и буквы не наши никогда', deskAction({ key: 'Delete' }, empty) === null && deskAction({ key: 'd', code: 'KeyD' }, empty) === null);
   // Переключение окон — не правка содержимого, его отбирать нельзя
   check('Alt+Tab работает и во время набора', deskAction({ key: 'Tab', altKey: true }, typing) === 'nextWindow');
+  check('и Ctrl+` тоже', deskAction({ key: 'ё', code: 'Backquote', ctrlKey: true }, typing) === 'nextWindow');
 }
 
 console.log('Что считается набором');
@@ -41,32 +37,20 @@ console.log('Что считается набором');
   check('пусто не роняет', !isTyping(null));
 }
 
-console.log('Действия со значком');
+console.log('Клавиши окон — по клавише, а не по букве');
 {
-  check('F2 — переименовать', deskAction({ key: 'F2' }, sel) === 'rename');
-  check('Delete — убрать', deskAction({ key: 'Delete' }, sel) === 'remove');
-  check('Enter — открыть', deskAction({ key: 'Enter' }, sel) === 'open');
-  check('Alt+Enter — свойства', deskAction({ key: 'Enter', altKey: true }, sel) === 'properties');
-  check('без выделения переименовывать нечего', deskAction({ key: 'F2' }, empty) === null);
-  check('без выделения удалять нечего', deskAction({ key: 'Delete' }, empty) === null);
-  check('без выделения открывать нечего', deskAction({ key: 'Enter' }, empty) === null);
-  check('без выделения и свойств нет', deskAction({ key: 'Enter', altKey: true }, empty) === null);
-}
-
-console.log('Общие');
-{
-  check('Ctrl+A — выделить всё', deskAction({ key: 'a', ctrlKey: true }, empty) === 'selectAll');
-  check('и в русской раскладке', deskAction({ key: 'ф', ctrlKey: true }, empty) === 'selectAll');
-  check('Cmd+A тоже', deskAction({ key: 'a', metaKey: true }, empty) === 'selectAll');
-  check('F5 — обновить', deskAction({ key: 'F5' }, empty) === 'refresh');
-  check('Escape снимает выделение', deskAction({ key: 'Escape' }, sel) === 'clearSelection');
-  check('Ctrl+F4 закрывает окно', deskAction({ key: 'F4', ctrlKey: true }, empty) === 'closeWindow');
-  check('Ctrl+Alt+D сворачивает всё', deskAction({ key: 'd', ctrlKey: true, altKey: true }, empty) === 'minimizeAll');
-  check('и в русской раскладке', deskAction({ key: 'в', ctrlKey: true, altKey: true }, empty) === 'minimizeAll');
+  const alt = (code: string, key = '') => deskAction({ key, code, ctrlKey: true, altKey: true }, empty);
+  check('Ctrl+Alt+D — показать стол', alt('KeyD', 'd') === 'minimizeAll');
+  check('и в русской раскладке', alt('KeyD', 'в') === 'minimizeAll');
+  check('Ctrl+Alt+W — закрыть', alt('KeyW', 'ц') === 'closeWindow');
+  check('Ctrl+Alt+S — Пуск', alt('KeyS', 'ы') === 'start');
+  check('стрелки — доли, во весь стол и свернуть', ['Left', 'Right', 'Up', 'Down'].map((k) => alt(`Arrow${k}`)).join() === 'snapLeft,snapRight,grow,shrink');
+  check('с Shift — не наше', deskAction({ key: 'D', code: 'KeyD', ctrlKey: true, altKey: true, shiftKey: true }, empty) === null);
   check('Ctrl+Escape открывает Пуск', deskAction({ key: 'Escape', ctrlKey: true }, empty) === 'start');
+  check('Ctrl+Shift+` — назад', deskAction({ key: '~', code: 'Backquote', ctrlKey: true, shiftKey: true }, empty) === 'prevWindow');
   check('Shift+Alt+Tab — назад', deskAction({ key: 'Tab', altKey: true, shiftKey: true }, empty) === 'prevWindow');
-  check('чужая клавиша не наша', deskAction({ key: 'q' }, sel) === null);
-  check('одна буква без модификаторов не наша', deskAction({ key: 'a' }, sel) === null);
+  check('Ctrl+F4 закрывает окно', deskAction({ key: 'F4', ctrlKey: true }, empty) === 'closeWindow');
+  check('Ctrl+A оставляем содержимому', deskAction({ key: 'a', code: 'KeyA', ctrlKey: true }, empty) === null);
 }
 
 console.log('Обход окон');

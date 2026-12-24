@@ -1,22 +1,24 @@
 /**
- * Клавиши рабочего стола и окон.
+ * Клавиши окон.
  *
  * Вынесено из разметки, потому что ломается незаметно: сочетание, перехваченное
  * не вовремя, не падает и не мигает — оно просто отнимает клавишу у того, кто
- * в этот момент печатает. Инженер, набирающий имя файла, нажимает Delete,
- * чтобы стереть букву, а стол понимает это как «удалить документ».
+ * в этот момент печатает.
  *
- * Отсюда главное правило: пока курсор в поле ввода, стол не слышит ничего.
+ * LK-in живёт во вкладке браузера, поэтому Alt+Tab, Ctrl+W, Ctrl+N и клавиша Win
+ * до него чаще всего не доходят: их забирают Windows и браузер. Привычные
+ * сочетания оставлены на случай, если дошли, а рядом есть свои — на Ctrl+Alt и
+ * Ctrl+`. Клавиши значков стола живут в самом столе (components/Desktop).
  */
 
 export type DeskAction =
-  | 'open' | 'rename' | 'remove' | 'properties' | 'selectAll' | 'refresh'
-  | 'clearSelection' | 'toggleView'
-  | 'nextWindow' | 'prevWindow' | 'closeWindow' | 'minimizeAll' | 'start'
-  | 'newWindow' | 'snapPanel';
+  | 'nextWindow' | 'prevWindow' | 'closeWindow' | 'minimizeAll' | 'start' | 'newWindow' | 'snapPanel'
+  | 'snapLeft' | 'snapRight' | 'grow' | 'shrink';
 
 export interface KeyEventLike {
   key: string;
+  /** Клавиша, а не буква: раскладка бывает русской */
+  code?: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -34,42 +36,33 @@ export function isTyping(el: { tagName?: string; isContentEditable?: boolean } |
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+const CTRL_ALT: Record<string, DeskAction> = {
+  KeyD: 'minimizeAll', KeyW: 'closeWindow', KeyS: 'start', KeyZ: 'snapPanel',
+  ArrowLeft: 'snapLeft', ArrowRight: 'snapRight', ArrowUp: 'grow', ArrowDown: 'shrink',
+};
+
 /**
  * Что делать по нажатию. null — не наше сочетание, отдаём дальше.
  *
  * `typing` приходит извне, а не вычисляется здесь: модуль не знает про DOM,
  * и это же позволяет его проверить.
  */
-export function deskAction(e: KeyEventLike, opts: { typing: boolean; hasSelection: boolean }): DeskAction | null {
+export function deskAction(e: KeyEventLike, opts: { typing: boolean }): DeskAction | null {
   const ctrl = !!(e.ctrlKey || e.metaKey);
 
-  // Alt+Tab и «Пуск» работают даже во время набора: это переключение между
-  // окнами, а не правка содержимого. Так же ведёт себя и настоящая система
-  if (e.altKey && e.key === 'Tab') return e.shiftKey ? 'prevWindow' : 'nextWindow';
-  if (ctrl && e.altKey && (e.key === 'd' || e.key === 'в' || e.key === 'D' || e.key === 'В')) return 'minimizeAll';
+  // Переключение окон работает и во время набора: содержимого оно не правит
+  if (e.altKey && !ctrl && e.key === 'Tab') return e.shiftKey ? 'prevWindow' : 'nextWindow';
+  if (e.ctrlKey && !e.altKey && e.code === 'Backquote') return e.shiftKey ? 'prevWindow' : 'nextWindow';
+  if (e.ctrlKey && e.altKey && !e.shiftKey && e.code && CTRL_ALT[e.code]) return CTRL_ALT[e.code];
   if (ctrl && e.key === 'Escape') return 'start';
 
   if (opts.typing) return null;
 
-  // Ещё одно окно той же программы — Ctrl+Shift+N, а не Ctrl+N. Голый Ctrl+N
-  // Блокнот уже занял под новую заметку, и отнимать у раздела то, чем в нём
-  // пользуются каждый день, ради оболочки неправильно
-  if (ctrl && e.shiftKey && !e.altKey && (e.key === 'n' || e.key === 'т' || e.key === 'N' || e.key === 'Т')) return 'newWindow';
-  if (e.key === 'z' || e.key === 'Z' || e.key === 'я' || e.key === 'Я') {
-    // Win+Z — как в системе. metaKey у нас уже занят под Ctrl, поэтому ловим
-    // только настоящую клавишу Win (в браузере она приходит как metaKey без ctrl)
-    if (e.metaKey && !e.ctrlKey && !e.altKey) return 'snapPanel';
-  }
-
-  if (e.key === 'Escape') return 'clearSelection';
-  if (ctrl && (e.key === 'a' || e.key === 'ф' || e.key === 'A' || e.key === 'Ф')) return 'selectAll';
+  // Ещё одно окно той же программы — Ctrl+Shift+N, а не Ctrl+N: голый Ctrl+N
+  // разделы занимают под новую запись
+  if (ctrl && e.shiftKey && !e.altKey && e.code === 'KeyN') return 'newWindow';
+  if (e.metaKey && !e.ctrlKey && !e.altKey && e.code === 'KeyZ') return 'snapPanel';
   if (ctrl && e.key === 'F4') return 'closeWindow';
-  if (e.key === 'F5') return 'refresh';
-  if (e.altKey && e.key === 'Enter') return opts.hasSelection ? 'properties' : null;
-  if (!opts.hasSelection) return null;
-  if (e.key === 'F2') return 'rename';
-  if (e.key === 'Delete') return 'remove';
-  if (e.key === 'Enter') return 'open';
   return null;
 }
 
