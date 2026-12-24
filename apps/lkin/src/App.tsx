@@ -23,6 +23,7 @@ import TagNavigationPanel from './components/TagNavigationPanel';
 import { useProblemPanel, openProblemPanel, closeProblemPanel } from './feedback/problemPanel';
 import GuideSpotlight from './components/guide/GuideSpotlight';
 import { useGuideStore } from './guide/store';
+import { setSessionNotice } from './lib/sessionNotice';
 import { Bug } from 'lucide-react';
 import OwnedFileShareSync from './components/explorer/OwnedFileShareSync';
 import { ENV_CONFIG } from './config/env';
@@ -112,8 +113,9 @@ function AnimatedRoutes() {
 
   // Сессия API истекла или профиль отключён (401 от сервера) → на экран входа
   React.useEffect(() => {
-    const onExpired = () => {
+    const onExpired = (event: Event) => {
       if (useStore.getState().user) {
+        setSessionNotice((event as CustomEvent).detail?.reason || 'Сеанс закончился. Войдите заново.');
         useStore.getState().setUser(null);
       }
     };

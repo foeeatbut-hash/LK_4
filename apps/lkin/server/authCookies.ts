@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import type { Request, Response, RequestHandler } from 'express';
+import { csrfCookieName, sessionCookieName } from '../shared/sessionCookies.js';
 
-export const AUTH_COOKIE = 'flux_session';
-export const CSRF_COOKIE = 'flux_csrf';
+const authCookie = (req: { headers: any }) => sessionCookieName(req.headers?.host);
+const csrfCookie = (req: { headers: any }) => csrfCookieName(req.headers?.host);
 const MAX_AGE = 8 * 60 * 60 * 1000;
 
 export function requestCookie(req: { headers: any }, name: string): string {
@@ -18,7 +19,7 @@ export function requestCookie(req: { headers: any }, name: string): string {
 export function authTokenFromRequest(req: { headers: any }): string {
   const header = String(req.headers?.authorization || '');
   if (header) return /^Bearer\s+([^\s]+)$/i.exec(header)?.[1] || '';
-  return requestCookie(req, AUTH_COOKIE);
+  return requestCookie(req, authCookie(req));
 }
 function same(a: string, b: string): boolean {
   const left = Buffer.from(a), right = Buffer.from(b);
@@ -39,6 +40,8 @@ export function validCsrf(value: string, token: string, secret: string): boolean
  */
 const normalRoute = (path: string) => String(path || '').toLowerCase().replace(/\/+$/, '');
 const isLoginRoute = (path: string) => ['/api/login', '/api/owner/setup'].includes(normalRoute(path));
+/** Смена своего пароля выдаёт новый сеанс взамен закрытого; CSRF-подпись прежнего она предъявляет, как любая запись */
+const issuesSession = (path: string) => isLoginRoute(path) || normalRoute(path) === '/api/auth/password';
 
 export function createCookieAuth(secret: string) {
   // За TLS-прокси, чей адрес не loopback, req.secure остаётся false: флаг
@@ -49,26 +52,26 @@ export function createCookieAuth(secret: string) {
   const issue = (req: Request, res: Response, token: string) => {
     const nonce = crypto.randomBytes(24).toString('hex');
     const csrf = `${nonce}.${csrfSignature(nonce, token, secret)}`;
-    res.cookie(AUTH_COOKIE, token, options(req));
-    res.cookie(CSRF_COOKIE, csrf, { ...options(req), httpOnly: false, sameSite: 'strict' });
+    res.cookie(authCookie(req), token, options(req));
+    res.cookie(csrfCookie(req), csrf, { ...options(req), httpOnly: false, sameSite: 'strict' });
     res.setHeader('Cache-Control', 'no-store');
   };
   const clear = (req: Request, res: Response) => {
-    res.clearCookie(AUTH_COOKIE, { ...options(req), maxAge: undefined });
-    res.clearCookie(CSRF_COOKIE, { ...options(req), maxAge: undefined, httpOnly: false, sameSite: 'strict' });
+    res.clearCookie(authCookie(req), { ...options(req), maxAge: undefined });
+    res.clearCookie(csrfCookie(req), { ...options(req), maxAge: undefined, httpOnly: false, sameSite: 'strict' });
     res.setHeader('Cache-Control', 'no-store');
   };
   const middleware: RequestHandler = (req, res, next) => {
-    const cookie = requestCookie(req, AUTH_COOKIE);
+    const cookie = requestCookie(req, authCookie(req));
     const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (cookie && !req.headers.authorization && mutation && !isLoginRoute(req.path)) {
-      const csrf = requestCookie(req, CSRF_COOKIE);
+      const csrf = requestCookie(req, csrfCookie(req));
       const header = String(req.headers['x-flux-csrf'] || '');
       if (!csrf || !same(csrf, header) || !validCsrf(csrf, cookie, secret)) {
         res.status(403).json({ error: 'Проверка безопасности сессии не пройдена. Обновите страницу.' }); return;
       }
     }
-    if (isLoginRoute(req.path)) {
+    if (issuesSession(req.path)) {
       const transport = String(req.headers['x-flux-auth-transport'] || '');
       if (transport === 'cookie') {
         // A custom header cannot be sent by a cross-site HTML form. Reject an

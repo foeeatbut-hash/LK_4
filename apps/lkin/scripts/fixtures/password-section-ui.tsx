@@ -7,7 +7,7 @@ import { useStore } from '../../src/store/store';
 import { useToastStore } from '../../src/store/toastStore';
 import '../../src/index.css';
 
-// Роль берётся из адреса (?role=OWNER) — так проверяется, что владельцу раздел не показывается
+// Роль берётся из адреса (?role=OWNER) — у владельца пароль длиннее
 const role = new URLSearchParams(location.search).get('role') || 'ADMIN';
 useStore.setState({ user: { id: 'u-self', name: 'Иванова Мария', symbol: '3310', role, isActive: true } as any });
 // Уведомления копятся здесь: на странице проверки их контейнер не нарисован, а исчезают они по таймеру

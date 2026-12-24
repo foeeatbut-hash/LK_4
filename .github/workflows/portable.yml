@@ -1,0 +1,125 @@
+name: Портабл LK-in (Windows)
+
+# Папка LK-in собирается и проходит весь путь версии на Windows: запуск, выкладка в базу,
+# обновление, возврат. База — временная, поднимается здесь же. Секреты не нужны.
+on:
+  pull_request:
+    paths:
+      - 'apps/lkin/server/release/**'
+      - 'apps/lkin/server/routes/releases.ts'
+      - 'apps/lkin/scripts/*portable*'
+      - 'apps/lkin/scripts/test-release*'
+      - 'apps/lkin/package-lock.json'
+      - 'deploy/mariadb/lk4-new.sql'
+      - '.github/workflows/portable.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Без редакторов Офиса: быстро и на каждую правку обновления
+  update:
+    name: Обновление и возврат
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LKIN_ALLOW_NO_OFFICE: '1'
+      LKIN_RELEASES_DIR: ${{ github.workspace }}\build\releases
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Библиотеки
+        run: |
+          foreach ($d in @('packages\core', 'packages\selection', 'apps\lkin')) {
+            Push-Location $d; npm ci --no-audit --no-fund; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Pop-Location
+          }
+      - name: Подпись, упаковка, установка
+        working-directory: apps/lkin
+        run: npm run generate:all && npx tsx scripts/test-release.ts
+      - name: Папка LK-in
+        working-directory: apps/lkin
+        run: npm run portable -- "$env:RUNNER_TEMP\портабл\LK-in"
+      - name: Временная база
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '11.4.4'
+          Invoke-WebRequest "https://archive.mariadb.org/mariadb-$v/winx64-packages/mariadb-$v-winx64.zip" -OutFile "$env:RUNNER_TEMP\db.zip"
+          Expand-Archive "$env:RUNNER_TEMP\db.zip" "$env:RUNNER_TEMP\db"
+          $bin = "$env:RUNNER_TEMP\db\mariadb-$v-winx64\bin"
+          & "$bin\mariadb-install-db.exe" "--datadir=$env:RUNNER_TEMP\dbdata" --password=test-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$bin\mariadbd.exe" -ArgumentList "--datadir=$env:RUNNER_TEMP\dbdata", '--port=33306', '--bind-address=127.0.0.1', '--max-allowed-packet=4M', '--character-set-server=utf8mb4'
+          foreach ($i in 1..60) { & "$bin\mariadb-admin.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only ping 2>$null; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
+          & "$bin\mariadb.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only -e 'CREATE DATABASE Flux CHARACTER SET utf8mb4'
+          cmd /c "`"$bin\mariadb.exe`" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only --default-character-set=utf8mb4 Flux < deploy\mariadb\lk4-new.sql"
+          exit $LASTEXITCODE
+      - name: Весь путь версии
+        working-directory: apps/lkin
+        env:
+          LKIN_TEST_DATABASE_URL: mysql://root:test-only@127.0.0.1:33306/Flux
+        run: |
+          $env:LKIN_TEST_PORTABLE = "$env:RUNNER_TEMP\портабл\LK-in"
+          npx tsx scripts/test-release-live.ts
+      - name: Запуск, остановка и повторный запуск через CMD
+        env:
+          DATABASE_URL: mysql://root:test-only@127.0.0.1:33306/Flux
+          LKIN_DB: mysql
+          LKIN_NO_WINDOW: '1'
+        run: |
+          $dir = "$env:RUNNER_TEMP\портабл\LK-in"
+          foreach ($i in 1..2) {
+            cmd /c "`"$dir\LK-in.cmd`" < nul"; if ($LASTEXITCODE) { exit 1 }
+            $port = (Get-Content -Raw "$dir\data\port.json" | ConvertFrom-Json).port
+            if (-not (Invoke-RestMethod "http://127.0.0.1:$port/api/health").ok) { throw 'LK-in не отвечает' }
+            cmd /c "`"$dir\STOP.cmd`" < nul"; if ($LASTEXITCODE) { exit 1 }
+            try { Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 3 | Out-Null; $alive = $true } catch { $alive = $false }
+            if ($alive) { throw 'LK-in не остановилась' }
+          }
+          exit 0
+      - name: Журналы
+        if: failure()
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP", "$env:TEMP" -Recurse -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'LK-in|lkin' } | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Encoding UTF8 -Tail 60 }
+
+  # Полная папка с редакторами Документ, Таблица и PDF: её можно скачать и отдать сотруднику
+  full:
+    name: Полная папка с Офисом
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LKIN_RELEASES_DIR: ${{ github.workspace }}\build\releases
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Библиотеки
+        run: |
+          foreach ($d in @('packages\core', 'packages\selection', 'apps\lkin')) {
+            Push-Location $d; npm ci --no-audit --no-fund; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Pop-Location
+          }
+      - name: Редакторы Офиса
+        working-directory: apps/lkin
+        run: npm run build:office
+      - name: Папка LK-in
+        working-directory: apps/lkin
+        run: npm run generate:all && npm run portable -- "$env:GITHUB_WORKSPACE\build\portable\LK-in"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LK-in
+          path: build/portable
+          include-hidden-files: true
+          retention-days: 7

@@ -180,6 +180,7 @@ function rowsForView(entries: WindowsFileEntry[], view: FolderView, columns: num
 function displayWidth(view: FolderView, id: FolderColumn) { return Math.min(800, Math.max(60, view.widths[id] ?? 140)); }
 
 export default function ContentsPane({ entries, rootId, selection, view, onViewChange, onOpen, onContext, onDragStart, onDrop, scrollRef, loadMore, hasMore = false, busy = false, editing, doc }: ContentsPaneProps) {
+  const headerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
   const [containerHeight, setContainerHeight] = useState(500);
@@ -384,13 +385,15 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
   };
 
   return <section tabIndex={-1} className={`flex min-h-0 min-w-0 flex-1 flex-col ${T.pane} ${T.text}`} style={{ fontFamily: FONT_STACK }} onKeyDown={onKeyDown}>
-    {view.layout === 'details' && <div role="row" className={`sticky top-0 z-10 flex h-[30px] shrink-0 border-b text-xs ${T.line} ${T.surface} ${T.muted}`} style={{ paddingLeft: view.checkboxes ? 28 : 0 }}>
+    {view.layout === 'details' && <div ref={headerRef} role="row" className={`sticky top-0 z-10 flex h-[30px] shrink-0 overflow-hidden border-b text-xs ${T.line} ${T.surface} ${T.muted}`} style={{ paddingLeft: view.checkboxes ? 28 : 0 }}>
       {columns.map((column) => <div key={column} role="columnheader" data-column-header className={`group relative flex h-full min-w-0 items-center border-r px-2 ${T.line}`} style={{ width: displayWidth(view, column), flex: `0 0 ${displayWidth(view, column)}px` }} onContextMenu={(event) => { event.preventDefault(); setColumnMenu({ x: event.clientX, y: event.clientY }); }}>
         <button type="button" disabled={!(['name', 'modified', 'type', 'size'] as FolderColumn[]).includes(column)} className="min-w-0 flex-1 truncate text-left disabled:cursor-default" onClick={() => { const sort = column === 'modified' ? 'modified' : column === 'size' ? 'size' : column === 'type' ? 'type' : 'name'; onViewChange({ ...view, sort, descending: view.sort === sort ? !view.descending : false }); }}>{COLUMN_LABEL[column]}</button>
         <span role="separator" aria-orientation="vertical" aria-label={`Ширина столбца ${COLUMN_LABEL[column]}`} className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-[#0067c0]/50" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); resize.current = { column, x: event.clientX, width: displayWidth(view, column) }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => resizeColumn(event)} onPointerUp={() => { resize.current = null; }} />
       </div>)}
+      {/* Запас на полосу прокрутки списка: без него последний столбец разошёлся бы с шапкой */}
+      <span className="w-6 shrink-0" />
     </div>}
-    <div ref={(node) => { containerRef.current = node; if (scrollRef) (scrollRef as React.MutableRefObject<HTMLDivElement | null>).current = node; }} className="relative min-h-0 flex-1 overflow-auto outline-none" tabIndex={0} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
+    <div onScroll={(event) => { if (headerRef.current) headerRef.current.scrollLeft = event.currentTarget.scrollLeft; }} ref={(node) => { containerRef.current = node; if (scrollRef) (scrollRef as React.MutableRefObject<HTMLDivElement | null>).current = node; }} className="relative min-h-0 flex-1 overflow-auto outline-none" tabIndex={0} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
       {view.layout === 'list' ? <div className="relative h-full" style={{ width: listVirtualizer.getTotalSize(), minWidth: '100%' }}>
         {visibleRows.map((virtualRow) => <div key={virtualRow.key} data-virtual-column={virtualRow.index} className="absolute top-0 h-full w-[196px]" style={{ left: virtualRow.start }}>
           <div data-entries-grid data-entry-flow="column-major" data-flow-row-count={listRowsPerColumn} className="flex h-full flex-col overflow-hidden border-r px-1" style={{ width: 196 }}>

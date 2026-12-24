@@ -100,6 +100,8 @@ function start() {
   if (enabled) {
     env.LKIN_SETTINGS_ID = token;
   }
+  // Здесь собирают версии для сотрудников (server/release): папка для частей и ключа обновлений
+  if (enabled) env.LKIN_RELEASES_DIR = path.join(cache, 'releases');
   // DISABLE_HMR: перенос файлов не меняет открытую страницу, новый код виден только после перезапуска
   if (live) env.DISABLE_HMR = 'true';
   const child = fork(path.join(activeDir,live?'server.ts':'dist/server.cjs'),[],

@@ -66,6 +66,8 @@ export function protectSessionSockets(io: Server, sessions: ReturnType<typeof cr
     try {
       const user = await sessions.validate(token);
       if (!user) return next(new Error('unauthorized'));
+      // Временный пароль: до его смены открыта только сама смена пароля
+      if (user.mustChangePassword === true) return next(new Error('password change required'));
       (socket as any).userId = user.id;
       socket.data.userId = user.id;
       const gate = sessionGate(sessions, token);

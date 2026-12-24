@@ -403,9 +403,9 @@ async function loadUntil(page: Page, count: number) {
     const selectedAt = async () => page.locator('[role="row"][data-entry-key]').evaluateAll((items) => items.map((item, index) => item.getAttribute('aria-selected') === 'true' ? index : -1).filter((index) => index >= 0));
     const SCENARIOS: Record<KeyAction, () => Promise<boolean>> = {
       open: async () => {
-        await fresh('', /Инструкция\.docx/); await docRow.click(); await page.keyboard.press('Enter');
+        await fresh('', /Архив\.bin/); await binRow.click(); await page.keyboard.press('Enter');
         // Файл без своего редактора открывает программа Windows
-        const file = await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'open' && request.ref.relativePath === 'Инструкция.docx'), undefined, { timeout: 5000 }).then(() => true, () => false);
+        const file = await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'open' && request.ref.relativePath === 'Архив.bin'), undefined, { timeout: 5000 }).then(() => true, () => false);
         await fresh('', /Инструкция\.docx/);
         await row(/Проекты/).click({ position: { x: 4, y: 8 } }); await page.keyboard.press('Enter');
         await row(/Отчёт\.xlsx/).waitFor();
@@ -670,6 +670,11 @@ async function loadUntil(page: Page, count: number) {
       for (const dark of [false, true]) {
         await page.evaluate((enabled) => document.documentElement.classList.toggle('dark', enabled), dark);
         const size = await page.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+        const [head, cell] = await page.evaluate(() => {
+          const list = document.querySelector<HTMLElement>('[data-windows-explorer] main .overflow-auto')!; list.scrollLeft = 9999; list.dispatchEvent(new Event('scroll'));
+          return ['[data-column-header]', '[data-entry-key] [role="cell"]'].map((selector) => Math.round([...document.querySelectorAll(selector)].at(-1)!.getBoundingClientRect().left));
+        });
+        ok(`Шапка столбцов едет вместе со списком при ${width}px`, Math.abs(head - cell) <= 1);
         ok(`Без горизонтального переполнения при ${width}px (${dark ? 'тёмная' : 'светлая'} тема)`, size.scroll <= size.client + 2);
       }
     }
@@ -691,17 +696,7 @@ async function loadUntil(page: Page, count: number) {
     await latePage.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose'));
     ok('Поздний ответ открытия закрывает токен даже после размонтирования Проводника', await latePage.evaluate(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'shellMenuClose')));
     await latePage.close();
-    // Браузер без Electron: моста к папкам нет, раздел не падает и объясняет, где Проводник работает
-    const bare = await browser.newPage({ viewport: { width: 1280, height: 820 } });
-    const bareErrors: string[] = [];
-    bare.on('pageerror', (error) => bareErrors.push(error.message));
-    await bare.goto(`${BASE}/scripts/fixtures/windows-explorer-ui.html`);
-    await bare.locator('[data-windows-explorer]').waitFor();
-    await bare.evaluate(() => { delete (window as any).electron.windowsFiles; (window as any).__go('/explorer?bare=1'); });
-    await bare.getByText('Проводник работает в Flux для Windows').waitFor();
-    ok('Без моста к папкам Проводник показывает пустое состояние, а не файлы и не ошибку', await bare.locator('[data-windows-explorer]').count() === 0 && bareErrors.length === 0);
-    await bare.screenshot({ path: `${SHOTS}/browser-empty.png` });
-    await bare.close();
+    // Состояния «моста к папкам нет» больше не бывает: Проводник всегда идёт через свой сервер (test-explorer-disk-ui.ts)
   } finally { await browser.close(); }
   console.log(`${passed} проверок пройдено, ${failed} провалено`);
   process.exit(failed ? 1 : 0);
