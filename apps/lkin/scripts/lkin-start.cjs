@@ -123,6 +123,8 @@ function start(url, previous, trial = false, remember = false) {
       env.LKIN_DB='mysql'; env.DATABASE_URL=url; env.LKIN_TEST_PROFILES='0';
     } else delete env.DATABASE_URL;
   }
+  // Здесь собирают версии для сотрудников (server/release): папка для частей и ключа обновлений
+  if (enabled) env.LKIN_RELEASES_DIR = path.join(cache, 'releases');
   // DISABLE_HMR: перенос файлов не меняет открытую страницу, новый код виден только после перезапуска
   if (live) env.DISABLE_HMR = 'true';
   const child = fork(path.join(activeDir,live?'server.ts':'dist/server.cjs'),[],

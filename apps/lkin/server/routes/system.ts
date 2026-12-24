@@ -51,6 +51,12 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
   app.get('/api/health', async (req: Request, res: Response) => {
     const databaseMode = loadAppConfig().current_db_type;
     const dialect = getDialect();
+    // S11: секрет смены базы (instance) и адрес общей базы — только окну на этой же машине;
+    // по сети /api/health их не отдаёт. Полностью секрет закроет только передача оболочке
+    // без HTTP (см. заметки SEC): локальная программа по-прежнему может спросить с 127.0.0.1
+    const fetchSite = req.headers?.['sec-fetch-site'];
+    const local = isLoopbackAddress(String(req.socket?.remoteAddress || '')) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');
+    const instance = local ? process.env.LKIN_SETTINGS_ID : undefined;
     try {
       // Время одного запроса к базе отдельно от дороги до сервера: индикатор
       // связи в трее отличает «медленная сеть» от «медленная база»
@@ -58,12 +64,6 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
       const needsSetup = await getPrisma().user.count() === 0;
       const dbMs = Math.round((performance.now() - started) * 10) / 10;
       res.setHeader('Cache-Control', 'no-store');
-      // S11: секрет смены базы (instance) и адрес общей базы — только окну на этой же машине;
-      // по сети /api/health их не отдаёт. Полностью секрет закроет только передача оболочке
-      // без HTTP (см. заметки SEC): локальная программа по-прежнему может спросить с 127.0.0.1
-      const fetchSite = req.headers?.['sec-fetch-site'];
-      const local = isLoopbackAddress(String(req.socket?.remoteAddress || '')) && (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none');
-      const instance = local ? process.env.LKIN_SETTINGS_ID : undefined;
       // V2: адрес общей базы может прийти из DATABASE_URL, а в config быть пустым или кривым —
       // это не повод отвечать «база недоступна»: просто не показываем адрес
       let loginTarget: string | undefined;
@@ -71,7 +71,7 @@ export function registerSystemRoutes(app: Express, deps: SystemDeps): void {
         try { const u = new URL(String(loadAppConfig().database_url || process.env.DATABASE_URL || '')); loginTarget = u.host + u.pathname; } catch { loginTarget = undefined; }
       }
       res.json({ ok: true, loginTarget, instance, recovery: process.env.LKIN_DB_RECOVERY === '1', uptime: Math.round(process.uptime()), version: appVersion, needsSetup, databaseMode, dialect, dbMs });
-    } catch (_) { res.status(503).json({ ok: false, version: appVersion, needsSetup: null, databaseMode, dialect, error: 'База временно недоступна' }); }
+    } catch (_) { res.status(503).json({ ok: false, instance, version: appVersion, needsSetup: null, databaseMode, dialect, error: 'База временно недоступна' }); }
   });
 
   // Ручная проверка/обновление структуры базы (только администратор). Проходит
