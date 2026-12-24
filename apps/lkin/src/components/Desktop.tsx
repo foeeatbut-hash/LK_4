@@ -10,7 +10,7 @@
  * Здесь только показ, мышь и клавиши.
  */
 import React from 'react';
-import { useDesktopStore } from '../store/desktopStore';
+import { keepStanding, otherwise, useDesktopStore } from '../store/desktopStore';
 import { useShellReady } from '../store/shellBinding';
 import { useUploadStore } from '../store/uploadStore';
 import { useAppContext } from '../store/policyStore';
@@ -24,7 +24,7 @@ import { onWindowsFilesChanged, windowsFilesRequest } from '../lib/windowsFiles'
 import { getClip, subscribeClip } from './files/fileOps';
 import type { CreateKind } from './files/createEntry';
 import ContextMenu from './ContextMenu';
-import DeskIcon, { titleOf } from './desktop/DeskIcon';
+import DeskIcon, { titleOf, type DeskIconActions } from './desktop/DeskIcon';
 import DeskList from './desktop/DeskList';
 import { deskMenu, iconMenu } from './desktop/deskMenus';
 import { isDeskFile, useDeskFiles } from './desktop/useDeskFiles';
@@ -35,8 +35,8 @@ const FILES_MIME = 'application/x-flux-entries';
 const DESK_MIME = 'application/x-lk-desk';
 
 export default function Desktop(_props: { screenOrigin?: { x: number; y: number } } = {}) {
-  const { items, icons, cells, sortBy, scale, view, selected, error, loading, root, roots, trashCount } = useDesktopStore();
-  const { load, countTrash, select, setCells, arrangeBy, setScale, setView } = useDesktopStore.getState();
+  const { items, icons, cells, sortBy, scale, view, selected, error, loading, root, roots, trashCount, windows } = useDesktopStore();
+  const { load, details, readPlaces, asWindows, countTrash, select, setCells, arrangeBy, setScale, setView } = useDesktopStore.getState();
   const ready = useShellReady((s) => s.ready);
   const files = useDeskFiles();
   const ctx = useAppContext();
@@ -55,26 +55,36 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
   const anchor = React.useRef<string | null>(null);
 
   // ── Что на столе ─────────────────────────────────────────────────────────
-  React.useEffect(() => { void load().then(countTrash); }, []);
+  // Значки не показываем, пока не известно, что лежит на столе: программы заняли бы
+  // места файлов и тут же отъехали. Но диск, который молчит, стол не держит
+  const [waited, setWaited] = React.useState(false);
+  React.useEffect(() => {
+    void load().then(() => { void countTrash(); void readPlaces(); });
+    const timer = setTimeout(() => setWaited(true), 3_000);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // Изменения из Windows. Папку слушает «Проводник»; стол перечитывает список
-  // целиком — события приходят пачками, поэтому после короткой паузы
+  // Изменения из Windows. Папку слушает «Проводник» и сам собирает события в пачки
+  // (server/disk/watch.ts); стол перечитывает изменившуюся папку сразу
   const watched = roots.join('|');
   React.useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const soon = () => { if (timer) return; timer = setTimeout(() => { timer = null; void load(); }, 200); };
     const refs = watched ? watched.split('|').map((rootId) => ({ rootId, relativePath: '' })) : [];
     for (const at of refs) void windowsFilesRequest({ action: 'watch', ref: at });
-    const off = onWindowsFilesChanged((change) => { if (refs.some((r) => r.rootId === change.rootId) && !change.relativePath.includes('/')) soon(); });
+    const off = onWindowsFilesChanged((change) => {
+      if (!refs.some((r) => r.rootId === change.rootId)) return;
+      if (change.entries) { if (!change.relativePath) details(change.rootId, change.entries); return; }
+      // Своё действие названо файлом, чужое — папкой; изменения глубже стола на нём не видны
+      if (!change.relativePath.includes('/')) void load(change.rootId);
+    });
     // Событие можно пропустить: компьютер спал, сеть пропадала. Вернулись к окну — сверяемся
     let asked = Date.now();
-    const back = () => { if (Date.now() - asked > 5_000) { asked = Date.now(); soon(); void countTrash(); } };
+    const back = () => { if (Date.now() - asked > 5_000) { asked = Date.now(); void load(); void countTrash(); void readPlaces(); } };
     window.addEventListener('focus', back);
     // Стол недоступен (сетевой профиль, OneDrive ещё не поднялся) — пробуем снова сами
-    const retry = refs.length ? null : setInterval(soon, 15_000);
+    const retry = refs.length ? null : setInterval(() => { void load(); }, 15_000);
     return () => {
       off(); window.removeEventListener('focus', back);
-      if (timer) clearTimeout(timer); if (retry) clearInterval(retry);
+      if (retry) clearInterval(retry);
       for (const at of refs) void windowsFilesRequest({ action: 'unwatch', ref: at });
     };
   }, [watched]);
@@ -90,7 +100,11 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
   // Программа, закрытая правом, со стола пропадает так же, как из «Пуска»
   const all = React.useMemo(() => withApps(items, icons.filter((p) => SECTIONS.some((s) => s.path === p)
     && sectionAccess(sectionForPath(p), ctx) === 'open')), [items, icons, ctx]);
-  const placed = React.useMemo(() => layout(all, cells, area, metric), [all, cells, area, metric]);
+  const placed = React.useMemo(() => {
+    const out = layout(all, cells, area, metric, otherwise(windows));
+    if (area.w > 0 && !loading) keepStanding(out.cells);
+    return out;
+  }, [all, cells, area, metric, windows, loading]);
   /** Порядок для Shift и клавиш: как видит глаз — столбцами, а списком — строками */
   const order = React.useMemo(() => (list ? sortItems(all, sortBy).map((i) => i.id)
     : [...placed.cells.entries()].sort(([, a], [, b]) => a.col - b.col || a.row - b.row).map(([id]) => id)), [all, list, sortBy, placed]);
@@ -135,7 +149,10 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
     if (!keep.length) select([]);
     if (list) return;
     const x1 = e.clientX - box.left, y1 = e.clientY - box.top;
-    const onMove = (ev: PointerEvent) => {
+    let frame = 0, last: PointerEvent;
+    // Мышь присылает движений больше, чем кадров на экране: считаем раз в кадр
+    const onMove = (ev: PointerEvent) => { last = ev; frame ||= requestAnimationFrame(() => { frame = 0; draw(last); }); };
+    const draw = (ev: PointerEvent) => {
       const x2 = ev.clientX - box.left, y2 = ev.clientY - box.top;
       setBand({ x1, y1, x2, y2 });
       const hit = order.filter((id) => {
@@ -144,9 +161,11 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
         const p = cellToXY(cell, metric);
         return p.x < Math.max(x1, x2) && p.x + metric.w > Math.min(x1, x2) && p.y < Math.max(y1, y2) && p.y + metric.h > Math.min(y1, y2);
       });
-      select([...new Set([...keep, ...hit])]);
+      const next = [...new Set([...keep, ...hit])], now = useDesktopStore.getState().selected;
+      if (next.length !== now.length || next.some((id, index) => id !== now[index])) select(next);
     };
     const done = () => {
+      if (frame) { cancelAnimationFrame(frame); draw(last); }
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', done);
       window.removeEventListener('pointercancel', done);
@@ -273,6 +292,21 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
     if (!selected.includes(item.id)) { anchor.current = item.id; select([item.id]); }
     setMenu({ x: e.clientX, y: e.clientY, id: item.id });
   };
+  // Обработчики для значков одни на всё время: значок перерисовывается, только когда изменился он сам
+  const latest = React.useRef<DeskIconActions>(null!);
+  latest.current = {
+    onRename: (item, value) => setRenaming({ id: item.id, value }),
+    onRenameCommit: (item) => { void commitRename(item); },
+    onRenameCancel: () => { setRenaming(null); ref.current?.focus({ preventScroll: true }); },
+    onDragStart, onDragEnd: () => { setDragging([]); setOver(null); },
+    onDragOver: (e, item) => { allowDrop(e); e.stopPropagation(); setOver(item.id); },
+    onDragLeave: (item) => setOver((id) => (id === item.id ? null : id)),
+    onDrop: (e, item) => { void drop(e, item); },
+    onPress: press, onRelease: release, onOpen: files.open, onMenu: openMenu,
+  };
+  const chosen = React.useMemo(() => new Set(selected), [selected]);
+  const dragged = React.useMemo(() => new Set(dragging), [dragging]);
+
   const target = menu?.id ? byId.get(menu.id) : undefined;
   const menuIds = target && selected.includes(target.id) ? selected.filter((id) => isDeskFile(byId.get(id))) : target ? [target.id] : [];
 
@@ -292,30 +326,17 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
       className="absolute inset-0 overflow-hidden select-none outline-none"
     >
       {/* Свои значки человека ещё едут из базы — начальные не показываем: они бы подменились на глазах */}
-      {ready && !list && area.w > 0 && all.map((item) => {
+      {ready && (!loading || waited) && !list && area.w > 0 && all.map((item) => {
         const cell = placed.cells.get(item.id);
         if (!cell) return null;
         const at = cellToXY(cell, metric);
-        const takes = item.kind === 'folder' || item.id === BIN_ID;
         return (
           <DeskIcon
             key={item.id} item={item} x={at.x} y={at.y} metric={metric}
-            selected={selected.includes(item.id)} dragged={dragging.includes(item.id)} dropInto={over === item.id}
+            selected={chosen.has(item.id)} dragged={dragged.has(item.id)} dropInto={over === item.id}
             badge={item.id === BIN_ID ? trashCount : undefined}
             renaming={renaming?.id === item.id ? renaming.value : null}
-            onRenameChange={(value) => setRenaming({ id: item.id, value })}
-            onRenameCommit={() => { void commitRename(item); }}
-            onRenameCancel={() => { setRenaming(null); ref.current?.focus({ preventScroll: true }); }}
-            draggable={renaming?.id !== item.id}
-            onDragStart={(e) => onDragStart(e, item)}
-            onDragEnd={() => { setDragging([]); setOver(null); }}
-            onDragOver={takes && !dragging.includes(item.id) ? (e) => { allowDrop(e); e.stopPropagation(); setOver(item.id); } : undefined}
-            onDragLeave={takes ? () => setOver((id) => (id === item.id ? null : id)) : undefined}
-            onDrop={takes && !dragging.includes(item.id) ? (e) => { void drop(e, item); } : undefined}
-            onPointerDown={(e) => press(e, item)}
-            onClick={(e) => release(e, item)}
-            onDoubleClick={() => files.open(item)}
-            onContextMenu={(e) => openMenu(e, item)}
+            act={latest}
           />
         );
       })}
@@ -352,7 +373,7 @@ export default function Desktop(_props: { screenOrigin?: { x: number; y: number 
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={target ? iconMenu(target, menuIds, files, startRename) : deskMenu({
           ready: !!root, canPaste, scale, list, sortBy, files, setScale, setView,
           create: (kind) => { void create(kind); }, upload: () => pick.current?.click(),
-          sort: (by) => arrangeBy(by, area), reload: () => { void load(); void countTrash(); },
+          sort: (by) => arrangeBy(by, area), asWindows, reload: () => { void load(); void countTrash(); void readPlaces(); },
         })} />
       )}
     </div>

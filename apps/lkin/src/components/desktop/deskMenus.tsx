@@ -42,7 +42,7 @@ export function deskMenu(o: {
   ready: boolean; canPaste: boolean; scale: DeskScale; list: boolean; sortBy: SortBy;
   files: DeskFilesApi;
   create: (kind: CreateKind) => void; upload: () => void; setScale: (s: DeskScale) => void;
-  setView: (v: 'icons' | 'list') => void; sort: (by: SortBy) => void; reload: () => void;
+  setView: (v: 'icons' | 'list') => void; sort: (by: SortBy) => void; asWindows: () => void; reload: () => void;
 }): MenuItem[] {
   return [
     {
@@ -71,6 +71,7 @@ export function deskMenu(o: {
         { label: 'По имени', checked: o.sortBy === 'name', icon: <ArrowDownAZ className={I} />, onClick: () => o.sort('name') },
         { label: 'По дате', checked: o.sortBy === 'date', icon: <Clock className={I} />, onClick: () => o.sort('date') },
         { label: 'По типу', checked: o.sortBy === 'kind', icon: <Shapes className={I} />, onClick: () => o.sort('kind') },
+        { label: 'Как в Windows', separated: true, disabled: !o.ready, onClick: o.asWindows },
       ],
     },
     { label: 'Обновить', hint: 'F5', icon: <RefreshCw className={I} />, onClick: o.reload },

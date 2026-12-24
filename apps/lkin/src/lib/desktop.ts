@@ -174,22 +174,25 @@ export interface DeskLayout {
  * ближайшую свободную клетку.
  */
 export function layout(
-  items: DeskItem[], saved: Record<string, Cell>, area: DeskArea, cell: CellSize = SIZE,
+  items: DeskItem[], saved: Record<string, Cell>, area: DeskArea, cell: CellSize = SIZE, otherwise: Record<string, Cell>[] = [],
 ): DeskLayout {
   const size = gridSize(area, cell);
   const cells = new Map<string, Cell>();
   const taken = new Set<string>();
-  const pending: DeskItem[] = [];
+  let pending: DeskItem[] = [];
 
-  for (const item of items) {
-    const want = saved[item.id];
+  const settle = (list: DeskItem[], from: Record<string, Cell>) => { for (const item of list) {
+    const want = from[item.id];
     if (want && insideGrid(want, size) && !taken.has(cellKey(want))) {
       cells.set(item.id, want);
       taken.add(cellKey(want));
     } else {
       pending.push(item);
     }
-  }
+  } };
+  // Сначала — куда поставил человек, потом — запасные места по очереди, остальным — свободные клетки
+  settle(items, saved);
+  for (const places of otherwise) { const rest = pending; pending = []; settle(rest, places); }
 
   const overflow: DeskItem[] = [];
   for (const item of pending) {

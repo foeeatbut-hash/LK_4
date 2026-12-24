@@ -13,14 +13,15 @@
  *     за человеком на другой компьютер.
  */
 import { create } from 'zustand';
-import { arrange, layout, place, withApps, type Cell, type DeskItem, type SortBy } from '../lib/desktop';
-import { deskFiles, deskId, deskRoots, trimCells, type DeskFile } from '../lib/deskFiles';
+import { arrange, layout, place, withApps, BIN_ID, type Cell, type DeskItem, type SortBy } from '../lib/desktop';
+import { deskFile, deskFiles, deskId, deskRoots, trimCells, type DeskFile } from '../lib/deskFiles';
+import { DeskPatches, keepSame, windowsCells } from '../lib/deskMirror';
 import { deskMetric, DESK_DEFAULT, DESK_SCALES, type DeskScale } from '../lib/metrics';
 import { moveInList } from '../lib/startMenu';
 import { resolveSectionPath } from '../lib/sectionAliases';
 import { isFileToolPath } from '../lib/fileToolSections';
 import { legacyValue, shell } from '../lib/shell';
-import { windowsFilesRequest, type WindowsFileEntry, type WindowsRecycleBin, type WindowsRoot } from '../lib/windowsFiles';
+import { windowsFilesRequest, type WindowsDeskPlaces, type WindowsFileEntry, type WindowsRecycleBin, type WindowsRoot } from '../lib/windowsFiles';
 import './shellBinding';
 
 /** Закреплено в «Пуске» у нового сотрудника */
@@ -71,14 +72,26 @@ interface DesktopState extends DeskPrefs {
   roots: string[];
   /** Сколько лежит в корзине Windows — числом на значке */
   trashCount: number;
+  /** Где значки стоят в Windows: место для тех, кого в LK-in не двигали */
+  windows: Record<string, Cell>;
 
-  load: () => Promise<void>;
+  /** Перечитать стол. Папка названа — только её */
+  load: (rootId?: string) => Promise<void>;
+  /** Сведения о файлах, догнавшие список с медленной сети */
+  details: (rootId: string, entries: WindowsFileEntry[]) => void;
+  /** Показать созданное, не дожидаясь списка */
+  put: (entry: WindowsFileEntry, rootId: string) => string;
+  /** Скрыть, пока Windows убирает; `undo` — отказала, значки на месте */
+  hide: (ids: string[]) => { done: () => void; undo: () => void };
+  readPlaces: () => Promise<void>;
   countTrash: () => Promise<void>;
   select: (ids: string[]) => void;
   setCells: (moves: Record<string, Cell>, area: Size) => void;
   arrangeBy: (by: SortBy, area: Size) => void;
   setScale: (scale: DeskScale) => void;
   setView: (view: DeskPrefs['view']) => void;
+  /** Забыть места файлов в LK-in: стоят как в Windows */
+  asWindows: () => void;
 
   pinApp: (path: string) => void;
   unpinApp: (path: string) => void;
@@ -91,6 +104,23 @@ interface DesktopState extends DeskPrefs {
 
   rename: (id: string, name: string) => Promise<void>;
 }
+
+/** Раскладка Windows — своя у каждого компьютера, поэтому помнит её этот браузер, а не общая база */
+const PLACES_KEY = 'lkin_desk_windows_places';
+function rememberedPlaces(): Record<string, Cell> {
+  try { return cellsOf(JSON.parse(localStorage.getItem(PLACES_KEY) || 'null')); } catch { return {}; }
+}
+/** Номер файла для сверки: под тем же именем мог оказаться другой. У медленной сети его сначала нет */
+export const itemIdOf = (entry: WindowsFileEntry): string | undefined => (entry.detailsPending || !entry.fileId || entry.fileId.startsWith('path:') ? undefined : entry.fileId);
+
+/**
+ * Где значки стояли только что, если места им никто не назначал. Без этого новый
+ * файл с именем на «А» сдвигал бы всех соседей: свободные клетки раздаются по алфавиту.
+ */
+let standing: Record<string, Cell> = {};
+export const keepStanding = (cells: Map<string, Cell>): void => { standing = Object.fromEntries(cells); };
+/** Запасные места: сначала как в Windows, потом — где значок уже стоит */
+export const otherwise = (windows: Record<string, Cell>): Record<string, Cell>[] => [windows, standing];
 
 const say = (response: { error: { message: string } }): Error => new Error(response.error.message);
 
@@ -115,28 +145,43 @@ export const useDesktopStore = create<DesktopState>((set, get) => {
   };
   const all = (): DeskItem[] => withApps(get().items, get().icons);
 
-  // Изменения приходят пачками: копирование папки — десятки событий. Чтение
-  // всегда одно, а просьба, пришедшая во время него, повторит его один раз
+  // Списки держим по папкам: изменилась одна — читаем только её
+  const lists = new Map<string, { root: WindowsRoot; shared: boolean; entries: WindowsFileEntry[] }>();
+  const patches = new DeskPatches();
+  const show = (began = 0, more: Partial<DesktopState> = {}) => {
+    const items = keepSame(get().items, patches.apply(deskFiles([...lists.values()]), began));
+    const here = new Set([...items, ...withApps([], get().icons)].map((i) => i.id));
+    const selected = get().selected.every((id) => here.has(id)) ? get().selected : get().selected.filter((id) => here.has(id));
+    set({ ...more, items, selected });
+  };
+
+  // Чтение всегда одно; просьбы, пришедшие во время него, исполнит одно следующее
   let reading: Promise<void> | null = null;
-  let again = false;
-  const read = async () => {
+  let asked: Set<string> | null = null;
+  const read = async (only: Set<string>) => {
+    const began = patches.begin();
     try {
-      const roots = await windowsFilesRequest<WindowsRoot[]>({ action: 'roots' });
-      if ('error' in roots) throw say(roots);
-      const desks = deskRoots(roots.data).filter((d) => d.root.available);
-      const own = desks.find((d) => !d.shared)?.root || null;
-      const lists = await Promise.all(desks.map(async (d) => {
-        try { return { ...d, entries: await listAll(d.root.id) }; }
-        // Общий стол бывает закрыт политикой: свой из-за этого не прячем
-        catch (cause) { if (!d.shared) throw cause; return { ...d, entries: [] }; }
-      }));
-      const items = deskFiles(lists);
-      const here = new Set([...items.map((i) => i.id), ...all().map((i) => i.id)]);
-      set({
-        items, root: own, roots: desks.map((d) => d.root.id), loading: false,
-        selected: get().selected.filter((id) => here.has(id)),
-        error: own ? '' : 'Рабочий стол Windows этого компьютера недоступен.',
-      });
+      // Где лежит стол, Windows спрашиваем при полном чтении: от появления файла папка не переезжает
+      if (only.has('') || !lists.size) {
+        const roots = await windowsFilesRequest<WindowsRoot[]>({ action: 'roots' });
+        if ('error' in roots) throw say(roots);
+        const desks = deskRoots(roots.data).filter((d) => d.root.available);
+        const ids = new Set(desks.map((d) => d.root.id));
+        for (const id of [...lists.keys()]) if (!ids.has(id)) lists.delete(id);
+        await Promise.all(desks.map(async (d) => {
+          // Общий стол бывает закрыт политикой: свой из-за этого не прячем
+          const entries = await listAll(d.root.id).catch((cause) => { if (!d.shared) throw cause; return []; });
+          lists.set(d.root.id, { ...d, entries });
+        }));
+        const own = desks.find((d) => !d.shared)?.root || null;
+        show(began, {
+          root: own, loading: false, error: own ? '' : 'Рабочий стол Windows этого компьютера недоступен.',
+          ...(get().roots.join('|') === [...ids].join('|') ? {} : { roots: [...ids] }),
+        });
+        return;
+      }
+      await Promise.all([...only].map(async (id) => { const known = lists.get(id); if (known) lists.set(id, { ...known, entries: await listAll(id) }); }));
+      show(began, { error: get().root ? '' : get().error });
     } catch (cause: any) {
       // Прежний список остаётся на экране: стол без связи не пуст, а неизвестен
       set({ loading: false, error: cause?.message || 'Не удалось прочитать рабочий стол Windows.' });
@@ -145,19 +190,49 @@ export const useDesktopStore = create<DesktopState>((set, get) => {
 
   return {
     ...readPrefs(null),
-    items: [], selected: [], loading: true, error: '', root: null, roots: [], trashCount: 0,
+    items: [], selected: [], loading: true, error: '', root: null, roots: [], trashCount: 0, windows: rememberedPlaces(),
 
-    load: () => {
-      if (reading) { again = true; return reading; }
-      reading = (async () => {
-        do { again = false; await read(); } while (again);
+    load: (rootId = '') => {
+      (asked ??= new Set()).add(rootId);
+      reading ??= (async () => {
+        while (asked) { const now = asked; asked = null; await read(now); }
       })().finally(() => { reading = null; });
       return reading;
     },
 
+    details: (rootId, entries) => {
+      const known = lists.get(rootId);
+      if (!known) return;
+      const late = new Map(entries.map((entry) => [entry.name, entry]));
+      lists.set(rootId, { ...known, entries: known.entries.map((entry) => late.get(entry.name) || entry) });
+      show();
+    },
+
+    put: (entry, rootId) => {
+      const item = deskFile(entry, rootId, !!lists.get(rootId)?.shared);
+      patches.add([{ id: item.id, put: item }], true);
+      show();
+      return item.id;
+    },
+    hide: (ids) => {
+      const patch = patches.add(ids.map((id) => ({ id, put: null })));
+      show();
+      return { done: patch.done, undo: () => { patch.undo(); show(); } };
+    },
+
+    readPlaces: async () => {
+      const answer = await windowsFilesRequest<WindowsDeskPlaces | null>({ action: 'deskPlaces' });
+      if ('error' in answer || !answer.data) return;
+      const windows = windowsCells(answer.data, (item) => (item.root ? deskId(item.name, item.root === 'publicDesktop')
+        : /645FF040/i.test(item.name) ? BIN_ID : null));
+      if (JSON.stringify(windows) === JSON.stringify(get().windows)) return;
+      set({ windows });
+      try { localStorage.setItem(PLACES_KEY, JSON.stringify(windows)); } catch { /* память браузера закрыта: спросим в следующий раз */ }
+    },
+
     countTrash: async () => {
       const bin = await windowsFilesRequest<WindowsRecycleBin>({ action: 'recycleBin' });
-      if (!('error' in bin) && bin.data?.supported) set({ trashCount: bin.data.items?.length || 0 });
+      if (!('error' in bin) && bin.data?.supported && bin.data.items?.length !== get().trashCount) set({ trashCount: bin.data.items?.length || 0 });
     },
 
     select: (ids) => set({ selected: ids }),
@@ -166,7 +241,7 @@ export const useDesktopStore = create<DesktopState>((set, get) => {
       const { cells, scale } = get();
       let next = cells;
       for (const [id, cell] of Object.entries(moves)) {
-        const placed = layout(all(), next, area, deskMetric(scale)).cells;
+        const placed = layout(all(), next, area, deskMetric(scale), otherwise(get().windows)).cells;
         next = place(next, id, cell, placed);
       }
       save({ cells: next });
@@ -182,6 +257,11 @@ export const useDesktopStore = create<DesktopState>((set, get) => {
     // Что не влезло в новую сетку, разложит layout — и объявит, если стол мал
     setScale: (scale) => save({ scale }),
     setView: (view) => save({ view }),
+    asWindows: () => {
+      const here = new Set([BIN_ID, ...get().items.map((i) => i.id)]);
+      save({ cells: Object.fromEntries(Object.entries(get().cells).filter(([id]) => !here.has(id))) });
+      void get().readPlaces();
+    },
 
     pinApp: (path) => { if (!isFileToolPath(path) && !get().apps.includes(path)) save({ apps: [...get().apps, path] }); },
     unpinApp: (path) => save({ apps: get().apps.filter((p) => p !== path) }),
@@ -197,14 +277,24 @@ export const useDesktopStore = create<DesktopState>((set, get) => {
     rename: async (id, name) => {
       const item = get().items.find((i) => i.id === id);
       if (!item || !name || name === item.entry.name) return;
-      const done = await windowsFilesRequest({ action: 'rename', ref: item.ref, name });
-      if ('error' in done) { await get().load(); throw say(done); }
+      // Новое имя видно сразу; отказала Windows — вернётся прежнее
+      const slash = item.ref.relativePath.lastIndexOf('/') + 1;
+      const next = deskFile({ ...item.entry, name, relativePath: item.ref.relativePath.slice(0, slash) + name }, item.ref.rootId, item.shared);
+      const patch = patches.add([...(next.id === id ? [] : [{ id, put: null }]), { id: next.id, put: next }]);
       // Место — у значка, а не у имени: переименованный остаётся где стоял
-      const { cells } = get();
-      const to = deskId(name, item.shared);
-      if (cells[id] && to !== id) { const { [id]: cell, ...rest } = cells; save({ cells: { ...rest, [to]: cell } }); }
-      if (get().selected.includes(id)) set({ selected: [to] });
-      await get().load();
+      const cellFrom = get().cells[id], windowsFrom = get().windows[id];
+      const move = (from: string, to: string) => {
+        if (from === to) return;
+        const swap = (cells: Record<string, Cell>, cell: Cell) => { const { [from]: _gone, ...rest } = cells; return { ...rest, [to]: cell }; };
+        if (windowsFrom) set({ windows: swap(get().windows, windowsFrom) });
+        if (cellFrom) save({ cells: swap(get().cells, cellFrom) });
+        if (get().selected.includes(from)) set({ selected: [to] });
+      };
+      move(id, next.id);
+      show();
+      const done = await windowsFilesRequest({ action: 'rename', ref: item.ref, itemId: itemIdOf(item.entry), name });
+      if ('error' in done) { patch.undo(); move(next.id, id); show(); void get().load(); throw say(done); }
+      patch.done();
     },
   };
 });
