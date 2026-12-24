@@ -165,13 +165,14 @@ export class ReleaseUpdater {
   }
 
   /** Версия не запустилась, и оболочка вернула прежнюю: не предлагать её снова, пока администратор не выложит новую. */
-  private noticed = false;
+  private noticed = '';
   private noticeFailure(seq: number): void {
-    // Один раз за запуск: после «Попробовать ещё раз» прошлая неудача уже не считается
-    if (this.noticed) return;
-    this.noticed = true;
     const last = this.last;
-    if (!last || last.ok || last.id === this.currentId || readLocal<Held>('held.json')?.id === last.id) return;
+    // Каждый итог замены — один раз: после «Попробовать ещё раз» прошлая неудача уже не считается.
+    // Не «один раз за запуск»: оболочка пишет итог, когда сервер уже ответил, и первая проверка может его опередить
+    if (!last || last.at === this.noticed) return;
+    this.noticed = last.at;
+    if (last.ok || last.id === this.currentId || readLocal<Held>('held.json')?.id === last.id) return;
     writeLocal('held.json', { id: last.id, seq, reason: last.back ? 'Вы вернулись к прежней версии.' : `Не запустилась на этом компьютере: ${last.reason}.` } satisfies Held);
   }
 
