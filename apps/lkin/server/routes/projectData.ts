@@ -27,6 +27,7 @@ import {
   filterElements, findElement, loadProjectAliases, loadProjectSlice, normalizeSpecs, parseJsonSafe,
   blockFingerprint, cleanQuery, projectFingerprint, resolveValue, runQuery, saveProjectAliases, type ProjectQuery,
 } from '../projectSlice.js';
+import { projectTexts } from '../projectCard.js';
 import { projectOfFile, resolveKeys, searchProject, signersOf, setSigner } from '../projectFields.js';
 import { fillDocxMarkers, listDocxMarkers, listDocxFields, listXlsxAnchors, updateDocxFields, updateXlsxFields, writeXlsxBlock, type FieldValue } from '../officeFields.js';
 import { officeSourceCatalog, registerProjectOfficeRoutes, requireProjectRead } from './projectOffice.js';
@@ -185,6 +186,7 @@ async function fn(req: Request, res: Response): Promise<any> {
 
     // Срез грузим один раз на батч и только если он реально нужен
     let slice: { tags: any[]; elements: any[] } | null = null;
+    let texts: ReturnType<typeof projectTexts> | null = null;
     const getSlice = async () => (slice ??= await loadProjectSlice(projectId));
 
     const asCellValue = (v: string) => {
@@ -197,9 +199,7 @@ async function fn(req: Request, res: Response): Promise<any> {
       const args = (c.args || []).map(a => String(a ?? '').trim());
       try {
         if (c.fn === 'project') {
-          const proj = await prisma.project.findUnique({ where: { id: projectId } });
-          const allowed = ['name', 'code', 'customer', 'contractor', 'description', 'status'];
-          results.push(proj && allowed.includes(args[0]) ? String((proj as any)[args[0]] ?? '') : '#НЕТ_ПОЛЯ');
+          results.push((await (texts ??= projectTexts(prisma, projectId)))?.texts.get(args[0]) ?? '#НЕТ_ПОЛЯ');
           continue;
         }
         if (c.fn === 'tag' || c.fn === 'param') {

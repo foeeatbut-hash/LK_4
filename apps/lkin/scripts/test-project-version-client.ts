@@ -6,11 +6,10 @@
  *      над полями, состояние словами; номер версии, даты и служебное в перечень не попадают.
  *   2. Разбор отказа (projectWrite.ts): 409 с кодом — conflict с `current`, 404 с кодом — gone, 409 с кодом
  *      открытой записи — open с `holders`; по тексту и одному статусу отказ не узнаётся; сбой не бросает.
- *   3. Запрос `dataService` с подставным fetch: `updateProject` кладёт `expectedVersion` в тело, `deleteProject` —
- *      в строку запроса; отказ сервера доходит до экрана с кодом, `current` и `holders` (прежний `request`
+ *   3. Запрос `dataService` с подставным fetch: `deleteProject` кладёт `expectedVersion` в строку запроса; отказ сервера доходит до экрана с кодом, `current` и `holders` (прежний `request`
  *      подменял его данными автономной базы и терял всё это).
- *   4. Исходники экрана, настоящим TypeScript: правка и удаление идут с версией показанной записи; после отказа
- *      по версии список перечитывается без сброса набранного; открытая запись `Project` отмечается.
+ *   4. Исходники экрана, настоящим TypeScript: удаление идёт с версией показанной записи; открытая запись
+ *      `Project` отмечается. Правка карточки сверяется по полям: test-project-card.ts.
  *
  * Запуск: npx tsx scripts/test-project-version-client.ts
  */
@@ -19,8 +18,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { PROJECT_RULES, projectChanges, statusTitle } from '../src/components/projects/changeRules';
-import { resultOfRefusal, runWrite, projectRefusalOf, needsReread, mergeDraft } from '../src/components/projects/projectWrite';
-import { draftOf } from '../src/components/ProjectFields';
+import { resultOfRefusal, runWrite, projectRefusalOf, needsReread } from '../src/components/projects/projectWrite';
+import { acceptConflicts, shownValue, typeInto } from '../src/components/projects/cardDraft';
+import { orderProjects } from '../src/components/projects/projectList';
+import type { ProjectCardField } from '../shared/projectCard';
 import { VERSION_CONFLICT, RECORD_GONE, RECORD_OPEN } from '../src/components/equipment/versionedWrite';
 
 const root = path.resolve(__dirname, '..');
@@ -107,16 +108,24 @@ const project = (over: Record<string, unknown> = {}) => ({
     ok('runWrite: принятая запись несёт ответ', done.kind === 'ok' && (done.data as any).id === 'p1');
   }
 
-  console.log('2б. Набранное после отказа по версии');
+  console.log('2б. Набранное в карточке');
   {
-    const shown = draftOf(project());
-    const current = draftOf(project({ customer: 'Мэрия', status: 'ARCHIVED', name: 'Школа №7' }));
-    const typed = { ...shown, name: 'Школа №5А', code: 'SCH-6' };
-    const merged = mergeDraft(shown, typed, current);
-    same('набранное остаётся как набрано (в том числе поле, которое менял и коллега)', [merged.name, merged.code], ['Школа №5А', 'SCH-6']);
-    same('нетронутые поля берутся у коллеги, а не возвращаются прежними', [merged.customer, merged.status], ['Мэрия', 'ARCHIVED']);
-    same('ничего не набрано — карточка равна текущей записи', mergeDraft(shown, shown, current), current);
-    same('пробелы по краям правкой не считаются', mergeDraft(shown, { ...shown, customer: ' Управление образования ' }, current).customer, 'Мэрия');
+    const f = (code: string, value: string, type: ProjectCardField['type'] = 'text'): ProjectCardField =>
+      ({ code, value, type, title: code, section: 'main', key: `project.${code}`, text: value, changed: null });
+    const customer = f('customer', 'Управление образования');
+    const typed = typeInto({}, customer, 'Мэрия');
+    same('правка помнит, что человек видел', typed, { customer: { was: 'Управление образования', value: 'Мэрия' } });
+    same('вернули как было — правки нет', typeInto(typed, customer, 'Управление образования'), {});
+    ok('пробел в конце набирается', shownValue(customer, typeInto({}, customer, 'Управление образования ')) === 'Управление образования ');
+    same('коллега изменил поле, человек печатает дальше — «что видел» прежнее', typeInto(typed, f('customer', 'Комитет'), 'Мэрия города').customer, { was: 'Управление образования', value: 'Мэрия города' });
+    ok('число показано с запятой, и показанное правкой не считается', shownValue(f('tempMin', '-40.5', 'number'), {}) === '-40,5' && !Object.keys(typeInto({}, f('tempMin', '-40.5', 'number'), '-40,5')).length);
+    same('после отказа своё остаётся, сверяется уже с новым значением', acceptConflicts({ ...typed, code: { was: 'A', value: 'B' } }, [{ code: 'customer', title: 'Заказчик', was: '', now: '', by: '' }], [f('customer', 'Комитет'), f('code', 'Z')]),
+      { customer: { was: 'Комитет', value: 'Мэрия' }, code: { was: 'A', value: 'B' } });
+  }
+  {
+    const list = [project({ id: 'a', name: 'Альфа', code: 'A-1' }), project({ id: 'b', name: 'Бета 10' }), project({ id: 'c', name: 'Бета 2' }), project({ id: 'z', name: 'Старый', status: 'ARCHIVED' })] as any[];
+    same('выбор проекта: недавние первыми, дальше по названию, архива нет', orderProjects(list, '', ['b']).map((p) => p.id), ['b', 'a', 'c']);
+    same('поиск по коду и заказчику вместе; архив находится, но последним', [orderProjects(list, 'a-1 образования', []).map((p) => p.id), orderProjects(list, 'образования', []).map((p) => p.id)], [['a'], ['a', 'c', 'b', 'z']]);
   }
 
   console.log('3. Запрос dataService с подставным fetch');
@@ -130,30 +139,20 @@ const project = (over: Record<string, unknown> = {}) => ({
       return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } });
     };
     const { dataService, WriteRefusal } = await import('../src/services/dataService');
-    const bodyOf = (c: { init?: RequestInit }) => JSON.parse(String(c.init?.body ?? '{}'));
-
-    reply = { status: 200, body: { project: project({ version: 4 }) } };
-    const updated = await dataService.updateProject('p1', { name: 'Школа №7' }, 'u1', 3);
-    same('правка: версия в теле рядом с тем, что правил человек', [calls[0].init?.method, bodyOf(calls[0]).name, bodyOf(calls[0]).expectedVersion], ['PUT', 'Школа №7', 3]);
-    ok('правка возвращает проект с новой версией', updated.version === 4);
-    await dataService.updateProject('p1', { name: 'Школа №7' }, 'u1');
-    ok('нет версии — поле не уходит', !('expectedVersion' in bodyOf(calls[1])));
-    await dataService.updateProject('p1', { name: 'Школа №7' }, 'u1', 0);
-    ok('ноль — не версия', !('expectedVersion' in bodyOf(calls[2])));
 
     reply = { status: 200, body: { success: true } };
     await dataService.deleteProject('p1', 'u1', 5);
-    same('удаление: версия в строке запроса', [calls[3].init?.method, calls[3].url.endsWith('/projects/p1?expectedVersion=5')], ['DELETE', true]);
+    same('удаление: версия в строке запроса', [calls[0].init?.method, calls[0].url.endsWith('/projects/p1?expectedVersion=5')], ['DELETE', true]);
     await dataService.deleteProject('p1', 'u1');
-    ok('удаление без версии: адрес прежний', calls[4].url.endsWith('/projects/p1'));
+    ok('удаление без версии: адрес прежний', calls[1].url.endsWith('/projects/p1'));
 
     const current = project({ name: 'Школа №7', version: 4 });
     reply = { status: 409, body: { error: 'Проект изменили', code: VERSION_CONFLICT, current } };
     let caught: any;
-    try { await dataService.updateProject('p1', { name: 'А' }, 'u1', 3); } catch (e) { caught = e; }
+    try { await dataService.deleteProject('p1', 'u1', 3); } catch (e) { caught = e; }
     ok('отказ по версии доходит до экрана как WriteRefusal', caught instanceof WriteRefusal && caught.status === 409);
     same('отказ не теряет код и текущую запись', [caught?.body?.code, caught?.body?.current], [VERSION_CONFLICT, current]);
-    same('и через разбор экрана это conflict с перечнем', (await runWrite(() => dataService.updateProject('p1', { name: 'А' }, 'u1', 3), 'x')).kind, 'conflict');
+    same('и через разбор экрана это conflict с перечнем', (await runWrite(() => dataService.deleteProject('p1', 'u1', 3), 'x')).kind, 'conflict');
 
     const holders = [{ userId: 'u2', name: 'Иванов И. И.' }];
     reply = { status: 409, body: { error: 'Проект открыт у сотрудника: Иванов И. И.', code: RECORD_OPEN, holders, record: { model: 'Project', id: 'p1', name: 'Школа №5' } } };
@@ -175,15 +174,11 @@ const project = (over: Record<string, unknown> = {}) => ({
     };
     visit(source);
     const dataCalls = (name: string) => calls.filter((c) => c.callee === `dataService.${name}`);
-    const update = dataCalls('updateProject');
-    ok('правка проекта вызывается', update.length === 1);
-    ok('правка идёт с версией показанного проекта четвёртым аргументом', update.every((c) => c.args.length === 4 && /\.version$/.test(c.args[3])));
     const del = dataCalls('deleteProject');
     ok('удаление проекта вызывается', del.length === 1);
     ok('удаление идёт с версией показанного проекта третьим аргументом', del.every((c) => c.args.length === 3 && /\.version$/.test(c.args[2])));
-    ok('запись идёт через общий разбор отказа (runWrite)', calls.filter((c) => c.callee === 'runWrite').length === 2);
-    ok('после отказа по версии список перечитывается, не сбрасывая набранное', calls.some((c) => c.callee === 'loadProjects' && c.args[0] === 'undefined' && /conflict/.test(c.args[1] || '')));
-    ok('набранное сливается с текущей записью (mergeDraft)', calls.some((c) => c.callee === 'mergeDraft'));
+    ok('запись идёт через общий разбор отказа (runWrite)', calls.filter((c) => c.callee === 'runWrite').length === 1);
+    ok('несохранённое не теряется при закрытии окна (guardClose)', calls.some((c) => c.callee === 'guardClose'));
     ok('открытая запись: карточка отмечается через useProjectOpenRecords', calls.some((c) => c.callee === 'useProjectOpenRecords'));
     ok('отказ показан на месте ошибки формы (RefusalView)', /<RefusalView\b/.test(text));
     ok('отказ удаления — окном', /refusals\.show\('Проект не удалён'/.test(text));

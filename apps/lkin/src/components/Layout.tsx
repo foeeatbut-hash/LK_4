@@ -31,7 +31,6 @@ import { getMeta } from '../feedback/feedbackApi';
 import Taskbar from './Taskbar';
 import WindowsLayer from './WindowsLayer';
 import { BAR_H } from '../lib/metrics';
-import ProjectSwitcher from './ProjectSwitcher';
 import ContextMenu, { MenuItem } from './ContextMenu';
 import { rememberSectionUse } from '../store/workspaceStore';
 import { useTranslateStore } from '../store/translateStore';

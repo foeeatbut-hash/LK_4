@@ -79,6 +79,47 @@ model Project {
   constructorDocs  ConstructorDoc[]
 }
 
+/// Значение поля карточки проекта (shared/projectCard.ts), кроме колонок самой записи Project.
+/// Пишется только вместе с ростом Project.version (server/projectCard.ts): он и сторожит одновременную правку
+model ProjectValue {
+  id        String   @id @default(uuid())
+  projectId String
+  code      String
+  value     String   @default("")
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, code])
+}
+
+/// Свои поля карточки: общие для всех проектов. Код не меняется, поле не удаляется, а уходит в архив —
+/// код записан внутри документов
+model ProjectFieldDef {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  title     String
+  type      String    @default("text") // text | long | number | date | choice | person
+  unit      String    @default("")
+  options   String    @default("[]") // JSON: варианты выбора
+  sort      Int       @default(0)
+  rev       Int       @default(1)
+  archivedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// Кто и когда изменил поле карточки: было — стало
+model ProjectFieldChange {
+  id        String   @id @default(uuid())
+  projectId String
+  code      String
+  was       String   @default("")
+  became    String   @default("")
+  userId    String?
+  userName  String   @default("")
+  at        DateTime @default(now())
+
+  @@index([projectId, at])
+}
+
 // Документ Конструктора: книга-таблица, собираемая из данных проекта
 // (см. docs/constructor-design-v0.25*.md). workbook — JSON-снапшот движка,
 // bindings — привязки умных блоков (наша бизнес-логика, отдельно от движка).

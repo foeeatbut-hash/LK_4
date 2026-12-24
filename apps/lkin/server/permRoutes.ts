@@ -45,7 +45,7 @@ const UPLOAD = { perm: 'files.upload', title: 'Загрузка файлов' };
 const bodyHasTag = (body: unknown): boolean => !!String((body as { tag?: unknown } | null | undefined)?.tag ?? '').trim();
 
 export const PERM_ROUTES: PermRule[] = [
-  { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+$/,
+  { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+(?:\/card)?$|^\/api\/project-fields(?:\/[^/]+)?$/,
     perm: 'project.manage', title: 'Управление проектами' },
   // E4: «Отмена захвата» удаляет созданные захватом теги — это удаление, а не правка.
   // Стоит выше общего правила тегов проекта.

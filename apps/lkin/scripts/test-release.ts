@@ -157,6 +157,16 @@ async function main() {
     shell.copyTree(from, to);
     assert.equal(fs.readFileSync(path.join(to, 'внутри/файл.txt'), 'utf8'), 'да'); assert.ok(fs.existsSync(path.join(to, 'внутри/пусто'))); assert.ok(!fs.existsSync(path.join(to, 'ссылка')));
   });
+  await ok('возврат: оболочка записала итог позже первой проверки — версия всё равно отложена', async () => {
+    const { ReleaseUpdater } = await import('../server/release/updater.js');
+    const { readLocal, writeLocal } = await import('../server/release/local.js');
+    const notice = (u: any) => u.noticeFailure(7), last = { id: 'два', build: 2, version: '1', reason: '', at: '1' };
+    const u = new ReleaseUpdater({} as any, '1');
+    writeLocal('last.json', { ...last, ok: true }); notice(u); assert.equal(readLocal('held.json'), null);
+    writeLocal('last.json', { ...last, ok: false, back: true, at: '2' }); notice(u);
+    assert.deepEqual(readLocal('held.json'), { id: 'два', seq: 7, reason: 'Вы вернулись к прежней версии.' });
+    writeLocal('held.json', null); notice(u); assert.equal(readLocal('held.json'), null); // «Попробовать ещё раз» не отменяется
+  });
   await ok('папка: пригодна для работы — с записью и ссылками', () => { assert.equal(shell.usable(root), true); assert.equal(shell.usable(path.join(src, 'a.txt/нет')), false); });
 }
 main().then(() => { fs.rmSync(root, { recursive: true, force: true }); console.log(`\nВерсии программы: ${n} проверок прошли`); }, (e) => { console.error('✗', e); process.exit(1); });

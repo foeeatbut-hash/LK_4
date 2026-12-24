@@ -4,7 +4,7 @@ import { logoutSession, markSessionEstablished } from '../config/env';
 import { useToastStore } from './toastStore';
 import { prepareSessionClose } from '../lib/closeGuard';
 import { pageState } from '../lib/pageStateMemory';
-import { setPref } from '../lib/userPrefs';
+import { getPref, setPref } from '../lib/userPrefs';
 import { applyGlass, readGlass, type GlassState } from '../lib/glass';
 
 type User = {
@@ -55,6 +55,9 @@ export function applyDensity(d: Density) {
   root.classList.remove('density-compact', 'density-standard', 'density-comfortable');
   root.classList.add(`density-${d}`);
 }
+
+/** Личная настройка: номера проектов, с которыми человек работал, последний первым */
+export const RECENT_PROJECTS = 'projects.recent';
 
 let syncTimeoutId: any = null;
 let logoutInFlight = false;
@@ -145,6 +148,7 @@ export const useStore = create<AppState>((set, get) => {
       const state = get();
       if (state.user) {
         setPref('shell.project', project);
+        if (project) setPref(RECENT_PROJECTS, [project.id, ...getPref<string[]>(RECENT_PROJECTS, []).filter((id) => id !== project.id)].slice(0, 8));
         if (project) {
           localStorage.setItem(`max_active_project_${state.user.id}`, JSON.stringify(project));
         } else {
