@@ -37,7 +37,7 @@ const perms = (...keys: string[]) => JSON.stringify(Object.fromEntries(keys.map(
 const ACTORS: Record<string, any> = {
   owner: { id: 'owner-1', role: 'OWNER', name: 'Владелец', isActive: true },
   admin: { id: 'admin-1', role: 'ADMIN', name: 'Админ', isActive: true, permissions: perms('admin.users.manage', 'admin.users.create') },
-  weak: { id: 'admin-2', role: 'ADMIN', name: 'Админ без права', isActive: true, permissions: perms('admin.users.create') },
+  weak: { id: 'admin-2', role: 'ADMIN', name: 'Админ без права', isActive: true, permissions: JSON.stringify({ 'admin.users.create': { enabled: true, until: null }, 'admin.users.manage': { enabled: false, until: null } }) },
   eng: { id: 'eng-1', role: 'ENGINEER_VENT', name: 'Инженер', isActive: true },
 };
 

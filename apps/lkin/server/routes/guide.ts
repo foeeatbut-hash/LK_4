@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import type { Server as SocketIOServer } from 'socket.io';
-import { getPrisma, notifyUser } from '../context.js';
+import { getPrisma, notifyUser, onDatabaseReady } from '../context.js';
 import { canSeeProject } from './members.js';
 import { handleFRequest } from '../services/guideF.js';
 import { backfillGuideReplies, sanitizeGuideReplies, UNKNOWN_SCOPE } from '../services/guideReplies.js';
@@ -265,7 +265,7 @@ export async function flatComponents(projectId: string): Promise<FlatComponent[]
 export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }): void {
   const io = deps.io;
   // Миграция прежних плоских F-ответов в структурное хранение (F-ACL-03/ACL-08)
-  backfillGuideReplies().then((n) => { if (n) console.log(`[Guide] Мигрировано сервисных ответов: ${n}`); }).catch((e) => console.error('[Guide] Миграция ответов:', e.message));
+  onDatabaseReady(() => { backfillGuideReplies().then((n) => { if (n) console.log(`[Guide] Мигрировано сервисных ответов: ${n}`); }).catch((e) => console.error('[Guide] Миграция ответов:', e.message)); });
   // ── Список проектов, видимых этому человеку ──
   app.get('/api/guide/projects', async (req: Request, res: Response) => {
     try {

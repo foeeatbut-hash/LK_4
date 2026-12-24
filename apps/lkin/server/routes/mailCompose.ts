@@ -50,6 +50,26 @@ export function sniffImageType(buf: Buffer): string {
 const sigUrl = (img: { id: string; fileName: string; filePath?: string | null }) =>
   `/mail_sig/${img.id}/${encodeURIComponent(path.basename(String(img.filePath || '')) || img.fileName)}`;
 
+/**
+ * Файл картинки на диске этого компьютера. Хранится картинка в базе, диск — только
+ * копия для раздачи и вложения: загрузить её могли на другом компьютере.
+ */
+export async function signatureFile(base: string, id: string): Promise<string> {
+  const find = (omit?: { data: true }) => getPrisma().mailSignatureImage.findUnique({ where: { id }, ...(omit ? { omit } : {}) });
+  const img = await find({ data: true });
+  const name = path.basename(String(img?.filePath || '').replace(/\\/g, '/'));
+  if (!img || !name) return '';
+  const file = path.join(sigDir(base), img.id, name);
+  if (fs.existsSync(file)) return file;
+  const full = await find();
+  if (!full?.data?.length) return '';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const next = `${file}.${crypto.randomUUID()}`;
+  fs.writeFileSync(next, Buffer.from(full.data));
+  fs.renameSync(next, file);
+  return file;
+}
+
 export function registerMailComposeRoutes(app: Express, deps: ComposeDeps): void {
   // ── Подписи ───────────────────────────────────────────────────────────────
   app.get('/api/mail/signatures', async (req: Request, res: Response) => {
@@ -59,7 +79,7 @@ export function registerMailComposeRoutes(app: Express, deps: ComposeDeps): void
       if (!me) return res.json({ signatures: [], images: [] });
       const [signatures, images] = await Promise.all([
         prisma.mailSignature.findMany({ where: { ownerId: me.id }, orderBy: { createdAt: 'asc' } }),
-        prisma.mailSignatureImage.findMany({ where: { ownerId: me.id }, orderBy: { createdAt: 'desc' } }),
+        prisma.mailSignatureImage.findMany({ where: { ownerId: me.id }, omit: { data: true }, orderBy: { createdAt: 'desc' } }),
       ]);
       res.json({
         signatures,
@@ -167,7 +187,7 @@ export function registerMailComposeRoutes(app: Express, deps: ComposeDeps): void
 
       const img = await prisma.mailSignatureImage.create({
         data: {
-          id, ownerId: me.id, fileName: shownName, mimeType, size: buf.length,
+          id, ownerId: me.id, fileName: shownName, mimeType, size: buf.length, data: Uint8Array.from(buf),
           filePath: path.join(id, diskName),
           width: Math.max(0, Math.min(1200, Number(req.body?.width) || 0)),
         },
@@ -180,7 +200,7 @@ export function registerMailComposeRoutes(app: Express, deps: ComposeDeps): void
     try {
       const prisma = getPrisma();
       const me = (req as any).authUser;
-      const img = await prisma.mailSignatureImage.findUnique({ where: { id: req.params.id } });
+      const img = await prisma.mailSignatureImage.findUnique({ where: { id: req.params.id }, omit: { data: true } });
       if (!img || !me || img.ownerId !== me.id) return res.status(404).json({ error: 'Картинка не найдена' });
       await prisma.mailSignatureImage.delete({ where: { id: img.id } });
       try { fs.rmSync(path.join(sigDir(deps.userDataPath), img.id), { recursive: true, force: true }); } catch (_) { /* уже удалена */ }
@@ -324,7 +344,7 @@ export function registerMailComposeRoutes(app: Express, deps: ComposeDeps): void
         // Без этого у общего ящика (владельца нет) логотипы не вкладывались, и
         // в письме оставался внутренний адрес /mail_sig/… (C9)
         senderId: me.id,
-      }, sigDir(deps.userDataPath));
+      }, (id) => signatureFile(deps.userDataPath, id));
 
       if (!result.ok) return res.status(400).json({ error: result.error });
 
