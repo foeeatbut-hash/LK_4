@@ -99,7 +99,7 @@ export function moveTab(state: TabsState, id: string, beforeId: string | null): 
 
 // --- Сохранение --------------------------------------------------------------
 
-const KINDS: PlaceKind[] = ['home', 'computer', 'network', 'folder'];
+const KINDS: PlaceKind[] = ['home', 'computer', 'network', 'folder', 'recycle'];
 const text = (value: unknown, max = 300) => typeof value === 'string' && value.length <= max ? value : null;
 
 function readStep(raw: any): TrailStep | null {

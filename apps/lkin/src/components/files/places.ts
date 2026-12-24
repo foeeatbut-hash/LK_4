@@ -43,7 +43,7 @@ const virtual = (kind: PlaceKind, name: string): Place => ({ kind, name, trail: 
 export const HOME: Place = virtual('home', 'Главная');
 export const COMPUTER: Place = virtual('computer', 'Этот компьютер');
 export const NETWORK: Place = virtual('network', 'Сеть');
-/** Корзина сервера: не папка, а отдельный вид окна (30 дней) */
+/** Общая корзина: удалённое на этом компьютере (корзина Windows) и в папках программы (хранится 30 дней) */
 export const RECYCLE: Place = virtual('recycle', 'Корзина');
 
 export const placeFromTrail = (trail: TrailStep[]): Place => {
@@ -182,6 +182,7 @@ export function parseTypedPath(input: string, catalog: PlaceCatalog): TypedPath 
   }
   if (same(head, NETWORK.name)) return { kind: 'place', place: NETWORK, rest: [] };
   if (same(head, HOME.name) && !tail.length) return { kind: 'place', place: HOME, rest: [] };
+  if (same(head, RECYCLE.name) && !tail.length) return { kind: 'place', place: RECYCLE, rest: [] };
   // Имя тома («Новый том (D:)») и имя корня («Рабочий стол», «Яндекс Диск»)
   const volume = catalog.volumes.find((item) => same(volumeTitle(item), head));
   if (volume) return { kind: 'place', place: placeForRoot(volume.root.id, catalog), rest: tail };
