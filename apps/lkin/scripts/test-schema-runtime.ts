@@ -66,15 +66,20 @@ async function main() {
       await assert.rejects(ensureUserProfileSchema(users.prisma), /Основная таблица User отсутствует/);
       users.sqlite.exec('CREATE TABLE User(id TEXT PRIMARY KEY); INSERT INTO User VALUES (\'employee\')');
       await Promise.all(Array.from({ length: 8 }, () => ensureUserProfileSchema(users.prisma)));
-      assert.equal(users.executed.length, 7, 'поля профиля (три текстовых, подразделение, две должности) и индекс добавлены один раз');
-      assert.deepEqual(users.sqlite.prepare('SELECT * FROM User').get(), { id: 'employee', position: null, department: null, email: null, departmentId: null, positionCode: null, extraPositions: null });
+      const added = users.executed.length;
+      assert.equal(new Set(users.executed).size, added, 'каждое поле профиля и индекс добавлены один раз');
+      const columns = (users.sqlite.prepare('PRAGMA table_info(User)').all() as Array<{ name: string }>).map((col) => col.name);
+      for (const name of ['position', 'department', 'email', 'departmentId', 'positionCode', 'extraPositions', 'mustChangePassword', 'tempPasswordUntil']) assert.ok(columns.includes(name), `добавлена колонка ${name}`);
+      const employee = users.sqlite.prepare('SELECT * FROM User').get() as Record<string, unknown>;
+      assert.equal(employee.id, 'employee');
+      assert.equal(employee.mustChangePassword, 0, 'прежний пароль временным не становится');
       const userReads = users.reads();
       await ensureUserProfileSchema(users.prisma);
       assert.equal(users.reads(), userReads);
       setPrisma(users.prisma);
       await ensureUserProfileSchema(users.prisma);
       assert.ok(users.reads() > userReads);
-      assert.equal(users.executed.length, 7, 'смена поколения перечитывает профиль без повторного ALTER');
+      assert.equal(users.executed.length, added, 'смена поколения перечитывает профиль без повторного ALTER');
     } finally { users.sqlite.close(); }
   } finally { a.sqlite.close(); b.sqlite.close(); setPrisma(null); setDialect('sqlite'); }
 
