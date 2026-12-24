@@ -126,6 +126,11 @@ export async function isNetworkPath(filename: string): Promise<boolean> {
 
 /** Самое близкое место для пути, который назвала Windows или набрал человек. */
 export async function locatePath(filename: string): Promise<{ rootId: string; relativePath: string } | null> {
+  if (!windows) {
+    // Проверки на Linux: «C:\папка» ведёт в пробный диск
+    const drive = /^([a-z]):[\\/]*(.*)$/iu.exec(filename), dir = drive && testDrives().get(drive[1].toLowerCase());
+    if (drive && dir) filename = path.join(dir, ...drive[2].split(/[\\/]+/u));
+  }
   if (!path.isAbsolute(filename) || filename.length > 32_000 || /[\u0000-\u001f]/u.test(filename)) return null;
   const full = path.resolve(filename);
   const inside = (root: string) => {

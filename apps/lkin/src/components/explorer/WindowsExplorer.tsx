@@ -67,7 +67,7 @@ export default function WindowsExplorer() {
   }, [user?.id]);
   const toast = useToastStore((s) => s.addToast);
   const { catalog, quick, loaded, error: placesError } = usePlaceCatalog();
-  const initial = React.useRef<Place | null>(params.get('root') ? placeForRef({ rootId: params.get('root')!, relativePath: params.get('path') || '', ...(params.get('draft') ? { draftId: params.get('draft')! } : {}) }, catalog) : params.get('computer') === '1' ? COMPUTER : params.get('network') === '1' ? NETWORK : null);
+  const initial = React.useRef<Place | null>(params.get('root') ? placeForRef({ rootId: params.get('root')!, relativePath: params.get('path') || '', ...(params.get('draft') ? { draftId: params.get('draft')! } : {}) }, catalog) : params.get('computer') === '1' ? COMPUTER : params.get('network') === '1' ? NETWORK : params.get('recycle') === '1' ? RECYCLE : null);
   const tabs = useExplorerTabs({ startAt: initial.current, storageKey: paneId ? `explorer.tabs.v1:${paneId}` : undefined, onLastClosed: () => { if (paneId.startsWith('win:')) useWindowStore.getState().close(paneId.slice(4)); else tabs.go(HOME); } });
   const [homeMenu,setHomeMenu]=React.useState<{x:number;y:number;items:ContextMenuItem[]}|null>(null);
   const net=useNetwork(tabs.activeId,user?.id,user?.role==='OWNER'||user?.role==='ADMIN');
@@ -120,7 +120,7 @@ export default function WindowsExplorer() {
   const operations = useExplorerOperations({ folder: ref, rootId, selected: selection.selected, reload: folder.reload, onPlaced: (names) => { wanted.current = { names }; } });
   const ops = operations;
   const [pane, setPane] = React.useState<'none' | 'details' | 'preview'>('none');
-  const [recycle, setRecycle] = React.useState(params.get('recycle') === '1');
+  const recycle = place.kind === 'recycle';
   const [addressToken, setAddressToken] = React.useState(0);
   const [searchToken, setSearchToken] = React.useState(0);
   const [context, setContext] = React.useState<{ x: number; y: number; entry?: WindowsFileEntry } | null>(null);
@@ -186,11 +186,9 @@ export default function WindowsExplorer() {
   const go = (next: Place, select?: string) => {
     if (select) wanted.current = { names: [select] };
     net.leave();
-    // «Корзина» в панели навигации — вид окна, а не папка: вкладка остаётся на прежнем месте
-    if (next.kind === 'recycle') { setShare(null); closeContext(); setHandlers(null); setRecycle(true); return; }
-    setRecycle(false); setShare(null); closeContext(); setHandlers(null); tabs.go(next); };
-  const back = () => { setRecycle(false); tabs.back(); };
-  const forward = () => { setRecycle(false); tabs.forward(); };
+    setShare(null); closeContext(); setHandlers(null); tabs.go(next); };
+  const back = () => tabs.back();
+  const forward = () => tabs.forward();
   const refresh = () => { void folder.reload(); void usePlacesStore.getState().load(true); };
   React.useEffect(() => {
     const element = main.current;
@@ -207,18 +205,26 @@ export default function WindowsExplorer() {
   const panel = useCreatePanel({ parent: canWrite ? ref : null, inline: true, onCreated: async (outcome) => { if (isCreated(outcome)) wanted.current = { names: [outcome.name], rename: true }; await folder.reload(); } });
   const askRename = () => { if (single) setRename({ entry: single, rootId, name: single.name }); };
   const renameBusy = React.useRef(false);
-  const commitRename = async () => {
+  const cancelRename = () => {
+    // Уход фокуса из поля сам приходит как «щёлкнули мимо» и сохранил бы отменённое имя
+    renameBusy.current = true; setRename(null); screen.current?.focus(); renameBusy.current = false;
+  };
+  const commitRename = async (left = false) => {
     if (!rename || renameBusy.current) return;
     const name = rename.name.trim(), old = rename.entry.name;
-    if (!name || name === old) { setRename(null); return; }
+    // Правка закончена: клавиши снова у списка. Щелчок мимо сам выбирает, куда уйти
+    const close = () => { setRename(null); if (!left) screen.current?.focus(); };
+    if (!name || name === old) { close(); return; }
     renameBusy.current = true;
+    const again = () => { if (left) close(); else main.current?.querySelector<HTMLInputElement>('[aria-label="Новое имя"]')?.focus(); };
     try {
       // Без прежнего расширения файл перестанет открываться своей программой: Windows об этом спрашивает
       const tail = (value: string) => /\.[^.\s]+$/u.exec(value)?.[0].toLowerCase() || '';
-      if (rename.entry.kind === 'file' && tail(name) !== tail(old) && !await ops.ask({ title: 'Изменить расширение?', text: `«${old}» станет «${name}». После смены расширения файл может не открыться.`, action: 'Изменить' })) return;
+      if (rename.entry.kind === 'file' && tail(name) !== tail(old) && !await ops.ask({ title: 'Изменить расширение?', text: `«${old}» станет «${name}». После смены расширения файл может не открыться.`, action: 'Изменить' })) { again(); return; }
       const answer = await command({ action: 'rename', ref: entryRef(rename.entry, rename.rootId), ...entryItemId(rename.entry), name });
-      if (answer.ok) { wanted.current = { names: [name] }; setRename(null); await folder.reload(); }
-    } finally { renameBusy.current = false; screen.current?.focus(); }
+      if (!answer.ok) { again(); return; }
+      wanted.current = { names: [name] }; close(); void folder.reload();
+    } finally { renameBusy.current = false; }
   };
   const showProperties = (entry: WindowsFileEntry) => setProperties({ entry, rootId: entry.rootId || rootId });
   const openEntry = (entry: WindowsFileEntry) => {
@@ -275,7 +281,7 @@ export default function WindowsExplorer() {
     if (!tabs.ready) return;
     const next = new URLSearchParams();
     if (ref) { next.set('root', ref.rootId); next.set('path', ref.relativePath); if (ref.draftId) next.set('draft', ref.draftId); }
-    else if (place.kind === 'computer') next.set('computer', '1'); else if (place.kind === 'network') next.set('network', '1');
+    else if (place.kind === 'computer') next.set('computer', '1'); else if (place.kind === 'network') next.set('network', '1'); else if (recycle) next.set('recycle', '1');
     if (params.get('properties') === '1' || params.get('folder') || params.get('file') && !ref) return;
     ownUrl.current = next.toString();
     if (params.toString() !== ownUrl.current) setParams(next, { replace: true });
@@ -283,15 +289,8 @@ export default function WindowsExplorer() {
   React.useEffect(() => {
     if (!tabs.ready || params.toString() === ownUrl.current || params.get('properties') === '1' || params.get('folder') || params.get('file')) return;
     const id = params.get('root');
-    const next = id ? placeForRef({ rootId: id, relativePath: params.get('path') || '', ...(params.get('draft') ? { draftId: params.get('draft')! } : {}) }, catalog) : params.get('computer') ? COMPUTER : params.get('network') ? NETWORK : HOME;
+    const next = id ? placeForRef({ rootId: id, relativePath: params.get('path') || '', ...(params.get('draft') ? { draftId: params.get('draft')! } : {}) }, catalog) : params.get('computer') ? COMPUTER : params.get('network') ? NETWORK : params.get('recycle') ? RECYCLE : HOME;
     if (placeKey(next) !== placeKey(place)) go(next);
-  }, [params.toString()]);
-  // Ссылка /explorer?recycle=1 (значок «Корзина» на столе) открывает Корзину Windows и в уже
-  // открытом окне; параметр после этого убирается, чтобы возврат на вкладку не открывал её снова
-  React.useEffect(() => {
-    if (params.get('recycle') !== '1') return;
-    setRecycle(true);
-    const next = new URLSearchParams(params); next.delete('recycle'); setParams(next, { replace: true });
   }, [params.toString()]);
   const propertiesRequest = React.useRef(0);
   React.useEffect(() => () => { propertiesRequest.current++; }, []);
@@ -322,7 +321,7 @@ export default function WindowsExplorer() {
       return;
     }
     // Кнопки портального меню получают Enter сами, без открытия выбранного файла позади.
-    if (event.defaultPrevented || recycle || properties || share || archive || rename || ops.dialogOpen || (event.target as HTMLElement).closest('[data-context-menu]')) return;
+    if (event.defaultPrevented || properties || share || archive || rename || ops.dialogOpen || (event.target as HTMLElement).closest('[data-context-menu]')) return;
     // Enter на кнопке панели команд — её нажатие, а не «открыть выбранное»: иначе preventDefault гасит клик с клавиатуры
     if (event.key === 'Enter' && !event.ctrlKey && !event.altKey && (event.target as HTMLElement).closest('[data-explorer-commands] button')) return;
     shellKeys(event); if (event.defaultPrevented || isTypingTarget(event.target)) return;
@@ -361,7 +360,7 @@ export default function WindowsExplorer() {
     event.dataTransfer.setData(ENTRIES_MIME, JSON.stringify(picked.map((e) => clipItem(e, rootId))));
     event.dataTransfer.effectAllowed = 'copyMove';
   };
-  const title = useWindowTitleBar(<div style={{ height: SIZE.titleBar }} className={`flex shrink-0 min-w-0 w-full items-start ${T.strip}`}><ExplorerTabs tabs={tabs.tabs} activeId={tabs.activeId} onPick={(id) => { setRecycle(false); tabs.pick(id); }} onClose={tabs.close} onNew={() => tabs.open(HOME)} onMove={tabs.move} onDropOnTab={(tab, event) => { const parent = placeOf(tab).ref; if (parent) operations.drop(event, parent); }} /></div>, { height: SIZE.titleBar, className: T.strip });
+  const title = useWindowTitleBar(<div style={{ height: SIZE.titleBar }} className={`flex shrink-0 min-w-0 w-full items-start ${T.strip}`}><ExplorerTabs tabs={tabs.tabs} activeId={tabs.activeId} onPick={tabs.pick} onClose={tabs.close} onNew={() => tabs.open(HOME)} onMove={tabs.move} onDropOnTab={(tab, event) => { const parent = placeOf(tab).ref; if (parent) operations.drop(event, parent); }} /></div>, { height: SIZE.titleBar, className: T.strip });
   const menuEntries = context?.entry && selection.isSelected(context.entry) ? selection.selected : context?.entry ? [context.entry] : [];
   const targetEntry = context?.entry;
   const invokeShellMenu = async (menu: WindowsShellMenu, item: WindowsShellMenuItem) => {
@@ -421,7 +420,7 @@ export default function WindowsExplorer() {
     { label: 'Обновить', onClick: refresh }, panel.menuItem(),
     { label: 'Вставить', disabled: !ops.clip || !canWrite, onClick: () => void ops.paste() },
     ...docflow.folderMenuItems(ref),
-    { label: 'Открыть Корзину', separated: true, onClick: () => setRecycle(true) },
+    { label: 'Открыть Корзину', separated: true, onClick: () => go(RECYCLE) },
   ];
   // Всё, что появляется по ходу дела, стоит в нижней строке: список под рукой не сдвигается
   const found = search.results;
@@ -439,13 +438,13 @@ export default function WindowsExplorer() {
     <CommandBar view={view} onView={setView} selected={selection.selected.length} busy={busy} canPaste={!!ops.clip && canWrite} onCut={() => void ops.cut(selection.selected)} onCopy={() => void ops.copy(selection.selected)} onPaste={() => void ops.paste()} onRename={askRename} onDelete={() => void ops.trash(selection.selected)} onShare={single && user?.id && !onDisk ? () => setShare(single) : undefined} onUndo={operations.undoLast} onRedo={operations.redoLast} undo={operations.undo.undo?.label} redo={operations.undo.redo?.label} pane={pane} onPane={setPane} onProperties={() => { if (single) showProperties(single); }} onBindFolder={canManageBindings && ref && root?.available ? () => setBindingDialog(ref) : undefined} createItems={canWrite ? panel.menuItem().items : undefined} />
     </>}
     <div className="flex min-h-0 flex-1">
-      <NavPane place={recycle ? RECYCLE : place} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onDropFiles={operations.drop} />
+      <NavPane place={place} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onDropFiles={operations.drop} />
       {net.path?<NetworkList net={net}/>:<>
-      <main ref={main} className="flex min-w-0 flex-1 flex-col" onDragOver={(e) => { if (canWrite) { e.preventDefault(); e.dataTransfer.dropEffect = e.ctrlKey || e.dataTransfer.types.includes('Files') ? 'copy' : 'move'; } }} onDrop={(e) => { if (ref) operations.drop(e); }} onContextMenu={(e) => { if (!e.defaultPrevented) { e.preventDefault(); if(ref)openContext({ x:e.clientX,y:e.clientY });else setHomeMenu({x:e.clientX,y:e.clientY,items:[{label:"Обновить",onClick:refresh},{label:"Открыть Корзину",onClick:()=>setRecycle(true)}]}); } }}>
-        {recycle ? <RecyclePane onChanged={refresh} /> : search.results.active || ref ? <>
+      <main ref={main} className="flex min-w-0 flex-1 flex-col" onDragOver={(e) => { if (canWrite) { e.preventDefault(); e.dataTransfer.dropEffect = e.ctrlKey || e.dataTransfer.types.includes('Files') ? 'copy' : 'move'; } }} onDrop={(e) => { if (ref) operations.drop(e); }} onContextMenu={(e) => { if (!e.defaultPrevented) { e.preventDefault(); if(ref)openContext({ x:e.clientX,y:e.clientY });else setHomeMenu({x:e.clientX,y:e.clientY,items:[{label:"Обновить",onClick:refresh},{label:"Открыть Корзину",onClick:()=>go(RECYCLE)}]}); } }}>
+        {recycle && !search.results.active ? <RecyclePane onChanged={refresh} /> : search.results.active || ref ? <>
           {docflow.active && <div data-doc-filter className={`flex items-center gap-2 px-4 py-1 text-xs ${T.muted}`}><label className="flex items-center gap-2">Документы проекта<select aria-label="Фильтр документооборота" className="fx-input h-6 py-0 text-xs" value={docflow.filter} onChange={(e) => docflow.setFilter(e.target.value as typeof docflow.filter)}>{DOC_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label></div>}
           {ref && !search.results.active && (knownRoot?.available === false || (folder.error && !folder.listing)) ? <div role="alert" className="p-4 text-xs"><p>{folder.error || 'Сейчас эта папка недоступна. Проверьте, подключён ли диск или сеть.'}</p><Btn className="mt-3" onClick={refresh}>Повторить</Btn></div>
-            : !entries.length ? <p className={`p-4 text-xs ${T.muted}`}>{search.results.active ? search.results.status === 'running' ? 'Ищу…' : search.results.error || 'Ничего не найдено.' : folder.loading || !folder.listing ? 'Открываю папку…' : folder.listing.unreadableCount ? 'Нет доступных для показа объектов.' : 'Эта папка пуста.'}</p> : <ContentsPane doc={docflow.doc} entries={entries} rootId={rootId} selection={selection} view={view} onViewChange={setView} editing={rename ? { fileId: rename.entry.fileId, value: rename.name, onChange: (name) => setRename({ ...rename, name }), onCommit: () => void commitRename(), onCancel: () => setRename(null) } : undefined} onOpen={openEntry} onContext={(e, entry) => { e.preventDefault(); e.stopPropagation(); selection.context(entry); openContext({ x: e.clientX, y: e.clientY, entry }); }} onDragStart={beginDrag} onDrop={(event, entry) => operations.drop(event, entryRef(entry, rootId))} scrollRef={folder.scrollRef} loadMore={() => void folder.loadMore()} hasMore={!search.results.active && folder.nextOffset !== null} busy={folder.loading} />}
+            : !entries.length ? <p className={`p-4 text-xs ${T.muted}`}>{search.results.active ? search.results.status === 'running' ? 'Ищу…' : search.results.error || 'Ничего не найдено.' : folder.loading || !folder.listing ? 'Открываю папку…' : folder.listing.unreadableCount ? 'Нет доступных для показа объектов.' : 'Эта папка пуста.'}</p> : <ContentsPane doc={docflow.doc} entries={entries} rootId={rootId} selection={selection} view={view} onViewChange={setView} editing={rename ? { fileId: rename.entry.fileId, value: rename.name, onChange: (name) => setRename({ ...rename, name }), onCommit: (left) => void commitRename(left), onCancel: cancelRename } : undefined} onOpen={openEntry} onContext={(e, entry) => { e.preventDefault(); e.stopPropagation(); selection.context(entry); openContext({ x: e.clientX, y: e.clientY, entry }); }} onDragStart={beginDrag} onDrop={(event, entry) => operations.drop(event, entryRef(entry, rootId))} scrollRef={folder.scrollRef} loadMore={() => void folder.loadMore()} hasMore={!search.results.active && folder.nextOffset !== null} busy={folder.loading} />}
         </> : <PlacesPane place={place} catalog={catalog} quick={quick} loaded={loaded} error={placesError} shared={sharedSources.length} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onMenu={(x, y, items) => setHomeMenu({ x, y, items })} onRecycle={() => go(RECYCLE)} onShared={() => navigate('/explorer?view=shared')} onRetry={refresh} />}
       </main>
       {pane !== 'none' && !recycle && <SelectionPane entries={selection.selected} rootId={single?.rootId || rootId} mode={pane} onProperties={showProperties} docDetails={docflow.details} />}

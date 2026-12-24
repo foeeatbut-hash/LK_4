@@ -130,6 +130,17 @@ async function main() {
     file(desk, 'новый.txt', 'новое'); file(docs, 'цель.txt', 'старое');
     await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'documents'), name: 'цель.txt' });
     check('замена: новое на месте, прежнее в корзине', fs.readFileSync(path.join(docs, 'цель.txt'), 'utf8') === 'новое' && (await ok({ action: 'recycleBin' })).items.some((x: any) => x.name === 'цель.txt'), windows ? (await ok({ action: 'recycleBin' })).items.slice(0, 5) : undefined);
+    const target = path.join(docs, 'цель.txt'), fresh = path.join(desk, 'новый.txt'), text = (name: string) => fs.existsSync(name) ? fs.readFileSync(name, 'utf8') : null;
+    await ok({ action: 'undo' }); check('отмена замены возвращает прежний файл', text(target) === 'старое' && text(fresh) === 'новое' && !fs.readdirSync(docs).some((x) => x.includes('замена)')), fs.readdirSync(docs));
+    await ok({ action: 'redo' }); check('повтор замены', text(target) === 'новое' && text(fresh) === 'новое');
+    await ok({ action: 'undo' }); check('и снова отмена', text(target) === 'старое');
+    await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'documents'), name: 'цель.txt', move: true });
+    await ok({ action: 'undo' }); check('отмена замены переносом: оба файла на прежних местах', text(target) === 'старое' && text(fresh) === 'новое');
+    await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'documents'), name: 'цель.txt' });
+    if (!windows) {
+      await ok({ action: 'recycleBinPurge', ids: (await ok({ action: 'recycleBin' })).items.filter((x: any) => x.name === 'цель.txt').map((x: any) => x.id) });
+      check('прежнего в корзине уже нет — отказ, новый файл на месте', (await refused({ action: 'undo' }))?.code === 'ENOENT' && text(target) === 'новое' && fs.readdirSync(docs).filter((x) => x.includes('замена)')).length === 0, fs.readdirSync(docs));
+    }
     file(net, 'цель.txt', 'старое сетевое');
     if (!windows) { await ok({ action: 'replaceCopy', ref: at('новый.txt'), parent: at('', 'drive-n'), name: 'цель.txt', move: true }); check('замена на сетевой папке без корзины', fs.readFileSync(path.join(net, 'цель.txt'), 'utf8') === 'новое' && !fs.existsSync(path.join(desk, 'новый.txt')) && !leftovers(net).length); }
 
