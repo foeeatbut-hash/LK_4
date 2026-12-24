@@ -24,6 +24,12 @@ export function setPrisma(p: any): void {
 /** Кто хочет знать о смене базы: сюда записываются сбросы кэшей */
 const onSwapped: Array<() => void> = [];
 export function onDatabaseSwapped(reset: () => void): void { onSwapped.push(reset); }
+
+/** Разовая работа на каждой новой базе (перенос старых записей): когда база готова, а не при загрузке модуля */
+const readyJobs: Array<() => void> = [];
+export function onDatabaseReady(job: () => void): void { readyJobs.push(job); }
+export function runDatabaseReady(): void { for (const job of readyJobs) { try { job(); } catch (_) { /* работа сама пишет о сбое */ } } }
+
 export function getPrisma(): any { return _prisma; }
 
 // Кто спрашивает: видимость проектов на время одного запроса. Ставит общий страж

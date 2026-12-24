@@ -1081,6 +1081,7 @@ CREATE TABLE `MailSignatureImage` (
     `mimeType` VARCHAR(191) NOT NULL DEFAULT '',
     `size` INTEGER NOT NULL DEFAULT 0,
     `width` INTEGER NOT NULL DEFAULT 0,
+    `data` LONGBLOB NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     INDEX `MailSignatureImage_ownerId_idx`(`ownerId`),
@@ -1329,6 +1330,18 @@ CREATE TABLE `OpenRecord` (
     INDEX `OpenRecord_at_idx`(`at`),
     UNIQUE INDEX `OpenRecord_model_recordId_holderKey_key`(`model`, `recordId`, `holderKey`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `LiveEvent` (
+    `seq` INTEGER NOT NULL AUTO_INCREMENT,
+    `origin` VARCHAR(64) NOT NULL,
+    `userId` VARCHAR(191) NULL,
+    `event` VARCHAR(64) NOT NULL,
+    `payload` LONGTEXT NOT NULL,
+    `at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    PRIMARY KEY (`seq`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable

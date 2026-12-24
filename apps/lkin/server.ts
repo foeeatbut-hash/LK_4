@@ -5,6 +5,8 @@ import { withDbLock } from './server/dbLock.js';
 import { withDbRetry } from './server/dbRetry.js';
 import { createMysqlRuntime, databaseGate } from './server/mysqlStartup.js';
 import { shareSchemaClient } from './server/schemaRuntime.js';
+import { createLiveRelay } from './server/liveRelay.js';
+import { emitProjectEvent, setProjectRelay } from './server/projectEvents.js';
 import { appDataDir } from './server/dataDir.js';
 import 'express-async-errors';
 import { ensureUserProfileSchema } from './server/userProfileSchema.js';
@@ -20,7 +22,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
 import os from 'os';
 import crypto from 'crypto';
-import { sendError, setPrisma, setNotifier, setBroadcaster, setUserPush, upsertSetting, setSessionForget } from './server/context.js';
+import { onDatabaseSwapped, runDatabaseReady, sendError, setPrisma, setNotifier, setBroadcaster, setUserPush, upsertSetting, setSessionForget } from './server/context.js';
 import { setDialect, getDialect, dialectOf, ensureTables as ensureDbTables } from './server/ddl.js';
 import { readAppVersion } from './server/presence.js';
 import { registerSockets } from './server/sockets.js';
@@ -115,9 +117,10 @@ import { registerFileSharingRoutes } from './server/routes/fileSharing.js';
 import { registerDesktopRoutes } from './server/routes/desktop.js';
 import { registerMailRoutes } from './server/routes/mail.js';
 import { registerMailSharedRoutes } from './server/routes/mailShared.js';
-import { registerMailComposeRoutes } from './server/routes/mailCompose.js';
+import { registerMailComposeRoutes, signatureFile } from './server/routes/mailCompose.js';
 import { registerMailLinkRoutes } from './server/routes/mailLink.js';
-import { watchAll as watchAllMail } from './server/mail/idle.js';
+import { stopAll as stopMailWatch, watchAll as watchAllMail } from './server/mail/idle.js';
+import { resetUndo } from './server/explorerUndo.js';
 import { registerInsightRoutes } from './server/routes/insight.js';
 import { registerGuideRoutes } from './server/routes/guide.js';
 import { registerTranslateRoutes } from './server/routes/translate.js';
@@ -433,6 +436,8 @@ const databaseRuntime = mysqlMode ? createMysqlRuntime({
     prisma = client; isPrismaAvailable = true; appConfig.database_url = url;
     useSessionDatabase(url);
     setPrisma(client);
+    // Вошедшие остались в прежней базе: их окна вернутся на экран входа
+    io.local.disconnectSockets(true); stopMailWatch(); resetUndo();
   },
 }) : null;
 
@@ -607,6 +612,13 @@ const trustedNowFull = () => trustedTime.full();
 // сессии он не относится: authSessions.validate ходит в базу на каждый запрос
 // намеренно, чтобы отзыв прав и выход действовали сразу и на соседних серверах.
 const authUserCache = new Map<string, { user: any; at: number }>();
+/** Забыть, что помнили о людях и правах, не рассылая ничего: сменилась база или права поменял сосед */
+function forgetCachedAccess(userId?: string) {
+  authUserCacheGeneration++;
+  if (userId) authUserCache.delete(userId); else authUserCache.clear();
+  rolePermCache.clear();
+}
+onDatabaseSwapped(() => forgetCachedAccess());
 /** Сброс кэша сессии: снятое право должно действовать сразу, а не через полминуты. */
 function invalidateAuthUser(userId?: string) {
   authUserCacheGeneration++;
@@ -707,6 +719,25 @@ export async function refreshHiddenOnline(): Promise<void> {
   }
 }
 
+// События окон доходят и до соседних компьютеров: сервер у каждого свой, общая только база
+const liveRelay = createLiveRelay({
+  io, log: logInit,
+  before: {
+    // Права поменяли на другом компьютере: свои кэши тоже устарели
+    'capabilities:changed': async (_payload, userId) => {
+      forgetCachedAccess(userId || undefined);
+      if (userId) await dropRevokedSockets(io, userId, getAuthUser);
+    },
+  },
+  custom: {
+    'tag:linked': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:linked', p),
+    'tag:updated': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:updated', p),
+    'equipment:conflict': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'equipment:conflict', p),
+    'portal:changed': (p) => portalEvents.showChanged(p),
+  },
+});
+setProjectRelay(liveRelay.publish);
+
 registerSockets(io, {
   getPrisma: () => prisma,
   getAuthUser,
@@ -748,7 +779,13 @@ const mailSigGate: express.RequestHandler = async (req, res, next) => {
     return res.status(401).json({ error: 'Требуется вход в систему' });
   }
 };
-app.use('/mail_sig', mailSigGate, express.static(path.join(userDataPath, 'mail_sig'), staticUploadOptions));
+// Картинку могли загрузить на другом компьютере: берём её из базы, прежде чем отдавать с диска
+const mailSigFetch: express.RequestHandler = async (req, _res, next) => {
+  const id = req.path.split('/')[1] || '';
+  if (/^[0-9a-f-]{36}$/i.test(id)) await signatureFile(userDataPath, id).catch(() => '');
+  next();
+};
+app.use('/mail_sig', mailSigGate, mailSigFetch, express.static(path.join(userDataPath, 'mail_sig'), staticUploadOptions));
 
 // ── Проверка входа на каждом запросе к API ──────────────────────────────────
 // Открыты только вход и проверка готовности. Настройка БД (/api/db/*) целиком
@@ -982,6 +1019,7 @@ registerJournalRoutes(app, { getPrisma: () => prisma, can: userCan, rootHex: () 
 registerFileSharingRoutes(app, { chunkBytes: limits.chunkBytes });
 registerPolicyRoutes(app);
 const portalEvents = createPortalEventDispatcher({
+  relay: liveRelay.publish,
   io,
   getAuthUser,
   effectivePermsOf,
@@ -1303,7 +1341,7 @@ registerEntityIdMigrationRoutes(app);
 
 
 /** Работы на готовой базе: после запуска и после каждой смены адреса */
-async function onDatabaseReady(): Promise<void> {
+async function prepareReadyDatabase(): Promise<void> {
   try {
     // Один компьютер за раз: двое, запустившиеся вместе, завели бы должности и папки дважды
     await withDbLock('startup', async () => {
@@ -1321,6 +1359,8 @@ async function onDatabaseReady(): Promise<void> {
       await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
     }, 120_000);
   } catch (e: any) { logInit(`[Запуск] подготовка данных не выполнена: ${e?.message || e}`); }
+  runDatabaseReady();
+  liveRelay.start();
   // Кто скрыл своё присутствие: дальше список держится в памяти и меняется переключателем
   void refreshHiddenOnline();
   tendExplorer();
@@ -1452,8 +1492,8 @@ async function startServer() {
 
   httpServer.listen(PORT, listenHost(), () => {
     logInit(`[Server listener started] Express backend server successfully running on port ${PORT}`);
-    if (databaseRuntime) databaseRuntime.begin(() => { void onDatabaseReady(); });
-    else if (prisma && !startupDatabaseFailure) void onDatabaseReady();
+    if (databaseRuntime) databaseRuntime.begin(() => { void prepareReadyDatabase(); });
+    else if (prisma && !startupDatabaseFailure) void prepareReadyDatabase();
   });
 }
 
