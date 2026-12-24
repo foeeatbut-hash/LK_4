@@ -112,6 +112,25 @@ async function main() {
     check('свой пароль задан — программа открылась', true);
     await work.context().close();
 
+    // ── Связь с базой пропала и вернулась, пока человек набирал ──
+    if (MYSQL) {
+      const typing = await newPage(900);
+      await typing.goto(base);
+      await typing.waitForSelector('#login-input', { timeout: 60000 });
+      const down = () => typing.evaluate(async () => (await (await fetch('/api/health')).json()).database?.state);
+      await typing.waitForTimeout(1500);
+      server.cutDatabase();
+      for (let i = 0; i < 40 && await down() === 'ready'; i++) { await typing.evaluate(() => fetch('/api/test-profiles').catch(() => {})); await typing.waitForTimeout(500); }
+      await typing.fill('#login-input', 'novikov'); await typing.fill('#password-input', 'half-typed');
+      await typing.waitForTimeout(16000); // окно сверяется с сервером раз в 15 секунд
+      const lost = await down();
+      await server.restoreDatabase();
+      for (let i = 0; i < 40 && await down() !== 'ready'; i++) await typing.waitForTimeout(500);
+      await typing.waitForTimeout(3000);
+      check('связь вернулась — набранное в окне входа на месте', lost !== 'ready' && await typing.inputValue('#login-input') === 'novikov' && await typing.inputValue('#password-input') === 'half-typed', lost);
+      await typing.context().close();
+    }
+
     // ── Пауза после подбора, невысокий экран ──
     const low = await newPage(560);
     await low.goto(base);

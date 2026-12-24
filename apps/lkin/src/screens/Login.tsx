@@ -37,6 +37,8 @@ export default function Login() {
   const [saved] = useState(rememberedLogin);
   const [setup, setSetup] = useState({ needed: false, codeRequired: true });
   const [temporary, setTemporary] = useState<{ user: User; password: string } | null>(null);
+  // Растёт, когда связь с базой вернулась: владелец и тестовые профили читаются заново
+  const [databaseRound, setDatabaseRound] = useState(0);
   const [connecting, setConnecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<AuthMessage | null>(() => {
@@ -51,7 +53,7 @@ export default function Login() {
     let alive = true;
     void ownerSetupState().then((state) => { if (alive) setSetup(state); });
     return () => { alive = false; };
-  }, []);
+  }, [databaseRound]);
   useEffect(() => {
     if (!pausedUntil) return;
     const timer = setInterval(() => {
@@ -90,9 +92,9 @@ export default function Login() {
           <LoginForm initialLogin={saved} initialRemember={!!saved} busy={locked} message={message} refusals={refusals}
             pause={pausedUntil ? Math.max(1, Math.ceil((pausedUntil - now) / 1000)) : 0}
             onSubmit={(values) => void enter(values.login, values.password, values.remember)} />
-          <TestProfilesPanel busy={locked} onPick={(profile) => void enter(profile.symbol, profile.password)} />
+          <TestProfilesPanel key={databaseRound} busy={locked} onPick={(profile) => void enter(profile.symbol, profile.password)} />
         </>}
-        <LoginDatabase busy={locked} setConnecting={setConnecting} />
+        <LoginDatabase busy={locked} setConnecting={setConnecting} onReady={() => setDatabaseRound((n) => n + 1)} />
       </>}
     </LoginFrame>
   );
