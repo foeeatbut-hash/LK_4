@@ -1,5 +1,11 @@
 import { setSecretDataDir } from './server/mail/secret.js';
 import { buildDatabaseClient } from './server/databaseClient.js';
+import { classifyDbError } from './server/dbError.js';
+import { withDbLock } from './server/dbLock.js';
+import { withDbRetry } from './server/dbRetry.js';
+import { createMysqlRuntime, databaseGate } from './server/mysqlStartup.js';
+import { createLiveRelay } from './server/liveRelay.js';
+import { emitProjectEvent, setProjectRelay } from './server/projectEvents.js';
 import { appDataDir } from './server/dataDir.js';
 import 'express-async-errors';
 import { ensureUserProfileSchema } from './server/userProfileSchema.js';
@@ -15,7 +21,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
 import os from 'os';
 import crypto from 'crypto';
-import { setPrisma, setNotifier, setBroadcaster, setUserPush, upsertSetting, setSessionForget } from './server/context.js';
+import { onDatabaseSwapped, runDatabaseReady, sendError, setPrisma, setNotifier, setBroadcaster, setUserPush, upsertSetting, setSessionForget } from './server/context.js';
 import { setDialect, getDialect, dialectOf, ensureTables as ensureDbTables } from './server/ddl.js';
 import { readAppVersion } from './server/presence.js';
 import { registerSockets } from './server/sockets.js';
@@ -111,9 +117,10 @@ import { registerDesktopRoutes } from './server/routes/desktop.js';
 import { registerShellStateRoutes } from './server/routes/shellState.js';
 import { registerMailRoutes } from './server/routes/mail.js';
 import { registerMailSharedRoutes } from './server/routes/mailShared.js';
-import { registerMailComposeRoutes } from './server/routes/mailCompose.js';
+import { registerMailComposeRoutes, signatureFile } from './server/routes/mailCompose.js';
 import { registerMailLinkRoutes } from './server/routes/mailLink.js';
-import { watchAll as watchAllMail } from './server/mail/idle.js';
+import { stopAll as stopMailWatch, watchAll as watchAllMail } from './server/mail/idle.js';
+import { resetUndo } from './server/explorerUndo.js';
 import { registerInsightRoutes } from './server/routes/insight.js';
 import { registerGuideRoutes } from './server/routes/guide.js';
 import { registerTranslateRoutes } from './server/routes/translate.js';
@@ -325,7 +332,7 @@ async function syncRemoteSchema(client: any, dbUrl: string, forceDialect?: 'sqli
 // Все клиенты сервера (запуск и переключение базы) получаются здесь — второго
 // места, где версия не росла бы, а журнал не писался, нет
 function createPrismaClient(dbType: string, dbUrl: string) {
-  return withChangeFeed(buildPrismaClient(dbType, dbUrl), (inner) => traceDatabase(withVersionBump(inner)));
+  return withChangeFeed(buildPrismaClient(dbType, dbUrl), (inner) => traceDatabase(withVersionBump(withDbRetry(inner))));
 }
 
 function buildPrismaClient(dbType: string, dbUrl: string) {
@@ -344,6 +351,8 @@ interface AppConfig {
  * Выбор базы — только переменными окружения, один раз при запуске:
  *   LKIN_DB=sqlite (по умолчанию) — файл SQLite: LKIN_SQLITE_PATH или
  *     database.sqlite в папке данных;
+ *   LKIN_DB=mysql — общая MySQL/MariaDB: DATABASE_URL либо адрес, введённый в окне
+ *     входа и сохранённый на этом компьютере;
  *   LKIN_DB=postgres — общий PostgreSQL по DATABASE_URL
  *     (postgresql://ПОЛЬЗОВАТЕЛЬ:ПАРОЛЬ@СЕРВЕР:5432/БАЗА, своя схема — ?schema=ИМЯ).
  * Без LKIN_DB движок определяется по DATABASE_URL: postgresql://… — PostgreSQL.
@@ -354,7 +363,8 @@ function readDatabaseEnv(): AppConfig {
   const url = String(process.env.DATABASE_URL || process.env.LKIN_DATABASE_URL || '').trim();
   const mysql = kind ? ['mysql','mariadb'].includes(kind) : /^(mysql|mariadb):/i.test(url);
   if (mysql) {
-    if (!/^(mysql|mariadb):/i.test(url)) throw new Error('Для MySQL нужен адрес общей базы.');
+    // Адреса может не быть: человек введёт его в окне входа (server/mysqlStartup.ts)
+    if (url && !/^(mysql|mariadb):/i.test(url)) throw new Error('В DATABASE_URL не адрес MySQL (mysql://…).');
     return { current_db_type: 'REMOTE', database_url: url, local_db_path: '' };
   }
   const postgres = kind ? ['postgres', 'postgresql', 'pg'].includes(kind) : /^postgres(ql)?:\/\//i.test(url);
@@ -404,7 +414,8 @@ if (appConfig.current_db_type === 'LOCAL') {
 }
 
 // 2. Принудительно переписываем DATABASE_URL
-if (dialectOf(appConfig.current_db_type, startupDbUrl) === 'mysql') delete process.env.DATABASE_URL;
+const mysqlMode = appConfig.current_db_type === 'REMOTE' && (!startupDbUrl || dialectOf('REMOTE', startupDbUrl) === 'mysql');
+if (mysqlMode) { delete process.env.DATABASE_URL; delete process.env.LKIN_DATABASE_URL; setDialect('mysql'); }
 else process.env.DATABASE_URL = startupDbUrl;
 logInit(`[Startup DB] Выбран тип базы: ${appConfig.current_db_type}`);
 
@@ -412,7 +423,22 @@ logInit(`[Startup DB] Выбран тип базы: ${appConfig.current_db_type}
 let prisma: any = null;
 let isPrismaAvailable = false;
 
-if (startupDatabaseFailure) {
+// MySQL открывает и держит server/mysqlStartup.ts: на ходу, без перезапуска сервера
+const databaseRuntime = mysqlMode ? createMysqlRuntime({
+  driver: () => require('mariadb'), dataDir: ventAppDataPath, envUrl: startupDbUrl, log: logInit,
+  build: (url) => createPrismaClient('REMOTE', url),
+  prepared: (client) => finishDatabasePreparation(client),
+  adopt: (client, url) => {
+    prisma = client; isPrismaAvailable = true; appConfig.database_url = url;
+    useSessionDatabase(url);
+    setPrisma(client);
+    // Вошедшие остались в прежней базе: их окна вернутся на экран входа
+    io.local.disconnectSockets(true); stopMailWatch(); resetUndo();
+  },
+}) : null;
+
+if (databaseRuntime) setPrisma(null);
+else if (startupDatabaseFailure) {
   setPrisma(null);
   logInit('[Prisma Client Init] Клиент не создан: локальная база отказала при проверке.');
 } else try {
@@ -422,7 +448,7 @@ if (startupDatabaseFailure) {
   isPrismaAvailable = true;
   logInit(`[Prisma Client Init] PrismaClient instance constructed successfully.`);
 } catch (initErr: any) {
-  logInit(dialectOf(appConfig.current_db_type, startupDbUrl) === 'mysql' ? 'Ошибка подключения MariaDB' : `[Prisma Client Init Exception] Critical error constructing PrismaClient: ${initErr.message}\nStack: ${initErr.stack}`);
+  logInit(`[Prisma Client Init Exception] Critical error constructing PrismaClient: ${initErr.message}\nStack: ${initErr.stack}`);
   try {
     const errorLogPath = path.join(ventAppDataPath, 'database-critical-init-error.log');
     fs.appendFileSync(
@@ -444,8 +470,18 @@ if (startupDatabaseFailure) {
 
 }
 
+/** Общий конец подготовки любой базы: старые пароли и повторы, оставшиеся от прежних версий */
+async function finishDatabasePreparation(client: any): Promise<void> {
+  await prepareChangeFeed(client, logInit);
+  // Повторы номеров ревизий Office мешают уникальному ключу: только чтение и строка в журнал
+  await reportOfficeRevisionDuplicates(client, logInit);
+  try { const n = await hashLegacyPasswords(client, hashPassword, isLegacyPassword); if (n) logInit(`[Security] Открытых паролей переведено в хеш: ${n}`); } catch (e: any) { logInit(`[Security] Перевод открытых паролей не выполнен: ${e?.message}`); }
+  if (await client.user.count() === 0) logInit('[Setup] Пустая база: откройте программу в браузере и создайте владельца.');
+}
+
 // Auto-seed user and structure if database is empty - securely wrapped to avoid startup crashes
 startupDatabaseReady = (async () => {
+  if (databaseRuntime) return;
   if (!prisma || !isPrismaAvailable) {
     logInit('[Startup DB Feed Skip] Prisma is not constructed; skipping auto-seed check.');
     return;
@@ -471,16 +507,8 @@ startupDatabaseReady = (async () => {
     // существующего сначала проверяем целостность и сохраняем его данные.
     if (appConfig.current_db_type === 'REMOTE') {
       logInit('[Schema Sync] Проверка схемы общей базы при старте...');
-      if (dialectOf('REMOTE', startupDbUrl) === 'mysql') {
-        // Общая Flux мигрируется отдельно. Не запускаем PostgreSQL DDL на MariaDB.
-        await prisma.$queryRawUnsafe('SELECT externalId, origin FROM Project LIMIT 0');
-        await prisma.$queryRawUnsafe('SELECT topicId, internal FROM ChatMessage LIMIT 0');
-        await prisma.$queryRawUnsafe('SELECT id FROM TagHistory LIMIT 0');
-        await prepareChangeFeed(prisma, logInit);
-      } else {
-        await preparePostgresSchema(prisma, startupDbUrl);
-        await syncRemoteSchema(prisma, startupDbUrl);
-      }
+      await preparePostgresSchema(prisma, startupDbUrl);
+      await syncRemoteSchema(prisma, startupDbUrl);
     } else {
       logInit('[Schema Sync] Проверка схемы локальной базы при старте...');
       const dbPath = resolveLocalDbPath(appConfig);
@@ -496,16 +524,8 @@ startupDatabaseReady = (async () => {
       freshLocalDatabasePaths.delete(path.resolve(dbPath));
       const applied = result.applied;
       if (applied.length) logInit(`[Schema Sync] Локальная база дополнена: ${applied.join('; ')}`);
-      await prepareChangeFeed(prisma, logInit);
     }
-    // Повторы номеров ревизий Office мешают уникальному ключу: только чтение и строка в журнал
-    await reportOfficeRevisionDuplicates(prisma, logInit);
-
-    logInit('[Startup DB Feed Check] Verifying records in User table...');
-    const userCount = await prisma.user.count();
-    logInit(`[Startup DB Feed Check] Found ${userCount} users registered.`);
-    try { const n = await hashLegacyPasswords(prisma, hashPassword, isLegacyPassword); if (n) logInit(`[Security] Открытых паролей переведено в хеш: ${n}`); } catch (e: any) { logInit(`[Security] Перевод открытых паролей не выполнен: ${e?.message}`); }
-    if (userCount === 0) logInit('[Setup] Пустая база: откройте программу в браузере и создайте владельца.');
+    await finishDatabasePreparation(prisma);
   } catch (err: any) {
     startupDatabaseFailure = {
       code: appConfig.current_db_type === 'LOCAL' ? 'LOCAL_DATABASE_UNAVAILABLE' : 'REMOTE_DATABASE_UNAVAILABLE',
@@ -513,7 +533,7 @@ startupDatabaseReady = (async () => {
         ? 'Не удалось подготовить локальную базу. Исходные файлы SQLite сохранены.'
         : 'Не удалось подключиться к общей базе данных.',
     };
-    logInit(dialectOf(appConfig.current_db_type, startupDbUrl) === 'mysql' ? 'Ошибка проверки MariaDB' : `[Startup DB Seed Exception] Verifying / Seeding skipped or threw exception: ${err.message}\nStack: ${err.stack}`);
+    logInit(`[Startup DB Seed Exception] Verifying / Seeding skipped or threw exception: ${err.message}\nStack: ${err.stack}`);
     try { await prisma?.$disconnect(); } catch (_) {}
     prisma = null;
     isPrismaAvailable = false;
@@ -544,11 +564,14 @@ try {
   logInit(`[Security] Файл секрета входа недоступен (${(e as any)?.message}): секрет временный, сессии не переживут перезапуск.`);
   authSecret = crypto.randomBytes(48).toString('hex');
 }
-if (process.env.LKIN_SETTINGS_ID && appConfig.database_url) {
-  const target = new URL(appConfig.database_url);
-  authSecret = crypto.createHmac('sha256', authSecret).update(JSON.stringify([target.protocol,target.host,target.pathname])).digest('hex');
+// Сессия действует только в той базе, где выдана: тот же номер человека в другой базе — другой человек
+let sessionSecret = authSecret;
+function useSessionDatabase(url: string) {
+  const target = new URL(url);
+  sessionSecret = crypto.createHmac('sha256', authSecret).update(JSON.stringify([target.protocol, target.host, target.pathname])).digest('hex');
+  setLinkSecret(sessionSecret); // им же подписываются ссылки на вложения
 }
-setLinkSecret(authSecret); // им же подписываются ссылки на вложения
+setLinkSecret(sessionSecret);
 
 // Необработанные сбои вне запросов (таймеры, события сокетов, `void (async …)`):
 // без обработчиков процесс падал без единой строки в журнале. Отказ промиса
@@ -564,7 +587,7 @@ process.on('uncaughtException', (error) => {
 
 const APP_VERSION: string = readAppVersion(__dirname);
 // Срок профиля в проверке сессии (и у сокетов) — по надёжному времени, как в шлюзе (S13); trustedNowSync объявлен ниже, вызывается позже
-const authSessions = createAuthSessions({ secret: authSecret, now: () => trustedNowSync() });
+const authSessions = createAuthSessions({ get secret() { return sessionSecret; }, now: () => trustedNowSync() });
 const issueAuthToken = authSessions.issue;
 const verifyAuthToken = authSessions.verify;
 
@@ -585,6 +608,13 @@ const trustedNowFull = () => trustedTime.full();
 // сессии он не относится: authSessions.validate ходит в базу на каждый запрос
 // намеренно, чтобы отзыв прав и выход действовали сразу и на соседних серверах.
 const authUserCache = new Map<string, { user: any; at: number }>();
+/** Забыть, что помнили о людях и правах, не рассылая ничего: сменилась база или права поменял сосед */
+function forgetCachedAccess(userId?: string) {
+  authUserCacheGeneration++;
+  if (userId) authUserCache.delete(userId); else authUserCache.clear();
+  rolePermCache.clear();
+}
+onDatabaseSwapped(() => forgetCachedAccess());
 /** Сброс кэша сессии: снятое право должно действовать сразу, а не через полминуты. */
 function invalidateAuthUser(userId?: string) {
   authUserCacheGeneration++;
@@ -685,6 +715,25 @@ export async function refreshHiddenOnline(): Promise<void> {
   }
 }
 
+// События окон доходят и до соседних компьютеров: сервер у каждого свой, общая только база
+const liveRelay = createLiveRelay({
+  io, log: logInit,
+  before: {
+    // Права поменяли на другом компьютере: свои кэши тоже устарели
+    'capabilities:changed': async (_payload, userId) => {
+      forgetCachedAccess(userId || undefined);
+      if (userId) await dropRevokedSockets(io, userId, getAuthUser);
+    },
+  },
+  custom: {
+    'tag:linked': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:linked', p),
+    'tag:updated': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:updated', p),
+    'equipment:conflict': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'equipment:conflict', p),
+    'portal:changed': (p) => portalEvents.showChanged(p),
+  },
+});
+setProjectRelay(liveRelay.publish);
+
 registerSockets(io, {
   getPrisma: () => prisma,
   getAuthUser,
@@ -726,7 +775,13 @@ const mailSigGate: express.RequestHandler = async (req, res, next) => {
     return res.status(401).json({ error: 'Требуется вход в систему' });
   }
 };
-app.use('/mail_sig', mailSigGate, express.static(path.join(userDataPath, 'mail_sig'), staticUploadOptions));
+// Картинку могли загрузить на другом компьютере: берём её из базы, прежде чем отдавать с диска
+const mailSigFetch: express.RequestHandler = async (req, _res, next) => {
+  const id = req.path.split('/')[1] || '';
+  if (/^[0-9a-f-]{36}$/i.test(id)) await signatureFile(userDataPath, id).catch(() => '');
+  next();
+};
+app.use('/mail_sig', mailSigGate, mailSigFetch, express.static(path.join(userDataPath, 'mail_sig'), staticUploadOptions));
 
 // ── Проверка входа на каждом запросе к API ──────────────────────────────────
 // Открыты только вход и проверка готовности. Настройка БД (/api/db/*) целиком
@@ -805,8 +860,9 @@ function effectivePermsSync(user: any): Record<string, any> {
 const deniedByDefaultLogged = new Set<string>();
 const AUTH_EXEMPT = new Set(['/api/health', '/api/login/database', '/api/login', '/api/owner/setup', '/api/test-profiles', '/api/service/health', '/api/service/events', '/api/service/catalog/snapshot', '/api/service/ping', '/api/service/storage', '/api/e3/pair']);
 const isAuthExempt = (route: string): boolean => AUTH_EXEMPT.has(route) || route.startsWith('/api/service/storage/');
-app.use('/api', (_req: Request, res: Response, next) => {
-  if (!startupDatabaseFailure) return next();
+app.use('/api', databaseGate(databaseRuntime));
+app.use('/api', (req: Request, res: Response, next) => {
+  if (!startupDatabaseFailure || req.path.toLowerCase().replace(/\/+$/, '') === '/health') return next();
   return res.status(503).json({
     ok: false,
     code: startupDatabaseFailure.code,
@@ -902,7 +958,8 @@ app.use(async (req: Request, res: Response, next) => {
     // Автор для журнала изменений: все записи этого запроса (и после await) помечаются им
     return runWithActor({ userId: user.id ? String(user.id) : null, userName: String(user.name || '') }, next);
   } catch (e: any) {
-    return res.status(500).json({ error: 'Не удалось проверить сессию', details: e?.message });
+    if (classifyDbError(e)) return sendError(res, e);
+    return res.status(500).json({ error: 'Не удалось проверить сессию' });
   }
 });
 
@@ -922,9 +979,8 @@ registerSystemRoutes(app, {
   appVersion: APP_VERSION,
   appDataPath: ventAppDataPath,
   loadAppConfig, resolveLocalDbPath,
-  ensureHealthyLocalDb, ensureSchemaColumns, syncRemoteSchema, hashPassword,
-  // Переключение базы подменяет клиента: и здесь, и в общем контексте вынесенных маршрутов
-  replaceClient: (client) => { prisma = client; setPrisma(client); },
+  ensureSchemaColumns, syncRemoteSchema,
+  databaseRuntime, startupFailure: () => startupDatabaseFailure,
 });
 
 // ── Надёжное время (анти-обход срока действия профиля переводом часов) ─────────
@@ -959,6 +1015,7 @@ registerJournalRoutes(app, { getPrisma: () => prisma, can: userCan, rootHex: () 
 registerFileSharingRoutes(app, { chunkBytes: limits.chunkBytes });
 registerPolicyRoutes(app);
 const portalEvents = createPortalEventDispatcher({
+  relay: liveRelay.publish,
   io,
   getAuthUser,
   effectivePermsOf,
@@ -1280,9 +1337,10 @@ registerSettingsRoutes(app);
 registerEntityIdMigrationRoutes(app);
 
 
-async function startServer() {
-  await startupDatabaseReady;
-  if (prisma && !startupDatabaseFailure) {
+/** Готовая база, люди ещё не вошли: после запуска и после каждой смены адреса. Не вышло — бросает */
+async function prepareReadyDatabase(): Promise<void> {
+  // Один компьютер за раз: двое, запустившиеся вместе, завели бы должности и папки дважды
+  await withDbLock('startup', async () => {
     if (TEST_PROFILES_ON) {
       // Тестовый режим: готовые профили, код запуска владельца не нужен
       try {
@@ -1292,10 +1350,33 @@ async function startServer() {
         logInit(`[Тестовые профили] Не созданы: ${error?.message || error}`);
         await ownerSetup.prepareOwnerSetup();
       }
-    } else {
-      await ownerSetup.prepareOwnerSetup();
-    }
-  }
+    } else await ownerSetup.prepareOwnerSetup();
+    await seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
+    await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
+  }, 120_000);
+  runDatabaseReady();
+  liveRelay.start();
+  // Кто скрыл своё присутствие: дальше список держится в памяти и меняется переключателем
+  void refreshHiddenOnline();
+  tendExplorer();
+  // Подключённые ящики начинают ждать письма: раздел показывает новое сам
+  void watchAllMail().then((n) => { if (n) logInit(`[Почта] слежение за ящиками: ${n}`); }).catch(() => {});
+}
+/** Папки проектов: у проектов без папки по шаблону она заводится при старте; корзина — по сроку */
+function tendExplorer(): void {
+  if (!prisma) return;
+  withDbLock('explorer-tend', async () => {
+    await ensureAllProjectFolders(prisma)
+      .then((r) => { if (r.folders) logInit(`[Проводник] заведены папки проектов: ${r.folders} в ${r.projects} проектах`); })
+      .catch((e) => logInit(`[Проводник] папки проектов не заведены: ${e?.message || e}`));
+    await purgeExpiredTrash(prisma)
+      .then((r) => { if (r.folders || r.files) logInit(`[Проводник] корзина очищена по сроку: папок ${r.folders}, файлов ${r.files}`); })
+      .catch((e) => logInit(`[Проводник] очистка корзины не удалась: ${e?.message || e}`));
+  }, 0).catch(() => { /* этим уже занят другой компьютер */ });
+}
+
+async function startServer() {
+  await startupDatabaseReady;
   // Выводим полный путь к файлу БД, который пытается открыть Prisma при старте
   const defaultLocalDbPath = path.join(ventAppDataPath, 'database.sqlite');
   try {
@@ -1305,7 +1386,8 @@ async function startServer() {
     console.warn('[SQLite Startup Diagnostic] (ошибка логгирования)', diagErr.message);
   }
 
-  if (!prisma || !isPrismaAvailable || startupDatabaseFailure) {
+  if (databaseRuntime) logInit('[Startup DB] MySQL подключается в фоне: сервер отвечает сразу.');
+  else if (!prisma || !isPrismaAvailable || startupDatabaseFailure) {
     logInit('[startServer Warning] Prisma client is unavailable or database startup was refused. Starting the listener in recovery mode.');
   } else {
     // Any failed final connection check enters recovery mode without replacing data.
@@ -1344,6 +1426,7 @@ async function startServer() {
   app.use((err: any, req: Request, res: Response, next: any) => {
     // Ответ уже начат (например, соединение оборвано после 413): второй ответ невозможен
     if (res.headersSent) return isClientAbort(err) ? undefined : next(err);
+    if (classifyDbError(err)) return sendError(res, err);
     const { status, message: friendly } = describeApiError(err, { databaseReady: !!prisma && isPrismaAvailable });
     logInit(`[API ERROR] ${req.method} ${req.originalUrl}: ${friendly}`);
     if (status >= 500) console.error('Unhandled error:', err);
@@ -1389,16 +1472,10 @@ async function startServer() {
     });
   }
 
-  // Роли и разбор ФИО на части — в фоне: старт сервера не должен их ждать,
-  // а на старой базе таблица ролей появляется только после синхронизации схемы.
-  seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
-  // Кто скрыл своё присутствие — читаем один раз при старте: дальше список
-  // держится в памяти и обновляется только при смене переключателя
-  void refreshHiddenOnline();
-
   // Файлы чата, загруженные и так и не отправленные (или оставшиеся без
   // сообщения), — уборка раз в шесть часов, не больше 200 за проход и с записью в журнал
   const sweepChatFiles = () => {
+    if (!prisma) return;
     cleanOrphanChatFiles(prisma, { log: logInit })
       .then((r) => { if (r.removed) logInit(`[Чат] уборка файлов-сирот: просмотрено ${r.scanned}, удалено ${r.removed}`); })
       .catch((e) => logInit(`[Чат] уборка файлов-сирот не удалась: ${e?.message || e}`));
@@ -1406,24 +1483,14 @@ async function startServer() {
   setTimeout(sweepChatFiles, 5 * 60 * 1000).unref();
   setInterval(sweepChatFiles, 6 * 60 * 60 * 1000).unref();
   startOpReceiptCleanup(() => prisma, logInit);
-  // Папки проектов: у проектов без папки по шаблону она заводится при старте; корзина — по сроку
-  const tendExplorer = () => {
-    ensureAllProjectFolders(prisma)
-      .then((r) => { if (r.folders) logInit(`[Проводник] заведены папки проектов: ${r.folders} в ${r.projects} проектах`); })
-      .catch((e) => logInit(`[Проводник] папки проектов не заведены: ${e?.message || e}`));
-    purgeExpiredTrash(prisma)
-      .then((r) => { if (r.folders || r.files) logInit(`[Проводник] корзина очищена по сроку: папок ${r.folders}, файлов ${r.files}`); })
-      .catch((e) => logInit(`[Проводник] очистка корзины не удалась: ${e?.message || e}`));
-  };
-  tendExplorer();
-  seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
   setInterval(tendExplorer, 6 * 60 * 60 * 1000).unref();
 
+  if (!databaseRuntime && prisma && !startupDatabaseFailure) {
+    await prepareReadyDatabase().catch((e) => logInit(`[Запуск] подготовка данных не выполнена: ${e?.message || e}`));
+  }
   httpServer.listen(PORT, listenHost(), () => {
     logInit(`[Server listener started] Express backend server successfully running on port ${PORT}`);
-    // Подключённые ящики начинают ждать письма: раздел показывает новое сам,
-    // без нажатия «Проверить»
-    void watchAllMail().then((n) => { if (n) logInit(`[Почта] слежение за ящиками: ${n}`); });
+    if (databaseRuntime) databaseRuntime.begin(prepareReadyDatabase);
   });
 }
 
