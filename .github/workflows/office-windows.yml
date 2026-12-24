@@ -1,0 +1,31 @@
+name: Офис на Windows
+
+# Запись поверх настоящего файла и файл, занятый другой программой, ведут себя
+# по-настоящему только в Windows. Проверка работает с пробными папками, без базы и секретов.
+on:
+  pull_request:
+    paths:
+      - 'apps/lkin/server/diskOffice/**'
+      - 'apps/lkin/server/disk/**'
+      - 'apps/lkin/scripts/test-disk-office.ts'
+      - '.github/workflows/office-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/lkin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/lkin/package-lock.json
+      - run: npm ci
+      - run: npm run generate:all
+      - name: Запись, занятый файл, прежние версии, отложенные правки
+        run: npx tsx scripts/test-disk-office.ts

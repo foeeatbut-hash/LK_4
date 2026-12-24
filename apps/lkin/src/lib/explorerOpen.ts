@@ -6,16 +6,17 @@
  * остальное — картинки, текст — в окне файла по пути (WindowsFileHost), а
  * то, что показать нечем, там же предлагает «Скачать».
  */
+import { diskHref } from './diskOffice';
 import { appsFor, canOpenInFlux } from './fileTypes';
 import { fileRefHref, type WindowsFileEntry, type WindowsFileRef } from './windowsFiles';
 
 /**
  * Каким окном программы открыть файл с диска этого компьютера; null — программой,
- * назначенной в Windows, как при двойном нажатии в самой Windows. Сюда
- * подключается Офис.
+ * назначенной в Windows, как при двойном нажатии в самой Windows. Свои
+ * редакторы знает Офис.
  */
-export function diskFileHref(_name: string, _ref: WindowsFileRef): string | null {
-  return null;
+export function diskFileHref(name: string, ref: WindowsFileRef): string | null {
+  return diskHref({ name, ref });
 }
 
 export function openServerFile(entry: WindowsFileEntry, ref: WindowsFileRef): string {
