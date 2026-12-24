@@ -34,6 +34,8 @@ model User {
   signatureHeightMm Int           @default(8)
   hideOnline        Boolean       @default(false)
   lastLoginAt       DateTime?
+  mustChangePassword Boolean      @default(false) // Пароль временный: до его смены открыта только сама смена пароля
+  tempPasswordUntil DateTime? // До какого времени годится временный пароль; null = без срока
   createdAt         DateTime      @default(now())
   createdFiles      FileNode[]    @relation("FileCreator")
   updatedFiles      FileNode[]    @relation("FileUpdater")

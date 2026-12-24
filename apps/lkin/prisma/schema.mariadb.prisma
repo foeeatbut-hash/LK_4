@@ -34,6 +34,8 @@ model User {
   signatureHeightMm Int           @default(8) // Высота подписи в документе, мм — не в точках: иначе она зависит от разрешения скана
   hideOnline        Boolean       @default(false) // Скрыть своё присутствие: другие видят «не в сети» и не видят, когда заходил
   lastLoginAt       DateTime? // Когда человек последний раз входил в программу
+  mustChangePassword Boolean      @default(false) // Пароль временный: до его смены открыта только сама смена пароля
+  tempPasswordUntil DateTime? // До какого времени годится временный пароль; null = без срока
   createdAt         DateTime      @default(now())
   createdFiles      FileNode[]    @relation("FileCreator")
   updatedFiles      FileNode[]    @relation("FileUpdater")

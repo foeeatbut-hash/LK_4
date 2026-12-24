@@ -6,7 +6,7 @@ const storage = new Map<string, string>();
   setItem: (key: string, value: string) => storage.set(key, value),
   removeItem: (key: string) => storage.delete(key),
 };
-(globalThis as any).document = { documentElement: { classList: { add() {}, remove() {} } } };
+(globalThis as any).document = { documentElement: { classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {} } } };
 (globalThis as any).fetch = async () => new Response('{}', { status: 503 });
 
 async function main() {

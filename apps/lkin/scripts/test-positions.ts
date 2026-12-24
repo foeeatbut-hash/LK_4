@@ -111,27 +111,27 @@ async function main() {
     check('строки уровней через справочник не меняются и не удаляются', (await call('PUT', `/api/roles/${adminRow.id}`, { name: 'Х' }, 'owner')).status === 403 && (await call('DELETE', `/api/roles/${adminRow.id}`, undefined, 'owner')).status === 403);
 
     console.log('4. Сотрудник: основная должность обязательна, role = должность');
-    const noPos = await call('POST', '/api/users', { symbol: 'e0', lastName: 'Без', firstName: 'Должности', password: 'p' });
+    const noPos = await call('POST', '/api/users', { symbol: 'e0', lastName: 'Без', firstName: 'Должности', password: 'password-1' });
     check('без основной должности — 400', noPos.status === 400 && /должност/i.test(noPos.json.message), noPos.json);
-    check('ADMIN как должность — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'ADMIN' })).status === 400);
-    check('несуществующая должность — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'NOPE' })).status === 400);
-    check('дополнительная совпала с основной — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'MANAGER', extraPositions: ['MANAGER'] })).status === 400);
-    check('дубль среди дополнительных — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'MANAGER', extraPositions: ['CAD', 'CAD'] })).status === 400);
-    check('уровень в дополнительных — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'MANAGER', extraPositions: ['ADMIN'] })).status === 400);
+    check('ADMIN как должность — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'ADMIN' })).status === 400);
+    check('несуществующая должность — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'NOPE' })).status === 400);
+    check('дополнительная совпала с основной — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'MANAGER', extraPositions: ['MANAGER'] })).status === 400);
+    check('дубль среди дополнительных — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'MANAGER', extraPositions: ['CAD', 'CAD'] })).status === 400);
+    check('уровень в дополнительных — 400', (await call('POST', '/api/users', { symbol: 'e0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'MANAGER', extraPositions: ['ADMIN'] })).status === 400);
     check('ничего из отказанного не записано', (await prisma.user.count({ where: { symbol: 'e0' } })) === 0);
-    const okUser = await call('POST', '/api/users', { symbol: 'e1', lastName: 'Иванов', firstName: 'Иван', password: 'p', positionCode: 'ENGINEER_VENT', extraPositions: ['ENGINEER_AUTO'] });
+    const okUser = await call('POST', '/api/users', { symbol: 'e1', lastName: 'Иванов', firstName: 'Иван', password: 'password-1', positionCode: 'ENGINEER_VENT', extraPositions: ['ENGINEER_AUTO'] });
     const e1 = await row('e1');
     check('сотрудник заведён: role = основная должность, дополнительные в JSON', okUser.status === 200 && e1.role === 'ENGINEER_VENT' && e1.positionCode === 'ENGINEER_VENT' && e1.extraPositions === '["ENGINEER_AUTO"]', e1);
-    const oldStyle = await call('POST', '/api/users', { symbol: 'e2', lastName: 'Петров', firstName: 'Пётр', password: 'p', role: 'MANAGER' });
+    const oldStyle = await call('POST', '/api/users', { symbol: 'e2', lastName: 'Петров', firstName: 'Пётр', password: 'password-1', role: 'MANAGER' });
     check('старый вызов с role читается как основная должность', oldStyle.status === 200 && (await row('e2')).positionCode === 'MANAGER');
 
     console.log('5. Уровень доступа назначает только владелец');
-    check('администратор не заводит администратора (accessLevel)', (await call('POST', '/api/users', { symbol: 'a0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'MANAGER', accessLevel: 'ADMIN' }, 'keeper')).status === 403);
-    check('администратор не заводит администратора (role)', (await call('POST', '/api/users', { symbol: 'a0', lastName: 'А', firstName: 'Б', password: 'p', positionCode: 'MANAGER', role: 'ADMIN' }, 'keeper')).status === 403);
+    check('администратор не заводит администратора (accessLevel)', (await call('POST', '/api/users', { symbol: 'a0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'MANAGER', accessLevel: 'ADMIN' }, 'keeper')).status === 403);
+    check('администратор не заводит администратора (role)', (await call('POST', '/api/users', { symbol: 'a0', lastName: 'А', firstName: 'Б', password: 'password-1', positionCode: 'MANAGER', role: 'ADMIN' }, 'keeper')).status === 403);
     check('администратор не повышает сотрудника', (await call('PUT', `/api/users/${e1.id}`, { accessLevel: 'ADMIN' }, 'keeper')).status === 403 && (await row('e1')).role === 'ENGINEER_VENT');
     check('администратор не выдаёт admin.* сотруднику', (await call('PUT', `/api/users/${e1.id}`, { permissions: grant('admin.users.manage') }, 'keeper')).status === 403);
-    check('владелец заведёт администратора, но должность обязательна и у него', (await call('POST', '/api/users', { symbol: 'a1', lastName: 'Админов', firstName: 'Адм', password: 'p', accessLevel: 'ADMIN' }, 'owner')).status === 400);
-    const adm = await call('POST', '/api/users', { symbol: 'a1', lastName: 'Админов', firstName: 'Адм', password: 'p', positionCode: 'MANAGER', accessLevel: 'ADMIN', permissions: grant('admin.users.manage') }, 'owner');
+    check('владелец заведёт администратора, но должность обязательна и у него', (await call('POST', '/api/users', { symbol: 'a1', lastName: 'Админов', firstName: 'Адм', password: 'password-1', accessLevel: 'ADMIN' }, 'owner')).status === 400);
+    const adm = await call('POST', '/api/users', { symbol: 'a1', lastName: 'Админов', firstName: 'Адм', password: 'password-1', positionCode: 'MANAGER', accessLevel: 'ADMIN', permissions: grant('admin.users.manage') }, 'owner');
     const a1 = await row('a1');
     check('владелец заводит администратора: role ADMIN, должность — в positionCode', adm.status === 200 && a1.role === 'ADMIN' && a1.positionCode === 'MANAGER' && JSON.parse(a1.permissions)['admin.users.manage']?.enabled === true, a1);
     check('администратор не меняет администратора и не снимает с него уровень', (await call('PUT', `/api/users/${a1.id}`, { accessLevel: 'EMPLOYEE' }, 'keeper')).status === 403 && (await row('a1')).role === 'ADMIN');
@@ -166,13 +166,13 @@ async function main() {
     const listed1 = JSON.parse(list.find((u) => u.id === e1c.id).rolePermissions);
     check('список сотрудников отдаёт права набора должностей', listed1['equipment.manage']?.enabled === true && listed1['tags.manage']?.enabled === true);
     check('профиль с этими правами проходит can() для расширенного права', can({ ...e1c, rolePermissions: JSON.stringify(eff) } as any, 'equipment.manage') && !can({ ...e1c, rolePermissions: JSON.stringify(eff) } as any, 'project.manage'));
-    const stamp1 = credentialStamp(e1c, await positionPermissionsString(e1c, loader));
+    const stamp1 = credentialStamp(e1c);
     await call('PUT', `/api/users/${e1c.id}`, { extraPositions: ['MANAGER'] });
     const e1d = await row('e1');
-    const stamp2 = credentialStamp(e1d, await positionPermissionsString(e1d, loader));
-    check('смена дополнительных должностей меняет штамп — сессия и кэш сбрасываются', stamp1 !== stamp2);
+    const stamp2 = credentialStamp(e1d);
+    check('смена дополнительных должностей не закрывает сеанс: права и так читаются из базы на каждый запрос', stamp1 === stamp2);
     const legacyPlain = await prisma.user.create({ data: { id: 'legacy-1', symbol: 'legacy-1', password: 'x', name: 'Старый Сотрудник', role: 'MANAGER' } });
-    check('у записи до разделения штамп и права как раньше (без должностей в штампе)', (await positionPermissionsString(legacyPlain, loader)) === grant('project.manage') && credentialStamp(legacyPlain, grant('project.manage')) === credentialStamp({ ...legacyPlain, positionCode: null, extraPositions: null }, grant('project.manage')));
+    check('у записи до разделения права как раньше', (await positionPermissionsString(legacyPlain, loader)) === grant('project.manage'));
 
     console.log('8. Удаление должности: назначенную — нельзя, хоть как дополнительную');
     const cad = await prisma.role.findUnique({ where: { code: 'CAD' } });

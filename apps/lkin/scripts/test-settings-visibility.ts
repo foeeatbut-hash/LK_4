@@ -26,6 +26,6 @@ check('unrestricted and missing section queries retain normal settings behavior'
 
 console.log('Settings visibility checks passed.');
 
-check("раздел «Пароль» виден сотруднику и администратору, владельцу — нет (его профиль обычной правкой не меняется)",
-  canSeeSettingsSection("password", ordinary) && canSeeSettingsSection("password", admin) && !canSeeSettingsSection("password", owner)
-  && settingsSectionFromQuery("password", owner) === "general" && settingsSectionFromQuery("password", ordinary) === "password");
+check("раздел «Пароль» виден всем, включая владельца: свой пароль меняет каждый",
+  canSeeSettingsSection("password", ordinary) && canSeeSettingsSection("password", admin) && canSeeSettingsSection("password", owner)
+  && settingsSectionFromQuery("password", owner) === "password" && settingsSectionFromQuery("password", ordinary) === "password");

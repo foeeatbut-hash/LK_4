@@ -57,6 +57,18 @@ export async function logoutSession(): Promise<{ remoteRevoked: boolean }> {
   await setAuthToken('');
   return { remoteRevoked };
 }
+/**
+ * Смена своего пароля закрывает прежний сеанс и открывает новый. Фоновые запросы,
+ * ушедшие ещё со старым, вернут 401 — это не конец работы, и выбрасывать человека
+ * за них нельзя. Поэтому отказ принимается во внимание, только если запрос нёс
+ * нынешний сеанс.
+ */
+let sessionEpoch = 0;
+let sessionRotating = false;
+export async function rotateSession<T>(change: () => Promise<T>): Promise<T> {
+  sessionRotating = true;
+  try { return await change(); } finally { sessionEpoch++; sessionRotating = false; }
+}
 function csrfCookie(): string {
   try {
     const part = document.cookie.split(';').find(value => value.trim().startsWith('flux_csrf='));
@@ -134,6 +146,8 @@ if (typeof window !== 'undefined') {
       // Подписи и токены в строке запроса (?s=, ?token=) в журнал не попадают
       .replace(/([?&](?:s|sig|signature|token|access_token|key|auth)=)[^&#]*/gi, '$1***');
     let sentToken = false;
+    const sentEpoch = sessionEpoch;
+    const sentWhileRotating = sessionRotating;
     if (isApi) {
       const token = getAuthToken();
       const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
@@ -141,7 +155,7 @@ if (typeof window !== 'undefined') {
       if (token && (!own || /^Bearer\s*$/i.test(own))) headers.set('Authorization', `Bearer ${token}`);
       sentToken = !!headers.get('Authorization') || sessionEstablished;
       const sameOrigin = !SERVER_BASE_URL || new URL(SERVER_BASE_URL).origin === window.location.origin;
-      if (shortUrl === '/api/login' || shortUrl === '/api/owner/setup') {
+      if (['/api/login', '/api/owner/setup', '/api/auth/password'].includes(shortUrl)) {
         headers.set('X-Flux-Auth-Transport', sameOrigin ? 'cookie' : 'memory');
       }
       if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
@@ -198,7 +212,11 @@ if (typeof window !== 'undefined') {
        * /api/login не считается: там 401 = просто неверный пароль.
        */
       if (res.status === 401 && isApi && sentToken && !shortUrl.startsWith('/api/login') && !shortUrl.startsWith('/api/owner/setup')) {
-        try { window.dispatchEvent(new CustomEvent('flux:auth-expired')); } catch (_) {}
+        if (sentEpoch === sessionEpoch && !sessionRotating && !sentWhileRotating) {
+          // Причину называет сервер: «профиль отключён», «пароль изменён» — экран входа её покажет
+          const reason = await res.clone().json().then((body: any) => String(body?.error || ''), () => '');
+          try { window.dispatchEvent(new CustomEvent('flux:auth-expired', { detail: { reason } })); } catch (_) {}
+        }
       } else if (res.status === 401 && isApi && !sentToken && shortUrl !== '/api/auth/me') {
         logApi('ERROR', 'Ответ', `401 ${shortUrl} — запрос ушёл без токена (ошибка в коде, сессия цела)`);
       }

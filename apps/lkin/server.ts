@@ -126,11 +126,13 @@ import { positionPermissions } from './server/positionPermissions.js';
 import { extraPositionCodes, mergePositionPermissions, primaryPositionCode } from './shared/positions.js';
 import { registerSystemRoutes } from './server/routes/system.js';
 import { registerAuthRoutes } from './server/routes/auth.js';
+import { databaseFailure } from './server/databaseFailure.js';
+import { hashPassword, isLegacyPassword, verifyPassword } from './server/passwords.js';
 import { initBackups } from './server/backup.js';
 import { assertHealthySqlite } from './server/sqliteSafety.js';
 import { bootstrapLocalDatabase, createEmptyLocalDatabase } from './server/databaseBootstrap.js';
 import { requiresOwner, requiresAdministrator, isPrivilegedUser, administratorPermission } from './server/accessPolicy.js';
-import { createAuthSessions, registerSessionRoutes } from './server/authSessions.js';
+import { createAuthSessions, mustChangePasswordFirst, PASSWORD_CHANGE_REQUIRED, registerSessionRoutes } from './server/authSessions.js';
 import { registerOwnerRoutes } from './server/routes/owner.js';
 import { registerTestProfileRoutes, seedTestProfiles, testProfilesEnabled, isTestProfileSymbol } from './server/testProfiles.js';
 import { registerProjectEntityGuard } from './server/projectEntityAccess.js';
@@ -142,43 +144,6 @@ import { createTrustedTime, registerTimeAnchorRoutes } from './server/trustedTim
 import { corsMiddleware, socketAllowRequest, blockPrivateBuildFiles, earlyBodyGate, staticUploadOptions, pwaStaticOptions, PWA_APP_CSP, chatFileGate, setLinkSecret, hashLegacyPasswords, listenHost, dropRevokedSockets, distDirectory, spaFallbackAllowed } from './server/security.js';
 
 // ── Пароли: хеширование (scrypt) с обратной совместимостью ────────────────────
-// Формат хранения: "scrypt$<saltHex>$<hashHex>". Открытые записи прежних версий
-// переводятся в хеш один раз на базу (server/security.ts) и при входе не принимаются.
-const PW_PREFIX = 'scrypt$';
-
-// scrypt асинхронный: синхронный вариант занимал единственный поток сервера на
-// 50-100 мс при каждом входе, и пока считался хеш, не отвечали остальные
-const scryptAsync = (plain: string, salt: Buffer, length: number) =>
-  new Promise<Buffer>((resolve, reject) => crypto.scrypt(plain, salt, length, (error, key) => (error ? reject(error) : resolve(key))));
-
-async function hashPassword(plain: string): Promise<string> {
-  const salt = crypto.randomBytes(16);
-  const hash = await scryptAsync(String(plain), salt, 64);
-  return `${PW_PREFIX}${salt.toString('hex')}$${hash.toString('hex')}`;
-}
-
-function isLegacyPassword(stored: string | null | undefined): boolean {
-  return !!stored && !stored.startsWith(PW_PREFIX);
-}
-
-async function verifyPassword(plain: string, stored: string | null | undefined): Promise<boolean> {
-  if (!stored) return false;
-  if (stored.startsWith(PW_PREFIX)) {
-    const [, saltHex, hashHex] = stored.split('$');
-    if (!saltHex || !hashHex) return false;
-    try {
-      const salt = Buffer.from(saltHex, 'hex');
-      const expected = Buffer.from(hashHex, 'hex');
-      const actual = await scryptAsync(String(plain), salt, expected.length);
-      return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-    } catch {
-      return false;
-    }
-  }
-  // Открытый текст не принимается: его мог вписать любой, у кого есть база
-  return false;
-}
-
 // Разбор даты и ФИО переехал в server/routes/users.ts вместе с профилями
 
 // Папка данных сервера — переменная LKIN_DATA_DIR, по умолчанию apps/lkin/data (server/dataDir.ts)
@@ -523,13 +488,16 @@ startupDatabaseReady = (async () => {
 // ── Авторизация API: подписанные токены сессии ─────────────────────────────
 // Без токена API доступно любому в сети — для сервера компании это недопустимо.
 // Токен выдаётся при входе (POST /api/login), подписывается секретом сервера
-// (HMAC-SHA256) и проверяется на каждом запросе. Секрет генерируется при первом
-// запуске и хранится в папке данных — токены переживают перезапуск сервера,
-// таблиц в БД не требуется.
+// (HMAC-SHA256) и проверяется на каждом запросе. На сервере компании секрет
+// хранится в папке данных — токены переживают перезапуск, таблиц в БД не требуется.
 const AUTH_SECRET_FILE = path.join(userDataPath, 'auth-secret');
 let authSecret = '';
 try {
-  if (fs.existsSync(AUTH_SECRET_FILE)) authSecret = fs.readFileSync(AUTH_SECRET_FILE, 'utf-8').trim();
+  // Рабочее место (ЗАПУСК.cmd, позже переносная папка): секрет только в памяти. Папку
+  // программы копируют на другие компьютеры, и ключ сеансов не должен уезжать с ней;
+  // после перезапуска человек входит заново — так и задумано
+  if (process.env.LKIN_SETTINGS_ID) authSecret = crypto.randomBytes(48).toString('hex');
+  else if (fs.existsSync(AUTH_SECRET_FILE)) authSecret = fs.readFileSync(AUTH_SECRET_FILE, 'utf-8').trim();
   if (!authSecret) {
     // Пустой файл секрета заменяется молча только на первом запуске; если файл
     // был, это стоит строки в журнале: все выданные токены перестают действовать
@@ -715,7 +683,7 @@ const mailSigGate: express.RequestHandler = async (req, res, next) => {
   try {
     const user = await authSessions.validate(token);
     if (!user || user.isActive === false) {
-      return res.status(401).json({ error: 'Профиль отключен или удалён администратором' });
+      return res.status(401).json({ error: await authSessions.explain(token) });
     }
     if (user.role !== 'OWNER' && user.validUntil && new Date(user.validUntil).getTime() < trustedNowSync()) {
       return res.status(401).json({ error: 'Срок действия профиля истек' });
@@ -820,12 +788,12 @@ app.use(async (req: Request, res: Response, next) => {
 
   const token = authTokenFromRequest(req);
   const userId = verifyAuthToken(token);
-  if (!userId) return res.status(401).json({ error: 'Требуется вход в систему' });
+  if (!userId) return res.status(401).json({ error: token ? 'Сеанс закончился. Войдите заново.' : 'Требуется вход в систему' });
 
   try {
     const user = await authSessions.validate(token);
     if (!user || user.isActive === false) {
-      return res.status(401).json({ error: 'Профиль отключен или удалён администратором' });
+      return res.status(401).json({ error: await authSessions.explain(token) });
     }
     if (user.role !== 'OWNER' && user.validUntil && new Date(user.validUntil).getTime() < trustedNowSync()) {
       return res.status(401).json({ error: 'Срок действия профиля истек' });
@@ -834,6 +802,8 @@ app.use(async (req: Request, res: Response, next) => {
     if (!TEST_PROFILES_ON && isTestProfileSymbol(user.symbol)) {
       return res.status(401).json({ error: 'Тестовые профили выключены' });
     }
+
+    if (mustChangePasswordFirst(user, route)) return res.status(403).json({ error: 'Сначала смените временный пароль.', code: PASSWORD_CHANGE_REQUIRED });
 
     if (requiresOwner(route, req.method) && user.role !== 'OWNER') return res.status(403).json({ error: 'Доступно только владельцу Flux' });
     if (requiresAdministrator(route) && !isPrivilegedUser(user)) {
@@ -901,7 +871,11 @@ app.use(async (req: Request, res: Response, next) => {
     // Автор для журнала изменений: все записи этого запроса (и после await) помечаются им
     return runWithActor({ userId: user.id ? String(user.id) : null, userName: String(user.name || '') }, next);
   } catch (e: any) {
-    return res.status(500).json({ error: 'Не удалось проверить сессию', details: e?.message });
+    // 503, а не 401: без связи с базой сеанс цел, и окно не должно выбрасывать человека
+    const failure = databaseFailure(e);
+    if (failure) return res.status(failure.status).json({ error: failure.message, code: failure.code });
+    recordServerError('auth.session', e);
+    return res.status(500).json({ error: 'Не удалось проверить сессию' });
   }
 });
 
@@ -934,10 +908,11 @@ registerAuthRoutes(app, {
   hashPassword, verifyPassword, issueAuthToken, issueOwnerAuthToken: authSessions.issueOwner, positionPermissionsOf,
   trustedNowFull, trustedNowSync,
   isClockTampered: () => trustedTime.isTampered(),
+  invalidateAuthUser,
 });
 
 const TEST_PROFILES_ON = testProfilesEnabled();
-registerTestProfileRoutes(app, TEST_PROFILES_ON);
+registerTestProfileRoutes(app, TEST_PROFILES_ON, () => prisma);
 const ownerSetup = registerOwnerRoutes(app, { issueOwnerAuthToken: authSessions.issueOwner, hashPassword, invalidateAuthUser, dataDir: ventAppDataPath, log: logInit });
 registerSessionRoutes(app, authSessions, cookieAuth);
 

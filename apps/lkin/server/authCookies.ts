@@ -39,6 +39,8 @@ export function validCsrf(value: string, token: string, secret: string): boolean
  */
 const normalRoute = (path: string) => String(path || '').toLowerCase().replace(/\/+$/, '');
 const isLoginRoute = (path: string) => ['/api/login', '/api/owner/setup'].includes(normalRoute(path));
+/** Смена своего пароля выдаёт новый сеанс взамен закрытого; CSRF-подпись прежнего она предъявляет, как любая запись */
+const issuesSession = (path: string) => isLoginRoute(path) || normalRoute(path) === '/api/auth/password';
 
 export function createCookieAuth(secret: string) {
   // За TLS-прокси, чей адрес не loopback, req.secure остаётся false: флаг
@@ -68,7 +70,7 @@ export function createCookieAuth(secret: string) {
         res.status(403).json({ error: 'Проверка безопасности сессии не пройдена. Обновите страницу.' }); return;
       }
     }
-    if (isLoginRoute(req.path)) {
+    if (issuesSession(req.path)) {
       const transport = String(req.headers['x-flux-auth-transport'] || '');
       if (transport === 'cookie') {
         // A custom header cannot be sent by a cross-site HTML form. Reject an

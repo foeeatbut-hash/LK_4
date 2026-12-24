@@ -26,6 +26,8 @@ CREATE TABLE `User` (
     `signatureHeightMm` INTEGER NOT NULL DEFAULT 8,
     `hideOnline` BOOLEAN NOT NULL DEFAULT false,
     `lastLoginAt` DATETIME(3) NULL,
+    `mustChangePassword` BOOLEAN NOT NULL DEFAULT false,
+    `tempPasswordUntil` DATETIME(3) NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `User_symbol_key`(`symbol`),

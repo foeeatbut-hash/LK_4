@@ -59,6 +59,7 @@ const AREA: Record<string, { word: string; route: string }> = {
 const SPECIAL: { test: (m: string, p: string[]) => boolean; what: string; route: string }[] = [
   { test: (m, p) => m === 'POST' && p[0] === 'login', what: 'Вошёл в программу', route: '/' },
   { test: (m, p) => m === 'POST' && p[0] === 'logout', what: 'Вышел из программы', route: '/' },
+  { test: (m, p) => m === 'POST' && p[0] === 'auth' && p[1] === 'password', what: 'Сменил свой пароль', route: '/' },
   { test: (m, p) => p[0] === 'updates' && p[1] === 'upload', what: 'Загрузил файл обновления', route: '/settings?section=updates' },
   { test: (m, p) => m === 'POST' && p[0] === 'updates' && !p[1], what: 'Опубликовал релиз', route: '/settings?section=updates' },
   { test: (m, p) => m === 'DELETE' && p[0] === 'updates', what: 'Отозвал релиз', route: '/settings?section=updates' },
