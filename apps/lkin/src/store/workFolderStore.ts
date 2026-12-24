@@ -12,8 +12,10 @@
 import { create } from 'zustand';
 
 export interface WorkFolder {
-  /** Номер папки (Folder.id); null — место без папки: «Главная», список проектов, каталог */
+  /** Номер папки в базе (Folder.id); null — папка этого компьютера или место без папки: список проектов, каталог */
   folderId: string | null;
+  /** Адрес папки для запросов Проводника; у папок компьютера он единственный */
+  folder?: { rootId: string; relativePath: string };
   rootId: string;
   relativePath: string;
   /** Имя папки и путь для показа человеку: «Мои файлы › Отчёты» */
@@ -51,6 +53,8 @@ export const currentWorkFolder = (): WorkFolder | null => last(useWorkFolderStor
 export const useWorkFolder = (): WorkFolder | null => useWorkFolderStore(last);
 
 export interface NewFilePlace {
+  /** Адрес папки: создать в ней можно запросом `createDraft` с этим `parent` */
+  folder: { rootId: string; relativePath: string };
   /** Часть адреса для POST /api/office/files/new: `?name=…&${query}` */
   query: string;
   /** Куда ляжет файл — показать человеку */
@@ -59,14 +63,21 @@ export interface NewFilePlace {
   note: string;
 }
 
-/** Куда класть новый документ: в рабочую папку, а если в неё нельзя — на рабочий стол */
-export function newFilePlace(projectId: string, folder: WorkFolder | null = currentWorkFolder()): NewFilePlace {
-  if (folder?.folderId && folder.writable) {
-    return { query: `where=folder&folderId=${encodeURIComponent(folder.folderId)}`, title: folder.path, note: '' };
+/**
+ * Куда класть новый документ: в рабочую папку, а если в неё нельзя — на рабочий
+ * стол Windows. Папка компьютера передаётся адресом `root`+`path`, папка
+ * программы — номером.
+ */
+export function newFilePlace(projectId: string, work: WorkFolder | null = currentWorkFolder()): NewFilePlace {
+  if (work?.writable) {
+    const folder = work.folder ?? { rootId: work.rootId, relativePath: work.relativePath };
+    if (work.folderId) return { folder, query: `where=folder&folderId=${encodeURIComponent(work.folderId)}`, title: work.path, note: '' };
+    if (!folder.rootId.startsWith('srv-')) return { folder, query: `where=disk&root=${encodeURIComponent(folder.rootId)}&path=${encodeURIComponent(folder.relativePath)}`, title: work.path, note: '' };
   }
   return {
+    folder: { rootId: 'desktop', relativePath: '' },
     query: `where=desk&projectId=${encodeURIComponent(projectId)}`,
     title: 'Рабочий стол',
-    note: folder ? `В «${folder.name}» создать файл нельзя. ${folder.reason}`.trim() : '',
+    note: work ? `В «${work.name}» создать файл нельзя. ${work.reason}`.trim() : '',
   };
 }

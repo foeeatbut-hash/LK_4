@@ -39,6 +39,14 @@ function pngUrl(base64: unknown): string | null {
  * меню, корзина. Пути приходят от Оболочки и остаются в main; наружу выходят
  * capability на корни и непрозрачные идентификаторы.
  */
+const BIN_REFUSALS: Record<string, string> = {
+  OCCUPIED: 'На прежнем месте уже есть объект с таким именем. Переименуйте его и повторите.',
+  GONE: 'В корзине его уже нет.',
+  DENIED: 'Windows не разрешает это действие. Проверьте права на папку.',
+  BUSY: 'Объект занят другой программой, или его диск недоступен. Повторите позже.',
+  FAILED: 'Windows не выполнила действие. Объект остался в корзине.',
+};
+
 export class ShellCommands {
   private thumbs = new Map<string, { value: WindowsThumbnail | null; bytes: number }>();
   private thumbBytes = 0;
@@ -246,14 +254,17 @@ export class ShellCommands {
     if (!Array.isArray(ids) || !ids.length || ids.length > 1000) throw new DiskError('INVALID_REQUEST', 'Выберите объекты корзины.');
     return ids.map(id => { const key = this.ids.get(owner, 'bin', id); if (!key) throw new DiskError('BIN_EXPIRED', 'Список корзины устарел. Обновите его.'); return key; });
   }
-  async recycleBinRestore(owner: number, ids: unknown) {
+  private async binAct(command: 'bin-restore' | 'bin-purge', owner: number, ids: unknown): Promise<{ done: number; failed: { id: string; name: string; code: string; message: string }[] }> {
     if (!this.windows) throw new DiskError('NOT_WINDOWS', NOT_WINDOWS);
-    return this.host.call('bin-restore', { keys: this.binKeys(owner, ids) }, 120_000);
+    const keys = this.binKeys(owner, ids);
+    const answer: any = await this.host.call(command, { keys }, 10 * 60_000);
+    return { done: Number(answer?.done) || 0, failed: (Array.isArray(answer?.failed) ? answer.failed : []).map((row: any) => ({
+      id: String((ids as string[])[keys.indexOf(row.key)] ?? ''), name: text(row.name, 512) ?? 'Без имени',
+      // Слова человеку: что именно помешало этому объекту. EEXIST — как у остальных занятых имён
+      code: row.code === 'OCCUPIED' ? 'EEXIST' : String(row.code), message: BIN_REFUSALS[row.code] || BIN_REFUSALS.FAILED })) };
   }
-  async recycleBinPurge(owner: number, ids: unknown) {
-    if (!this.windows) throw new DiskError('NOT_WINDOWS', NOT_WINDOWS);
-    return this.host.call('bin-purge', { keys: this.binKeys(owner, ids) }, 120_000);
-  }
+  recycleBinRestore(owner: number, ids: unknown) { return this.binAct('bin-restore', owner, ids); }
+  recycleBinPurge(owner: number, ids: unknown) { return this.binAct('bin-purge', owner, ids); }
   async recycleBinEmpty() {
     if (!this.windows) throw new DiskError('NOT_WINDOWS', NOT_WINDOWS);
     return this.host.call('bin-empty', {}, 120_000);

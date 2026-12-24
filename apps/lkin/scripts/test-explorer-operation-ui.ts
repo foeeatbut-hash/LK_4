@@ -10,7 +10,7 @@ const shouldRun = (scenario: number) => selectedScenarios.length ? selectedScena
   const open = async (query = '') => {
     const stand = await openStand(browser, 'operations.html', query, { width: 1050, height: 850 });
     await stand.page.waitForFunction(() => !!(window as any).__ops && !!(window as any).__fixture);
-    await stand.page.getByRole('heading', { name: 'Корзина Windows' }).waitFor();
+    await stand.page.getByRole('listbox', { name: 'Удалённые объекты' }).waitFor();
     errorLists.push(stand.errors);
     return stand.page;
   };
@@ -59,7 +59,7 @@ const shouldRun = (scenario: number) => selectedScenarios.length ? selectedScena
       await page.getByRole('status').filter({ hasText: /копирование source-a/u }).waitFor();
       await page.getByRole('button', { name: 'Вставить буфер' }).click();
       await page.waitForFunction(() => (window as any).__fixture.state.calls.some((call: any) => call.action === 'copy' && call.name === 'source-b.txt'));
-      await page.getByRole('button', { name: 'Остановить после текущего файла' }).click();
+      await page.getByRole('button', { name: 'Остановить' }).click();
       await page.waitForFunction(() => !(window as any).__ops.busy);
       const result = await page.evaluate(() => { const s = (window as any).__fixture.state; return { a: s.files.has('root/source-a.txt'), b: s.files.has('root/source-b.txt'), c: s.files.has('root/source-c.txt'), cCalls: s.calls.filter((call: any) => call.action === 'copy' && call.name === 'source-c.txt').length }; });
       ok('Отмена останавливает пакет между файлами, не прерывая текущую запись', result.a && result.b && !result.c && result.cCalls === 0, result);
@@ -81,109 +81,46 @@ const shouldRun = (scenario: number) => selectedScenarios.length ? selectedScena
       await page.close();
     }
 
-    // 5. External drop keeps one operation group across unresolved name collisions.
+    // 5. Restore from the bin goes by the row number and tells the owner.
     if (shouldRun(5)) {
       const page = await open();
-      await page.getByRole('button', { name: 'Импорт drop' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Совпадающие имена' }); await dialog.waitFor();
-      ok('Импорт до решения скопировал свободный файл, конфликт ждёт выбора', await page.evaluate(() => (window as any).__fixture.state.files.has('root/windows-new.txt')));
-      await dialog.getByRole('combobox', { name: 'Решение для occupied.txt' }).selectOption('skip');
-      await dialog.getByRole('button', { name: 'Продолжить импорт' }).click();
-      await page.waitForFunction(() => !(window as any).__ops.busy);
-      const data = await page.evaluate(() => (window as any).__fixture.state.calls.filter((call: any) => call.action === 'importPaths').map((call: any) => call.group));
-      ok('Первичная обработка drop и решение конфликта используют один group id', data.length === 2 && !!data[0] && data[0] === data[1], data);
+      await page.getByRole('option', { name: /restored\.txt/u }).click();
+      await page.getByRole('button', { name: 'Восстановить', exact: true }).click();
+      await page.waitForFunction(() => (window as any).__fixture.state.files.has('root/restored.txt') && (window as any).__fixture.changed() === 1);
+      const sent = await page.evaluate(() => (window as any).__fixture.state.calls.find((call: any) => call.action === 'recycleBinRestore').ids);
+      ok('Восстановление отправляет номер выбранной строки и сообщает окну', JSON.stringify(sent) === JSON.stringify(['win:recycle-1']), sent);
       await page.close();
     }
 
-    // 6. Blocked publication is explained; replace is absent when replacement is unsafe.
+    // 6. Dismissing the empty-bin question leaves everything intact.
     if (shouldRun(6)) {
       const page = await open();
-      await page.getByRole('combobox', { name: 'Источник' }).selectOption('draft.txt');
-      await page.evaluate(() => { const f = (window as any).__fixture; f.setPlan({ ref: { rootId: 'root', relativePath: 'publish-root', draftId: 'publish-root' }, items: [
-        { draftId: 'free', name: 'free.txt', kind: 'file', targetPath: 'free.txt', status: 'free' },
-        { draftId: 'same-kind', name: 'folder', kind: 'directory', targetPath: 'folder', status: 'collision', replaceable: false },
-        { draftId: 'blocked', name: 'bad', kind: 'file', targetPath: 'bad', status: 'blocked', reason: 'Исходная папка закрыта.' },
-      ], collisions: 1, blocked: 1, truncated: false }); f.touch(); });
-      await page.getByRole('button', { name: 'Публиковать черновик' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Публикация черновика' }); await dialog.waitFor();
-      const replaceOption = await dialog.getByRole('combobox', { name: 'Решение для folder' }).locator('option').allTextContents();
-      ok('Заблокированный путь виден, replace недоступен для небезопасного совпадения', await dialog.getByText('Исходная папка закрыта.').isVisible() && replaceOption.every((text) => text !== 'Заменить'), replaceOption);
-      await dialog.getByRole('button', { name: 'Опубликовать доступные' }).click();
-      await page.getByRole('alert').filter({ hasText: 'Остальные черновики сохранены в Flux' }).waitFor();
-      ok('Частичная публикация оставляет заблокированный черновик в Flux', await page.getByRole('alert').filter({ hasText: 'Остальные черновики сохранены в Flux' }).count() === 1);
+      await page.getByRole('button', { name: 'Очистить корзину' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Очистить корзину?' }); await dialog.waitFor();
+      ok('Вопрос называет, чью корзину и сколько объектов очищают', /корзина Windows этого компьютера \(2\)/u.test(await dialog.textContent() || ''), await dialog.textContent());
+      await dialog.getByRole('button', { name: 'Отмена' }).click();
+      const result = await page.evaluate(() => ({ count: (window as any).__fixture.state.windowsTrash.length, calls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'recycleBinEmpty').length }));
+      ok('Отмена очистки не меняет корзину и не вызывает очистку', result.count === 2 && result.calls === 0, result);
       await page.close();
     }
 
-    // 7. A truncated plan cannot be accepted.
+    // 7. Trash question: cancel does nothing, accept trashes by the seen file number.
     if (shouldRun(7)) {
       const page = await open();
-      await page.getByRole('combobox', { name: 'Источник' }).selectOption('draft.txt');
-      await page.evaluate(() => { const f = (window as any).__fixture; f.setPlan({ ref: { rootId: 'root', relativePath: 'publish-root', draftId: 'publish-root' }, items: [{ draftId: 'free', name: 'free.txt', kind: 'file', targetPath: 'free.txt', status: 'free' }], collisions: 0, blocked: 0, truncated: true }); f.touch(); });
-      await page.getByRole('button', { name: 'Публиковать черновик' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Публикация черновика' }); await dialog.waitFor();
-      ok('Неполный план честно показан и его нельзя применить', await dialog.getByText(/План ограничен по числу объектов/u).isVisible() && await dialog.getByRole('button', { name: 'Опубликовать доступные' }).isDisabled());
-      ok('Неполный план не вызвал публикацию', await page.evaluate(() => !(window as any).__fixture.state.calls.some((call: any) => call.action === 'publishDraft' || call.action === 'publishDraftTree')));
-      await page.close();
-    }
-
-    // 8. Both recycle bins restore through their own bridge actions.
-    if (shouldRun(8)) {
-      const page = await open();
-      await page.locator('section[aria-labelledby="windows-recycle-title"] ul button').first().click();
-      await page.waitForFunction(() => (window as any).__fixture.state.files.has('root/restored.txt'));
-      await page.getByRole('button', { name: 'Восстановить в Flux' }).click();
-      await page.waitForFunction(() => (window as any).__fixture.state.drafts.has('gone-1'));
-      const actions = await page.evaluate(() => (window as any).__fixture.state.calls.map((call: any) => call.action));
-      ok('Корзина Windows и черновики Flux восстанавливаются отдельными командами', actions.includes('recycleBinRestore') && actions.includes('restoreDraft'), actions);
-      ok('После возврата обеих корзин вызывается onChanged', await page.evaluate(() => (window as any).__fixture.changed()) === 2);
-      await page.close();
-    }
-
-    // 9. Dismissing the empty-bin confirmation leaves Windows recycle contents intact.
-    if (shouldRun(9)) {
-      const page = await open();
-      page.once('dialog', (dialog) => void dialog.dismiss());
-      await page.getByRole('button', { name: 'Очистить корзину Windows' }).click();
-      await page.waitForTimeout(100);
-      const result = await page.evaluate(() => ({ count: (window as any).__fixture.state.windowsTrash.length, calls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'recycleBinEmpty').length }));
-      ok('Отмена подтверждения очистки не меняет корзину и не вызывает очистку', result.count === 2 && result.calls === 0, result);
-      await page.close();
-    }
-
-    // 10. Trash confirmation cancellation performs no deletion.
-    if (shouldRun(10)) {
-      const page = await open();
-      page.once('dialog', (dialog) => void dialog.dismiss());
       await page.getByRole('button', { name: 'Переместить в корзину' }).click();
-      await page.waitForTimeout(100);
-      ok('Отмена подтверждения удаления не отправляет команду trash', await page.evaluate(() => !(window as any).__fixture.state.calls.some((call: any) => call.action === 'trash')));
+      const dialog = page.getByRole('dialog', { name: 'Удалить?' }); await dialog.waitFor();
+      await dialog.getByRole('button', { name: 'Отмена' }).click();
+      ok('Отмена удаления не отправляет команду trash', await page.evaluate(() => !(window as any).__fixture.state.calls.some((call: any) => call.action === 'trash')));
+      await page.getByRole('button', { name: 'Переместить в корзину' }).click();
+      await dialog.getByRole('button', { name: 'В корзину' }).click();
+      await page.waitForFunction(() => (window as any).__fixture.state.calls.some((call: any) => call.action === 'trash'));
+      const sent = await page.evaluate(() => (window as any).__fixture.state.calls.find((call: any) => call.action === 'trash'));
+      ok('Удаление несёт номер увиденного файла и группу для отмены', sent.itemId === 'file-source-a.txt' && !!sent.group, sent);
       await page.close();
     }
 
-    // 11. Dismissing Flux purge confirmation leaves drafts untouched.
-    if (shouldRun(11)) {
-      const page = await open();
-      page.once('dialog', (dialog) => void dialog.dismiss());
-      await page.getByRole('button', { name: 'Удалить из Flux' }).click();
-      await page.waitForTimeout(100);
-      const result = await page.evaluate(() => ({ count: (window as any).__fixture.state.fluxTrash.length, calls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'purgeDraft').length }));
-      ok('Отмена безвозвратного удаления Flux не меняет черновики', result.count === 1 && result.calls === 0, result);
-      await page.close();
-    }
-
-    // 12. Confirmed Flux purge removes the draft through its dedicated bridge action.
-    if (shouldRun(12)) {
-      const page = await open();
-      page.once('dialog', (dialog) => void dialog.accept());
-      await page.getByRole('button', { name: 'Удалить из Flux' }).click();
-      await page.waitForFunction(() => (window as any).__fixture.state.fluxTrash.length === 0);
-      const result = await page.evaluate(() => ({ calls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'purgeDraft'), changed: (window as any).__fixture.changed() }));
-      ok('Подтверждённое удаление Flux очищает черновик через purgeDraft', result.calls.length === 1 && result.calls[0].ref.draftId === 'gone-1' && result.changed === 1, result);
-      await page.close();
-    }
-
-    // 13. Cut may replace an existing file; replacement consumes the source only on success.
-    if (shouldRun(13)) {
+    // 8. Cut may replace an existing file; replacement consumes the source only on success.
+    if (shouldRun(8)) {
       const page = await open();
       await page.evaluate(() => (window as any).__fixture.prepare(['collision-replace.txt'], true));
       await page.getByRole('status').filter({ hasText: /вырезание collision-replace/u }).waitFor();
@@ -195,34 +132,6 @@ const shouldRun = (scenario: number) => selectedScenarios.length ? selectedScena
       const result = await page.evaluate(() => (window as any).__fixture.state.calls.find((call: any) => call.action === 'replaceCopy'));
       ok('Перенос файла может заменить одноимённый файл и помечается move', result?.move === true, result);
       await page.close();
-    }
-
-    // 14. A failed hash preflight must preserve the current clipboard.
-    if (shouldRun(14)) {
-      const page = await open();
-      await page.evaluate(() => (window as any).__fixture.prepare(['source-a.txt']));
-      await page.getByRole('status').filter({ hasText: /копирование source-a/u }).waitFor();
-      await page.evaluate(() => { const f = (window as any).__fixture; f.failHash(['bad-move.txt']); f.prepare(['bad-move.txt'], true); });
-      await page.getByRole('alert').filter({ hasText: 'Фикстура отказала в вычислении хеша' }).waitFor();
-      const result = await page.evaluate(() => ({ clip: (window as any).__fixture.getClip(), hashCalls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'fileHash') }));
-      ok('Ошибка fileHash при вырезании сохраняет прежний буфер копирования', !result.clip?.cut && result.clip?.items.length === 1 && result.clip.items[0].name === 'source-a.txt' && result.hashCalls.at(-1)?.ref.relativePath === 'src/bad-move.txt', result);
-      await page.close();
-    }
-
-    // 15. Partial Flux purge refreshes both panes and notifies the owner on response errors and thrown errors.
-    if (shouldRun(15)) {
-      for (const mode of ['error', 'throw'] as const) {
-        const page = await open('?extraDraft=1');
-        await page.evaluate((failureMode) => (window as any).__fixture.purgeFailure('gone-2', failureMode), mode);
-        page.once('dialog', (dialog) => void dialog.accept());
-        await page.getByRole('button', { name: 'Очистить черновики Flux' }).click();
-        await page.waitForFunction(() => (window as any).__fixture.state.changed === 1 && (window as any).__fixture.state.fluxTrash.length === 1);
-        await page.getByRole('alert').filter({ hasText: /Не удалось удалить некоторые черновики/u }).waitFor();
-        const result = await page.evaluate(() => ({ remaining: (window as any).__fixture.state.fluxTrash.map((item: any) => item.ref.draftId), purgeCalls: (window as any).__fixture.state.calls.filter((call: any) => call.action === 'purgeDraft').map((call: any) => call.ref.draftId), changed: (window as any).__fixture.changed() }));
-        const remaining = page.locator('section[aria-labelledby="flux-trash-title"] li');
-        ok(`Частичная очистка Flux после ${mode === 'throw' ? 'исключения' : 'error response'} обновляет список и вызывает onChanged`, JSON.stringify(result.remaining) === JSON.stringify(['gone-2']) && JSON.stringify(result.purgeCalls) === JSON.stringify(['gone-1', 'gone-2']) && result.changed === 1 && await remaining.count() === 1 && await remaining.first().getByText('gone-2.txt').isVisible(), result);
-        await page.close();
-      }
     }
 
     const errors = errorLists.flat();

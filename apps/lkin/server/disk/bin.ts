@@ -9,10 +9,12 @@ import { renameSafely, type Bin } from './change.js';
 import { isNetworkPath, rootById } from './places.js';
 import { shell, shellHost } from './shell.js';
 
+/** Отказ одного объекта не мешает остальным: каждый назван отдельно */
+export interface BinOutcome { done: number; failed: { id: string; name: string; code: string; message: string }[] }
 export interface DiskBin extends Bin {
   list: (owner: number) => Promise<WindowsRecycleBin>;
-  bringBack: (owner: number, ids: string[]) => Promise<void>;
-  purge: (owner: number, ids: string[]) => Promise<void>;
+  bringBack: (owner: number, ids: string[]) => Promise<BinOutcome>;
+  purge: (owner: number, ids: string[]) => Promise<BinOutcome>;
   empty: () => Promise<void>;
 }
 
@@ -20,8 +22,8 @@ const windowsBin: DiskBin = {
   trash: async (filename) => { await shellHost.call('trash', { path: filename }, 10 * 60_000); },
   restore: (filename, after) => shell.restoreFromTrash({ path: filename, deletedAfter: after, size: null, name: path.basename(filename) }),
   list: (owner) => shell.recycleBin(owner),
-  bringBack: async (owner, ids) => { await shell.recycleBinRestore(owner, ids); },
-  purge: async (owner, ids) => { await shell.recycleBinPurge(owner, ids); },
+  bringBack: (owner, ids) => shell.recycleBinRestore(owner, ids),
+  purge: (owner, ids) => shell.recycleBinPurge(owner, ids),
   empty: async () => { await shell.recycleBinEmpty(); },
 };
 
@@ -34,6 +36,14 @@ const back = async (row: Row) => {
   await fs.mkdir(path.dirname(row.from), { recursive: true });
   await renameSafely(path.join(folder(), row.id), row.from);
   await save((await rows()).filter((x) => x.id !== row.id));
+};
+const each = async (ids: string[], work: (row: Row) => Promise<void>): Promise<BinOutcome> => {
+  const out: BinOutcome = { done: 0, failed: [] };
+  for (const [index, row] of (await pick(ids)).entries()) {
+    try { await work(row); out.done++; }
+    catch (error: any) { out.failed.push({ id: ids[index], name: path.basename(row.from), code: error?.code || 'EUNKNOWN', message: error?.message || 'Не вышло.' }); }
+  }
+  return out;
 };
 const pick = async (ids: string[]) => { const list = await rows(); return ids.map((id) => { const row = list.find((x) => x.id === id); if (!row) throw new DiskError('BIN_EXPIRED', 'Список корзины устарел. Обновите его.'); return row; }); };
 const testBin: DiskBin = {
@@ -52,8 +62,8 @@ const testBin: DiskBin = {
     await back(row);
   },
   list: async () => ({ supported: true, items: (await rows()).map((x) => ({ id: x.id, name: path.basename(x.from), location: path.dirname(x.from), deletedAt: new Date(x.at).toISOString(), size: x.directory ? null : x.size, kind: x.directory ? 'directory' as const : 'file' as const })) }),
-  bringBack: async (_owner, ids) => { for (const row of await pick(ids)) await back(row); },
-  purge: async (_owner, ids) => { for (const row of await pick(ids)) { await fs.rm(path.join(folder(), row.id), { recursive: true, force: true }); await save((await rows()).filter((x) => x.id !== row.id)); } },
+  bringBack: (_owner, ids) => each(ids, back),
+  purge: (_owner, ids) => each(ids, async (row) => { await fs.rm(path.join(folder(), row.id), { recursive: true, force: true }); await save((await rows()).filter((x) => x.id !== row.id)); }),
   empty: async () => { await fs.rm(folder(), { recursive: true, force: true }); },
 };
 export const NO_BIN = 'Для этого места у Windows нет корзины. Удалить можно только навсегда.';

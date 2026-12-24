@@ -607,44 +607,57 @@ public static class FluxShellFiles {
     Trace("bin: items " + result.Count);
     return Json(new Dictionary<string,object> { {"ok", true}, {"data", result} });
   }
-  /** Команды корзины идут по разбираемым именам из последнего списка; NO_UI — без окон подтверждения. Действие над найденными. */
-  static string BinAct(Dictionary<string,object> args, string verb) {
-    Stage = "bin-" + verb;
-    HashSet<string> wanted = new HashSet<string>(Strings(args, "keys"), StringComparer.OrdinalIgnoreCase);
-    int done = 0, failed = 0;
-    foreach (IShellItem child in Children(Bin(), 20000)) {
-      try {
-        if (!wanted.Contains(Text(child, 0x80028000u))) continue;
-        try { if (InvokeVerb(child, verb, true)) done++; else failed++; } catch { failed++; }
-      } finally { Marshal.ReleaseComObject(child); }
-    }
-    return Json(new Dictionary<string,object> { {"ok", true}, {"data", new Dictionary<string,object> { {"done", done}, {"failed", failed} }} });
+  /** Только пары $R…/$I… внутри корзины: ничего другого эти команды не трогают. */
+  static bool InBin(string full) {
+    return full.IndexOf("\\$Recycle.Bin\\", StringComparison.OrdinalIgnoreCase) >= 0 && Path.GetFileName(full).StartsWith("$R", StringComparison.OrdinalIgnoreCase);
+  }
+  static void DropInfo(string full) {
+    string info = Path.Combine(Path.GetDirectoryName(full), "$I" + Path.GetFileName(full).Substring(2));
+    try { if (File.Exists(info)) { File.SetAttributes(info, FileAttributes.Normal); File.Delete(info); } } catch { } // запись без содержимого Windows уберёт сама
   }
   /**
-   * «Удалить навсегда» — не командой оболочки: delete у элемента корзины показывает окно
-   * подтверждения и при NO_UI (на CI оно висело до таймаута, у человека всплыло бы второе
-   * подтверждение после своего в программе). Элемент корзины на диске — пара файлов в $Recycle.Bin:
-   * $R… (содержимое) и $I… (имя, место, дата). Так удаляет и сама Windows. Удаляется только
-   * то, что лежит внутри $Recycle.Bin и называется $R…, — иначе отказ по объекту.
+   * Вернуть на прежнее место: null — вышло, иначе код отказа. Не командой оболочки: undelete без окон
+   * на занятом месте молча затёр бы новый файл. Move в .NET поверх существующего не пишет.
    */
-  static string BinPurge(Dictionary<string,object> args) {
-    Stage = "bin-purge";
-    HashSet<string> wanted = new HashSet<string>(Strings(args, "keys"), StringComparer.OrdinalIgnoreCase);
-    int done = 0, failed = 0;
-    foreach (IShellItem child in Children(Bin(), 20000)) {
-      try {
-        string key = Text(child, 0x80028000u);
-        if (!wanted.Contains(key)) continue;
-        try {
-          string full = Path.GetFullPath(key), name = Path.GetFileName(full), folder = Path.GetDirectoryName(full);
-          bool inBin = folder != null && full.IndexOf("\\$Recycle.Bin\\", StringComparison.OrdinalIgnoreCase) >= 0;
-          if (!inBin || !name.StartsWith("$R", StringComparison.OrdinalIgnoreCase)) { failed++; continue; }
-          string info = Path.Combine(folder, "$I" + name.Substring(2));
-          if (Directory.Exists(full)) Directory.Delete(full, true); else if (File.Exists(full)) File.Delete(full); else { failed++; continue; }
-          if (File.Exists(info)) File.Delete(info);
-          done++;
-        } catch { failed++; }
-      } finally { Marshal.ReleaseComObject(child); }
+  static string PutBack(string key) {
+    string full = Path.GetFullPath(key), original = OriginalPath(full);
+    if (!InBin(full) || original == null) return "FAILED";
+    bool directory = Directory.Exists(full);
+    if (!directory && !File.Exists(full)) return "GONE";
+    if (File.Exists(original) || Directory.Exists(original)) return "OCCUPIED";
+    try {
+      Directory.CreateDirectory(Path.GetDirectoryName(original));
+      if (directory) Directory.Move(full, original); else File.Move(full, original);
+    }
+    catch (UnauthorizedAccessException) { return "DENIED"; }
+    catch (IOException) { return File.Exists(original) || Directory.Exists(original) ? "OCCUPIED" : "BUSY"; }
+    DropInfo(full);
+    return null;
+  }
+  static string Purge(string key) {
+    string full = Path.GetFullPath(key);
+    if (!InBin(full)) return "FAILED";
+    if (Directory.Exists(full)) { Unlock(full); Directory.Delete(full, true); }
+    else if (File.Exists(full)) { File.SetAttributes(full, FileAttributes.Normal); File.Delete(full); }
+    else return "GONE";
+    DropInfo(full);
+    return null;
+  }
+  /** Файл «только чтение» внутри папки не дал бы удалить её целиком */
+  static void Unlock(string folder) {
+    foreach (string file in Directory.GetFiles(folder)) if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, FileAttributes.Normal);
+    foreach (string inner in Directory.GetDirectories(folder)) if ((File.GetAttributes(inner) & FileAttributes.ReparsePoint) == 0) Unlock(inner);
+  }
+  /** Действие над отмеченными. Удаляет «навсегда» тоже не оболочка: её delete показывает второе окно подтверждения. */
+  static string BinAct(Dictionary<string,object> args, bool restore) {
+    Stage = restore ? "bin-restore" : "bin-purge";
+    int done = 0; List<object> failed = new List<object>();
+    foreach (string key in Strings(args, "keys")) {
+      string original = OriginalPath(key), code;
+      try { code = restore ? PutBack(key) : Purge(key); }
+      catch (UnauthorizedAccessException) { code = "DENIED"; } catch (IOException) { code = "BUSY"; } catch { code = "FAILED"; }
+      if (code == null) done++;
+      else failed.Add(new Dictionary<string,object> { {"key", key}, {"name", original == null ? null : Path.GetFileName(original)}, {"code", code} });
     }
     return Json(new Dictionary<string,object> { {"ok", true}, {"data", new Dictionary<string,object> { {"done", done}, {"failed", failed} }} });
   }
@@ -674,7 +687,9 @@ public static class FluxShellFiles {
       } catch { } finally { if (!keep) Marshal.ReleaseComObject(child); }
     }
     if (best == null) return Error("BIN_ITEM_NOT_FOUND", null);
-    try { InvokeVerb(best, "undelete", true); } finally { Marshal.ReleaseComObject(best); }
+    string refused;
+    try { refused = PutBack(Text(best, 0x80028000u)); } finally { Marshal.ReleaseComObject(best); }
+    if (refused != null) return Error(refused == "GONE" ? "BIN_ITEM_NOT_FOUND" : refused == "FAILED" ? "RESTORE_FAILED" : refused, null);
     return Json(new Dictionary<string,object> { {"ok", true}, {"data", new Dictionary<string,object> { {"restored", true} }} });
   }
   static string BinEmpty() {
@@ -846,8 +861,8 @@ public static class FluxShellFiles {
         case "menu-invoke": answer = MenuInvoke(args); break;
         case "menu-close": CloseSession(); answer = Json(new Dictionary<string,object> { {"ok", true}, {"data", true} }); break;
         case "bin-list": answer = BinList(); break;
-        case "bin-restore": answer = BinAct(args, "undelete"); break;
-        case "bin-purge": answer = BinPurge(args); break;
+        case "bin-restore": answer = BinAct(args, true); break;
+        case "bin-purge": answer = BinAct(args, false); break;
         case "bin-restore-original": answer = BinRestoreOriginal(args); break;
         case "bin-empty": answer = BinEmpty(); break;
         case "trash": answer = Trash(args); break;
