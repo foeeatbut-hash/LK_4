@@ -404,8 +404,9 @@ async function loadUntil(page: Page, count: number) {
     const SCENARIOS: Record<KeyAction, () => Promise<boolean>> = {
       open: async () => {
         await fresh('', /Инструкция\.docx/); await docRow.click(); await page.keyboard.press('Enter');
-        // Файл без своего редактора открывает программа Windows
-        const file = await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'open' && request.ref.relativePath === 'Инструкция.docx'), undefined, { timeout: 5000 }).then(() => true, () => false);
+        // Документ Word открывает свой редактор (lib/diskOffice.ts), а не программа Windows
+        const file = await page.waitForFunction(() => (document.querySelector('[data-testid="route"]')?.textContent || '').startsWith('/office-doc?'), undefined, { timeout: 5000 }).then(() => true, () => false);
+        if (!file) console.error('адрес:', await page.getByTestId('route').textContent());
         await fresh('', /Инструкция\.docx/);
         await row(/Проекты/).click({ position: { x: 4, y: 8 } }); await page.keyboard.press('Enter');
         await row(/Отчёт\.xlsx/).waitFor();
