@@ -40,7 +40,7 @@ async function main() {
     const deadline = Date.now() + 90000;
     for (;;) {
       if (child.exitCode !== null) throw new Error(`Сервер завершился (${child.exitCode}): ${output.slice(-1500)}`);
-      try { const r = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1000) }); if (r.ok) break; } catch { /* ещё поднимается */ }
+      try { const r = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1000) }); if ((await r.json()).ok) break; } catch { /* ещё поднимается */ }
       if (Date.now() > deadline) throw new Error(`Сервер не поднялся: ${output.slice(-1500)}`);
       await new Promise((r) => setTimeout(r, 200));
     }

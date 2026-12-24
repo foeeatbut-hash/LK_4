@@ -1335,25 +1335,23 @@ registerSettingsRoutes(app);
 registerEntityIdMigrationRoutes(app);
 
 
-/** Работы на готовой базе: после запуска и после каждой смены адреса */
+/** Готовая база, люди ещё не вошли: после запуска и после каждой смены адреса. Не вышло — бросает */
 async function prepareReadyDatabase(): Promise<void> {
-  try {
-    // Один компьютер за раз: двое, запустившиеся вместе, завели бы должности и папки дважды
-    await withDbLock('startup', async () => {
-      if (TEST_PROFILES_ON) {
-        // Тестовый режим: готовые профили, код запуска владельца не нужен
-        try {
-          await seedTestProfiles(prisma, hashPassword, verifyPassword, logInit);
-          logInit('[Тестовые профили] Включены явным LKIN_TEST_PROFILES=1 (docs/test-profiles.md). По умолчанию и при NODE_ENV=production они выключены, и войти ими нельзя.');
-        } catch (error: any) {
-          logInit(`[Тестовые профили] Не созданы: ${error?.message || error}`);
-          await ownerSetup.prepareOwnerSetup();
-        }
-      } else await ownerSetup.prepareOwnerSetup();
-      await seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
-      await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
-    }, 120_000);
-  } catch (e: any) { logInit(`[Запуск] подготовка данных не выполнена: ${e?.message || e}`); }
+  // Один компьютер за раз: двое, запустившиеся вместе, завели бы должности и папки дважды
+  await withDbLock('startup', async () => {
+    if (TEST_PROFILES_ON) {
+      // Тестовый режим: готовые профили, код запуска владельца не нужен
+      try {
+        await seedTestProfiles(prisma, hashPassword, verifyPassword, logInit);
+        logInit('[Тестовые профили] Включены явным LKIN_TEST_PROFILES=1 (docs/test-profiles.md). По умолчанию и при NODE_ENV=production они выключены, и войти ими нельзя.');
+      } catch (error: any) {
+        logInit(`[Тестовые профили] Не созданы: ${error?.message || error}`);
+        await ownerSetup.prepareOwnerSetup();
+      }
+    } else await ownerSetup.prepareOwnerSetup();
+    await seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
+    await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
+  }, 120_000);
   runDatabaseReady();
   liveRelay.start();
   // Кто скрыл своё присутствие: дальше список держится в памяти и меняется переключателем
@@ -1485,10 +1483,12 @@ async function startServer() {
   startOpReceiptCleanup(() => prisma, logInit);
   setInterval(tendExplorer, 6 * 60 * 60 * 1000).unref();
 
+  if (!databaseRuntime && prisma && !startupDatabaseFailure) {
+    await prepareReadyDatabase().catch((e) => logInit(`[Запуск] подготовка данных не выполнена: ${e?.message || e}`));
+  }
   httpServer.listen(PORT, listenHost(), () => {
     logInit(`[Server listener started] Express backend server successfully running on port ${PORT}`);
-    if (databaseRuntime) databaseRuntime.begin(() => { void prepareReadyDatabase(); });
-    else if (prisma && !startupDatabaseFailure) void prepareReadyDatabase();
+    if (databaseRuntime) databaseRuntime.begin(prepareReadyDatabase);
   });
 }
 
