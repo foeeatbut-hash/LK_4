@@ -1,5 +1,5 @@
 import React from 'react';
-import { base64ToBytes, isServerExplorer, windowsFilesRequest, type WindowsFileEntry, type WindowsThumbnail } from '../../lib/windowsFiles';
+import { base64ToBytes, isProgramRoot, isServerExplorer, windowsFilesRequest, type WindowsFileEntry, type WindowsThumbnail } from '../../lib/windowsFiles';
 import WindowsFileIcon from '../explorer/WindowsFileIcon';
 import { ICON_SIZE } from '../../lib/metrics';
 import { entryRef } from './fileOps';
@@ -19,7 +19,7 @@ export default function SelectionPane({ entries, rootId, mode, onProperties, doc
       const image = /^(png|jpe?g|gif|webp|bmp)$/u.test(ext);
       const text = /^(txt|md|csv|json|log|xml|ini|yaml|yml)$/u.test(ext);
       if (isServerExplorer()) {
-        // Файл на сервере: байты берутся потоком по ссылке показа (тот же путь прав, что у скачивания), без base64 в JSON
+        // Байты берутся потоком по ссылке показа (тот же путь прав, что у скачивания), без base64 в JSON
         if ((image || text || ext === 'pdf') && entry.size <= (text ? 2 : 64) * 1048576) {
           void fetch(downloadUrl(ref, true)).then(async (res) => {
             if (!active) return;
@@ -29,7 +29,8 @@ export default function SelectionPane({ entries, rootId, mode, onProperties, doc
             if (text) setPreview({ text: await blob.text() });
             else { objectUrl = URL.createObjectURL(blob); setPreview(ext === 'pdf' ? { pdf: objectUrl } : { image: objectUrl }); }
           }).catch(() => { if (active) setPreview({ error: 'Предварительный просмотр недоступен: нет связи с сервером.' }); });
-        } else setPreview({ error: 'Для этого файла предварительного просмотра нет. Его можно скачать.' });
+        } else if (!isProgramRoot(ref.rootId)) void windowsFilesRequest<WindowsThumbnail>({ action: 'thumbnail', ref, size: 512, thumbnailOnly: true }).then((answer) => { if (active) setPreview(answer.ok && answer.data?.thumbnail ? { image: answer.data.dataUrl } : { error: 'Просмотра для этого файла здесь нет. Откройте его двойным нажатием.' }); });
+        else setPreview({ error: 'Просмотра для этого файла здесь нет. Откройте его двойным нажатием.' });
       } else if ((image || text || ext === 'pdf') && entry.size <= (text ? 2 : 32) * 1048576) {
         void windowsFilesRequest<{ base64: string }>({ action: 'read', ref }).then((answer) => {
           if (!active) return;
@@ -50,7 +51,7 @@ export default function SelectionPane({ entries, rootId, mode, onProperties, doc
         ['Тип', entry.kind === 'directory' ? 'Папка' : entry.name.split('.').pop()?.toUpperCase() || 'Файл'],
         ['Размер', entry.kind === 'directory' ? '—' : `${entry.size.toLocaleString('ru-RU')} Б`],
         ['Изменён', new Date(entry.modifiedAt).toLocaleString('ru-RU')],
-        ['Хранение', entry.storage === 'flux' ? 'Черновик Flux' : isServerExplorer() ? 'Сервер' : 'Windows'],
+        ['Хранение', entry.storage === 'flux' ? 'Черновик Flux' : isProgramRoot(entry.rootId || rootId) ? 'Программа, общая база' : 'Этот компьютер'],
       ].map(([label, value]) => <React.Fragment key={label}><dt className={T.muted}>{label}</dt><dd className="min-w-0 break-words">{value}</dd></React.Fragment>)}</dl>
       {docDetails?.(entry)}
       <button type="button" onClick={() => onProperties(entry)} className={`mt-5 rounded py-2 text-xs ${T.iconButton}`}>Свойства</button>

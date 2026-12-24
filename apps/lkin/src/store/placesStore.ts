@@ -25,8 +25,10 @@ interface PlacesState {
   error: string;
   load: (force?: boolean) => Promise<void>;
   pin: (ref: WindowsFileRef, pinned: boolean) => Promise<{ ok: boolean; message?: string }>;
-  /** Окно выбора папки; выбранная становится подключённым местом. null — человек передумал или мост отказал */
-  connect: () => Promise<WindowsRoot | null>;
+  /** Добавить сетевую папку по адресу: она остаётся в «Сети», пока её не уберут */
+  connect: (path: string) => Promise<{ ok: true; ref: WindowsFileRef } | { ok: false; message: string }>;
+  /** Убрать сетевую папку из списка. Сама папка и файлы в ней остаются на месте */
+  forget: (rootId: string) => Promise<{ ok: boolean; message?: string }>;
 }
 
 let running: Promise<void> | null = null;
@@ -34,7 +36,8 @@ let running: Promise<void> | null = null;
 export const usePlacesStore = create<PlacesState>((set, get) => ({
   roots: [], volumes: [], cloud: [], quick: [], quickSupported: false, loaded: false, error: '',
   load: (force = false) => {
-    if (running) return running;
+    // Чтение уже идёт, но начато до изменения: перечитываем после него
+    if (running) return force ? running.then(() => get().load(true)) : running;
     if (get().loaded && !force) return Promise.resolve();
     running = (async () => {
       // Четыре независимых вопроса: сбой облачных папок не должен прятать диски
@@ -64,10 +67,17 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
     await get().load(true);
     return { ok: true };
   },
-  connect: async () => {
-    const answer = await windowsFilesRequest<WindowsRoot | { canceled: true }>({ action: 'addRoot' });
-    if (!('data' in answer) || 'canceled' in answer.data) return null;
+  connect: async (path) => {
+    const answer = await windowsFilesRequest<{ canceled?: boolean; ref?: WindowsFileRef }>({ action: 'addRoot', path });
+    if ('error' in answer) return { ok: false, message: answer.error.message };
+    if (!answer.data.ref) return { ok: false, message: 'Сетевые папки доступны, когда программа запущена на этом же компьютере.' };
     await get().load(true);
-    return answer.data;
+    return { ok: true, ref: answer.data.ref };
+  },
+  forget: async (rootId) => {
+    const answer = await windowsFilesRequest({ action: 'forgetRoot', rootId });
+    if ('error' in answer) return { ok: false, message: answer.error.message };
+    await get().load(true);
+    return { ok: true };
   },
 }));

@@ -31,7 +31,7 @@ import { fileBytes } from './fileChunks.js';
 import { saveVersionBefore, trimVersions } from '../fileVersions.js';
 import { isIssuedOfficeFile, immutableOfficeFileError } from '../officeRevisions.js';
 import { catalogEntries, catalogRead, CATALOG_SECTIONS } from '../explorerCatalog.js';
-import { moveUndo, takeUndo, undoStateOf } from '../explorerUndo.js';
+import { groupUndo, moveUndo, sameStep, stepLabel, takeUndo, undoMark, undoStateOf, type UndoRecord } from '../explorerUndo.js';
 import { permRuleFor } from '../permRoutes.js';
 import {
   CATALOG_READONLY, NO_DISK, ROOTS, Refusal, accessOf, announceChanges, asContainer, buildCtx, catalogFileEntry, changed, childFiles, childFolders, cleanName,
@@ -210,11 +210,25 @@ function resolveAddress(c: Ctx, text: string) {
   return root ? { rootId: root.id, relativePath: parts.slice(1).join('/') } : null;
 }
 
-/** Отмена и повтор: обратная команда проходит обычный путь со всеми проверками прав */
+/** Отмена и повтор. Действие над пачкой файлов возвращается целиком; сорвалось на середине — говорим, сколько успели, остальное остаётся в истории. */
 async function runUndo(c: Ctx, kind: 'undo' | 'redo', disk: DiskCaller | null) {
   const userId = String(c.user.id);
-  const record = takeUndo(userId, kind);
+  let record = takeUndo(userId, kind), done = 0;
   if (!record) throw new Refusal('ENOENT', kind === 'undo' ? 'Отменять нечего.' : 'Повторять нечего.');
+  for (;;) {
+    try { await undoOne(c, kind, record, disk); done++; }
+    catch (err) {
+      if (done && (err instanceof Refusal || err instanceof DiskError)) throw new Refusal(err.code, `Выполнено для объектов: ${done}. Дальше не вышло: ${err.message}`);
+      throw err;
+    }
+    if (!sameStep(userId, kind, record)) return { label: stepLabel(record, done), state: undoStateOf(userId) };
+    record = takeUndo(userId, kind)!;
+  }
+}
+
+/** Обратная команда проходит обычный путь со всеми проверками прав */
+async function undoOne(c: Ctx, kind: 'undo' | 'redo', record: UndoRecord, disk: DiskCaller | null): Promise<void> {
+  const userId = String(c.user.id);
   try {
     const replay = kind === 'undo' ? record.inverse : record.forward;
     // Право — по действию, которое выполняется, а не по слову «undo»/«redo» (S27): шлюз
@@ -233,7 +247,6 @@ async function runUndo(c: Ctx, kind: 'undo' | 'redo', disk: DiskCaller | null) {
     throw err;
   }
   moveUndo(userId, kind, record);
-  return { label: record.label, state: undoStateOf(userId) };
 }
 
 /** Номера корзины Windows в общем списке отличаются приставкой: восстановить и стереть надо там, где объект лежит */
@@ -246,8 +259,15 @@ async function bothBins(c: Ctx, disk: DiskCaller, request: any): Promise<unknown
     const items = [...windows.items.map((item) => ({ ...item, id: WIN + item.id })), ...server].sort((a, b) => String(b.deletedAt || '').localeCompare(String(a.deletedAt || '')));
     return { ...windows, supported: true, items };
   }
-  if (request.action === 'recycleBinRestore') { if (own.length) await diskBin.bringBack(disk.owner, own); return rest.length ? recycleRestore(c, rest) : { done: own.length, failed: [] }; }
-  if (request.action === 'recycleBinPurge') { if (own.length) await diskBin.purge(disk.owner, own); return rest.length ? recyclePurge(c, rest) : { done: own.length, failed: [] }; }
+  if (request.action === 'recycleBinRestore' || request.action === 'recycleBinPurge') {
+    const back = request.action === 'recycleBinRestore', total = { done: 0, failed: [] as Array<{ id: string; name: string; code?: string; message: string }>, renamed: [] as unknown[] };
+    // Отказ в одной корзине не отменяет сделанного в другой: ответ всегда один на обе
+    if (own.length) { const out = await (back ? diskBin.bringBack : diskBin.purge)(disk.owner, own); total.done += out.done; total.failed.push(...out.failed.map((row) => ({ ...row, id: WIN + row.id }))); }
+    if (rest.length) try { const out = await (back ? recycleRestore : recyclePurge)(c, rest); total.done += out.done; total.failed.push(...out.failed); total.renamed.push(...out.renamed); }
+    catch (error) { if (!own.length || !(error instanceof Refusal)) throw error; total.failed.push(...rest.map((id) => ({ id, name: '', message: error.message }))); }
+    if (!total.done && total.failed.length === 1) throw new Refusal((total.failed[0].code || 'EEXIST') as any, total.failed[0].message);
+    return total;
+  }
   await diskBin.empty();
   // Без права «Удаление файлов и папок» корзина программы остаётся как есть
   return await hasFeature(c.deps, c.user, 'files.delete') ? recycleEmpty(c) : { done: 0, failed: [] };
@@ -339,7 +359,9 @@ export function registerExplorerRpcRoutes(app: Express, deps: ExplorerRpcDeps): 
         return res.end();
       }
       const c = await buildCtx(user, deps);
+      const mark = undoMark();
       const data = await dispatch(c, request, disk);
+      groupUndo(String(user.id), mark, (request as any).group);
       announceChanges(c, client);
       res.json({ ok: true, data, changes: [
         ...c.changes.map(({ rootId, relativePath, folderId, fileId }) => ({ rootId, relativePath, folderIds: folderId ? [folderId] : [], fileIds: fileId ? [fileId] : [] })),

@@ -12,7 +12,7 @@ import { usePolicyStore } from '../store/policyStore';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useNavigate } from 'react-router-dom';
 import { diagnostic } from '../lib/diagnostics';
-import { emitBrowserFilesChanged } from '../lib/windowsFiles';
+import { emitBrowserFilesChanged, emitExplorerReconnected, explorerClient } from '../lib/windowsFiles';
 
 // ── Реальное соединение socket.io — всегда ──
 // Раньше в «локальном режиме» подключалась мок-заглушка с локальным эхом,
@@ -155,8 +155,11 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       try { (window as any).__pdmLogStore?.getState().addLog(level, 'Связь', text); } catch (_) {}
     };
 
+    let connectedBefore = false;
     activeSocket.on('connect', () => {
       setIsConnected(true);
+      if (connectedBefore) emitExplorerReconnected();
+      connectedBefore = true;
       journal('INFO', `Живая связь установлена: ${ENV_CONFIG.socketUrl}`);
       // Связь вернулась — список «кто в сети» просим заново: пока её не было,
       // кто-то успел прийти и уйти, а мы этого не слышали
@@ -284,10 +287,16 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
 
     // Другой сотрудник изменил общую папку Проводника: открытые окна перечитают список
     const handleExplorerChanged = (data: any) => {
-      if (data?.by && data.by === userId) return; // своё изменение окно уже получило из ответа
+      // Своё изменение это окно уже получило из ответа; второму окну того же человека оно нужно
+      if (data?.client ? data.client === explorerClient() : data?.by && data.by === userId) return;
       emitBrowserFilesChanged({ rootId: String(data?.rootId || ''), relativePath: String(data?.relativePath || ''), rescan: true });
     };
+    // Файл появился, исчез или изменился на диске этого компьютера: в Windows, в другой программе, где угодно
+    const handleExplorerDisk = (data: any) => {
+      if (data?.rootId) emitBrowserFilesChanged({ rootId: String(data.rootId), relativePath: String(data.relativePath || ''), ...(Array.isArray(data.entries) ? { entries: data.entries } : { rescan: true }) });
+    };
     activeSocket.on('explorer:changed', handleExplorerChanged);
+    activeSocket.on('explorer:disk', handleExplorerDisk);
     activeSocket.on('presence:list', handlePresenceList);
     activeSocket.on('presence:online', handlePresenceOn);
     activeSocket.on('presence:offline', handlePresenceOff);
@@ -334,6 +343,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       clearInterval(recheckTimer);
       window.removeEventListener('focus', recheck);
       activeSocket.off('explorer:changed', handleExplorerChanged);
+      activeSocket.off('explorer:disk', handleExplorerDisk);
       activeSocket.off('presence:list', handlePresenceList);
       activeSocket.off('presence:online', handlePresenceOn);
       activeSocket.off('presence:offline', handlePresenceOff);

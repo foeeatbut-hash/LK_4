@@ -205,7 +205,7 @@ export async function mkdir(c: Ctx, req: Req<'mkdir'>) {
   await mayWriteNode(c, parentNode);
   const wanted = cleanName(req.name);
   const folder = await withParent(c, target, async (inside) => inside.prisma.folder.create({
-    data: { name: await claimName(inside, target, wanted, 'refuse'), projectId: target.projectId, parentId: target.folder?.id ?? null, ...ownershipIn(target.folder) },
+    data: { name: await claimName(inside, target, wanted, (req.action as string) === 'mkdir' ? 'refuse' : 'free'), projectId: target.projectId, parentId: target.folder?.id ?? null, ...ownershipIn(target.folder) },
   }));
   const path = join(parentNode.path, folder.name);
   changed(c, parentNode.rootId, path, target.folder);

@@ -8,7 +8,11 @@ import { useNavTree } from './useNavTree';
 import { usePlaceCatalog } from './usePlaceCatalog';
 import { NAV_MAX, NAV_MIN, clampNav, useNavWidth } from './useNavWidth';
 import type { NavRow } from './navTree';
-import { refKey, type Place } from './places';
+import { placeForRef, refKey, type Place } from './places';
+import { hasDisks } from './placesApi';
+import { ENTRIES_MIME } from './useExplorerOperations';
+import NetworkFolderDialog from './NetworkFolderDialog';
+import { isDiskRoot, type WindowsFileRef } from '../../lib/windowsFiles';
 import { usePlacesStore } from '../../store/placesStore';
 import { useToastStore } from '../../store/toastStore';
 import { DRAFT_MIME, isDraftDrag, parseDraftDrag } from '../../lib/draftsActions';
@@ -30,17 +34,33 @@ const INDENT = 8;
 /** Принимают черновик только настоящие папки Windows: у папки-черновика Flux публиковать некуда. */
 const takesDraft = (row: NavRow) => !!row.place?.ref && !row.place.ref.draftId && row.place.kind === 'folder';
 
-export default function NavPane({ place, onOpen, onOpenInNewTab }: {
+/** Куда можно положить: настоящая папка, не «Этот компьютер» и не строка «Каталога ВЕЗА» */
+const takesFiles = (row: NavRow) => row.place?.kind === 'folder' && !!row.place.ref && !row.place.ref.draftId && !row.flux;
+
+export default function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: {
   place: Place;
   onOpen: (place: Place) => void;
   /** Пункт «Открыть в новой вкладке» в меню; без него пункта нет */
   onOpenInNewTab?: (place: Place) => void;
+  /** Файлы бросили на папку дерева */
+  onDropFiles?: (event: React.DragEvent, ref: WindowsFileRef) => void;
 }) {
   const net=React.useContext(NetworkContext);
   const { catalog, quick, quickSupported, loaded } = usePlaceCatalog();
   const { rows, toggle } = useNavTree(place, catalog, quick, quickSupported);
   const { width, setWidth, remember } = useNavWidth();
   const [menu, setMenu] = React.useState<{ x: number; y: number; row: NavRow } | null>(null);
+  const [over, setOver] = React.useState('');
+  const [adding, setAdding] = React.useState(false);
+  const opening = React.useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const leave = () => { if (opening.current) clearTimeout(opening.current.timer); opening.current = null; setOver(''); };
+  React.useEffect(() => () => { if (opening.current) clearTimeout(opening.current.timer); }, []);
+  /** Подержали файл над свёрнутой папкой — она раскрывается, как в Windows */
+  const hover = (row: NavRow) => {
+    if (opening.current?.key === row.key) return;
+    leave(); setOver(row.key);
+    opening.current = { key: row.key, timer: setTimeout(() => { if (row.expandable && !row.expanded) toggle(row.key, row.ref); }, 900) };
+  };
   const paneRef = React.useRef<HTMLDivElement>(null);
   const pinnedKeys = React.useMemo(() => new Set(quick.filter((item) => item.pinned).map((item) => refKey(item.ref))), [quick]);
 
@@ -50,9 +70,15 @@ export default function NavPane({ place, onOpen, onOpenInNewTab }: {
   const menuItems = (row: NavRow): MenuItem[] => {
     const target = row.place!;
     const list: MenuItem[] = [{ label: 'Открыть', onClick: () => onOpen(target) }];
+    if (target.kind === 'network' && hasDisks(catalog)) list.push({ label: 'Добавить сетевую папку…', separated: true, onClick: () => setAdding(true) });
+    // Подключённый в Windows диск убирают в Windows; здесь — только то, что добавлено здесь же
+    if (target.ref?.rootId.startsWith('net-') && !target.ref.relativePath) list.push({
+      label: 'Убрать из списка', separated: true,
+      onClick: () => { void usePlacesStore.getState().forget(target.ref!.rootId).then((answer) => { if (!answer.ok) useToastStore.getState().addToast(answer.message || 'Не удалось убрать папку из списка.', 'error'); }); },
+    });
     if (onOpenInNewTab && target.kind !== 'recycle') list.push({ label: 'Открыть в новой вкладке', onClick: () => onOpenInNewTab(target) });
     // Закрепляются только настоящие папки: у черновика Flux нет пути в Windows
-    if (quickSupported && target.ref && !target.ref.draftId && target.kind === 'folder') {
+    if (quickSupported && target.ref && isDiskRoot(target.ref.rootId) && !target.ref.draftId && target.kind === 'folder') {
       const pinned = pinnedKeys.has(refKey(target.ref));
       list.push({
         label: pinned ? 'Открепить из Быстрого доступа' : 'Закрепить в Быстром доступе', separated: true,
@@ -111,15 +137,24 @@ export default function NavPane({ place, onOpen, onOpenInNewTab }: {
             <div key={row.key} role="treeitem" data-nav-key={row.key} aria-level={row.depth + 1} aria-selected={!net?.path && row.selected}
               aria-current={!net?.path && row.selected ? 'page' : undefined} aria-expanded={row.expandable ? row.expanded : undefined}
               tabIndex={row.key === focusKey ? 0 : -1} title={row.label} data-draft-target={takesDraft(row) ? 'true' : undefined}
-              onDragOver={(event) => { if (takesDraft(row) && isDraftDrag(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
+              onDragOver={(event) => {
+                if (takesDraft(row) && isDraftDrag(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; return; }
+                const outside = event.dataTransfer.types.includes('Files');
+                if (!onDropFiles || !(outside || event.dataTransfer.types.includes(ENTRIES_MIME))) return;
+                hover(row);
+                if (takesFiles(row)) { event.preventDefault(); event.dataTransfer.dropEffect = outside || event.ctrlKey ? 'copy' : 'move'; }
+              }}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) leave(); }}
               onDrop={(event) => {
+                leave();
                 const items = takesDraft(row) ? parseDraftDrag(event.dataTransfer.getData(DRAFT_MIME)) : null;
                 if (items) { event.preventDefault(); offerDraftDrop(items, row.place!.ref!, event.ctrlKey || event.metaKey); }
+                else if (takesFiles(row) && onDropFiles) { event.preventDefault(); event.stopPropagation(); onDropFiles(event, row.place!.ref!); }
               }}
               onClick={() => row.place && onOpen(row.place)}
               onContextMenu={(event) => { if (!row.place) return; event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, row }); }}
               className="group relative cursor-default select-none outline-none" style={{ height: SIZE.navItem }}>
-              <span aria-hidden className={`absolute inset-y-px left-1 right-1 rounded-md group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-[#0067c0] dark:group-focus-visible:outline-[#4cc2ff] ${!net?.path && row.selected ? T.paneSelected : T.paneHover}`} />
+              <span aria-hidden className={`absolute inset-y-px left-1 right-1 rounded-md group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-[#0067c0] dark:group-focus-visible:outline-[#4cc2ff] ${(!net?.path && row.selected) || (over === row.key && takesFiles(row)) ? T.paneSelected : T.paneHover}`} />
               <span className="relative flex h-full items-center" style={{ paddingLeft: 13 + row.depth * INDENT, paddingRight: 10 }}>
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center">
                   {row.expandable && (
@@ -150,6 +185,7 @@ export default function NavPane({ place, onOpen, onOpenInNewTab }: {
         }}
         className="absolute -right-[3px] top-0 bottom-0 z-10 w-[7px] cursor-col-resize hover:bg-[#0067c0]/30 focus-visible:bg-[#0067c0]/40 dark:hover:bg-[#4cc2ff]/30" />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.row)} onClose={() => setMenu(null)} />}
+      {adding && <NetworkFolderDialog onClose={() => setAdding(false)} onAdded={(ref) => { const { roots, volumes, cloud } = usePlacesStore.getState(); setAdding(false); onOpen(placeForRef(ref, { roots, volumes, cloud })); }} />}
     </div>
   );
 }
