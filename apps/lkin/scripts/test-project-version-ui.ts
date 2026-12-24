@@ -6,9 +6,9 @@
  * подменяются. Двое людей: Инженер (за экраном) и Иванов — его запросы идут прямо в службу, а в одном
  * сценарии Иванов сидит за настоящим вторым окном программы. Пока Инженер правит карточку проекта,
  * Иванов меняет тот же проект; событие «запись изменили» до экрана не доходит — карточка держит старую версию.
- *   1. Правка: служба отказывает по версии; на месте строки ошибки формы — текст службы и перечень
- *      «поле: было → стало» (сравнивается показанная ДО перечитывания запись с `current`); набранное цело,
- *      нетронутые поля обновились до записи Иванова, список перечитан; повтор уходит с новой версией и проходит.
+ *   1. Правка: сверка идёт по полям. Отказ — только из-за поля, которое правили оба; набранное цело, нетронутые
+ *      поля обновились до записи Иванова, карточка не сдвинулась; повтор проходит и чужого не затирает.
+ *   1а. Свои поля, история, вопрос о несохранённом, выбор проекта справа внизу (поиск по коду, Enter).
  *   2. Проект уже удалили: правка не записана, окно с текстом службы.
  *   3. Удаление проекта, который успели изменить: окно с перечнем, проект цел; повтор проходит.
  *   0. Карточка проекта, заведённого Ивановым: «Создал: Иванов И. И., дата» (автор из журнала изменений службы);
@@ -80,6 +80,8 @@ async function main() {
     const hash = `scrypt$${salt.toString('hex')}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
     const addUser = sql.prepare('INSERT INTO "User" (id, symbol, name, password, role, permissions) VALUES (?, ?, ?, ?, ?, ?)');
     addUser.run('pr-admin', 'pr-admin', 'Инженер', hash, 'ADMIN', '{}');
+    // Без владельца экран входа предлагает его завести, а не войти
+    addUser.run('pr-owner', 'pr-owner', 'Владелец', hash, 'OWNER', '{}');
     addUser.run('pr-ivanov', 'pr-ivanov', 'Иванов И. И.', hash, 'ADMIN', '{}');
     const addProject = sql.prepare('INSERT INTO "Project" (id, name, code, customer, contractor, description, info, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     addProject.run('pr-school', 'Школа №5', 'SCH-5', 'Управление образования', 'СтройМонтаж', 'Новая школа', 'Адрес площадки', 'ACTIVE');
@@ -120,7 +122,7 @@ async function main() {
       p.on('pageerror', (e: Error) => pageErrors.push(`${symbol}: ${e.message}`));
       // Событие «запись изменили» до экрана не доходит — как при обрыве связи: карточка держит старую версию
       await p.addInitScript(() => {
-        window.addEventListener('socket:entity:changed', (e) => { e.stopImmediatePropagation(); }, true);
+        for (const name of ['socket:entity:changed', 'socket:project:changed']) window.addEventListener(name, (e) => { e.stopImmediatePropagation(); }, true);
       });
       await p.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
       await p.waitForSelector('input', { timeout: 90000 });
@@ -136,7 +138,7 @@ async function main() {
     const page = await signIn('pr-admin');
     // Записи правки с их версией: по ним видно, что повтор ушёл с новой версией
     const putBodies: any[] = [];
-    page.on('request', (r: any) => { if (r.method() === 'PUT' && /\/api\/projects\/[^/]+$/.test(r.url())) putBodies.push({ url: r.url(), body: JSON.parse(r.postData() || '{}') }); });
+    page.on('request', (r: any) => { if (r.method() === 'PUT' && /\/api\/projects\/[^/]+\/card$/.test(r.url())) putBodies.push({ url: r.url(), body: JSON.parse(r.postData() || '{}') }); });
     const deleteUrls: string[] = [];
     page.on('request', (r: any) => { if (r.method() === 'DELETE' && /\/api\/projects\/[^/]+/.test(r.url())) deleteUrls.push(r.url()); });
 
@@ -153,10 +155,16 @@ async function main() {
       was: el.querySelector('.fx-conflict-was')!.textContent,
       now: el.querySelector('.fx-conflict-now')!.textContent,
     })));
-    const field = (p: any, label: string) => p.locator(`div:has(> label:text-is("${label}")) > :is(input,textarea,select)`);
+    const field = (p: any, label: string) => p.locator('[data-project-card]').getByLabel(label, { exact: true });
     const listItem = (p: any, id: string) => p.locator(`[data-share-focus="project:${id}"]`);
-    const openProject = async (p: any, id: string, title: string) => {
+    /** Архив в списке свёрнут, пока в нём нет выбранного проекта */
+    const clickItem = async (p: any, id: string) => {
+      const archive = p.getByRole('button', { name: /^Архив/, expanded: false });
+      if (!await listItem(p, id).count() && await archive.count()) await archive.click();
       await listItem(p, id).click();
+    };
+    const openProject = async (p: any, id: string, title: string) => {
+      await clickItem(p, id);
       await p.locator('h2', { hasText: title }).first().waitFor({ timeout: 15000 });
     };
     /** Дождаться, пока экран перечитает список после отказа: повтор должен идти с новой версией */
@@ -179,7 +187,7 @@ async function main() {
     const createRow = sql.prepare('SELECT userName, at FROM "ChangeFeed" WHERE model = ? AND recordId = ? AND kind = ?').get('Project', newId, 'create') as any;
     check('в журнале службы есть строка создания проекта Ивановым', createRow?.userName === 'Иванов И. И.', createRow);
     check('в карточке: «Создал: автор, дата» — из журнала службы', (await origin.textContent()) === `Создал: Иванов И. И., ${dmy(createRow.at)}`, await origin.textContent());
-    check('строка стоит в карточке выбранного проекта, одна', await origin.count() === 1 && await origin.evaluate((el: Element) => !!el.closest('h2') === false && !!el.closest('.max-w-3xl')));
+    check('строка стоит в карточке выбранного проекта, одна', await origin.count() === 1 && await origin.evaluate((el: Element) => !!el.closest('h2') === false && !!el.closest('[data-project-card]')));
     const originBox = await origin.evaluate((el: HTMLElement) => { const c = getComputedStyle(el); const r = el.getBoundingClientRect(); return { fontSize: c.fontSize, color: c.color, width: r.width }; });
     check('строка читается: кегль 12 px, цвет не чёрный по умолчанию', parseFloat(originBox.fontSize) === 12 && originBox.width > 100, originBox);
     await shot('record-origin');
@@ -196,44 +204,76 @@ async function main() {
     check('служба отдаёт версию проекта', projectRow('pr-school').version === 1, projectRow('pr-school').version);
     const colleague = await ivanov('PUT', '/api/projects/pr-school', { name: 'Школа №7', customer: 'Мэрия', status: 'ARCHIVED', expectedVersion: 1 });
     check('Иванов изменил название, заказчика и состояние того же проекта', colleague.status === 200 && colleague.body.project.version === 2, colleague);
-    const staleText = (await admin('PUT', '/api/projects/pr-school', { name: 'пробный', expectedVersion: 1 })).body.error as string;
-    check('для сверки: служба отказывает по версии и называет проект', typeof staleText === 'string' && staleText.length > 10, staleText);
-    const staleBody = (await admin('PUT', '/api/projects/pr-school', { name: 'пробный', expectedVersion: 1 })).body;
-    check('для сверки: служба называет, кто изменил (Иванов)', staleBody.changedBy?.name === 'Иванов И. И.' && !!staleBody.changedBy.at, staleBody.changedBy);
-    check('пробная правка ничего не записала', projectRow('pr-school').name === 'Школа №7' && projectRow('pr-school').version === 2);
-
+    const edited = () => page.locator('[data-project-card] h2').boundingBox();
     await field(page, 'Наименование').fill('Школа №5А');
     await field(page, 'Подрядчик').fill('СтройМонтаж-2');
-    await rereadOf(() => save());
+    await field(page, 'Номер договора').fill('Д-17/26');
+    await field(page, 'Температура наружная, мин., °C').fill('-40,5');
+    await field(page, 'ГИП').fill('Иванов И. И.');
+    const before = await edited();
+    await save();
     const notice = page.locator('[data-conflict-notice]');
     await notice.waitFor({ timeout: 15000 });
-    check('в карточке виден текст отказа службы', (await notice.locator('[data-conflict-message]').textContent()) === staleText, await notice.textContent());
-    const byLine = notice.locator('[data-conflict-changed-by]');
-    check('под текстом отказа — «Изменил: Иванов И. И., дата время»', (await byLine.count()) === 1 && /^Изменил: Иванов И\. И\., \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test((await byLine.textContent()) || ''), await byLine.textContent());
-    check('строка «Изменил» стоит между текстом отказа и перечнем', await notice.evaluate((el: Element) => { const k = Array.from(el.children).map((c) => c.getAttribute('data-conflict-message') !== null ? 'm' : c.hasAttribute('data-conflict-changed-by') ? 'b' : c.hasAttribute('data-conflict-changes') ? 'l' : '?').join(''); return k === 'mbl'; }));
-    same('виден перечень: название, заказчик и состояние — как они были на экране и как стали',
-      await changesOf(notice), [
-        { label: 'Наименование', was: 'Школа №5', now: 'Школа №7' },
-        { label: 'Заказчик', was: 'Управление образования', now: 'Мэрия' },
-        { label: 'Статус проекта', was: 'В работе', now: 'Архив' },
-      ]);
-    check('перечень читается и без стилей: «было» и «стало» названы словами', (await notice.locator('[data-conflict-change]').first().textContent()) === 'Наименование: было Школа №5 → стало Школа №7', await notice.locator('[data-conflict-change]').first().textContent());
-    check('отказ — role="alert", а не всплывающая строка', await notice.getAttribute('role') === 'alert' && await page.locator('[data-refusal-dialog]').count() === 0);
-    check('набранное цело: название и подрядчик человека остались в полях', (await field(page, 'Наименование').inputValue()) === 'Школа №5А' && (await field(page, 'Подрядчик').inputValue()) === 'СтройМонтаж-2');
-    check('нетронутые поля обновились до записи Иванова: повтор не вернёт прежнее', (await field(page, 'Заказчик').inputValue()) === 'Мэрия' && (await field(page, 'Статус проекта').inputValue()) === 'ARCHIVED');
-    check('список перечитан: слева название Иванова', (await listItem(page, 'pr-school').textContent())!.includes('Школа №7'));
+    check('в отказе названо, кто изменил', (await notice.locator('[data-conflict-message]').textContent())!.includes('Иванов И. И.'), await notice.textContent());
+    same('в перечне только поле, которое правили оба', await changesOf(notice), [{ label: 'Наименование', was: 'Школа №5', now: 'Школа №7' }]);
+    check('карточка от отказа не сдвинулась', (await edited())!.y === before!.y);
+    check('набранное цело', (await field(page, 'Наименование').inputValue()) === 'Школа №5А' && (await field(page, 'Подрядчик').inputValue()) === 'СтройМонтаж-2');
+    check('нетронутые поля обновились до записи Иванова', (await field(page, 'Заказчик').inputValue()) === 'Мэрия' && (await field(page, 'Статус проекта').inputValue()) === 'ARCHIVED');
     check('чужая правка цела, своя не записана', projectRow('pr-school').name === 'Школа №7' && projectRow('pr-school').contractor === 'СтройМонтаж' && projectRow('pr-school').version === 2, projectRow('pr-school'));
-    const box = await notice.locator('.fx-conflict-now').first().evaluate((el: HTMLElement) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); const p = el.closest('[data-conflict-notice]')!.getBoundingClientRect(); return { fontSize: c.fontSize, inside: r.left >= p.left && r.right <= p.right && r.bottom <= p.bottom }; });
-    check('отказ читается: кегль не мельче 12 px, помещается в рамке', parseFloat(box.fontSize) >= 12 && box.inside, box);
     await shot('save-conflict');
-    check('первая отправка ушла с версией 1', putBodies.at(-1)?.body.expectedVersion === 1, putBodies.at(-1));
     await save();
     await notice.waitFor({ state: 'detached', timeout: 15000 });
-    await page.getByText('Данные проекта успешно сохранены').first().waitFor({ timeout: 15000 });
+    await page.getByText('Карточка проекта сохранена').first().waitFor({ timeout: 15000 });
     const retried = projectRow('pr-school');
-    check('повтор ушёл с новой версией 2 и прошёл', putBodies.at(-1)?.body.expectedVersion === 2 && retried.version === 3, { sent: putBodies.at(-1)?.body.expectedVersion, version: retried.version });
-    check('записано набранное человеком, а правка Иванова в других полях не затёрта', retried.name === 'Школа №5А' && retried.contractor === 'СтройМонтаж-2' && retried.customer === 'Мэрия' && retried.status === 'ARCHIVED', retried);
-    check('без чужой правки сохранение проходит сразу, без отказа', await page.locator('[data-conflict-notice]').count() === 0);
+    check('повтор записал набранное, а правка Иванова в других полях не затёрта', retried.name === 'Школа №5А' && retried.contractor === 'СтройМонтаж-2' && retried.customer === 'Мэрия' && retried.status === 'ARCHIVED' && retried.version === 3, retried);
+    same('ушли только тронутые поля', Object.keys(putBodies.at(-1).body.changes).sort(), ['contractNo', 'contractor', 'gip', 'name', 'tempMin']);
+    const values = Object.fromEntries((sql.prepare('SELECT code, value FROM "ProjectValue" WHERE projectId = ?').all('pr-school') as any[]).map((r) => [r.code, r.value]));
+    same('договор, температура и сотрудник записаны как данные', values, { contractNo: 'Д-17/26', tempMin: '-40.5', gip: 'user:pr-ivanov' });
+    check('сотрудник показан именем', (await field(page, 'ГИП').inputValue()) === 'Иванов И. И.');
+
+    // ── 1а. Свои поля, история, закрытие с несохранённым, выбор проекта справа внизу ──
+    console.log('1а. Свои поля, история, выбор проекта');
+    await page.getByRole('button', { name: 'Настроить поля' }).click();
+    const fieldsDialog = page.getByRole('dialog', { name: 'Свои поля проектов' });
+    await fieldsDialog.getByLabel('Название поля').fill('Мощность ввода');
+    await fieldsDialog.getByLabel('Вид').selectOption('number');
+    await fieldsDialog.getByLabel('Единица').fill('кВт');
+    await fieldsDialog.getByRole('button', { name: 'Добавить поле' }).click();
+    await fieldsDialog.getByText('Мощность ввода, кВт').waitFor({ timeout: 15000 });
+    await shot('own-fields');
+    await fieldsDialog.getByRole('button', { name: 'Готово' }).click();
+    await page.reload();
+    await openProject(page, 'pr-school', 'Школа №5А');
+    await field(page, 'Мощность ввода, кВт').fill('0');
+    await save();
+    await page.getByText('Карточка проекта сохранена').first().waitFor({ timeout: 15000 });
+    check('своё поле хранит ноль как ноль', (sql.prepare('SELECT value FROM "ProjectValue" WHERE code = ?').get('own.moschnostVvoda') as any)?.value === '0');
+    await page.getByRole('button', { name: 'История карточки' }).click();
+    const history = page.getByRole('dialog', { name: /История карточки/ });
+    await history.getByText('Мощность ввода').waitFor({ timeout: 15000 });
+    check('в истории видно, что Иванов сменил заказчика', /Иванов И\. И\..*Заказчик.*Управление образования.*Мэрия/.test((await history.locator('tr', { hasText: 'Заказчик' }).first().textContent())!));
+    await shot('history');
+    await history.getByRole('button', { name: 'Закрыть окно' }).click();
+    await shot('card');
+    await field(page, 'Город').fill('Братск');
+    await listItem(page, 'pr-store').click();
+    await page.getByText('Правки не сохранены').waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: /Отмена/ }).last().click();
+    check('отказались уходить — набранное на месте', (await field(page, 'Город').inputValue()) === 'Братск');
+    await page.getByRole('button', { name: 'Сбросить' }).click();
+
+    const tray = page.locator('[data-project-switcher]');
+    check('без проекта кнопка справа внизу зовёт выбрать', (await tray.textContent()) === 'Выбрать проект');
+    await tray.click();
+    await page.getByRole('combobox', { name: 'Найти проект' }).fill('str-2');
+    await page.getByRole('option', { name: /Склад Б/ }).waitFor({ timeout: 15000 });
+    await shot('switcher');
+    await page.keyboard.press('Enter');
+    check('проект найден по коду и выбран клавишей Enter', (await tray.textContent()) === 'Склад Б');
+    await tray.click();
+    await page.getByRole('button', { name: 'Карточка проекта' }).click();
+    await page.locator('h2', { hasText: 'Склад Б' }).first().waitFor({ timeout: 15000 });
+    check('«Карточка проекта» открывает выбранный проект', true);
 
     // ── 2. Проект уже удалили ──
     console.log('2. Правка: проект уже удалили');
@@ -242,7 +282,7 @@ async function main() {
     // (удалён с другого сервера общей базы), поэтому строка снимается из таблицы напрямую
     sql.prepare('DELETE FROM "Project" WHERE id = ?').run('pr-depot');
     check('проекта в базе нет', !projectRow('pr-depot'));
-    const goneText = (await admin('PUT', '/api/projects/pr-depot', { name: 'пробный' })).body;
+    const goneText = (await admin('PUT', '/api/projects/pr-depot/card', { changes: { name: { was: 'Депо', value: 'пробный' } } })).body;
     check('для сверки: служба отвечает «уже удалили» с кодом', goneText.code === 'RECORD_GONE' && typeof goneText.error === 'string', goneText);
     await field(page, 'Наименование').fill('Депо-2');
     await rereadOf(() => save());
@@ -277,7 +317,7 @@ async function main() {
     check('проект остался в списке', await listItem(page, 'pr-store').count() === 1);
     check('карточка без набранного показывает запись Иванова: «Сохранить» её не затрёт', (await field(page, 'Краткое описание').inputValue()) === 'Склад комплектующих');
     await deleteSelected();
-    await page.getByText('Проект "Склад Б" удален', { exact: false }).first().waitFor({ timeout: 15000 });
+    await page.getByText('Проект «Склад Б» удалён', { exact: false }).first().waitFor({ timeout: 15000 });
     check('повтор с новой версией удаляет проект', !projectRow('pr-store') && deleteUrls.at(-1)!.endsWith('/api/projects/pr-store?expectedVersion=2'), deleteUrls.at(-1));
 
     // ── 4. Проект открыт у Иванова за настоящим вторым окном ──
@@ -299,13 +339,13 @@ async function main() {
     await shot('delete-open-by-colleague');
     await page.getByRole('button', { name: 'Понятно' }).click();
     // Иванов уходит с карточки: выбирает другой проект — его отметка снимается
-    await listItem(second, 'pr-school').click();
+    await clickItem(second, 'pr-school');
     await second.locator('h2', { hasText: 'Школа №5А' }).first().waitFor({ timeout: 15000 });
     await waitRows('pr-ivanov', ['Project:pr-school'], 'Иванов выбрал другой проект — отметка у «Моста» снята');
     await deleteSelected();
-    await page.getByText('Проект "Мост" удален', { exact: false }).first().waitFor({ timeout: 15000 });
+    await page.getByText('Проект «Мост» удалён', { exact: false }).first().waitFor({ timeout: 15000 });
     check('Иванов отпустил проект — «Мост» удаляется; свои отметки Инженеру не мешали', !projectRow('pr-bridge'));
-    await waitRows('pr-admin', ['Project:pr-school'], 'после удаления карточка снова у первого проекта — отметка у него, у удалённого её нет');
+    await waitRows('pr-admin', [`Project:${newId}`], 'после удаления открыт первый рабочий проект (школа в архиве) — отметка у него, у удалённого её нет');
 
     // ── 5. Закрытие окна ──
     console.log('5. Закрытие окна');

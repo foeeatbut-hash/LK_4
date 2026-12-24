@@ -60,6 +60,50 @@ CREATE TABLE `Project` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `ProjectValue` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `code` VARCHAR(191) NOT NULL,
+    `value` TEXT NOT NULL DEFAULT (''),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `ProjectValue_projectId_code_key`(`projectId`, `code`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ProjectFieldDef` (
+    `id` VARCHAR(191) NOT NULL,
+    `code` VARCHAR(191) NOT NULL,
+    `title` TEXT NOT NULL,
+    `type` VARCHAR(191) NOT NULL DEFAULT 'text',
+    `unit` VARCHAR(191) NOT NULL DEFAULT '',
+    `options` TEXT NOT NULL DEFAULT ('[]'),
+    `sort` INTEGER NOT NULL DEFAULT 0,
+    `rev` INTEGER NOT NULL DEFAULT 1,
+    `archivedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `ProjectFieldDef_code_key`(`code`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ProjectFieldChange` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `code` VARCHAR(191) NOT NULL,
+    `was` TEXT NOT NULL DEFAULT (''),
+    `became` TEXT NOT NULL DEFAULT (''),
+    `userId` VARCHAR(191) NULL,
+    `userName` TEXT NOT NULL DEFAULT (''),
+    `at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `ProjectFieldChange_projectId_at_idx`(`projectId`, `at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `ConstructorDoc` (
     `id` VARCHAR(191) NOT NULL,
     `version` INTEGER NOT NULL DEFAULT 1,

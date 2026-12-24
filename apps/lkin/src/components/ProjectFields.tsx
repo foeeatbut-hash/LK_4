@@ -2,16 +2,8 @@ import React from 'react';
 import type { ProjectInput } from '../services/dataService';
 
 /**
- * Поля карточки проекта — один набор на создание и на правку.
- *
- * Зачем отдельным компонентом. Раньше форм было две и они расходились: при
- * создании спрашивали код, заказчика и подрядчика, а при правке этих полей не
- * было вовсе — то есть заполнить их можно было ровно один раз и уже никогда не
- * исправить. Заодно одно и то же поле называлось по-разному: `description` был
- * «Примечанием» в одной форме и «Кратким описанием» в другой.
- *
- * Теперь набор один, порядок один, названия одни. Появится новое поле проекта —
- * оно появится в обеих формах, потому что форма одна.
+ * Поля окна «Новый проект»: то, без чего проект не узнать. Остальные данные — договор,
+ * участники, условия — заполняются потом в карточке (projects/ProjectCard.tsx).
  */
 
 export type ProjectDraft = Required<Pick<ProjectInput, 'name' | 'code' | 'customer' | 'contractor' | 'description' | 'info' | 'status'>>;
@@ -49,12 +41,10 @@ interface Props {
   value: ProjectDraft;
   onChange: (next: ProjectDraft) => void;
   disabled?: boolean;
-  /** Статус спрашиваем только при правке: новый проект всегда в работе */
-  showStatus?: boolean;
 }
 
-export default function ProjectFields({ value, onChange, disabled, showStatus }: Props) {
-  const set = (k: keyof ProjectDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+export default function ProjectFields({ value, onChange, disabled }: Props) {
+  const set = (k: keyof ProjectDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     onChange({ ...value, [k]: e.target.value });
 
   return (
@@ -97,17 +87,6 @@ export default function ProjectFields({ value, onChange, disabled, showStatus }:
                   className={`${FIELD} resize-y`}
                   placeholder="Спецификация, адрес площадки, ведущие инженеры — всё, что нужно знать про проект" />
       </div>
-
-      {showStatus && (
-        <div>
-          <label className={LABEL}>Статус проекта</label>
-          <select value={value.status} onChange={set('status')} disabled={disabled}
-                  className={`${FIELD} cursor-pointer`}>
-            <option value="ACTIVE">В работе</option>
-            <option value="ARCHIVED">Архив</option>
-          </select>
-        </div>
-      )}
     </div>
   );
 }

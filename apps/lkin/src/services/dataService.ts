@@ -503,15 +503,6 @@ export const dataService = {
     return res.project;
   },
 
-  /**
-   * Правка проекта. `expectedVersion` — версия, которую экран показывал: проект
-   * изменили — отказ `WriteRefusal` (409 `VERSION_CONFLICT` с `current`), удалили — 404 `RECORD_GONE`.
-   */
-  async updateProject(id: string, data: ProjectInput, actorId?: string, expectedVersion?: number): Promise<Project> {
-    const res = await requestWrite<{ project: Project }>(`/projects/${id}`, 'PUT', { ...data, actorId, expectedVersion: versionOnly(expectedVersion) });
-    return res.project;
-  },
-
   // --- NOTIFICATIONS ---
   async getNotifications(userId: string): Promise<AppNotification[]> {
     const res = await request<{ notifications: AppNotification[] }>(`/notifications?userId=${encodeURIComponent(userId)}`);

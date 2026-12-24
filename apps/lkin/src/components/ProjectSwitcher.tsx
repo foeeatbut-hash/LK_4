@@ -1,242 +1,136 @@
 /**
- * Переключатель активного проекта.
+ * Проект, с которым сейчас работают: кнопка справа внизу и список по нажатию.
  *
- * Раньше активный проект был подписью в углу под логотипом, а сменить его
- * можно было только со стартового экрана — при том что без выбранного
- * проекта пять разделов не работают вовсе. Теперь он виден всегда и
- * переключается на месте, из любого раздела.
- *
- * Два вида одной и той же вещи: широкий (`rail`) и в трее панели задач
- * (`tray`). В трее нажатие раньше открывало окно раздела «Проекты» целиком —
- * то есть на действие, которое делают по двадцать раз в день, человеку
- * показывали всё, что известно о проектах. Список из пяти последних, поиск и
- * строка «Все проекты» отвечают на тот же вопрос за одно нажатие.
+ * Стоит на панели всегда, в том числе пока проект не выбран: без него не работают «Теги»,
+ * «Оборудование» и другие программы. Сверху — проекты, с которыми человек работал последними;
+ * поиск — по названию, коду и заказчику. Выбор стрелками и Enter.
  */
 import React from 'react';
-import { useOverlay } from '../store/overlayStore';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, FolderKanban, Search } from 'lucide-react';
-import { useStore } from '../store/store';
-import { dataService } from '../services/dataService';
-import { BAR_BTN } from '../lib/metrics';
-
+import { useNavigate } from 'react-router-dom';
+import { Check, FolderKanban, Search } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-type Project = { id: string; name: string };
+import { useOverlay } from '../store/overlayStore';
+import { RECENT_PROJECTS, useStore } from '../store/store';
+import { dataService, type Project } from '../services/dataService';
+import { getPref } from '../lib/userPrefs';
+import { BAR_BTN } from '../lib/metrics';
+import { orderProjects } from './projects/projectList';
 
 /** Сколько проектов показывать без поиска: дальше начинается пролистывание */
-const RECENT_SHOWN = 5;
-/** Размер всплывающей панели: по нему считается, куда она поместится */
-const MENU_W = 288;
-/**
- * Предел высоты панели, а не её высота.
- *
- * Разница существенная: раньше это число вычиталось из верха кнопки, и панель
- * вставала по выдуманной высоте. Теперь оно только ограничивает рост списка,
- * а место панели задаёт её низ.
- */
-const MENU_H = 320;
+const SHOWN = 8;
+const MENU_W = 320;
+/** Предел высоты, а не сама высота: место панели задаёт её низ */
+const MENU_H = 440;
 
-export default function ProjectSwitcher({ compact, variant = 'rail', maxWidth, onOpenAll }: {
-  compact: boolean;
-  variant?: 'rail' | 'tray';
-  /** Предел ширины кнопки в трее: её задаёт панель, а не сама кнопка */
-  maxWidth?: number;
-  /** «Все проекты» — то самое окно, которое раньше открывалось сразу */
-  onOpenAll?: () => void;
-}) {
+export default function ProjectSwitcher({ maxWidth }: { maxWidth?: number }) {
   const { activeProject, setActiveProject } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ activeProject: s.activeProject, setActiveProject: s.setActiveProject })));
-  const [open, setOpen] = React.useState(false);
-  const [projects, setProjects] = React.useState<Project[]>([]);
-  const [loading, setLoading] = React.useState(false);
+  const [pos, setPos] = React.useState<{ bottom: number; left: number } | null>(null);
+  const [projects, setProjects] = React.useState<Project[] | null>(null);
+  const [failed, setFailed] = React.useState(false);
   const [query, setQuery] = React.useState('');
+  const [cursor, setCursor] = React.useState(0);
   const btnRef = React.useRef<HTMLButtonElement>(null);
-  /**
-   * Где стоит панель. У панели в трее задаётся НИЗ, а не верх.
-   *
-   * Раньше верх считался как «верх кнопки минус высота меню», где высота —
-   * записанное в коде число. Меню почти всегда ниже этого числа, и панель
-   * повисала выше кнопки, оторванная от неё. Низ же известен точно: панель
-   * задач. Так делает система, и так панель не оторвётся никогда — сколько бы
-   * проектов в ней ни было.
-   */
-  const [pos, setPos] = React.useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const listId = React.useId();
+  const open = !!pos;
   // Пока панель открыта, страница браузера уступает место
   useOverlay(open);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await dataService.getProjects();
-      setProjects((list || []).map((p: any) => ({ id: p.id, name: p.name })));
-    } catch (_) {
-      setProjects([]);
-    } finally {
-      setLoading(false);
-    }
+    try { setProjects(await dataService.getProjects()); setFailed(false); } catch { setFailed(true); }
   }, []);
-
-  const openMenu = () => {
-    const r = btnRef.current?.getBoundingClientRect();
-    // В трее панель раскрывается вверх и прижимается к правому краю кнопки:
-    // вниз ей некуда, там панель задач и край экрана
-    if (r) {
-      setPos(variant === 'tray'
-        ? {
-            // Отступ от панели задач тот же, что у остальных панелей трея
-            bottom: Math.round(window.innerHeight - r.top + 6),
-            left: Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8)),
-          }
-        : { top: r.bottom + 6, left: Math.max(8, r.left) });
-    }
-    setOpen(true);
-    setQuery('');
-    load();
-  };
-
-  // Esc закрывает — как и все остальные всплывающие окна программы
   React.useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    void load();
+    window.addEventListener('socket:project:changed', load);
+    return () => window.removeEventListener('socket:project:changed', load);
+  }, [open, load]);
 
-  const matched = projects.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
-  // Без поиска показываем пять: список из сорока проектов — это уже раздел
-  // «Проекты», и для него есть строка внизу
-  const shown = query.trim() ? matched : matched.slice(0, RECENT_SHOWN);
-  const restCount = matched.length - shown.length;
+  const close = () => { setPos(null); btnRef.current?.focus(); };
+  const openMenu = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    setQuery(''); setCursor(0);
+    setPos({ bottom: Math.round(window.innerHeight - r.top + 6), left: Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8)) });
+  };
+  const navigate = useNavigate();
+  /** Через адрес программы, а не через хранилище окон: уже открытому окну рама вернула бы его прежний адрес */
+  const openCard = (href: string) => { setPos(null); navigate(href); };
+
+  const matched = orderProjects(projects ?? [], query, getPref<string[]>(RECENT_PROJECTS, []));
+  const shown = query.trim() ? matched : matched.slice(0, SHOWN);
+  const rest = matched.length - shown.length;
+  const at = Math.min(cursor, shown.length - 1);
+  const pick = (p: Project) => { setActiveProject(p); close(); };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) {
+      e.preventDefault();
+      const next = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
+      setCursor(next);
+      document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && e.target instanceof HTMLInputElement && shown[at]) { e.preventDefault(); pick(shown[at]); }
+  };
+  const code = (activeProject as Project | null)?.code;
 
   return (
     <>
-      {variant === 'tray' ? (
-        <button
-          ref={btnRef}
-          type="button"
-          onClick={openMenu}
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-label={activeProject ? `Активный проект: ${activeProject.name}. Сменить` : 'Выбрать проект'}
-          title={activeProject ? `Проект «${activeProject.name}» — сменить` : 'Выбрать проект'}
-          style={{ maxWidth, height: BAR_BTN }}
-          className="flex items-center gap-2 px-2.5 rounded-lg cursor-pointer text-xs
-                     text-slate-700 dark:text-slate-150 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
-        >
-          <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-          <span className="truncate font-medium">{activeProject?.name || 'Проект не выбран'}</span>
-        </button>
-      ) : (
       <button
         ref={btnRef}
         type="button"
         onClick={openMenu}
+        data-project-switcher
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={activeProject ? `Активный проект: ${activeProject.name}. Сменить` : 'Выбрать проект'}
-        className={`w-full rounded-lg border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-panel hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer ${
-          compact ? 'flex items-center justify-center p-1.5' : 'flex flex-col gap-0.5 px-1.5 py-1'
-        }`}
-        title={activeProject ? `Проект: ${activeProject.name}` : 'Проект не выбран'}
+        title={activeProject ? `Проект «${activeProject.name}»${code ? `, код ${code}` : ''}. Сменить` : 'Выбрать проект'}
+        style={{ maxWidth, height: BAR_BTN }}
+        className="flex items-center gap-2 px-2.5 rounded-lg cursor-pointer text-xs text-slate-700 dark:text-slate-150 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
       >
-        {compact && (
-          <FolderKanban className={`w-3.5 h-3.5 shrink-0 ${activeProject ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
-        )}
-        {!compact && (
-          <>
-            {/* Подпись графы отдельно от значения — язык штампа, принятый в
-                программе. Слово «Проект» больше не отнимает ширину у названия. */}
-            <span className="flex items-center justify-between gap-1 w-full">
-              <span className="graf leading-none">Проект</span>
-              <ChevronDown className="w-3 h-3 shrink-0 text-slate-400" />
-            </span>
-            {/* Одна строка с настоящим многоточием. Было line-clamp-2: в колонке
-                шириной 96 px он обрывал название по букве — «Проек не…», и это
-                читалось как сбой, а не как сокращение. Полное имя — в подсказке. */}
-            <span className={`w-full text-2xs font-semibold leading-tight text-left truncate ${activeProject ? 'text-slate-700 dark:text-dark-text-main' : 'text-slate-400 dark:text-dark-text-muted'}`}>
-              {activeProject?.name || 'не выбран'}
-            </span>
-          </>
-        )}
+        <span aria-hidden className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeProject ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+        <span className="truncate font-medium">{activeProject?.name || 'Выбрать проект'}</span>
       </button>
-      )}
 
-      {open && pos && createPortal(
-        <div className="fixed inset-0 z-[80]" onMouseDown={() => setOpen(false)}>
-          <div
-            className="fx-pop !p-0 absolute max-h-[70vh] flex flex-col overflow-hidden"
-            style={{ top: pos.top, bottom: pos.bottom, left: pos.left, width: MENU_W, maxHeight: MENU_H }}
-            onMouseDown={(e) => e.stopPropagation()}
-            role="listbox"
-            aria-label="Выбор проекта"
-          >
+      {pos && createPortal(
+        <div className="fixed inset-0 z-[80]" onMouseDown={close} onKeyDown={onKey}>
+          <div className="fx-pop !p-0 absolute flex flex-col overflow-hidden" style={{ ...pos, width: MENU_W, maxHeight: `min(70vh, ${MENU_H}px)` }}
+            onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Выбор проекта">
             <div className="flex items-center gap-2 px-2.5 py-2 border-b border-slate-200 dark:border-dark-border">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <input
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Найти проект"
-                className="flex-1 bg-transparent text-xs outline-none text-slate-800 dark:text-dark-text-main placeholder:text-slate-400"
-              />
+              <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setCursor(0); }} placeholder="Название, код или заказчик"
+                role="combobox" aria-label="Найти проект" aria-expanded aria-controls={listId} aria-activedescendant={shown[at] ? `${listId}-${at}` : undefined}
+                className="flex-1 rounded px-1.5 py-0.5 bg-transparent text-xs outline-none text-slate-800 dark:text-dark-text-main placeholder:text-slate-400" />
             </div>
 
-            <div className="overflow-y-auto scrollbar-thin p-1">
-              {loading && <p className="px-3 py-3 text-xs text-slate-400">Загружаю список проектов…</p>}
-
-              {!loading && shown.length === 0 && (
-                <p className="px-3 py-3 text-xs text-slate-500 dark:text-dark-text-muted">
-                  {projects.length === 0
-                    ? 'Проектов пока нет. Создайте первый в разделе «Проекты».'
-                    : 'Ничего не найдено — попробуйте другое название.'}
-                </p>
-              )}
-
-              {shown.map((p) => {
+            <div id={listId} role="listbox" aria-label="Проекты" className="overflow-y-auto scrollbar-thin p-1">
+              {failed ? <p role="alert" className="px-3 py-3 text-xs text-slate-500 dark:text-dark-text-muted">Список проектов не прочитался. Проверьте связь с базой.</p>
+                : !projects ? <p className="px-3 py-3 text-xs text-slate-400">Загружаю список проектов…</p>
+                : !shown.length && (
+                  <p className="px-3 py-3 text-xs text-slate-500 dark:text-dark-text-muted">
+                    {projects.length ? 'Ничего не найдено.' : 'Проектов пока нет. Создайте первый в программе «Проекты».'}
+                  </p>
+                )}
+              {!failed && shown.map((p, i) => {
                 const active = activeProject?.id === p.id;
                 return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => { setActiveProject(p); setOpen(false); }}
-                    className={`fx-menu-item ${active ? 'font-medium' : ''}`}
-                  >
+                  <button key={p.id} id={`${listId}-${i}`} type="button" role="option" tabIndex={-1} aria-selected={active} data-active={i === at}
+                    onMouseEnter={() => setCursor(i)} onClick={() => pick(p)} title={p.customer ? `${p.name}\nЗаказчик: ${p.customer}` : p.name}
+                    className={`fx-menu-item ${active ? 'font-medium' : ''}`}>
                     <Check className={`!w-3.5 !h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400 ${active ? 'opacity-100' : 'opacity-0'}`} />
                     <span className="flex-1 min-w-0 truncate">{p.name}</span>
+                    <span className="fx-hint shrink-0 max-w-[96px] truncate">{p.status === 'ARCHIVED' ? 'архив' : p.code}</span>
                   </button>
                 );
               })}
             </div>
+            {rest > 0 && <p className="shrink-0 px-3 py-1.5 text-2xs text-slate-400">Ещё {rest}: найдите по названию или коду</p>}
 
-            {restCount > 0 && (
-              <p className="shrink-0 px-3 py-1.5 text-2xs text-slate-400 border-t border-slate-200 dark:border-dark-border">
-                …ещё {restCount}: найдите по названию
-              </p>
-            )}
-
-            {onOpenAll && (
-              <button
-                type="button"
-                onClick={() => { setOpen(false); onOpenAll(); }}
-                className="shrink-0 flex items-center gap-2 px-3 py-2 text-sm text-slate-700 dark:text-slate-100
-                           hover:bg-slate-100 dark:hover:bg-dark-surface border-t border-slate-200 dark:border-dark-border
-                           text-left cursor-pointer"
-              >
-                <FolderKanban className="w-3.5 h-3.5 text-slate-400" />
-                Все проекты
-              </button>
-            )}
-
-            {activeProject && (
-              <button
-                type="button"
-                onClick={() => { setActiveProject(null); setOpen(false); }}
-                className="shrink-0 px-3 py-2 text-xs text-slate-500 dark:text-dark-text-muted hover:bg-slate-100 dark:hover:bg-dark-surface border-t border-slate-200 dark:border-dark-border text-left cursor-pointer"
-              >
-                Работать без проекта
-              </button>
-            )}
+            <div className="shrink-0 p-1 border-t border-slate-200 dark:border-dark-border">
+              {activeProject && <button type="button" className="fx-menu-item" onClick={() => openCard(`/projects?id=${encodeURIComponent(activeProject.id)}`)}><FolderKanban />Карточка проекта</button>}
+              <button type="button" className="fx-menu-item" onClick={() => openCard('/projects')}><FolderKanban />Все проекты</button>
+              {activeProject && <button type="button" className="fx-menu-item" onClick={() => { setActiveProject(null); close(); }}><span className="w-4 shrink-0" />Работать без проекта</button>}
+            </div>
           </div>
         </div>,
         document.body,

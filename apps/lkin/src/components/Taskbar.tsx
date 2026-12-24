@@ -41,6 +41,7 @@ import StartMenu from './StartMenu';
 import TaskbarPeek from './TaskbarPeek';
 import { AppIcon } from './icons/FluxIcons';
 import ProjectSwitcher from './ProjectSwitcher';
+import '../lib/projectLive';
 import DbStatusTray from './shell/DbStatusTray';
 import AppVersionBadge from './shell/AppVersionBadge';
 import ReleaseBadge from '../release/ReleaseBadge';
@@ -464,18 +465,10 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
           ломается на середине широкой меткой времени. Порядок зон не меняется
           — по нему запоминают, куда вести мышь */}
       <div className="shrink-0 flex items-center gap-1">
-        {/* Проект меняют по двадцать раз в день. Раньше нажатие открывало
-            окно раздела «Проекты» целиком — на частое действие показывали
-            всё, что известно о проектах. Теперь короткий список, поиск и
-            строка «Все проекты» для того самого окна */}
-        {activeProject && (
-          <ProjectSwitcher
-            compact={false}
-            variant="tray"
-            maxWidth={fit.projectMax}
-            onOpenAll={() => openSection('/projects')}
-          />
-        )}
+        {/* Проект меняют по двадцать раз в день: короткий список и поиск на месте,
+            без окна раздела. Кнопка стоит всегда — без проекта не работает половина
+            программ, и выбрать его надо уметь отсюда же */}
+        <ProjectSwitcher maxWidth={fit.projectMax} />
         <AppVersionBadge />
         <ReleaseBadge />
         <DbStatusTray trayBtn={trayBtn} />

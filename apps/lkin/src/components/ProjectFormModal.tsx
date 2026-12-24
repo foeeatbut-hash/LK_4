@@ -11,9 +11,8 @@ interface Props {
 }
 
 /**
- * Окно создания проекта. Поля берутся из ProjectFields — того же набора, что и
- * в карточке проекта при правке: раньше формы расходились, и код, заказчик и
- * подрядчик, заданные здесь, потом нельзя было исправить.
+ * Окно создания проекта: только то, без чего его не завести. Остальные данные
+ * вносят в карточке программы «Проекты» (shared/projectCard.ts).
  */
 export default function ProjectFormModal({ title = 'Новый проект', initial, onClose, onSave }: Props) {
   const [draft, setDraft] = useState<ProjectDraft>(() => draftOf(initial));

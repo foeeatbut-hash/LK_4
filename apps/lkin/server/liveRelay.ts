@@ -19,7 +19,7 @@ import { getPrisma, onDatabaseSwapped } from './context.js';
 export const RELAYED_EVENTS: ReadonlySet<string> = new Set([
   'builder:list', 'capabilities:changed', 'catalog:changed', 'departments:changed', 'e3:changed',
   'entity:changed', 'entity:ids:migrated', 'explorer:changed', 'feedback:changed', 'feedback:unread',
-  'file-sharing:changed', 'notify:new', 'shell:changed', 'vdr:changed',
+  'file-sharing:changed', 'notify:new', 'project:changed', 'shell:changed', 'vdr:changed',
 ]);
 /** Разделы, у которых через базу идут все события */
 const RELAYED_PREFIXES = ['chat:'];

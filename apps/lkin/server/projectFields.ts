@@ -9,16 +9,16 @@
  * пропадает из документа для человека, хотя в файле стоит.
  */
 import { getPrisma, resolveProjectId, upsertSetting } from './context.js';
-import { parseKey, PROJECT_FIELDS, SIGN_ROLES, SIGN_TITLES, makeKey, type SignRole } from '../office/fieldKeys.js';
+import { personName } from './personName.js';
+import { projectFieldSpecs, projectTexts } from './projectCard.js';
+import { parseProjectPath } from '../shared/projectCard.js';
+import { parseKey, SIGN_ROLES, SIGN_TITLES, makeKey, type SignRole } from '../office/fieldKeys.js';
 import {
   aliasMap, asCellValue, findElement, loadProjectAliases, loadProjectSlice, normalizeSpecs, resolveValue, type AliasMap,
 } from './projectSlice.js';
 
 const EMPTY = '—';
 
-export const PROJECT_TITLES: Record<string, string> = {
-  name: 'Название', code: 'Шифр', customer: 'Заказчик', contractor: 'Подрядчик', description: 'Примечание', status: 'Статус',
-};
 export const TAG_FIELDS: [string, string][] = [
   ['identifier', 'Тег'], ['brand', 'Марка'], ['department', 'Отдел'], ['wbs', 'WBS'], ['fluid', 'Среда'],
   ['system.name', 'Система'], ['element.name', 'Оборудование'], ['element.equipType', 'Тип оборудования'],
@@ -35,15 +35,6 @@ const DOC_FIELDS: [string, string][] = [['name', 'Имя файла'], ['code', 
 const VDR_STATUS: Record<string, string> = { DRAFT: 'Черновик', READY: 'Готов', REMARKS: 'Замечания', ACCEPTED: 'Принят' };
 
 const ruDate = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleDateString('ru-RU') : '');
-
-/** «Иванов И.И.» — так подписываются в штампе; нет частей — полное имя */
-export function shortName(u: { name?: string | null; lastName?: string | null; firstName?: string | null; middleName?: string | null } | null): string {
-  if (!u) return '';
-  const last = String(u.lastName || '').trim();
-  const ini = [u.firstName, u.middleName].map((s) => String(s || '').trim()).filter(Boolean).map((s) => `${s[0]}.`).join('');
-  if (last) return ini ? `${last} ${ini}` : last;
-  return String(u.name || '').trim();
-}
 
 /** Проект файла: папка проекта; общий диск и стол — проект, из которого работают */
 export async function projectOfFile(fileId: string, fallback: string): Promise<string> {
@@ -100,7 +91,7 @@ export async function signersOf(fileId: string): Promise<Partial<Record<SignRole
     const w = want[role];
     if (!w) continue;
     const u = users.find((x: any) => x.id === w.userId);
-    if (u) out[role] = { userId: w.userId, name: shortName(u), date: w.date, source: w.source };
+    if (u) out[role] = { userId: w.userId, name: personName(u), date: w.date, source: w.source };
   }
   return out;
 }
@@ -127,7 +118,7 @@ export async function resolveKeys(keys: string[], ctx: ResolveCtx): Promise<Reco
   const refs = [...new Set(keys)].map((k) => [k, parseKey(k)] as const).filter(([, r]) => r);
   if (!refs.length) return out;
   const kinds = new Set(refs.map(([, r]) => r!.kind));
-  const project = kinds.has('project') ? await prisma.project.findUnique({ where: { id: ctx.projectId } }) : null;
+  const project = kinds.has('project') ? await projectTexts(prisma, ctx.projectId) : null;
   const slice = kinds.has('tag') || kinds.has('el') ? await loadProjectSlice(ctx.projectId) : null;
   const aliases: AliasMap = slice ? aliasMap(await loadProjectAliases(ctx.projectId)) : {};
   const signers = kinds.has('sign') ? await signersOf(ctx.fileId || '') : {};
@@ -140,7 +131,14 @@ export async function resolveKeys(keys: string[], ctx: ResolveCtx): Promise<Reco
     switch (r.kind) {
       case 'today': out[key] = ruDate(new Date()); break;
       case 'year': out[key] = new Date().getFullYear(); break;
-      case 'project': out[key] = project ? text(String((project as any)[r.path] ?? '')) : '#НЕТ_ПРОЕКТА'; break;
+      case 'project': {
+        if (!project) { out[key] = '#НЕТ_ПРОЕКТА'; break; }
+        const at = parseProjectPath(r.path)!;
+        const value = (at.part === 'unit' ? project.units : project.texts).get(at.code);
+        // Своего поля с таким кодом нет в этой базе: документ принесли извне, поле не трогаем
+        if (value !== undefined) out[key] = text(value);
+        break;
+      }
       case 'doc': {
         const bare = String(file?.name || '').replace(/\.[^.]+$/, '');
         if (r.path === 'name') out[key] = text(bare);
@@ -226,10 +224,11 @@ export async function searchProject(q: string, ctx: ResolveCtx): Promise<PanelGr
   const hit = (...vals: unknown[]) => !needle || vals.some((v) => String(v ?? '').toLowerCase().includes(needle));
   const groups: PanelGroup[] = [];
 
-  const projectKeys = PROJECT_FIELDS.map((f) => `project.${f}`);
+  const card = (await projectFieldSpecs(prisma)).filter((f) => !f.archived);
+  const projectKeys = card.map((f) => `project.${f.code}`);
   const docKeys = DOC_FIELDS.map(([f]) => `doc.${f}`);
   const values = await resolveKeys([...projectKeys, ...docKeys], ctx);
-  const pf = PROJECT_FIELDS.map((f) => ({ key: `project.${f}`, title: PROJECT_TITLES[f], value: show(values[`project.${f}`]) }))
+  const pf = card.map((f) => ({ key: `project.${f.code}`, title: f.title, value: show(values[`project.${f.code}`]) }))
     .filter((f) => hit(f.title, f.value));
   if (pf.length) groups.push({ id: 'project', title: 'Проект', items: [{ id: 'project', title: 'Проект', hint: '', fields: pf }] });
   const df = DOC_FIELDS.map(([f, title]) => ({ key: `doc.${f}`, title, value: show(values[`doc.${f}`]) }))
