@@ -147,6 +147,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },
   { method: /^POST$/, path: /^\/api\/login\/database$/, kind: 'вход', why: 'Смена базы на рабочем месте: только с этой же машины и с секретом оболочки (connection.ts)' },
   { method: /^POST$/, path: /^\/api\/local\/update$/, kind: 'обработчик', why: 'Обновление рабочего места: только с этой же машины, из окна оболочки (connection.ts)' },
+  { method: /^POST$/, path: /^\/api\/releases\/[a-z-]+$/, kind: 'обработчик', why: 'Версии программы: только с этой же машины; выкладку и ключ проверяет обработчик (releases.ts)' },
   { method: ANY, path: /^\/api\/service\//, kind: 'обработчик', why: 'Служебные адреса портала проектировщиков: проверяет ключ сервиса, а не сотрудник' },
   { method: ANY, path: /^\/api\/portal\//, kind: 'обработчик', why: 'Кабинет проектировщика (LKOUT) — посредник: права сотрудника проверяет сам LKOUT' },
   // ── своё ──

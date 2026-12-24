@@ -132,6 +132,9 @@ import { registerUserRoutes, seedRoles, backfillNameParts } from './server/route
 import { positionPermissions } from './server/positionPermissions.js';
 import { extraPositionCodes, mergePositionPermissions, primaryPositionCode } from './shared/positions.js';
 import { registerSystemRoutes } from './server/routes/system.js';
+import { registerReleaseRoutes } from './server/routes/releases.js';
+import { schemaInDb } from './server/release/schema.js';
+import { SCHEMA_VERSION } from './server/schemaVersion.js';
 import { registerAuthRoutes } from './server/routes/auth.js';
 import { hashPassword, isLegacyPassword, verifyPassword } from './server/passwords.js';
 import { initBackups } from './server/backup.js';
@@ -951,6 +954,12 @@ registerSystemRoutes(app, {
   loadAppConfig, resolveLocalDbPath,
   ensureSchemaColumns, syncRemoteSchema,
   databaseRuntime, startupFailure: () => startupDatabaseFailure,
+});
+
+// Версии программы: обновление через общую базу и выкладка (server/release)
+registerReleaseRoutes(app, {
+  db: () => prisma, dialect: () => getDialect(), version: APP_VERSION, schemaVersion: SCHEMA_VERSION,
+  schemaInDb, canUpgradeSchema: () => databaseRuntime?.schema()?.canUpgrade ?? false, target: () => databaseRuntime?.status().target || '', windows: () => io.engine.clientsCount, log: logInit,
 });
 
 // ── Надёжное время (анти-обход срока действия профиля переводом часов) ─────────

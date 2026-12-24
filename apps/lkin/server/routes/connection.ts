@@ -17,9 +17,10 @@ export function registerConnection(app: Express, current: () => string, runtime:
     });
     process.send?.({type:'lk-update',action:'status'});
   }
+  // Портабл собирать нечего: он обновляется готовыми версиями (routes/releases.ts)
   app.post('/api/local/update',(req,res)=>{
     const host=req.headers.host;
-    if(!active() || !process.connected || !(req as any).authUser?.id ||
+    if(!active() || process.env.LKIN_PORTABLE==='1' || !process.connected || !(req as any).authUser?.id ||
        !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress||'') ||
        !['127.0.0.1','localhost'].some(h=>host===h+':'+req.socket.localPort) ||
        req.headers.origin!=='http://'+host || !req.is('application/json'))return res.sendStatus(403);
