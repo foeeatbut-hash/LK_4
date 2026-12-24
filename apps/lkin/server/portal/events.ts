@@ -9,6 +9,8 @@ export interface PortalChangedPayload {
 }
 
 export interface PortalEventsDeps {
+  /** Передать соседним компьютерам (server/liveRelay.ts) */
+  relay?: (event: string, payload: unknown) => void;
   io: SocketIOServer;
   getAuthUser: (userId: string) => Promise<PortalUserLike | null>;
   effectivePermsOf: (user: PortalUserLike) => Promise<Record<string, PermEntryLike>>;
@@ -47,8 +49,28 @@ export function createPortalEventDispatcher(deps: PortalEventsDeps) {
   return {
     async handleEvent(envelope: EventEnvelope): Promise<void> {
       const changed = extractPortalChanged(envelope);
-      const nowMs = deps.now?.() ?? Date.now();
+      await this.showChanged(changed);
+      // Кабинет сообщает о событии одному серверу, а окна сотрудников открыты на разных
+      deps.relay?.('portal:changed', changed);
 
+      // Назначенному инженеру дополнительно отправляем личное уведомление (если событие не от него самого).
+      const payload = envelope.event.payload;
+      const assigneeId =
+        readString(payload, 'assignedTo') ||
+        readString(payload, 'engineerId') ||
+        readString(payload, 'assignedStaffId');
+
+      if (assigneeId && assigneeId !== envelope.event.actor.id && deps.notify) {
+        const title = EVENT_TITLES[envelope.event.type] || 'Обновление по заявке проектировщика';
+        const body = changed.requestId ? `Заявка ${changed.requestId}: ${envelope.event.type}` : envelope.event.type;
+        const route = changed.requestId ? `/requests/${changed.requestId}` : '/requests';
+        await deps.notify(assigneeId, 'portal', title, body, route);
+      }
+    },
+
+    /** Показать изменение окнам этого компьютера */
+    async showChanged(changed: PortalChangedPayload): Promise<void> {
+      const nowMs = deps.now?.() ?? Date.now();
       // Собираем уникальных подключённых пользователей и шлём только тем, у кого есть requests.view.
       const userIds = new Set<string>();
       for (const socket of deps.io.sockets.sockets.values()) {
@@ -63,20 +85,6 @@ export function createPortalEventDispatcher(deps: PortalEventsDeps) {
         if (granted.includes('requests.view')) {
           deps.io.to(`user:${uid}`).emit('portal:changed', changed);
         }
-      }
-
-      // Назначенному инженеру дополнительно отправляем личное уведомление (если событие не от него самого).
-      const payload = envelope.event.payload;
-      const assigneeId =
-        readString(payload, 'assignedTo') ||
-        readString(payload, 'engineerId') ||
-        readString(payload, 'assignedStaffId');
-
-      if (assigneeId && assigneeId !== envelope.event.actor.id && deps.notify) {
-        const title = EVENT_TITLES[envelope.event.type] || 'Обновление по заявке проектировщика';
-        const body = changed.requestId ? `Заявка ${changed.requestId}: ${envelope.event.type}` : envelope.event.type;
-        const route = changed.requestId ? `/requests/${changed.requestId}` : '/requests';
-        await deps.notify(assigneeId, 'portal', title, body, route);
       }
     },
   };

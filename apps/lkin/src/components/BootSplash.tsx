@@ -41,13 +41,12 @@ export function ServerGate({ children }: { children: React.ReactNode }) {
         const timer = setTimeout(() => ctl.abort(), 2500);
         const r = await fetch('/api/health', { signal: ctl.signal });
         clearTimeout(timer);
-        if (r.ok) { finish(); return; }
-        if (r.status === 503) {
-          const failure = await r.json().catch(() => null);
-          if (failure?.code === 'LOCAL_DATABASE_UNAVAILABLE' || failure?.code === 'REMOTE_DATABASE_UNAVAILABLE') {
-            fail(failure);
-            return;
-          }
+        if (r.ok) {
+          const health = await r.json().catch(() => null);
+          const database = health?.database;
+          // Адрес MySQL вводят в окне входа, и о потерянной связи говорит оно же
+          if (!database || database.state === 'ready' || (health.dialect === 'mysql' && database.state !== 'connecting')) { finish(); return; }
+          if (database.state !== 'connecting') { fail({ code: database.code, error: database.message }); return; }
         }
       } catch (_) { /* сервер ещё не слушает порт — ждём */ }
       if (cancelled) return;
@@ -64,7 +63,7 @@ export function ServerGate({ children }: { children: React.ReactNode }) {
       <div className="w-full h-full flex items-center justify-center bg-slate-950 p-6">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-lg p-7 text-center space-y-4">
           <div className="text-base font-semibold text-white">
-            Не удалось подключить Flux
+            Не удалось открыть базу
           </div>
           <p className="text-sm text-slate-400 leading-relaxed">
             {startupFailure?.error || 'Проверьте базу данных сервера (SQLite в папке данных или PostgreSQL).'} Исходные файлы базы остаются на месте. Подробности — в журнале запуска сервера (backend-init.log в папке данных).

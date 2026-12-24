@@ -116,15 +116,49 @@ export function keySource(): 'system' | 'file' {
 
 export interface Sealed { secret: string; nonce: string }
 
-/** Зашифровать пароль. Пустая строка остаётся пустой — «пароль не задан». */
-export function seal(plain: string): Sealed {
-  if (!plain) return { secret: '', nonce: '' };
+/** Отметка в `nonce`: в `secret` лежит список по ключам компьютеров */
+const BY_KEY = 'keys';
+/** Столько компьютеров помнят пароль одного ящика; самый старый уступает место */
+const MAX_KEYS = 50;
+type Entry = { s: string; n: string };
+
+const encrypt = (plain: string): Entry => {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv(ALGO, getKey(), iv);
   const enc = Buffer.concat([cipher.update(String(plain), 'utf-8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
   // Метка подлинности хранится вместе с шифротекстом — иначе её негде взять
-  return { secret: Buffer.concat([enc, tag]).toString('base64'), nonce: iv.toString('base64') };
+  return { s: Buffer.concat([enc, cipher.getAuthTag()]).toString('base64'), n: iv.toString('base64') };
+};
+const decrypt = (entry: Entry | undefined): string => {
+  if (!entry?.s || !entry.n) return '';
+  try {
+    const raw = Buffer.from(entry.s, 'base64');
+    const decipher = crypto.createDecipheriv(ALGO, getKey(), Buffer.from(entry.n, 'base64'));
+    decipher.setAuthTag(raw.subarray(raw.length - 16));
+    return Buffer.concat([decipher.update(raw.subarray(0, raw.length - 16)), decipher.final()]).toString('utf-8');
+  } catch (_) { return ''; }
+};
+/** Имя ключа этого компьютера: по нему самого ключа не восстановить */
+const keyId = (): string => crypto.createHash('sha256').update('mail-key-id').update(getKey()).digest('hex').slice(0, 16);
+
+const entriesOf = (secret: string, nonce: string): Record<string, Entry> => {
+  if (!secret || !nonce) return {};
+  // Прежний вид: один шифротекст, чьим ключом — неизвестно
+  if (nonce !== BY_KEY) return { legacy: { s: secret, n: nonce } };
+  try { const value = JSON.parse(secret); return value && typeof value === 'object' ? value : {}; } catch (_) { return {}; }
+};
+
+/**
+ * Зашифровать пароль ключом этого компьютера. Пустая строка остаётся пустой — «пароль не задан».
+ *
+ * Ящик записан в общей базе, а ключ у каждого компьютера свой, поэтому рядом
+ * хранятся шифротексты всех компьютеров: пароль, введённый на втором, не ломает
+ * почту на первом. `was` — что лежит в базе сейчас.
+ */
+export function seal(plain: string, was?: { secret?: string | null; secretNonce?: string | null }): Sealed {
+  if (!plain) return { secret: '', nonce: '' };
+  const others = Object.entries(entriesOf(was?.secret || '', was?.secretNonce || '')).filter(([id]) => id !== keyId());
+  return { secret: JSON.stringify(Object.fromEntries([...others.slice(1 - MAX_KEYS), [keyId(), encrypt(plain)]])), nonce: BY_KEY };
 }
 
 /**
@@ -132,17 +166,9 @@ export function seal(plain: string): Sealed {
  * вызывающий обязан считать это «войти нельзя», а не «пароль пустой».
  */
 export function unseal(sealed: string, nonce: string): string {
-  if (!sealed || !nonce) return '';
-  try {
-    const raw = Buffer.from(sealed, 'base64');
-    const tag = raw.subarray(raw.length - 16);
-    const enc = raw.subarray(0, raw.length - 16);
-    const decipher = crypto.createDecipheriv(ALGO, getKey(), Buffer.from(nonce, 'base64'));
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf-8');
-  } catch (_) {
-    return '';
-  }
+  const entries = entriesOf(sealed, nonce);
+  if (!Object.keys(entries).length) return '';
+  try { return decrypt(entries[keyId()]) || decrypt(entries.legacy); } catch (_) { return ''; }
 }
 
 /**
@@ -153,5 +179,6 @@ export function unseal(sealed: string, nonce: string): string {
 export function publicAccount(a: any) {
   if (!a) return null;
   const { secret, secretNonce, ...rest } = a;
-  return { ...rest, hasSecret: Boolean(secret) };
+  // Пароль, введённый на другом компьютере, этому не подходит: окно попросит ввести его здесь
+  return { ...rest, hasSecret: Boolean(unseal(secret, secretNonce)) };
 }
