@@ -103,7 +103,9 @@ export default function AddressInput({ place, catalog, onOpen, onCancel }: {
         setNotice({ kind: 'text', text: 'Диски видны только в программе на своём компьютере.' }); return;
       }
       setBusy(true); setNotice(null);
-      try { await openPath(relative); } finally { setBusy(false); }
+      // Сетевая папка, подключённая буквой диска, открывается этим диском, а не вторым местом в «Сети»
+      const mapped = relative.startsWith('\\\\') ? parseTypedPath(relative, catalog) : null;
+      try { await openPath(mapped?.kind === 'place' ? [pathText(mapped.place), ...mapped.rest].join('\\') : relative); } finally { setBusy(false); }
       return;
     }
     let parsed = parseTypedPath(value, catalog);
