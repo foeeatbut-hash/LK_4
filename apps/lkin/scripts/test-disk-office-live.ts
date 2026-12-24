@@ -131,6 +131,20 @@ const PROGRAM: Record<string, string> = { docx: '/office-doc', xlsx: '/office-sh
     await new Promise((r) => setTimeout(r, 6000));
     ok('само открытие файл не меняет', readFileSync(at(name)).equals(before));
     await shot('pdf');
+    const line = inside('pdf').getByText('Hello PDF').first();
+    await line.click({ clickCount: 3 });
+    await inside('pdf').getByText('Выделение', { exact: true }).first().click().catch(() => {});
+    ok('пометка сама легла в тот же файл', await until(() => readFileSync(at(name)).includes('/Highlight'), 40_000));
+    const marked = readFileSync(at(name));
+    await inside('pdf').locator('.flux-file-btn').click();
+    await page.getByText('Сохранить как…').last().click();
+    const ask = page.getByRole('dialog').locator('input').last();
+    await until(() => ask.isVisible());
+    await ask.fill('Чертёж для заказчика'); await ask.press('Enter');
+    ok('«Сохранить как» кладёт копию рядом', await until(() => existsSync(at('Чертёж для заказчика.pdf'))), readdirSync(join(DESK, RUN)));
+    ok('в копии та же пометка, исходный прежний', readFileSync(at('Чертёж для заказчика.pdf')).includes('/Highlight') && readFileSync(at(name)).equals(marked));
+    await open(name);
+    ok('PDF с пометкой открывается снова', await ready('pdf') && await until(() => inside('pdf').locator('canvas').first().isVisible()));
   });
 
   await part('text', async () => {
