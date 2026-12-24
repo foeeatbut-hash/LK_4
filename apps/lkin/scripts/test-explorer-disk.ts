@@ -228,8 +228,9 @@ async function main() {
     check('служебные файлы помечены скрытыми', (await ok({ action: 'list', ref: at() })).entries.filter((x: any) => x.hidden).map((x: any) => x.name).sort().join() === 'desktop.ini,~$Отчёт.docx');
 
     // ── Изменения мимо программы ──
-    await ok({ action: 'watch', ref: at() }); events.length = 0; await pause(100); file(desk, 'из проводника Windows.txt'); await pause(700);
+    await ok({ action: 'watch', ref: at() }); events.length = 0; await pause(300); events.length = 0; const born = Date.now(); file(desk, 'из проводника Windows.txt'); while (!events.length && Date.now() - born < 3000) await pause(5); const heard = Date.now() - born; await pause(700);
     check('файл, созданный в Windows, сразу виден окну', events.some((x) => x.rootId === 'desktop' && x.relativePath === ''), events);
+    check(`изменение в Windows дошло за ${heard} мс`, heard < 500, heard);
     await ok({ action: 'watch', ref: at('Проект') }); await ok({ action: 'rename', ref: at('Проект'), name: 'Проект А' }); check('открытая в окне папка переименовывается', fs.existsSync(path.join(desk, 'Проект А')));
 
     // ── Архив, адресная строка ──
@@ -257,7 +258,18 @@ async function main() {
     const answers = await Promise.all(Array.from({ length: 50 }, () => reachable(dead, () => { probes++; return new Promise(() => undefined); })));
     check('пятьдесят обращений к выключенному серверу — один запрос и быстрый отказ', answers.every((x) => !x) && probes === 1 && Date.now() - started < 1000);
 
+    if (!windows) check('раскладки Windows нет — стол разложит значки сам', (await ok({ action: 'deskPlaces' })) === null);
     if (windows) {
+      // ── Настоящий рабочий стол: где стоят значки ──
+      const { desktopHost } = await import('../server/disk/desktopPlaces.js');
+      const real = path.join(os.homedir(), 'Desktop', `lkin-проверка-${process.pid}.txt`); fs.writeFileSync(real, 'x'); await pause(2000);
+      try {
+        const seen: any = await desktopHost.call('places').catch((error: any) => ({ error: { ...error, message: error?.message, stderr: desktopHost.lastStderr } }));
+        console.log(`  стол Windows: ${JSON.stringify(seen).slice(0, 1200)}`);
+        check('помощник стола собирается и отвечает', !seen?.error || seen.error.code === 'NATIVE_HELPER_FAILED', seen);
+        if (seen?.items) check('место настоящего значка известно', seen.step.x > 0 && seen.step.y > 0 && seen.items.some((x: any) => x.path?.toLowerCase() === real.toLowerCase() && Number.isFinite(x.x)), seen);
+      } finally { fs.rmSync(real, { force: true }); void desktopHost.close(); }
+
       // ── Настоящая Windows: занятый файл и помощник ──
       const held = file(docs, 'занят.txt', 'держит другая программа');
       const holder = spawn('powershell.exe', ['-NoProfile', '-Command', "$f=[IO.File]::Open($env:LKIN_HELD,'Open','ReadWrite','None'); 'open'; Start-Sleep 600; $f.Close()"], { env: { ...process.env, LKIN_HELD: held }, stdio: ['ignore', 'pipe', 'inherit'] });

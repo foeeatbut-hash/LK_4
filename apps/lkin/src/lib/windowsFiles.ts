@@ -1,6 +1,6 @@
 import type { WindowsFileRef, WindowsFilesChanged, WindowsFilesRequest, WindowsFilesResponse, WindowsSearchEvent } from '../../filesystem/contracts';
 
-export type { WindowsFileRef, WindowsFileEntry, WindowsFileContent, WindowsFileHistory, WindowsRoot, WindowsVolume, WindowsKnownFolder, WindowsFilesRequest, WindowsFilesResponse, WindowsFilesChanged, WindowsEquipmentSourcePick, WindowsEquipmentSourceFolderPick, ImportedFileBytes, ImportedFileRef, PortableFolderLocator, SelectionProvenance } from '../../filesystem/contracts';
+export type { WindowsFileRef, WindowsFileEntry, WindowsFileContent, WindowsFileHistory, WindowsRoot, WindowsVolume, WindowsKnownFolder, WindowsFilesRequest, WindowsFilesResponse, WindowsFilesChanged, WindowsDeskPlaces, WindowsEquipmentSourcePick, WindowsEquipmentSourceFolderPick, ImportedFileBytes, ImportedFileRef, PortableFolderLocator, SelectionProvenance } from '../../filesystem/contracts';
 // Команды Проводника Windows 11 (этап A моста): поиск, дерево, миниатюры, меню Windows, корзина, отмена, план публикации.
 export type {
   WindowsFileChoice, WindowsPublishChoices, WindowsPublishPlan, WindowsPublishPlanItem,

@@ -7,7 +7,7 @@ export const isDiskRef = (ref: unknown): ref is WindowsFileRef => isDiskRoot((re
 
 const DISK_TEXT = /^\s*"?(file:\/+)?([a-z]:([\\/]|\s*"?$)|\\\\|%[^%]+%)/iu;
 /** Действия без адреса, которые всегда относятся к этому компьютеру */
-const LOCAL_ONLY = new Set(['volumes', 'quickAccess', 'quickAccessPin', 'cloudRoots', 'addRoot', 'forgetRoot', 'openRecycleBin', 'shellMenuInvoke', 'shellMenuClose', 'placeIcon', 'undoTrash', 'undoReplace']);
+const LOCAL_ONLY = new Set(['volumes', 'quickAccess', 'quickAccessPin', 'cloudRoots', 'addRoot', 'forgetRoot', 'openRecycleBin', 'shellMenuInvoke', 'shellMenuClose', 'placeIcon', 'deskPlaces', 'undoTrash', 'undoReplace']);
 const refsOf = (request: any): unknown[] => [request?.ref, request?.parent, ...(Array.isArray(request?.refs) ? request.refs : [])].filter(Boolean);
 
 /** Запрос касается файлов этого компьютера. */

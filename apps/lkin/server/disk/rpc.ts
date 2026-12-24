@@ -18,6 +18,7 @@ import { asVolume, locatePath, volumes } from './places.js';
 import { locateRef } from './resolve.js';
 import { addPlace, forgetPlace, refForText } from './saved.js';
 import { shell, shellHost } from './shell.js';
+import { desktopPlaces } from './desktopPlaces.js';
 import { announceDisk, unwatchDisk, watchDisk } from './watch.js';
 
 export interface DiskCaller {
@@ -281,6 +282,7 @@ export async function diskHandle(c: DiskCaller, request: WindowsFilesRequest): P
     case 'shellMenu': return shell.shellMenu(c.owner, req.refs, req.extended === true);
     case 'shellMenuInvoke': return shell.shellMenuInvoke(c.owner, req.token, req.commandId, req.label);
     case 'shellMenuClose': return shell.shellMenuClose(c.owner, req.token);
+    case 'deskPlaces': return desktopPlaces();
     case 'watch': await watchDisk(req.ref); return {};
     case 'unwatch': await unwatchDisk(req.ref); return {};
     case 'locationKeys': return { keys: [], chains: (req.refs as unknown[]).map(() => null) };

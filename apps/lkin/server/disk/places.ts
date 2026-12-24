@@ -51,13 +51,13 @@ if($d){$d=[Environment]::ExpandEnvironmentVariables($d)}
 
 type Known = Partial<Record<KnownId, string>>;
 let known: { at: number; value: Promise<Known> } | null = null;
-async function readKnown(): Promise<Known> {
+async function readKnown(before?: Known): Promise<Known> {
   const forced = testDirs();
   if (!windows) return Object.fromEntries(Object.entries(forced).filter(([, dir]) => dir).map(([id, dir]) => [id, path.resolve(dir!)]));
   const home = os.homedir();
   const usual: Known = { desktop: path.join(home, 'Desktop'), documents: path.join(home, 'Documents'), downloads: path.join(home, 'Downloads'), pictures: path.join(home, 'Pictures'), publicDesktop: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop') };
   let told: Record<string, unknown> = {};
-  try { told = JSON.parse((await powershell(KNOWN_SCRIPT, 20_000)).trim()); } catch { /* PowerShell запрещён или занят: остаются обычные места */ }
+  try { told = JSON.parse((await powershell(KNOWN_SCRIPT, 20_000)).trim()); } catch { if (before) return before; /* PowerShell запрещён или занят: остаются обычные места */ }
   for (const id of KNOWN_IDS) {
     const dir = forced[id] || told[id];
     if (typeof dir === 'string' && path.isAbsolute(dir)) usual[id] = path.resolve(dir);
@@ -66,7 +66,12 @@ async function readKnown(): Promise<Known> {
 }
 function knownFolders(): Promise<Known> {
   // Папку стола переносят раз в год, а спрашивают о ней на каждый файл
-  if (!known || Date.now() - known.at > 10 * 60_000) known = { at: Date.now(), value: readKnown() };
+  if (!known) known = { at: Date.now(), value: readKnown() };
+  // Ответ устарел — отдаём прежний и спрашиваем заново в стороне: запуск PowerShell не должен задерживать список папки
+  else if (Date.now() - known.at > 10 * 60_000) {
+    known.at = Date.now();
+    void known.value.then(readKnown).then((value) => { known = { at: Date.now(), value: Promise.resolve(value) }; }, () => undefined);
+  }
   return known.value;
 }
 
@@ -82,7 +87,8 @@ export function volumes(fresh = false): Promise<LogicalDisk[]> {
   if (!disks || Date.now() - disks.at > (fresh ? 2000 : 60_000)) {
     disks = { at: Date.now(), value: powershell(VOLUME_SCRIPT, 15_000).then(parseLogicalDisks).catch(() => []).then((list) => { if (list.length) lastDisks = list; return lastDisks; }) };
   }
-  return disks.value;
+  // Кому диски нужны лишь для справки («эта буква сетевая?»), тот не ждёт: опрос Windows занимает до секунды
+  return !fresh && lastDisks.length ? Promise.resolve(lastDisks) : disks.value;
 }
 
 const encode = (unc: string) => `net-${Buffer.from(unc, 'utf8').toString('base64url')}`;

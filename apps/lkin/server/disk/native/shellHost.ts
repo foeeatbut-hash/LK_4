@@ -8,6 +8,8 @@ import { DiskError } from '../errors.js';
 export interface NativeHostOptions {
   /** Для проверок: подставной процесс вместо Windows PowerShell. Без него запускается настоящий помощник. */
   command?: string; args?: string[];
+  /** Другой помощник с тем же обменом строками; по умолчанию — помощник файлов */
+  script?: string;
   platform?: string;
   startupMs?: number; requestMs?: number; idleMs?: number;
 }
@@ -112,7 +114,7 @@ export class NativeShellHost {
         this.directory = await mkdtemp(join(tmpdir(), 'lkin-shell-host-'));
         const script = join(this.directory, 'host.ps1');
         // Windows PowerShell 5.1 распознаёт UTF-8 по BOM; код фиксирован и не содержит данных renderer.
-        await writeFile(script, `﻿${NATIVE_SHELL_SCRIPT}`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+        await writeFile(script, `﻿${this.options.script ?? NATIVE_SHELL_SCRIPT}`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
         if (generation !== this.generation || this.closed) throw new DiskError('NATIVE_CANCELLED', 'Запрос устарел и отменён.');
         command = 'powershell.exe';
         args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', script];

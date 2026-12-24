@@ -79,8 +79,11 @@ export function useDeskFiles() {
       rename: async (item: DeskFile, typed: string): Promise<boolean> => {
         const name = renamedTo(item.entry, typed);
         if (/[\\/:*?"<>|]/u.test(name)) { addToast('В имени нельзя \\ / : * ? " < > |', 'error'); return false; }
-        try { await desk.getState().rename(item.id, name); return true; }
-        catch (cause) { failed(cause, 'Не удалось переименовать'); return false; }
+        const taken = desk.getState().items.find((i) => i.id !== item.id && i.shared === item.shared && i.entry.name.toLowerCase() === name.toLowerCase());
+        if (taken) { addToast(`«${taken.entry.name}» уже есть на столе. Выберите другое имя.`, 'error'); return false; }
+        // Ответа Windows не ждём: новое имя уже на значке, а при отказе вернётся прежнее
+        desk.getState().rename(item.id, name).catch((cause) => failed(cause, 'Не удалось переименовать'));
+        return true;
       },
 
       trash: async (ids: string[]) => {

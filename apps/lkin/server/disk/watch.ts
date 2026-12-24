@@ -10,8 +10,8 @@ import type { WindowsFileRef, WindowsFilesChanged } from '../../filesystem/contr
 import { forgetNames } from './list.js';
 import { locateRef } from './resolve.js';
 
-const LIMIT = 96, QUIET_MS = 150, POLL_MS = 15_000;
-interface Watched { path: string; refs: Map<string, { ref: WindowsFileRef; count: number }>; watcher: FSWatcher | null; timer?: NodeJS.Timeout; poll?: NodeJS.Timeout; seen: number; used: number }
+const LIMIT = 96, QUIET_MS = 100, BUSY_MS = 1000, POLL_MS = 15_000;
+interface Watched { path: string; refs: Map<string, { ref: WindowsFileRef; count: number }>; watcher: FSWatcher | null; timer?: NodeJS.Timeout; more?: boolean; quiet?: number; poll?: NodeJS.Timeout; seen: number; used: number }
 const watched = new Map<string, Watched>();
 const keyOf = (dir: string) => process.platform === 'win32' ? dir.toLowerCase() : dir;
 const refKey = (ref: WindowsFileRef) => `${ref.rootId}/${ref.relativePath}`;
@@ -21,12 +21,21 @@ let emit: (change: WindowsFilesChanged) => void = () => undefined;
 export const setDiskEmitter = (send: (change: WindowsFilesChanged) => void): void => { emit = send; };
 export const announceDisk = (change: WindowsFilesChanged): void => { try { emit(change); } catch { /* окно закрылось */ } };
 
+/**
+ * Первое изменение видно сразу, пачка следом — одним событием. Пока изменения не
+ * кончаются (копируется большой файл), паузы растут до секунды: окну незачем
+ * перечитывать папку десять раз в секунду.
+ */
 function changed(item: Watched) {
-  if (item.timer) return;
+  if (item.timer) { item.more = true; return; }
+  forgetNames();
+  for (const { ref } of item.refs.values()) announceDisk({ rootId: ref.rootId, relativePath: ref.relativePath, rescan: true });
+  const quiet = item.quiet || QUIET_MS;
   item.timer = setTimeout(() => {
-    item.timer = undefined; forgetNames();
-    for (const { ref } of item.refs.values()) announceDisk({ rootId: ref.rootId, relativePath: ref.relativePath, rescan: true });
-  }, QUIET_MS);
+    item.timer = undefined;
+    if (!item.more) { item.quiet = QUIET_MS; return; }
+    item.more = false; item.quiet = Math.min(quiet * 2, BUSY_MS); changed(item);
+  }, quiet);
   item.timer.unref();
 }
 function start(item: Watched, network: boolean) {
