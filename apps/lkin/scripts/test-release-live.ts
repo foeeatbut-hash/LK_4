@@ -184,7 +184,10 @@ async function main() {
   });
   await step('папку перенесли: программа работает на новом месте', async () => {
     assert.equal(cmd('stop').code, 0);
-    const moved = path.join(root, 'Новое место', 'LK-in'); fs.mkdirSync(path.dirname(moved)); fs.renameSync(home, moved); home = moved;
+    const moved = path.join(root, 'Новое место', 'LK-in'); fs.mkdirSync(path.dirname(moved)); 
+    // Сразу после остановки папку секунду-другую может держать антивирус: человек в этом случае повторит
+    for (let i = 0; ; i++) { try { fs.renameSync(home, moved); break; } catch (e) { if (i >= 20) throw e; await sleep(500); } }
+    home = moved;
     const r = cmd('start'); assert.equal(r.code, 0, r.out); await builds(2);
   });
   assert.equal(cmd('stop').code, 0);

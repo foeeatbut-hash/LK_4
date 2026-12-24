@@ -340,8 +340,17 @@ function openWindow(url) {
   if (!windows) { spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return; }
   const at = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].map((v) => process.env[v]).filter(Boolean);
   const app = ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'].flatMap((p) => at.map((d) => path.join(d, p))).find((f) => fs.existsSync(f));
-  const child = app ? spawn(app, [`--app=${url}`], { detached: true, stdio: 'ignore' }) : spawn('cmd.exe', ['/d', '/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true });
+  // Рабочая папка браузера — не наша: иначе Windows не даст перенести LK-in, пока браузер открыт
+  const options = { cwd: os.homedir(), detached: true, stdio: 'ignore' };
+  const child = app ? spawn(app, [`--app=${url}`], options) : spawn('cmd.exe', ['/d', '/c', 'start', '', url], { ...options, windowsHide: true });
   child.on('error', () => console.log(`Откройте в браузере: ${url}`)); child.unref();
+}
+
+/** Остановить и дождаться, пока процесс исчезнет: до этого Windows держит папку занятой. */
+async function stop(home) {
+  const r = await ask(home, 'stop');
+  for (let i = 0; r?.pid && i < 100; i++) { try { process.kill(r.pid, 0); } catch { break; } await sleep(100); }
+  return !!r;
 }
 
 async function start(root) {
@@ -349,7 +358,7 @@ async function start(root) {
   const home = homeFor(root);
   let now = await ask(home, 'status');
   // Оболочка осталась после неудачного запуска: начинаем сначала, а не показываем старую ошибку
-  if (now?.state === 'failed') { await ask(home, 'stop'); await sleep(500); now = null; }
+  if (now?.state === 'failed') { await stop(home); now = null; }
   if (!now) {
     if (home !== root) copyHome(root, home, say);
     const active = readActive(home), info = active && (versionInfo(home, active.id) || (active.previous && versionInfo(home, active.previous.id)));
@@ -367,7 +376,7 @@ async function start(root) {
   while (Date.now() < deadline) {
     now = await ask(home, 'status');
     if (now?.state === 'ok') { openWindow(`http://localhost:${now.port}/`); say(`Готово: http://localhost:${now.port}/`); return; }
-    if (now?.state === 'failed') { await ask(home, 'stop'); throw Error(`${now.error}\nЖурнал: ${path.join(home, 'logs', 'lkin.log')}`); }
+    if (now?.state === 'failed') { await stop(home); throw Error(`${now.error}\nЖурнал: ${path.join(home, 'logs', 'lkin.log')}`); }
     await sleep(500);
   }
   throw Error(`Программа не ответила. Журнал: ${path.join(home, 'logs', 'lkin.log')}`);
@@ -381,7 +390,7 @@ if (require.main === module) {
   const jobs = {
     start: () => start(root),
     run: () => run(path.resolve(arg || root)),
-    stop: async () => { console.log((await ask(homeFor(root), 'stop')) ? 'LK-in остановлен.' : 'LK-in не был запущен.'); },
+    stop: async () => { console.log((await stop(homeFor(root))) ? 'LK-in остановлен.' : 'LK-in не был запущен.'); },
     back: async () => {
       const r = await ask(homeFor(root), 'back');
       if (!r) throw Error('Сначала запустите LK-in: LK-in.cmd.');
