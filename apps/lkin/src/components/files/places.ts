@@ -16,6 +16,7 @@
  * и относительный путь, а не путь на диске. Введённый текст разбирается так же
  * в обратную сторону (`parseTypedPath`).
  */
+import { isProgramRoot } from '../../lib/windowsFiles';
 import type {
   WindowsCloudRoot, WindowsFolderNode, WindowsFileRef, WindowsRoot, WindowsVolume,
 } from '../../lib/windowsFiles';
@@ -42,7 +43,7 @@ const virtual = (kind: PlaceKind, name: string): Place => ({ kind, name, trail: 
 export const HOME: Place = virtual('home', 'Главная');
 export const COMPUTER: Place = virtual('computer', 'Этот компьютер');
 export const NETWORK: Place = virtual('network', 'Сеть');
-/** Корзина сервера: не папка, а отдельный вид окна (30 дней) */
+/** Общая корзина: удалённое на этом компьютере (корзина Windows) и в папках программы (хранится 30 дней) */
 export const RECYCLE: Place = virtual('recycle', 'Корзина');
 
 export const placeFromTrail = (trail: TrailStep[]): Place => {
@@ -67,7 +68,8 @@ function rootInfo(rootId: string, catalog: PlaceCatalog): RootInfo | null {
 
 /** Имя тома, как в Проводнике: «Локальный диск (C:)». Мост кладёт его в name; без него собираем из метки и буквы. */
 export const volumeTitle = (volume: WindowsVolume) => volume.name || `${volume.label || 'Локальный диск'}${volume.letter ? ` (${volume.letter})` : ''}`;
-const isNetwork = (info: RootInfo) => info.volume ? info.volume.kind === 'network' : !!info.root.network;
+// «Документы», которые Windows хранит на сервере, остаются «Документами», а не папкой «Сети»
+const isNetwork = (info: RootInfo) => info.volume ? info.volume.kind === 'network' : !!info.root.network && info.root.kind === 'custom';
 
 /** Звено для корня: с «Этим компьютером» или «Сетью» впереди, если корень — диск. */
 function rootTrail(info: RootInfo | null, rootId: string): TrailStep[] {
@@ -114,10 +116,12 @@ export function pathText(place: Place): string {
   return real.map((item) => item.text || item.name).join('\\');
 }
 
-/** Верхние места для списка у первой стрелки и для подсказок: Главная, известные папки, этот компьютер, сеть. */
+/** Верхние места для списка у первой стрелки и для подсказок: Главная, известные папки, этот компьютер, сеть, папки программы. */
 export function topPlaces(catalog: PlaceCatalog): Place[] {
-  const known = catalog.roots.filter((root) => root.kind !== 'custom' && root.available).map((root) => placeForRoot(root.id, catalog));
-  return [HOME, ...known, COMPUTER, NETWORK];
+  const roots = (program: boolean) => catalog.roots.filter((root) => root.available && isProgramRoot(root.id) === program && (program || root.kind !== 'custom')).map((root) => placeForRoot(root.id, catalog));
+  const program = roots(true), known = roots(false);
+  // Окно без дисков (другой компьютер): пустые «Этот компьютер» и «Сеть» не предлагаются
+  return program.length && !known.length && !catalog.volumes.length ? [HOME, ...program] : [HOME, ...known, COMPUTER, NETWORK, ...program];
 }
 
 // --- Введённый путь ---------------------------------------------------------
@@ -178,6 +182,7 @@ export function parseTypedPath(input: string, catalog: PlaceCatalog): TypedPath 
   }
   if (same(head, NETWORK.name)) return { kind: 'place', place: NETWORK, rest: [] };
   if (same(head, HOME.name) && !tail.length) return { kind: 'place', place: HOME, rest: [] };
+  if (same(head, RECYCLE.name) && !tail.length) return { kind: 'place', place: RECYCLE, rest: [] };
   // Имя тома («Новый том (D:)») и имя корня («Рабочий стол», «Яндекс Диск»)
   const volume = catalog.volumes.find((item) => same(volumeTitle(item), head));
   if (volume) return { kind: 'place', place: placeForRoot(volume.root.id, catalog), rest: tail };

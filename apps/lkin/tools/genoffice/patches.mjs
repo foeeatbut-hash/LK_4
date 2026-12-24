@@ -20,6 +20,12 @@ const OPEN_PANEL_CLICK = "window.parent.postMessage({ flux: 'office', op: 'flux:
 const FLUX_TAB_BUTTON_OLD_DOCS = `        <button type="button" className="ribbon-tab" aria-label="Flux" title="Flux" onClick={() => ${OPEN_PANEL_CLICK}}>Flux</button>\n        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">`;
 const FLUX_TAB_BUTTON_OLD_SHEETS = `          <button type="button" className="ribbon-tab" aria-label="Flux" title="Flux" onClick={() => ${OPEN_PANEL_CLICK}}>Flux</button>\n          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"`;
 
+const FILE_BUTTON = `          <button type="button" className="qa-btn flux-file-btn" aria-label="Файл" aria-haspopup="menu"
+            style={{ width: 'auto', padding: '0 14px', marginRight: 6, background: 'var(--accent)', color: '#fff', fontWeight: 600, borderRadius: 4 }}
+            onMouseDown={(e) => e.preventDefault()} onDoubleClick={(e) => e.stopPropagation()}
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); window.dispatchEvent(new CustomEvent('flux-file-menu', { detail: { x: r.left, y: r.bottom + 2 } })) }}>Файл</button>
+`;
+
 export const PATCHES = [
   {
     // В подсказке параметра показываем действие, а не внутреннюю инструкцию DOCX.
@@ -346,6 +352,64 @@ export const PATCHES = [
     file: 'apps/sheets/src/renderer/save-actions.ts',
     find: '      definedNamesState: splitSave ? null : definedNamesState,\n',
     replace: '      definedNamesState: heldNames !== null ? null : definedNamesState,\n',
+  },
+  {
+    // Не открывшийся файл редактор подменяет чистым листом. Сохранить такой лист
+    // значит стереть документ, поэтому окно программы узнаёт об этом сразу,
+    // закрывает лист сообщением и записи не принимает.
+    id: 'flux-docs-open-failed',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    if (outcome === 'failed' && !fileCtxRef.current.doc) await newFileImpl(fileCtxRef.current)\n    return outcome\n",
+    replace: "    if (outcome === 'failed') (window.desktop as any).fluxTell?.('openFailed', null)\n    if (outcome === 'failed' && !fileCtxRef.current.doc) await newFileImpl(fileCtxRef.current)\n    return outcome\n",
+  },
+  {
+    // «Файл → Создать» заводит настоящий файл рядом: документа без файла в программе нет
+    id: 'flux-docs-new-file',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    () => runGuardedDocumentAction(() => window.desktop.confirmDocumentReplace(), resetFile),\n    [resetFile],\n",
+    replace: "    () => (window.desktop as any).fluxTell ? Promise.resolve((window.desktop as any).fluxTell('newFile', null)) : runGuardedDocumentAction(() => window.desktop.confirmDocumentReplace(), resetFile),\n    [resetFile],\n",
+  },
+  {
+    // Печать в браузере берёт все листы разом: размер каждого задаёт мост
+    // (правило @page). Делить на части и склеивать, как в оболочке, нечем.
+    id: 'flux-docs-print-one-job',
+    file: 'apps/docs/src/renderer/file-actions.ts',
+    find: '      if (pvPages.length > PRINT_CHUNK) groups = chunkPrintGroups(groups, PRINT_CHUNK)\n',
+    replace: '      if ((window as any).__fluxPrint) groups = [{ w: groups[0].w, h: groups[0].h, from: 0, to: pvPages.length - 1 }]\n      else if (pvPages.length > PRINT_CHUNK) groups = chunkPrintGroups(groups, PRINT_CHUNK)\n',
+  },
+  {
+    // Когда человек остановился, решает окно программы. Само автосохранение
+    // остаётся родным: оно знает, что правится ячейка или идёт набор иероглифом.
+    id: 'flux-docs-autosave-now',
+    file: 'apps/docs/src/renderer/App.tsx',
+    find: "    window.addEventListener('blur', tick)\n    return () => {\n      window.clearInterval(id)\n      cancelWait()\n",
+    replace: "    window.addEventListener('blur', tick)\n    window.addEventListener('flux-autosave', tick)\n    return () => {\n      window.removeEventListener('flux-autosave', tick)\n      window.clearInterval(id)\n      cancelWait()\n",
+  },
+  {
+    id: 'flux-sheets-autosave-now',
+    file: 'apps/sheets/src/renderer/App.tsx',
+    find: "    window.addEventListener('blur', tick)\n    return () => {\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
+    replace: "    window.addEventListener('blur', tick)\n    window.addEventListener('flux-autosave', tick)\n    return () => {\n      window.removeEventListener('flux-autosave', tick)\n      window.clearInterval(id)\n      window.removeEventListener('blur', tick)\n",
+  },
+  // Меню «Файл» у Таблицы, PDF и Блокнота было в меню самой программы GenOffice.
+  // Здесь его рисует окно LK-in (src/components/office/useFileMenu.tsx), кнопка — в редакторе
+  {
+    id: 'flux-sheets-file-button',
+    file: 'apps/sheets/src/renderer/ExcelShell.tsx',
+    find: "          onDoubleClick={collapse.onTabsDoubleClick}\n        >\n          <button\n",
+    replace: `          onDoubleClick={collapse.onTabsDoubleClick}\n        >\n${FILE_BUTTON}          <button\n`,
+  },
+  {
+    id: 'flux-pdf-file-button',
+    file: 'apps/pdf/src/renderer/App.tsx',
+    find: "        <div className=\"ribbon-tabs\" onDoubleClick={collapse.onTabsDoubleClick}>\n          <button\n",
+    replace: `        <div className="ribbon-tabs" onDoubleClick={collapse.onTabsDoubleClick}>\n${FILE_BUTTON}          <button\n`,
+  },
+  {
+    id: 'flux-markdown-file-button',
+    file: 'apps/markdown/src/renderer/components/Ribbon.tsx',
+    find: "      <div className=\"ribbon-tabs\">\n        <button\n",
+    replace: `      <div className="ribbon-tabs">\n${FILE_BUTTON}        <button\n`,
   },
 ];
 

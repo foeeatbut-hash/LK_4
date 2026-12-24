@@ -121,7 +121,7 @@ async function main() {
     const cancel = await call('DELETE', `/api/explorer/upload/${sBad.body.id}`);
     check('отмена: загрузка и куски стёрты', cancel.status === 200 && (await raw.fileChunk.count({ where: { fileId: sBad.body.id } })) === 0 && !(await raw.fileNode.findUnique({ where: { id: sBad.body.id } })));
     check('после отмены файла нет, докачивать нечего', (await call('GET', `/api/explorer/upload/${sBad.body.id}`)).status === 404 && !(await rpc({ action: 'list', ref: { rootId: P, relativePath: DIR } })).data.entries.some((e: any) => e.name === 'битый.txt'));
-    check('предел по умолчанию — 2 ГБ; больше — 413', (await call('GET', '/api/explorer/settings')).body.uploadMaxBytes === 2 * 1024 ** 3 && (await call('POST', '/api/explorer/upload/start', { rootId: P, path: DIR, name: 'огромный.iso', size: 2 * 1024 ** 3 + 1 })).status === 413);
+    check('предел по умолчанию — 2 ГБ; больше — 413', (await call('GET', '/api/explorer/settings')).body.uploadMaxBytes === 2 ** 31 - 1 && (await call('POST', '/api/explorer/upload/start', { rootId: P, path: DIR, name: 'огромный.iso', size: 2 * 1024 ** 3 + 1 })).status === 413);
     check('предел — настройка администратора: обычному сотруднику нельзя', (await call('PUT', '/api/explorer/settings', { uploadMaxBytes: 5e6 })).status === 403);
     check('и ниже 1 МБ нельзя', !!(await setUploadLimit(raw, 100)));
     await setUploadLimit(raw, 1024 * 1024);

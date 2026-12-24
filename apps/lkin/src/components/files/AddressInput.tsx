@@ -1,12 +1,13 @@
 import { NetworkContext } from '../explorer/NetworkFolders';
 import React from 'react';
-import { ArrowRight, FolderPlus } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import PlaceIcon from './PlaceIcon';
-import { listFolders } from './placesApi';
-import { windowsFilesRequest, type WindowsFileRef } from '../../lib/windowsFiles';
+import { hasDisks, listFolders } from './placesApi';
+import { usePlacesStore } from '../../store/placesStore';
+import { isDiskRoot, windowsFilesRequest, type WindowsFileRef } from '../../lib/windowsFiles';
 import {
   childPlace, parseTypedPath, pathText, placeForRoot, placeForRef, topPlaces, volumeTitle, walkPlace,
-  type Place, type PlaceCatalog, type TypedPath,
+  type Place, type PlaceCatalog,
 } from './places';
 import { X as T } from './explorerTheme';
 
@@ -14,18 +15,9 @@ import { X as T } from './explorerTheme';
  * Адрес текстом: Ctrl+L, Alt+D, F4 или щелчок по пустому месту поля.
  *
  * Принимает «C:\папка», «\\сервер\ресурс\папка» и имена мест. Пока человек
- * печатает, внизу — подсказки: подпапки того, что уже набрано. Путь вне
- * подключённых мест не открывается молча и не отвергается словом «ошибка»:
- * предлагается подключить папку — интерфейс не получает произвольного места
- * диска по строке, это граница моста безопасности.
+ * печатает, внизу — подсказки: подпапки того, что уже набрано. Адрес файла
+ * открывает его папку, новая сетевая папка сама остаётся в «Сети».
  */
-
-const OUTSIDE_WORDS: Record<Exclude<TypedPath, { kind: 'empty' } | { kind: 'place' }>['reason'], string> = {
-  drive: 'Такого диска нет среди подключённых.',
-  network: 'Сетевой папки с таким адресом нет среди подключённых.',
-  env: 'Этот адрес с переменной не удалось открыть в подключённых папках.',
-  unknown: 'Этого места нет среди подключённых.',
-};
 
 /** Подсказки для набранного: подпапки родителя, у которых имя начинается с набранного хвоста. */
 export async function suggestPlaces(text: string, catalog: PlaceCatalog): Promise<Place[]> {
@@ -49,21 +41,32 @@ export async function suggestPlaces(text: string, catalog: PlaceCatalog): Promis
   return (folders ?? []).filter((folder) => folder.name.toLocaleLowerCase('ru').startsWith(prefix)).slice(0, 8).map((folder) => childPlace(walked.place, folder));
 }
 
-export default function AddressInput({ place, catalog, onOpen, onCancel, onConnect }: {
+export default function AddressInput({ place, catalog, onOpen, onCancel }: {
   place: Place; catalog: PlaceCatalog;
-  onOpen: (place: Place) => void; onCancel: () => void;
-  /** Человек согласился подключить папку: окно выбора и перечитывание мест — снаружи */
-  onConnect: () => void;
+  /** `select` — имя файла, который надо выделить в открытой папке */
+  onOpen: (place: Place, select?: string) => void; onCancel: () => void;
 }) {
   const net=React.useContext(NetworkContext);
   const [text, setText] = React.useState(pathText(place));
   const [hints, setHints] = React.useState<Place[]>([]);
   const [chosen, setChosen] = React.useState(-1);
-  const [notice, setNotice] = React.useState<{ kind: 'outside'; reason: keyof typeof OUTSIDE_WORDS } | { kind: 'missing'; name: string } | null>(null);
+  const [notice, setNotice] = React.useState<{ kind: 'text'; text: string } | { kind: 'missing'; name: string } | null>(null);
   const input = React.useRef<HTMLInputElement>(null);
   const version = React.useRef(0);
 
   React.useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  // Вместо «Рабочий стол\\Проекты» — настоящий путь: его копируют в письмо и в другие программы
+  React.useEffect(() => {
+    if (!place.ref || !isDiskRoot(place.ref.rootId)) return;
+    let live = true;
+    void windowsFilesRequest<string[]>({ action: 'copyPath', refs: [place.ref] }).then((answer) => {
+      if (!live || version.current || !answer.ok || typeof answer.data?.[0] !== 'string') return;
+      setText(answer.data[0]);
+    });
+    return () => { live = false; };
+  }, []);
+  // Выделение ставится в том же кадре, что и настоящий путь: иначе буква, нажатая в этот миг, дописалась бы к адресу, а не заменила его
+  React.useLayoutEffect(() => { if (!version.current) input.current?.select(); }, [text]);
 
   const typed = (value: string) => {
     setText(value); setNotice(null); setChosen(-1);
@@ -72,23 +75,49 @@ export default function AddressInput({ place, catalog, onOpen, onCancel, onConne
     void suggestPlaces(value, catalog).then((list) => { if (mine === version.current) setHints(list); });
   };
 
+  /** Настоящий путь («C:\\…», «\\\\сервер\\…», «%TEMP%») разбирает сервер этого компьютера: он знает и диски, и сеть, и файлы. */
+  const openPath = async (typed: string): Promise<void> => {
+    const answer = await windowsFilesRequest<(WindowsFileRef & { kind?: string }) | null>({ action: 'resolveAddress', text: typed });
+    if ('error' in answer) { setNotice({ kind: 'text', text: answer.error.message }); return; }
+    if (!answer.data) { setNotice({ kind: 'text', text: 'Такой папки не найдено. Проверьте адрес.' }); return; }
+    const { kind, rootId, relativePath } = answer.data;
+    let known = catalog;
+    if (rootId.startsWith('net-') && !catalog.roots.some((root) => root.id === rootId)) {
+      const added = await usePlacesStore.getState().connect(typed);
+      if ('message' in added) { setNotice({ kind: 'text', text: added.message }); return; }
+      const { roots, volumes, cloud } = usePlacesStore.getState(); known = { roots, volumes, cloud };
+    }
+    const parts = relativePath.split('/');
+    if (kind === 'directory' || !relativePath) onOpen(placeForRef({ rootId, relativePath }, known));
+    // Набрали адрес файла: открывается его папка, файл в ней выделен
+    else onOpen(placeForRef({ rootId, relativePath: parts.slice(0, -1).join('/') }, known), parts.at(-1));
+  };
+
+  const [busy, setBusy] = React.useState(false);
   const submit = async (value: string) => {
+    if (busy) return;
+    // Ссылка из письма или браузера: file:///C:/папка, file://сервер/папка
+    const plain = value.trim().replace(/^"(.*)"$/, '$1').replace(/^file:\/\/\/(?=[a-z]:)/iu, '').replace(/^file:(?=\/\/)/iu, '');
+    const relative = plain.replace(/\//g, '\\');
+    if (/^(?:[a-z]:|\\\\)|%[^%]+%/iu.test(relative)) {
+      if (!hasDisks(catalog)) {
+        if (net && relative.startsWith('\\\\')) { onCancel(); net.open(relative); return; }
+        setNotice({ kind: 'text', text: 'Диски видны только в программе на своём компьютере.' }); return;
+      }
+      setBusy(true); setNotice(null);
+      // Сетевая папка, подключённая буквой диска, открывается этим диском, а не вторым местом в «Сети»
+      const mapped = relative.startsWith('\\\\') ? parseTypedPath(relative, catalog) : null;
+      try { await openPath(mapped?.kind === 'place' ? [pathText(mapped.place), ...mapped.rest].join('\\') : relative); } finally { setBusy(false); }
+      return;
+    }
     let parsed = parseTypedPath(value, catalog);
-    const relative = value.trim().replace(/^"(.*)"$/, '$1').replace(/\//g, '\\');
-    if(net && relative.startsWith('\\\\')){onCancel();net.open(relative);return;}
     // Относительный адрес считается от открытой папки, сохраняя проверку подключённых корней.
-    if (place.ref && relative && !/^(?:[a-zа-я]:|\\)|%[^%]+%/i.test(relative)
+    if (place.ref && relative && !relative.startsWith('\\')
       && (parsed.kind === 'empty' || (parsed.kind === 'outside' && parsed.reason === 'unknown'))) {
       parsed = parseTypedPath(`${pathText(place)}\\${relative}`, catalog);
     }
     if (parsed.kind === 'empty') { onCancel(); return; }
-    if (parsed.kind === 'outside') {
-      if (parsed.reason === 'env') {
-        const answer = await windowsFilesRequest<WindowsFileRef | null>({ action: 'resolveAddress', text: relative });
-        if (answer.ok && answer.data) { onOpen(placeForRef(answer.data, catalog)); return; }
-      }
-      setNotice({ kind: 'outside', reason: parsed.reason }); return;
-    }
+    if (parsed.kind === 'outside') { setNotice({ kind: 'text', text: 'Такого места нет. Введите путь, например C:\\Проекты или \\\\сервер\\папка.' }); return; }
     const walked = await walkPlace(parsed.place, parsed.rest, catalog, (ref) => listFolders(ref));
     if (!('place' in walked)) { setNotice({ kind: 'missing', name: walked.missing }); return; }
     onOpen(walked.place);
@@ -127,13 +156,7 @@ export default function AddressInput({ place, catalog, onOpen, onCancel, onConne
           ))}
           {notice && (
             <div role="alert" className="px-3 py-2">
-              <div>{notice.kind === 'missing' ? `Не удаётся найти «${notice.name}». Проверьте правильность написания и повторите попытку.` : `${OUTSIDE_WORDS[notice.reason]} Чтобы открыть эту папку, подключите её.`}</div>
-              {notice.kind === 'outside' && (
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onConnect}
-                  className="mt-2 flex h-8 items-center gap-2 rounded border border-[#d6d6d6] px-3 text-xs dark:border-[#4a4a4a]">
-                  <FolderPlus width={14} height={14} />Подключить папку…
-                </button>
-              )}
+{notice.kind === 'missing' ? `Не удаётся найти «${notice.name}». Проверьте правильность написания и повторите попытку.` : notice.text}
             </div>
           )}
         </div>

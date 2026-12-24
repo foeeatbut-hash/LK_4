@@ -21,6 +21,8 @@ import { registerExplorerRoutes } from '../server/routes/explorer.js';
 import { registerFileChunkRoutes } from '../server/routes/fileChunks.js';
 import { ensureProjectFolders, ensureAllProjectFolders, getFolderTemplate, setFolderTemplate, purgeExpiredTrash, trashedAncestors, moveProjectFolderToTrash } from '../server/projectFolders.js';
 import { DEFAULT_FOLDER_TEMPLATE, INTERNAL_FOLDER_NAME, isInternalFolderName } from '../server/explorerNames.js';
+import { fixtureServers, makeFixture } from './mysqlFixture';
+import { buildDatabaseClient } from '../server/databaseClient.js';
 import { resetUndo } from '../server/explorerUndo.js';
 import { ensureDiskRoot } from '../server/systemFolders.js';
 import { ensureDiskProject } from '../server/systemFolders.js';
@@ -30,7 +32,9 @@ const { PrismaClient } = require('../prisma-clients/client-sqlite');
 const { PrismaBetterSqlite3 } = require('@prisma/adapter-better-sqlite3');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lkin-explorer-rpc-'));
 const dbPath = path.join(root, 'fixture.sqlite');
-const raw = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${dbPath}` }) });
+// LKIN_TEST_MYSQL — те же проверки на временной базе MySQL/MariaDB этой машины
+const mysql = fixtureServers()[0];
+let raw: any, drop: (() => Promise<void>) | null = null;
 let checks = 0;
 const check = (label: string, condition: unknown, detail?: unknown) => {
   assert.ok(condition, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail).slice(0, 600)}`}`);
@@ -42,9 +46,16 @@ const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 async function main() {
   let server: any;
   try {
-    setDialect('sqlite');
-    const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
-    await bootstrapLocalDatabase(dbPath, raw, schema, () => {});
+    if (mysql) {
+      const base = await makeFixture(mysql); drop = base.drop;
+      await base.exec(fs.readFileSync(path.join(process.cwd(), '../../deploy/mariadb/lk4-new.sql'), 'utf8'));
+      raw = buildDatabaseClient('REMOTE', base.url, { load: require, sqliteAdapter: () => null, selectDialect: setDialect });
+      console.log(base.label);
+    } else {
+      setDialect('sqlite');
+      raw = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${dbPath}` }) });
+      await bootstrapLocalDatabase(dbPath, raw, fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8'), () => {});
+    }
     setPrisma(withVersionBump(raw));
     const broadcasts: any[] = [];
     setBroadcaster((event, payload) => { broadcasts.push({ event, payload }); });
@@ -299,7 +310,7 @@ async function main() {
     check('действие компьютера — UNSUPPORTED', (await refused({ action: 'shellMenu', refs: [] }))?.code === 'UNSUPPORTED');
     console.log(`\nПроверок: ${checks}`);
   } finally {
-    server?.close(); await raw.$disconnect().catch(() => {});
+    server?.close(); await raw?.$disconnect().catch(() => {}); await drop?.();
     fs.rmSync(root, { recursive: true, force: true });
   }
 }

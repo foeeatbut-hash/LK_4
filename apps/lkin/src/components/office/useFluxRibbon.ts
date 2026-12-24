@@ -1,3 +1,4 @@
+import { OFFICE_LINKS } from '../../lib/officeLinks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OfficeAppliedTemplate, OfficeState } from './fluxData';
 
@@ -71,6 +72,7 @@ export function useFluxRibbon({ send, peek, issueAvailable, issueHint, projectFi
   const handle = useCallback((message: { op?: string; command?: unknown }): boolean => {
     if (message.op === 'flux:ribbon-ready') { void refreshTemplate(); return true; }
     if (message.op !== 'flux:open-panel') return false;
+    if (!OFFICE_LINKS) return true;
     setOpen(true);
     const name = RIBBON_COMMANDS.find((item) => item === message.command);
     setCommand(name ? { seq: ++seq.current, name } : null);

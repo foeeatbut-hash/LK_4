@@ -6,11 +6,13 @@
  * проверяет выбранное и отвечает короткой ссылкой — длинный список путей в адрес
  * не помещается.
  */
-import type { WindowsFileEntry, WindowsFileRef } from './windowsFiles';
+import { isProgramRoot, type WindowsFileEntry, type WindowsFileRef } from './windowsFiles';
 import { useToastStore } from '../store/toastStore';
 
-export const downloadUrl = (ref: WindowsFileRef, inline = false): string =>
-  `/api/explorer/download?rootId=${encodeURIComponent(ref.rootId)}&path=${encodeURIComponent(ref.relativePath)}${inline ? '&inline=1' : ''}`;
+/** Адрес содержимого: файл компьютера отдаётся с диска, файл программы — из базы с проверкой прав */
+export const downloadUrl = (ref: WindowsFileRef, inline = false): string => isProgramRoot(ref.rootId)
+  ? `/api/explorer/download?rootId=${encodeURIComponent(ref.rootId)}&path=${encodeURIComponent(ref.relativePath)}${inline ? '&inline=1' : ''}`
+  : `/api/explorer/disk/raw?root=${encodeURIComponent(ref.rootId)}&path=${encodeURIComponent(ref.relativePath)}${inline ? '' : '&download=1'}`;
 
 function startDownload(url: string, name: string) {
   const link = document.createElement('a');

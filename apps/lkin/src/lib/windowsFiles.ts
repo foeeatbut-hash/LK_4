@@ -35,7 +35,7 @@ function newCancelId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Нет моста к дискам компьютера — Проводник работает с файлами на сервере: черновиков, «Windows» и «Flux» там нет. */
+/** Обычный случай: окно работает через свой сервер на этом же компьютере. false — только у старой оболочки Electron. */
 export const isServerExplorer = (): boolean => typeof window !== 'undefined' && !bridge();
 
 /** Подписчики изменений в браузере: свои действия приходят из ответа сервера, чужие — событием сокета. */
@@ -46,6 +46,11 @@ const browserSearchListeners = new Set<(event: WindowsSearchEvent) => void>();
 export function emitBrowserFilesChanged(change: WindowsFilesChanged): void {
   for (const listener of [...browserChangeListeners]) { try { listener(change); } catch { /* чужой подписчик не должен ломать остальных */ } }
 }
+
+/** Связь с сервером вернулась: пока её не было, события об изменениях терялись, открытые папки перечитываются. */
+const reconnectListeners = new Set<() => void>();
+export const emitExplorerReconnected = () => { for (const listener of [...reconnectListeners]) listener(); };
+export function onExplorerReconnected(callback: () => void): () => void { reconnectListeners.add(callback); return () => { reconnectListeners.delete(callback); }; }
 
 // Раскладка окна Проводника (ширина дерева, вид, вкладки) — привычка человека на этом компьютере, а не данные сервера:
 // серверу о ней знать незачем, поэтому хранится в браузере. Недоступное хранилище не ломает окно: всё откроется по умолчанию.
@@ -69,18 +74,52 @@ function viewStateRequest(request: WindowsFilesRequest): WindowsFilesResponse | 
   return null;
 }
 
-/** Диски и папки компьютера из браузера недоступны: понятный отказ, а не молчание. */
-const DISK_PATH = /^\s*"?([a-zA-Z]:([\\/]|$)|\\\\)/u;
+/**
+ * Чьё это место. `srv-…` — папки программы в базе, всё остальное — файлы этого компьютера.
+ * То же правило на сервере: server/disk/refs.ts.
+ */
+export const isProgramRoot = (rootId: string | null | undefined): boolean => !!rootId && rootId.startsWith('srv-');
+export const isDiskRoot = (rootId: string | null | undefined): boolean => !!rootId && !isProgramRoot(rootId);
 
-/** Запросы Проводника в браузере идут на сервер: он выполняет их на серверном хранилище с проверкой прав. */
+/** Номер окна: у каждого окна свои списки корзины и меню Windows, и чужое окно их не сбивает. */
+let windowKey = '';
+export const explorerClient = () => (windowKey ||= newCancelId());
+
+/** Идущие поиски: «Стоп» обрывает сам запрос, и сервер прекращает обход папок. */
+const searches = new Map<string, AbortController>();
+
+function emitSearch(event: WindowsSearchEvent) {
+  for (const listener of [...browserSearchListeners]) { try { listener(event); } catch { /* чужой подписчик не должен ломать остальных */ } }
+}
+
+/** Поиск по дискам отвечает строками JSON по мере обхода: найденное видно сразу, а не в конце. */
+async function readSearch(response: Response): Promise<WindowsSearchEvent | null> {
+  const reader = response.body!.getReader(), decoder = new TextDecoder();
+  let rest = '', last: WindowsSearchEvent | null = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = rest.split('\n');
+    rest = done ? '' : lines.pop()!;
+    for (const line of lines) if (line.trim()) { last = JSON.parse(line) as WindowsSearchEvent; emitSearch(last); }
+    if (done) return last;
+  }
+}
+
+/** Запросы Проводника идут на сервер этого компьютера: файлы Windows он открывает сам, папки программы — в базе с проверкой прав. */
 async function serverRequest<T>(request: WindowsFilesRequest, signal?: AbortSignal): Promise<WindowsFilesResponse<T>> {
   const local = viewStateRequest(request);
   if (local) return local as WindowsFilesResponse<T>;
-  if (request.action === 'resolveAddress' && DISK_PATH.test(request.text)) {
-    return { ok: false, error: { code: 'EOUTSIDE', message: 'Диски и папки компьютера в браузере недоступны. Файлы лежат на сервере: «Проекты», «Общие», «Личные».' } };
-  }
+  if (request.action === 'searchCancel') { searches.get(request.requestId)?.abort(); return { ok: true, data: {} as T }; }
+  const search = request.action === 'search' ? new AbortController() : null;
+  if (search && request.action === 'search') searches.set(request.requestId, search);
   try {
-    const response = await fetch('/api/explorer/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal });
+    const response = await fetch('/api/explorer/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Explorer-Client': explorerClient() }, body: JSON.stringify(request), signal: search?.signal ?? signal });
+    if (search && response.headers.get('content-type')?.includes('ndjson')) {
+      const last = await readSearch(response);
+      if (!last?.done) return { ok: false, error: { code: 'EIO', message: 'Поиск оборвался. Показано то, что успели найти.' } };
+      return { ok: true, data: last as T };
+    }
     const body = await response.json().catch(() => null) as (WindowsFilesResponse<T> & { changes?: Array<{ rootId: string; relativePath: string }> }) | null;
     if (!body || typeof body.ok !== 'boolean') {
       const message = response.status === 413 ? 'Файл слишком большой для передачи одним запросом.' : 'Сервер не ответил на запрос Проводника.';
@@ -89,14 +128,14 @@ async function serverRequest<T>(request: WindowsFilesRequest, signal?: AbortSign
     if (body.ok) {
       // Своё окно узнаёт об изменении сразу из ответа: сокет приходит остальным
       for (const change of body.changes || []) emitBrowserFilesChanged({ rootId: change.rootId, relativePath: change.relativePath, rescan: true });
-      if (request.action === 'search') { for (const listener of [...browserSearchListeners]) { try { listener(body.data as WindowsSearchEvent); } catch { /* см. выше */ } } }
+      if (search) emitSearch(body.data as WindowsSearchEvent);
       return { ok: true, data: body.data };
     }
     return { ok: false, error: (body as { error: { code: string; message: string } }).error };
   } catch (cause: any) {
     if (cause?.name === 'AbortError') return { ok: false, error: { code: 'ABORTED', message: 'Действие отменено.' } };
     return { ok: false, error: { code: 'BRIDGE_UNAVAILABLE', message: 'Нет связи с сервером. Проверьте соединение и повторите действие.' } };
-  }
+  } finally { if (request.action === 'search') searches.delete(request.requestId); }
 }
 
 /** Электронный мост, если он есть (устаревший путь), иначе — сервер. */

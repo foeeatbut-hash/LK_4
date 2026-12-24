@@ -57,6 +57,8 @@ import { projectWriteRefusal } from './server/fileWriteGuard.js';
 import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
+import { registerDiskOfficeRoutes } from './server/diskOffice/routes.js';
+import { startDiskOffice } from './server/diskOffice/store.js';
 import { ensureRemoteSchema } from './server/schema-sync.js';
 import { preparePostgresSchema } from './server/postgresSchema.js';
 import { ensureSchemaColumns as ensureLocalSchema } from './server/localSchema.js';
@@ -106,6 +108,10 @@ import { registerImportDictRoutes } from './server/routes/importDict.js';
 import { registerEquipmentDraftRoutes } from './server/routes/equipmentDraft.js';
 import { registerExplorerRoutes } from './server/routes/explorer.js';
 import { registerExplorerRpcRoutes } from './server/routes/explorerRpc.js';
+import { registerDiskRoutes } from './server/disk/routes.js';
+import { setDiskEmitter } from './server/disk/watch.js';
+import { isLocalRequest } from './server/disk/guard.js';
+import { warmUpPlaces } from './server/disk/places.js';
 import { registerExplorerUploadRoutes } from './server/routes/explorerUpload.js';
 import { registerExplorerDownloadRoutes } from './server/routes/explorerDownload.js';
 import { registerExplorerSettingsRoutes } from './server/routes/explorerSettings.js';
@@ -1082,6 +1088,7 @@ registerOfficeFileRoutes(app, {
   chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile, can: userCan,
   holderOf: (fileId) => officeHub.holderOf(fileId),
 });
+registerDiskOfficeRoutes(app); // файлы самого компьютера: открыть, записать, создать
 registerProjectDataRoutes(app, { mayWrite: mayWriteFile }); // поля, подписи и блоки файлов Офиса
 registerOfficeConvertRoutes(app, { chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile }); // .xls/.csv → копия .xlsx
 registerOfficeRevisionRoutes(app, { chunkBytes: limits.chunkBytes, holderOf: (fileId) => officeHub.holderOf(fileId), mayWrite: mayWriteFile, mayWriteDraftPermissions: (req, fileId) => mayWriteFile(req, fileId, true) });
@@ -1176,6 +1183,9 @@ function pushNotification(userId: string, row: any) {
 }
 setNotifier(notify); // вынесенные роуты (ВДР и др.) шлют уведомления через контекст
 setBroadcaster((event, payload) => { io.emit(event, payload); });
+// Папки компьютера изменились: об этом знают только окна на нём же, чужим адрес ничего не скажет
+setDiskEmitter((change) => { for (const socket of io.sockets.sockets.values()) if (socket.data.userId && isLocalRequest(socket.request)) socket.emit('explorer:disk', change); });
+warmUpPlaces();
 // Событие одному человеку: очередь обращений сама пишет в базу, а сюда отдаёт
 // только «посмотри, там изменилось» — чтобы не ждать следующего опроса
 setUserPush((userId, event, payload) => { try { io.to(`user:${userId}`).emit(event, payload); } catch (_) {} });
@@ -1212,6 +1222,7 @@ const explorerDeps = {
   catalogDocsDirs: () => [path.join(distDirectory(__dirname), 'catalog-documents'), path.join(process.cwd(), 'public', 'catalog-documents')],
 };
 registerExplorerRpcRoutes(app, explorerDeps);
+registerDiskRoutes(app); // файлы этого компьютера: загрузка и показ; стоит раньше загрузки в базу
 registerExplorerUploadRoutes(app, explorerDeps); // загрузка частями с докачкой
 registerExplorerDownloadRoutes(app, explorerDeps); // скачивание файла, архив zip, показ в окне
 registerExplorerSettingsRoutes(app); // шаблон папки проекта и предел загрузки
@@ -1464,6 +1475,10 @@ async function startServer() {
   startOpReceiptCleanup(() => prisma, logInit);
   setInterval(tendExplorer, 6 * 60 * 60 * 1000).unref();
 
+  // Довести записи, прерванные выключением, — до того, как файлы откроют снова.
+  // Недоступная сетевая папка отвечает десятки секунд: запуск её не ждёт
+  const recovered = startDiskOffice().catch((e) => console.error('[Офис] Незаконченные записи не разобраны:', e?.message || e));
+  await Promise.race([recovered, new Promise((r) => setTimeout(r, 3000))]);
   if (!databaseRuntime && prisma && !startupDatabaseFailure) {
     await prepareReadyDatabase().catch((e) => logInit(`[Запуск] подготовка данных не выполнена: ${e?.message || e}`));
   }

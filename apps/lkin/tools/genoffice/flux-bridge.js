@@ -113,13 +113,56 @@
     return ask('save', { path: path, bytes: data, auto: auto === true });
   }
 
+  /**
+   * Печать средствами браузера: каждый лист предпросмотра — страница своего
+   * размера. Книжные и альбомные листы одного документа выходят как есть.
+   * «Сохранить как PDF» — принтер в том же окне браузера.
+   */
+  window.__fluxPrint = true;
+  function printSheets() {
+    var pages = Array.prototype.slice.call(document.querySelectorAll('.pagination-preview .pv-page'));
+    if (!pages.length) return Promise.resolve({ ok: false, error: 'Страницы ещё не разложены. Повторите через несколько секунд' });
+    var preview = document.querySelector('.pagination-preview');
+    preview.style.removeProperty('--pv-print-zoom');
+    var sizes = {}, rules = [];
+    pages.forEach(function (el) {
+      var w = parseFloat(el.style.width) || el.offsetWidth, h = parseFloat(el.style.height) || el.offsetHeight;
+      var key = Math.round(w) + 'x' + Math.round(h);
+      if (!sizes[key]) {
+        sizes[key] = 'flux' + key;
+        rules.push('@page flux' + key + '{size:' + (w / 96) + 'in ' + (h / 96) + 'in;margin:0}');
+      }
+      el.style.setProperty('page', sizes[key]);
+    });
+    var style = document.createElement('style');
+    style.textContent = rules.join('') + '@page{margin:0}';
+    document.head.appendChild(style);
+    return new Promise(function (resolve) {
+      var done = false;
+      var finish = function () {
+        if (done) return;
+        done = true;
+        window.removeEventListener('afterprint', finish);
+        style.remove();
+        pages.forEach(function (el) { el.style.removeProperty('page'); });
+        resolve({ ok: true, path: '' });
+      };
+      window.addEventListener('afterprint', finish);
+      setTimeout(function () {
+        try { window.print(); } catch (_) { /* окно печати запрещено — просто убрать за собой */ }
+        // print() ждёт закрытия окна печати; где событие не приходит — убрать самим
+        setTimeout(finish, 1000);
+      }, 50);
+    });
+  }
+
   var known = {
     // Открытие и создание
     consumePendingOpenDocx: openFile,
     consumeNewBlankDoc: function () { return ask('isBlank').then(Boolean); },
     consumeAiDocContent: function () { return Promise.resolve(null); },
     consumeHeadlessExport: function () { return Promise.resolve(null); },
-    openDocx: function () { return Promise.resolve(null); },
+    openDocx: function () { tell('openFile', null); return Promise.resolve(null); },
     openDocxPath: function () { return Promise.resolve(null); },
     getRecentFiles: function () { return Promise.resolve([]); },
 
@@ -128,14 +171,29 @@
     saveDocxAs: function (name, data) { return ask('saveCopy', { name: name, bytes: data }); },
     saveDocxNew: function (name, data) { return ask('saveCopy', { name: name, bytes: data }); },
     saveDocxTo: function (path, data) { return save(path, data, false); },
-    writeRecoveryCopy: function () { return Promise.resolve({ ok: true }); },
+    // Раз в полминуты, пока есть незаписанное: окно держит копию в папке данных
+    writeRecoveryCopy: function (path, data) { return ask('recovery', { path: path, bytes: data }).then(function () { return { ok: true }; }); },
+
+    // Печать и выгрузка
+    print: printSheets,
+    exportPdf: printSheets,
+    exportHtml: function (name, html) { return ask('exportText', { name: name, ext: '.html', text: html }); },
+    exportMarkdown: function (name, markdown, images) {
+      // Картинки — внутри файла: рядом с ним программа папок не заводит
+      var text = String(markdown || '');
+      (images || []).forEach(function (im) { if (im && im.name && im.src) text = text.split(im.name).join(im.src); });
+      return ask('exportText', { name: name, ext: '.md', text: text });
+    },
 
     // Язык и вид — как во Flux
     getLanguage: function () { return Promise.resolve('ru'); },
     getTheme: function () { return ask('theme'); },
     onThemeChanged: on('theme'),
+    // Команда ленты по просьбе окна: «сохранить рядом» и печать
+    onMenuCommand: on('menu'),
     onLanguageChanged: on('language'),
-    getAutoSaveDefault: function () { return Promise.resolve(false); },
+    // Решает окно: файл на диске компьютера сохраняется сам, файл из базы — по Ctrl+S
+    getAutoSaveDefault: function () { return ask('autoSave').then(function (on) { return { on: on === true, updatedAt: on === true ? 1 : 0 }; }); },
     // Свои сочетания клавиш и списки оболочки: у Flux их нет, но редактор ждёт
     // пустой набор — на null Документ не открывал ни одного файла
     getKeyOverrides: function () { return Promise.resolve({}); },

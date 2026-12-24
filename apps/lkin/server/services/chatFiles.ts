@@ -115,9 +115,11 @@ export async function cleanOrphanChatFiles(prisma: any, opts: { now?: number; li
       cursor = n.id;
       const refs = await prisma.chatAttachment.count({ where: { filePath: { startsWith: `/chat_files/${n.id}/` } } });
       if (refs) continue;
-      await prisma.fileChunk.deleteMany({ where: { fileId: n.id } });
+      // Сначала запись, потом куски: загрузка, завершённая в этот же миг, уже не CHAT_FILE,
+      // и стереть её куски раньше проверки значило бы оставить файл без содержимого
       const r = await prisma.fileNode.deleteMany({ where: { id: n.id, type: 'CHAT_FILE' } });
       if (r.count) {
+        await prisma.fileChunk.deleteMany({ where: { fileId: n.id } });
         removed++;
         log(`[Чат] удалён файл-сирота ${n.id} «${n.name}», ${n.size} байт, загружен ${n.createdAt?.toISOString?.() || ''}`);
       }

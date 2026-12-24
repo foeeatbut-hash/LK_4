@@ -39,7 +39,7 @@ export function corsOriginAllowed(origin: string | undefined, host: string | und
   return !!host && o.host.toLowerCase() === String(host).toLowerCase();
 }
 
-const ALLOW_HEADERS = 'Content-Type, Authorization, Idempotency-Key, X-Requested-With, X-Flux-Trace, X-Flux-Interaction, X-Chunk-SHA256, X-Base-SHA256, X-Autosave, X-Office-Session, X-Flux-CSRF, X-Flux-Auth-Transport, X-Flux-Op-Id';
+const ALLOW_HEADERS = 'Content-Type, Authorization, Idempotency-Key, X-Requested-With, X-Flux-Trace, X-Flux-Interaction, X-Chunk-SHA256, X-Base-SHA256, X-Autosave, X-Office-Session, X-Flux-CSRF, X-Flux-Auth-Transport, X-Flux-Op-Id, X-Explorer-Client';
 
 export function corsMiddleware(req: Request, res: Response, next: NextFunction) {
   const origin = req.get('origin');
@@ -442,6 +442,13 @@ export function spaFallbackAllowed(requestPath: string, accept: string | undefin
 export const PWA_APP_CSP =
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' ws: wss:; frame-src 'self' blob: data:; manifest-src 'self'; worker-src 'self' blob:";
 
+/**
+ * Редакторы Офиса получают файл ссылкой blob: и читают её через fetch. Со
+ * строгим connect-src запрос не проходил, и Документ молча открывал пустой лист
+ * вместо файла. Наружу эти схемы не ведут: blob: и data: живут внутри страницы.
+ */
+export const OFFICE_EDITOR_CSP = PWA_APP_CSP.replace("connect-src 'self'", "connect-src 'self' blob: data:");
+
 export const pwaStaticOptions = {
   setHeaders: (res: Response, filePath: string) => {
     const norm = filePath.replace(/\\/g, '/');
@@ -454,7 +461,7 @@ export const pwaStaticOptions = {
       res.setHeader('Cache-Control', 'no-cache');
     } else if (norm.endsWith('/index.html')) {
       res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Content-Security-Policy', PWA_APP_CSP);
+      res.setHeader('Content-Security-Policy', norm.includes('/genoffice/') ? OFFICE_EDITOR_CSP : PWA_APP_CSP);
     } else if (norm.includes('/assets/')) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     }

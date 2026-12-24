@@ -100,6 +100,19 @@ export function installBridge() {
       }
       case 'viewStateGet': { const all = stored(); return ok(Object.fromEntries(request.keys.filter((name) => name in all).map((name) => [name, all[name]]))); }
       case 'viewStateSet': { localStorage.setItem('explorer-shell-fixture', JSON.stringify({ ...stored(), ...request.entries })); return ok({ stored: Object.keys(request.entries).length }); }
+      case 'resolveAddress': {
+        // Как сервер: диск по букве, дальше по папкам; чего нет — null
+        const [head, ...rest] = request.text.replace(/^"(.*)"$/u, '$1').split('\\').filter(Boolean);
+        const root = VOLUMES.find((item) => item.letter?.toLowerCase() === head?.toLowerCase())?.root;
+        if (!root) return ok(null);
+        const names: string[] = [];
+        for (const part of rest) {
+          const node = find({ rootId: root.id, relativePath: names.join('/') })?.find((item) => item.name.toLowerCase() === part.toLowerCase());
+          if (!node) return fail('ENOENT', `Не удаётся найти «${part}». Проверьте адрес.`);
+          names.push(node.name);
+        }
+        return ok({ rootId: root.id, relativePath: names.join('/'), kind: 'directory' });
+      }
       case 'addRoot': w.__connectedCount++; return ok(ROOTS[0]);
       case 'search': {
         searches.push({ requestId: request.requestId, ref: request.ref, query: request.query, filters: request.filters });
