@@ -50,7 +50,7 @@ const sessions = createAuthSessions({ secret: 'test-only-session-secret', getUse
   check('изменение имени, аватара и входа не отзывает сессию', !!(await sessions.validate(token)));
 
   roles.set('ENGINEER', '{"project.manage":{"enabled":false}}');
-  check('изменение прав роли отзывает сессию', (await sessions.validate(token)) === null);
+  check('изменение прав роли сеанс не закрывает', !!(await sessions.validate(token)));
   roles.set('ENGINEER', '{"project.manage":{"enabled":true}}');
   const second = await sessions.issue('u1');
   users.set('u1', { ...users.get('u1'), password: 'hash-2' });

@@ -43,6 +43,7 @@ import { AppIcon } from './icons/FluxIcons';
 import ProjectSwitcher from './ProjectSwitcher';
 import DbStatusTray from './shell/DbStatusTray';
 import AppVersionBadge from './shell/AppVersionBadge';
+import ReleaseBadge from '../release/ReleaseBadge';
 import { useAssistantDockStore } from '../store/assistantDockStore';
 import { displayForRect } from '../../workspace/displays';
 import { isSecondScreen } from '../lib/shell';
@@ -476,6 +477,7 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
           />
         )}
         <AppVersionBadge />
+        <ReleaseBadge />
         <DbStatusTray trayBtn={trayBtn} />
 
         <button

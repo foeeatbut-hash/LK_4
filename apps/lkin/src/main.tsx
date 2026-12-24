@@ -175,7 +175,8 @@ async function mountAuthenticatedApp() {
         (signal) => fetch('/api/auth/me', { signal }),
       )
       : null;
-    if (user) useStore.getState().setUser(user);
+    // С временным паролем сервер ничего, кроме его смены, не отдаёт: такой человек начинает со входа
+    if (user && !user.mustChangePassword) useStore.getState().setUser(user);
   } catch (_) { /* сервер недоступен — продолжаем к входу; повторы связи ограничены */ }
   try {
     const rootEl = document.getElementById('root');

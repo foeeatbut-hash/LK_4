@@ -6,7 +6,8 @@
 import express from 'express';
 import { isClientAbort } from '../server/apiErrors';
 import http from 'node:http';
-import { createCookieAuth, validCsrf, AUTH_COOKIE } from '../server/authCookies';
+import { createCookieAuth, validCsrf } from '../server/authCookies';
+import { csrfCookieName, sessionCookieName } from '../shared/sessionCookies';
 import {
   earlyBodyGate, blockPrivateBuildFiles,
   corsOriginAllowed, isPrivateBuildFile, setLinkSecret, signLink, linkValid,
@@ -144,14 +145,17 @@ async function httpChecks() {
   eq('без входа большое тело закрытого маршрута — 413', anon.status, 413);
 
   // 24, 26: вход при «залежавшейся» cookie сессии и без csrf-куки; другой регистр пути
-  const staleCookie = { ...J, Cookie: `${AUTH_COOKIE}=stale-token` };
+  const staleCookie = { ...J, Cookie: `${sessionCookieName(`127.0.0.1:${port}`)}=stale-token` };
   eq('вход при устаревшей cookie сессии не получает 403 от CSRF', (await rawRequest(port, '/api/login', staleCookie, ['{}'])).status, 200);
   eq('то же на /API/LOGIN/ (регистр и слеш)', (await rawRequest(port, '/API/LOGIN/', staleCookie, ['{}'])).status, 200);
   eq('обычная мутация с cookie без csrf по-прежнему 403', (await rawRequest(port, '/api/other', staleCookie, ['{}'])).status, 403);
   const cookieLogin = await rawRequest(port, '/API/Login', { ...J, 'X-Flux-Auth-Transport': 'cookie', Origin: 'http://evil.example' }, ['{}']);
   eq('cookie-вход с чужим Origin на другом регистре пути — 403', cookieLogin.status, 403);
   const okLogin = await rawRequest(port, '/API/Login', { ...J, 'X-Flux-Auth-Transport': 'cookie' }, ['{}']);
-  eq('cookie-вход на другом регистре пути: токен уходит в cookie, не в тело', okLogin.status === 200 && !okLogin.body.includes('tok') && String(okLogin.headers['set-cookie'] || '').includes(AUTH_COOKIE), true);
+  eq('cookie-вход на другом регистре пути: токен уходит в cookie, не в тело', okLogin.status === 200 && !okLogin.body.includes('tok') && String(okLogin.headers['set-cookie'] || '').includes(sessionCookieName(`127.0.0.1:${port}`)), true);
+  // Две копии программы на одном компьютере не делят cookie, а по сети имя прежнее
+  eq('на своём компьютере у каждого порта свои cookie', ['localhost:3100', '127.0.0.1:3101', '[::1]:3102'].map(sessionCookieName), ['flux_session_3100', 'flux_session_3101', 'flux_session_3102']);
+  eq('по сети и без порта имя прежнее', ['lk.example', 'lk.example:8443', 'localhost', undefined, 'localhost:1; x=2'].map(csrfCookieName), Array(5).fill('flux_csrf'));
   // 33
   const bad = await new Promise<number>((resolve) => http.get({ port, host: '127.0.0.1', path: '/%E0%A4%A' }, (res) => { res.resume(); resolve(res.statusCode || 0); }));
   eq('битая запись в пути — 400, а не 500', bad, 400);

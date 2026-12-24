@@ -158,9 +158,10 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^(POST|PUT)$/, path: /^\/api\/users\/[^/]+\/(reset-password|status|projects)$/, kind: 'обработчик', why: 'Сброс пароля, отключение и проекты сотрудника: «Управление сотрудниками» (routes/employeeAccess.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+$/, kind: 'своё', why: 'Свой профиль: шлюз пускает только к себе и оставляет в теле имя, пароль и личные данные' },
   // ── вход и служебные адреса ──
-  { method: /^POST$/, path: /^\/api\/(login|logout|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход и первый запуск: проверка — пароль, сессия или одноразовый код' },
+  { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },
   { method: /^POST$/, path: /^\/api\/login\/database$/, kind: 'вход', why: 'Смена базы на рабочем месте: только с этой же машины и с секретом оболочки (connection.ts)' },
   { method: /^POST$/, path: /^\/api\/local\/update$/, kind: 'обработчик', why: 'Обновление рабочего места: только с этой же машины, из окна оболочки (connection.ts)' },
+  { method: /^POST$/, path: /^\/api\/releases\/[a-z-]+$/, kind: 'обработчик', why: 'Версии программы: только с этой же машины; выкладку и ключ проверяет обработчик (releases.ts)' },
   { method: ANY, path: /^\/api\/service\//, kind: 'обработчик', why: 'Служебные адреса портала проектировщиков: проверяет ключ сервиса, а не сотрудник' },
   { method: ANY, path: /^\/api\/portal\//, kind: 'обработчик', why: 'Кабинет проектировщика (LKOUT) — посредник: права сотрудника проверяет сам LKOUT' },
   { method: ANY, path: /^\/api\/office\/disk\//, kind: 'обработчик', why: 'Файлы самого компьютера: только с этой же машины (diskOffice/routes.ts), права на файл проверяет Windows' },

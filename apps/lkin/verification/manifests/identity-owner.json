@@ -215,6 +215,31 @@
       "timeoutMs": 240000
     },
     {
+      "id": "identity-login-live",
+      "path": "scripts/test-login-live.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "loopback-http",
+        "synthetic-sqlite"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 240000
+    },
+    {
+      "id": "identity-login-ui-live",
+      "path": "scripts/test-login-ui-live.ts",
+      "layer": "browser-live",
+      "platform": "any",
+      "resources": [
+        "loopback-http",
+        "browser-chromium",
+        "synthetic-sqlite"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 240000
+    },
+    {
       "id": "identity-password-section-ui",
       "path": "scripts/test-password-section-ui.ts",
       "layer": "component",
