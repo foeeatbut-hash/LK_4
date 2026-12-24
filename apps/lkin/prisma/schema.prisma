@@ -34,8 +34,10 @@ model User {
   signatureHeightMm Int           @default(8) // Высота подписи в документе, мм — не в точках: иначе она зависит от разрешения скана
   hideOnline        Boolean       @default(false) // Скрыть своё присутствие: другие видят «не в сети» и не видят, когда заходил
   lastLoginAt       DateTime? // Когда человек последний раз входил в программу
-  mustChangePassword Boolean      @default(false) // Пароль временный: до его смены открыта только сама смена пароля
-  tempPasswordUntil DateTime? // До какого времени годится временный пароль; null = без срока
+  mustChangePassword Boolean      @default(false) // Пароль временный (выдал администратор): до своего пароля вход пускает только к его смене
+  tempPasswordUntil DateTime? // До какого времени действует временный пароль; null — пароль постоянный
+  dismissedAt       DateTime? // Уволен: вход закрыт, в обычном списке не показывается, его записи остаются
+  version           Int           @default(1) // Растёт при каждой правке профиля администратором: два администратора не затирают правки друг друга
   createdAt         DateTime      @default(now())
   createdFiles      FileNode[]    @relation("FileCreator")
   updatedFiles      FileNode[]    @relation("FileUpdater")
@@ -1205,6 +1207,8 @@ model MailSignatureImage {
   mimeType  String   @default("")
   size      Int      @default(0)
   width     Int      @default(0) // Ширина показа в письме, px
+  /// Сама картинка: файл на диске есть только у того компьютера, где её загрузили
+  data      Bytes?
   createdAt DateTime @default(now())
 
   @@index([ownerId])
@@ -1503,6 +1507,19 @@ model OpenRecord {
   @@unique([model, recordId, holderKey])
   @@index([holderKey])
   @@index([at])
+}
+
+/// Живые события для окон на соседних компьютерах (server/liveRelay.ts): сервер у каждого
+/// свой, и событие сокета дальше него не уходит. Строки живут несколько минут.
+model LiveEvent {
+  seq     Int      @id @default(autoincrement())
+  /// Какой сервер послал: своё он уже показал сам
+  origin  String
+  /// Пусто — всем; иначе номер человека
+  userId  String?
+  event   String
+  payload String
+  at      DateTime @default(now())
 }
 
 /// Журнал изменений: что и кто менял в версионных записях (docs/roadmap/offline-work.md, 1).

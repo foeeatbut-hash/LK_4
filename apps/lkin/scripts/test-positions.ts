@@ -137,6 +137,8 @@ async function main() {
     check('администратор не меняет администратора и не снимает с него уровень', (await call('PUT', `/api/users/${a1.id}`, { accessLevel: 'EMPLOYEE' }, 'keeper')).status === 403 && (await row('a1')).role === 'ADMIN');
     const changePos = await call('PUT', `/api/users/${a1.id}`, { positionCode: 'ENGINEER_AUTO' }, 'owner');
     check('смена должности администратора не меняет его уровень', changePos.status === 200 && (await row('a1')).role === 'ADMIN' && (await row('a1')).positionCode === 'ENGINEER_AUTO');
+    // Владелец — настоящей записью: без него a1 был бы последним, кто управляет программой, и снять уровень нельзя
+    await prisma.user.create({ data: { id: 'owner-row', symbol: 'flux.owner', password: 'x', name: 'Владелец', role: 'OWNER' } });
     const demote = await call('PUT', `/api/users/${a1.id}`, { accessLevel: 'EMPLOYEE' }, 'owner');
     const a1d = await row('a1');
     check('владелец снимает уровень: role := основная должность, admin.* стираются', demote.status === 200 && a1d.role === 'ENGINEER_AUTO' && a1d.positionCode === 'ENGINEER_AUTO' && !JSON.parse(a1d.permissions || '{}')['admin.users.manage'], a1d);

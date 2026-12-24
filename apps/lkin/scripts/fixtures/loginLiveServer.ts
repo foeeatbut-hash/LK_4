@@ -73,7 +73,8 @@ export async function startServer(options: { workplace?: boolean; ui?: boolean; 
   const deadline = Date.now() + 90000;
   for (;;) {
     if (child.exitCode !== null) throw new Error(`Сервер завершился: ${output.slice(-1500)}`);
-    try { if ((await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) })).ok) break; } catch { /* поднимается */ }
+    // Сервер отвечает раньше, чем готова база: ждём именно её
+    try { if ((await (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) })).json()).database?.state === 'ready') break; } catch { /* поднимается */ }
     if (Date.now() > deadline) { await stop(); throw new Error(`Сервер не поднялся: ${output.slice(-1500)}`); }
     await new Promise((r) => setTimeout(r, 150));
   }

@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { getPrisma } from '../context.js';
 import { nextProjectId } from '../entityIds.js';
 import { beginLoginAttempt, LOGIN_REFUSED, waitText, type LoginAttempt } from '../security.js';
-import { databaseFailure } from '../databaseFailure.js';
+import { classifyDbError } from '../dbError.js';
 import { checkNewPassword, MIN_OWNER_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '../passwords.js';
 import { isLegacyBootstrapAdmin, LEGACY_BOOTSTRAP_REFUSAL } from '../legacyIdentity.js';
 import { ensureUserProfileSchema } from '../userProfileSchema.js';
@@ -58,7 +58,7 @@ export function registerAuthRoutes(app: Express, deps: AuthDeps): void {
   };
   const failed = (res: Response, err: any, context: string, fallback: string) => {
     if (err instanceof SessionRefused) return res.status(403).json({ success: false, message: err.message });
-    const failure = databaseFailure(err);
+    const failure = classifyDbError(err);
     if (failure) return res.status(failure.status).json({ success: false, code: failure.code, message: failure.message });
     recordServerError(context, err);
     return res.status(500).json({ success: false, message: fallback });

@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { getPrisma, onDatabaseSwapped } from '../context.js';
 import { beginLoginAttempt, waitText } from '../security.js';
-import { databaseFailure } from '../databaseFailure.js';
+import { classifyDbError } from '../dbError.js';
 import { isLocalWorkplace } from '../localWorkplace.js';
 import { checkNewPassword, MIN_OWNER_PASSWORD_LENGTH } from '../passwords.js';
 
@@ -87,7 +87,7 @@ export function registerOwnerRoutes(app: Express, deps: OwnerRouteDeps): { prepa
       if (needed && codeRequired && !setupCode) await prepareOwnerSetup();
       res.json({ needed, codeRequired });
     } catch (error) {
-      const failure = databaseFailure(error);
+      const failure = classifyDbError(error);
       res.status(503).json({ code: failure?.code || 'DB_UNAVAILABLE', error: failure?.message || 'База временно недоступна.' });
     }
   });
@@ -146,7 +146,7 @@ export function registerOwnerRoutes(app: Express, deps: OwnerRouteDeps): { prepa
       res.json({ success: true, user: { ...safeUser, rolePermissions: '{}' }, token: await deps.issueOwnerAuthToken(user.id) });
     } catch (error) {
       attempt.release();
-      const failure = databaseFailure(error);
+      const failure = classifyDbError(error);
       deps.log(`[Owner Setup] Владелец не создан: ${(error as any)?.message || error}`);
       res.status(503).json({ success: false, code: failure?.code, message: failure?.message || 'Не удалось записать владельца в базу. Повторите попытку.' });
     }

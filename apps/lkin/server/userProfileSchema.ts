@@ -13,9 +13,11 @@ const USER_PROFILE_TABLES: TableSpec[] = [{
     // Должности (shared/positions.ts): основная и JSON-массив дополнительных
     { name: 'positionCode', kind: 'text' },
     { name: 'extraPositions', kind: 'text' },
-    // Временный пароль: выдаёт администратор, снимает смена своего пароля
+    // Временный пароль, увольнение и версия профиля (server/routes/employeeAccess.ts)
     { name: 'mustChangePassword', kind: 'bool', notNull: true, def: false },
     { name: 'tempPasswordUntil', kind: 'time' },
+    { name: 'dismissedAt', kind: 'time' },
+    { name: 'version', kind: 'int', notNull: true, def: 1 },
   ],
   indexes: [{ name: 'User_departmentId_idx', cols: ['departmentId'] }],
 }];

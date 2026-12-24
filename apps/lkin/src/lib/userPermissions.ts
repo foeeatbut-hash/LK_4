@@ -1,14 +1,17 @@
-import { FEATURES, ADMIN_FEATURES, OPEN_BY_DEFAULT, ADMIN_OPEN_BY_DEFAULT, type PermMap } from './permissions';
+import { DOCFLOW_PERMISSION_ALIASES } from '../../shared/docflowPermissions';
+import { FEATURES, ADMIN_FEATURES, type PermMap } from './permissions';
 
-/** Карточка сотрудника сохраняет рабочие права. */
+/**
+ * Личные права карточки перед записью. Запрет хранится явно: выброси его —
+ * и право вернётся от должности или по умолчанию, а снятая галочка ничего не
+ * запретит. Незнакомые программе ключи отбрасываются.
+ */
 export function cleanUserPermissions(draft: PermMap): PermMap {
   const result: PermMap = {};
   for (const f of [...FEATURES, ...ADMIN_FEATURES]) {
-    const entry = draft[f.id];
-    if (entry?.enabled) result[f.id] = { enabled: true, until: entry.until ?? null };
-    // Право, открытое по умолчанию, запрещается только явной записью: выброси
-    // её — и снятая в карточке галочка ничего бы не запретила
-    else if (entry && (OPEN_BY_DEFAULT.includes(f.id) || ADMIN_OPEN_BY_DEFAULT.includes(f.id))) result[f.id] = { enabled: false, until: null };
+    // Старое имя права документооборота читается как новое, как и при проверке доступа
+    const entry = draft[f.id] ?? draft[DOCFLOW_PERMISSION_ALIASES[f.id]];
+    if (entry) result[f.id] = entry.enabled ? { enabled: true, until: entry.until ?? null } : { enabled: false, until: null };
   }
   return result;
 }

@@ -141,6 +141,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   // ── закрыто шлюзом раньше таблицы (server.ts) ──
   { method: ANY, path: /^\/api\/(db|backup|seed|departments|admin\/(sync-schema|time-anchor))(?:\/|$)/, kind: 'обработчик', why: 'Только владелец или администратор: отсекается шлюзом до этой таблицы' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/users(?:\/[^/]+)?$/, kind: 'обработчик', why: 'Завести и удалить сотрудника — администратор: отсекается шлюзом до этой таблицы' },
+  { method: /^(POST|PUT)$/, path: /^\/api\/users\/[^/]+\/(reset-password|status|projects)$/, kind: 'обработчик', why: 'Сброс пароля, отключение и проекты сотрудника: «Управление сотрудниками» (routes/employeeAccess.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+$/, kind: 'своё', why: 'Свой профиль: шлюз пускает только к себе и оставляет в теле имя, пароль и личные данные' },
   // ── вход и служебные адреса ──
   { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },

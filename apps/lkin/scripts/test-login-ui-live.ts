@@ -119,8 +119,8 @@ async function main() {
     for (let i = 0; i < 6; i++) { await enter(low, 'novikov', `guess-${i}-xx`); await low.waitForFunction(() => /Неверный|Слишком много/.test(document.querySelector('[data-testid="auth-message"]')?.textContent || '') && !/Входим/.test(document.querySelector('#submit-button')?.textContent || '')); if (await low.locator('#submit-button').isDisabled()) break; }
     check('после череды промахов кнопка ждёт и считает секунды', await low.locator('#submit-button').isDisabled() && /Повторить через \d+ с/.test(await low.locator('#submit-button').innerText()), await low.locator('#submit-button').innerText());
     await low.locator('details summary').click();
-    await low.locator('details input').scrollIntoViewIfNeeded();
-    check('на невысоком экране блок базы доступен прокруткой', await low.locator('details input').isVisible());
+    await low.locator('details > div > :nth-child(1)').scrollIntoViewIfNeeded();
+    check('на невысоком экране блок базы доступен прокруткой', await low.locator('details > div > :nth-child(1)').isVisible());
     await shot(low, '7-paused');
     check('ошибок в консоли страницы нет', crashes.length === 0, crashes);
   } catch (error) { console.error(server.log().slice(-1500)); throw error; } finally { await browser.close(); await server.stop(); }

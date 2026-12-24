@@ -1,47 +1,64 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import DatabaseAddressForm from './DatabaseAddressForm';
+import { connectDatabase, readServerHealth, type ServerHealth } from '../../lib/serverHealth';
 
-/** Блок «База данных» под формой входа: адрес общей базы. */
-export default function LoginDatabase({busy,setConnecting}:{busy:boolean;setConnecting:(value:boolean)=>void}) {
-  const [health,setHealth]=useState<{instance:string;dialect:string;recovery:boolean;loginTarget?:string}>();
-  const [uri,setUri]=useState('');
-  const [message,setMessage]=useState('');
-  const readHealth=async()=> (await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(3500)})).json();
-  useEffect(()=>{void readHealth().then(setHealth).catch(()=>setMessage('Сервер LKIN недоступен.'))},[]);
-  async function connect(value:string){
-    if(!health?.instance || busy || !value.trim())return;
-    setConnecting(true);
-    setUri('');
-    setMessage('Проверяем базу…');
-    try{
-      const response=await fetch('/api/login/database',{method:'POST',headers:{'Content-Type':'application/json','X-LKIN-Settings':health.instance},
-        body:JSON.stringify({uri:value.trim()}),signal:AbortSignal.timeout(30000)});
-      const result=await response.json();
-      if(!response.ok || !result.restarting){
-        setMessage(result.error||'Не удалось подключиться к базе.');
-        setConnecting(false);return;
-      }
-      setMessage('Подключаем базу и обновляем форму входа…');
-      const until=Date.now()+150000;
-      while(Date.now()<until){
-        await new Promise(resolve=>setTimeout(resolve,900));
-        const next=await readHealth().catch(()=>null);
-        if(next?.ok && next.instance && next.instance!==health.instance){
-          window.location.reload();return;
-        }
-      }
-    }catch{}
-    setMessage('Не удалось подтвердить подключение. Обновите страницу перед входом.');
-  }
-  return <details className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
-    <summary className="cursor-pointer font-medium">БД · {health?.loginTarget || health?.dialect || 'Подключение'}{health?.recovery?' · переключение не удалось':''}</summary>
-    {health?.instance ? <>
-      <p className="my-2 text-xs">Вставьте адрес MySQL для этого сеанса. Вставка сразу переключит базу и перезапустит локальный LKIN. Без параметра ?ssl=true соединение не шифруется.</p>
-      <input className="w-full rounded-lg border p-2 bg-transparent" aria-label="Адрес базы данных" type="password" autoComplete="off" disabled={busy}
-        placeholder="mysql://…@сервер:3306/Flux" value={uri} onChange={e=>setUri(e.target.value)}
-        onPaste={e=>{e.preventDefault();void connect(e.clipboardData.getData('text/plain'))}}
-        onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void connect(uri)}}}/>
-      {uri && <button type="button" disabled={busy} className="fx-btn mt-2" onClick={()=>void connect(uri)}>Подключить</button>}
-    </> : <p>Для переключения запустите локальный LKIN.</p>}
-    <p role="status" className="mt-1 text-xs">{message}</p>
-  </details>
+/**
+ * База данных в окне входа. Пока связи нет, блок раскрыт и сам следит за её возвратом;
+ * когда всё в порядке, это одна строка с адресом.
+ */
+export default function LoginDatabase({ busy, setConnecting }: { busy: boolean; setConnecting: (value: boolean) => void }) {
+  const [health, setHealth] = useState<ServerHealth>();
+  const [message, setMessage] = useState('');
+  const [open, setOpen] = useState<boolean>();
+  const state = health?.database?.state;
+  const wrong = !!state && state !== 'ready' && state !== 'connecting';
+
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let was: string | undefined;
+    const check = async () => {
+      const next = await readServerHealth().catch(() => null);
+      if (!alive) return;
+      if (next) {
+        setHealth(next); setMessage('');
+        // База появилась: окно входа перечитывает себя, в ней может ещё не быть владельца
+        if (was && was !== 'ready' && next.database?.state === 'ready') { window.location.reload(); return; }
+        was = next.database?.state;
+      } else setMessage('Программа не отвечает. Запустите её заново.');
+      timer = setTimeout(check, was === 'ready' ? 15_000 : 2000);
+    };
+    void check();
+    return () => { alive = false; clearTimeout(timer); };
+  }, []);
+
+  const connect = async (uri: string, remember: boolean) => {
+    if (!health?.instance) return;
+    setConnecting(true); setMessage('Проверяем базу…');
+    const result = await connectDatabase('/api/login/database', health.instance, { uri, remember });
+    if (result.ok === false) { setMessage(result.error); setConnecting(false); return; }
+    if (remember && !result.saved) window.sessionStorage.setItem('lkin:db-not-saved', '1');
+    window.location.reload();
+  };
+
+  const [notSaved] = useState(() => {
+    const flag = window.sessionStorage.getItem('lkin:db-not-saved');
+    window.sessionStorage.removeItem('lkin:db-not-saved');
+    return !!flag;
+  });
+  const title = state === 'ready' ? health?.database?.target || 'подключена' : state === 'connecting' ? 'подключаемся…' : state === 'not_configured' ? 'укажите адрес' : state ? 'нет связи' : '…';
+  return (
+    <details className="mt-4 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700" open={open ?? wrong}
+      onToggle={(e) => { const now = e.currentTarget.open; if (now !== (open ?? wrong)) setOpen(now); }}>
+      <summary className="cursor-pointer font-medium">База данных · {title}</summary>
+      <div className="space-y-3 py-2">
+        {wrong && health?.database?.message && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{health.database.message}</p>}
+        {health?.managed ? <p className="text-xs">Адрес базы задан в настройках сервера.</p>
+          : health?.instance ? <DatabaseAddressForm busy={busy} onConnect={(uri, remember) => void connect(uri, remember)} />
+            : health && <p className="text-xs">Базу выбирают на том компьютере, где запущена программа.</p>}
+        {notSaved && <p className="text-xs">Адрес не удалось сохранить: при следующем запуске введите его снова.</p>}
+        <p role="status" className="text-xs">{message}</p>
+      </div>
+    </details>
+  );
 }

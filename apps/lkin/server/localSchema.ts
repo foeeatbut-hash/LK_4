@@ -329,8 +329,8 @@ export function ensureSchemaColumns(dbPath: string, logInit: (message: string) =
             logInit(`[DB Migrate] Добавлена колонка User.${col}`);
           }
         }
-        // Временный пароль: сменить при первом входе и до какого времени он действует
-        const access = { mustChangePassword: 'BOOLEAN NOT NULL DEFAULT false', tempPasswordUntil: 'DATETIME' };
+        // Временный пароль, увольнение и версия профиля (server/employeeAccess.ts)
+        const access = { mustChangePassword: 'BOOLEAN NOT NULL DEFAULT false', tempPasswordUntil: 'DATETIME', dismissedAt: 'DATETIME', version: 'INTEGER NOT NULL DEFAULT 1' };
         for (const [col, type] of Object.entries(access)) {
           if (!cols.find(c => c.name === col)) {
             db.exec(`ALTER TABLE "User" ADD COLUMN "${col}" ${type}`);

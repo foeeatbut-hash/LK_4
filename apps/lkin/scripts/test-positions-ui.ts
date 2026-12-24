@@ -45,7 +45,7 @@ async function run() {
         if (method !== 'GET') writes.push({ method, url: url.replace(/^.*\/api/, ''), body: route.request().postDataJSON?.() ?? null });
         if (url.includes('/api/departments')) return route.fulfill({ json: { rootId: 'root', unassigned: 4, departments: [{ id: 'root', name: 'Компания', kind: 'company', parentId: null, people: 0, total: 0, sortOrder: 0, archivedAt: null }] } });
         if (url.endsWith('/users') && method === 'GET') return route.fulfill({ json: people });
-        if (url.endsWith('/users') && method === 'POST') return route.fulfill({ json: { id: 'new', symbol: 'x' } });
+        if (url.endsWith('/users') && method === 'POST') return route.fulfill({ json: { id: 'new', name: 'Новиков Олег', symbol: '7001', role: 'CAD', positionCode: 'CAD', version: 1, mustChangePassword: true, tempPasswordUntil: new Date(Date.now() + 7 * 864e5).toISOString(), temporaryPassword: 'abcd-efgh-jkmn' } });
         if (/\/users\/[^/]+$/.test(url) && method === 'PUT') return route.fulfill({ json: { success: true } });
         if (url.endsWith('/roles') && method === 'GET') return route.fulfill({ json: { roles } });
         return route.fulfill({ json: [] });
@@ -80,7 +80,7 @@ async function run() {
       await page.getByPlaceholder(/должность/).fill('КИПиА');
       check('Поиск находит и по дополнительной должности', await page.locator('.fx-table tbody tr').count() === 2, await page.locator('.fx-table tbody tr').count());
       await page.getByPlaceholder(/должность/).fill('');
-      await page.getByRole('button', { name: 'По должности', exact: true }).click();
+      await page.getByLabel('Порядок').selectOption('position');
       const order = await page.locator('.fx-table tbody tr td:nth-child(2) .truncate').allInnerTexts();
       check('Порядок «По должности»: менеджеры выше инженеров', order.indexOf('Цыбуковский Антон') < order.indexOf('Раупов Хусрав') && order.indexOf('Иванова Мария') < order.indexOf('Белов Дмитрий'), order);
       await snap(page, '-list');
@@ -119,23 +119,30 @@ async function run() {
       check('Дополнительные: КИПиА включена, основная исключена из выбора', await extras.getByRole('button', { name: /Инженер КИПиА/ }).getAttribute('aria-pressed') === 'true' && await extras.getByRole('button', { name: /Инженер ОВиК/ }).count() === 0);
       check('Строки ADMIN в выборе должностей нет', await page.getByLabel('Основная должность').locator('option', { hasText: 'Администратор' }).count() === 0);
       check('Владелец видит уровень доступа; полномочий администратора пока нет', await page.getByRole('group', { name: 'Уровень доступа' }).isVisible() && await page.getByText('Добавление сотрудников').count() === 0);
-      check('Право от дополнительной должности подсказано', await page.getByText('Выгрузка в E3.series').count() === 1);
+      await page.getByRole('tab', { name: 'Права' }).click();
+      const e3 = page.locator('[data-permission-group="E3Flux"]');
+      await e3.getByRole('button', { name: /E3Flux/ }).click();
+      check('Право от дополнительной должности подсказано', (await e3.innerText()).includes('Выгрузка в E3.series') && (await e3.innerText()).includes('по должности'), await e3.innerText());
+      await page.getByRole('tab', { name: 'Профиль' }).click();
       await snap(page, '-card');
       await page.getByRole('group', { name: 'Уровень доступа' }).getByRole('button', { name: 'Администратор' }).click();
+      await page.getByRole('tab', { name: 'Права' }).click();
       check('При «Администратор» появляются полномочия администратора', await page.getByText('Добавление сотрудников').count() === 1);
+      await page.getByRole('tab', { name: 'Профиль' }).click();
       await page.getByRole('group', { name: 'Уровень доступа' }).getByRole('button', { name: 'Сотрудник' }).click();
       await extras.getByRole('button', { name: /Менеджер/ }).click();
       await extras.getByRole('button', { name: /Инженер КИПиА/ }).click();
       await page.getByRole('button', { name: 'Сохранить' }).click();
       await page.getByText('Управление доступом').waitFor({ state: 'detached' });
       const put = writes.find((w) => w.method === 'PUT' && w.url === '/users/u0');
-      check('Сохранение: основная, дополнительные и уровень уходят отдельными полями', !!put && put.body.positionCode === 'ENGINEER_VENT' && JSON.stringify(put.body.extraPositions) === JSON.stringify(['MANAGER']) && put.body.accessLevel === 'EMPLOYEE' && !('role' in put.body), put?.body);
+      check('Сохранение: уходят только изменённые должности, уровень не трогали — его нет', !!put && put.body.positionCode === 'ENGINEER_VENT' && JSON.stringify(put.body.extraPositions) === JSON.stringify(['MANAGER']) && !('accessLevel' in put.body) && !('role' in put.body) && !('permissions' in put.body) && !('symbol' in put.body), put?.body);
 
       // Регистрация
       await page.getByRole('button', { name: 'Добавить сотрудника' }).click();
       await page.getByText('Регистрация сотрудника').waitFor();
       await page.getByPlaceholder('Раупов', { exact: true }).fill('Новиков'); await page.getByPlaceholder('Хусрав', { exact: true }).fill('Олег');
-      await page.getByPlaceholder('Например, 4519').fill('7001'); await page.getByPlaceholder('Задайте надёжный пароль').fill('qwerty12');
+      await page.getByPlaceholder('Например, 4519').fill('7001');
+      check('Пароль при регистрации не спрашивают', await page.locator('.fx-dialog input[type=password]').count() === 0);
       await page.getByRole('button', { name: 'Зарегистрировать' }).click();
       check('Без основной должности регистрация не уходит', await page.getByText('Выберите основную должность').count() === 1 && !writes.some((w) => w.method === 'POST' && w.url === '/users'));
       await snap(page, '-register');

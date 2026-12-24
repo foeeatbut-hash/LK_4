@@ -1,3 +1,5 @@
+import { classifyDbError, type DbFailureCode } from './dbError.js';
+
 /**
  * Как ошибка обработчика становится ответом клиенту.
  *
@@ -11,7 +13,9 @@ export function isClientAbort(err: any): boolean {
   return err?.type === 'request.aborted' || err?.code === 'ECONNRESET' || err?.message === 'request aborted';
 }
 
-export function describeApiError(err: any, opts: { databaseReady: boolean }): { status: number; message: string } {
+export function describeApiError(err: any, opts: { databaseReady: boolean }): { status: number; message: string; code?: DbFailureCode } {
+  const database = classifyDbError(err);
+  if (database) return database;
   const rawMsg = String(err?.message || err || 'Internal server error');
   // Берем суть ошибки Prisma — последняя строка вместо простыни с код-фреймом
   const lines = rawMsg.split('\n').map(l => l.trim()).filter(Boolean);
@@ -34,7 +38,8 @@ export function describeApiError(err: any, opts: { databaseReady: boolean }): { 
     status = 409;
     message = 'Запись связана с другими данными. Сначала уберите или перенесите связанные записи.';
   } else if (!opts.databaseReady) {
-    message = 'База данных не инициализирована: клиент Prisma не был создан при старте. Подробности в backend-init.log.';
+    status = 503;
+    message = 'База данных не подключена. Подробности в журнале запуска (backend-init.log).';
   }
   return { status, message };
 }

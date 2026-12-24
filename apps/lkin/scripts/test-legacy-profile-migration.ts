@@ -8,11 +8,12 @@ async function main() {
   let person: any = { id: 'original-user-id', symbol: oldLogin, name: 'Инженер', role: 'ADMIN', password: 'old-hash', isActive: true };
   let writes = 0;
   const invalidated: string[] = [];
-  setPrisma({ user: {
+  const prismaMock: any = { user: {
     findUnique: async ({ where }: any) => where.id === person.id || where.symbol === person.symbol ? { ...person } : null,
     findMany: async () => [{ ...person }, { id: 'another-user', symbol: 'Taken' }],
-    update: async ({ where, data }: any) => { assert.equal(where.id, person.id); writes++; person = { ...person, ...data }; return { ...person }; },
-  } });
+    updateMany: async ({ where, data }: any) => { assert.equal(where.id, person.id); writes++; person = { ...person, ...data }; return { count: 1 }; },
+  }, $transaction: async (work: any) => work(prismaMock) };
+  setPrisma(prismaMock);
   const routes = new Map<string, Function[]>();
   const app: any = { use() {} };
   for (const method of ['get', 'post', 'put', 'delete']) app[method] = (route: string, ...handlers: Function[]) => routes.set(`${method}:${route}`, handlers);
