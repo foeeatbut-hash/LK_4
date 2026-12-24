@@ -12,6 +12,9 @@ import { ensureDepartmentSchema } from '../departmentsSchema.js';
 import { DepartmentError, assertAssignable, ensureRootDepartment, listDepartments, historyRows, type BatchCreated, type BatchUser } from '../departments.js';
 import { createImportDepartments, importHistory, resolveRowDepartments, undoImportDepartments } from '../usersImportDepartments.js';
 import { mapEmployeeRows, employeeImportName, USER_IMPORT_FIELDS, validateEmployeeImportMatrix, type UserImportMap } from '../usersImport.js';
+import { expectedVersionOf } from '../versionGuard.js';
+import { EmployeeConflict, EmployeeRefusal, OWN_PASSWORD_MARKS, assertNotLastAdministrator, employeeTraces, safeEmployee, sendEmployeeRefusal, temporaryPassword, temporaryPasswordMarks, writeEmployee } from '../employeeAccess.js';
+import { registerEmployeeAccessRoutes } from './employeeAccess.js';
 import { isLegacyBootstrapAdmin, legacyBootstrapMigrationError } from '../legacyIdentity.js';
 import { decidePositions, hasAdminKeys, permissionsWithoutAdmin } from '../userPositions.js';
 import { positionPermissionsString } from '../positionPermissions.js';
@@ -83,6 +86,12 @@ const verifyPassword = async (plain: string, stored: string | null | undefined):
 
 const MIN_PASSWORD = 8;
 
+/** Кто держит логин: уволенных в списке не видно, и без имени отказ выглядел бы ошибкой программы */
+function loginTakenText(symbol: string, holder: any): string {
+  const state = holder.dismissedAt ? ', уволен' : holder.isActive === false ? ', отключён' : '';
+  return `Логин «${symbol}» уже занят${holder.name ? `: ${holder.name}${state}` : ''}. Выберите другой${holder.dismissedAt ? ' или верните прежний профиль' : ''}.`;
+}
+
 /**
  * Логин нового или переименованного сотрудника. Вход обрезает пробелы и
  * сравнивает без регистра, поэтому и здесь: строка, без пробелов по краям,
@@ -90,17 +99,16 @@ const MIN_PASSWORD = 8;
  * Раньше POST принимал что угодно (undefined превращался в 'undefined', «Ivan»
  * и «ivan» жили вместе, а логин с пробелом по краям войти уже не мог).
  */
-async function checkedSymbol(prisma: any, raw: unknown, exceptId: string | null): Promise<{ ok: true; symbol: string } | { ok: false; status: number; message: string }> {
+async function checkedSymbol(prisma: any, raw: unknown, exceptId: string | null): Promise<{ ok: true; symbol: string } | { ok: false; status: number; message: string; code?: string }> {
   if (typeof raw !== 'string') return { ok: false, status: 400, message: 'Укажите табельный номер (логин).' };
   const symbol = raw.trim();
   if (!symbol) return { ok: false, status: 400, message: 'Укажите табельный номер (логин).' };
   if (symbol.length > 64) return { ok: false, status: 400, message: 'Логин не длиннее 64 символов.' };
   if (symbol.includes('@')) return { ok: false, status: 400, message: 'Логин не может содержать символ @.' };
   if (symbol.toLowerCase() === 'flux.owner') return { ok: false, status: 403, message: 'Логин владельца зарезервирован' };
-  const all = await prisma.user.findMany({ select: { id: true, symbol: true } });
-  if (all.some((u: any) => u.id !== exceptId && String(u.symbol || '').trim().toLowerCase() === symbol.toLowerCase())) {
-    return { ok: false, status: 400, message: 'Ошибка: сотрудник с таким табельным номером уже внесен в базу данных!' };
-  }
+  const all = await prisma.user.findMany({ select: { id: true, symbol: true, name: true, isActive: true, dismissedAt: true } });
+  const holder = (all as any[]).find((u) => u.id !== exceptId && String(u.symbol || '').trim().toLowerCase() === symbol.toLowerCase());
+  if (holder) return { ok: false, status: 400, code: 'P2002', message: loginTakenText(symbol, holder) };
   return { ok: true, symbol };
 }
 
@@ -305,6 +313,8 @@ export function registerUserRoutes(app: Express, d: UserDeps): void {
     catch (error: any) { res.status(503).json({ message: error?.message || 'Не удалось подготовить схему профиля сотрудника' }); }
   });
 
+  registerEmployeeAccessRoutes(app, { hashPassword: deps.hashPassword, invalidateAuthUser });
+
   // Preview is read-only. Apply revalidates the same payload, then commits all
   // selected rows together. Passwords are never logged or persisted in plain text.
   app.post('/api/users/import/preview', async (req: Request, res: Response) => {
@@ -399,7 +409,7 @@ export function registerUserRoutes(app: Express, d: UserDeps): void {
             const password = preparedPasswords.get(row.row)!;
             const user = await tx.user.create({ data: {
               symbol: v.symbol, ...names, gender: '', birthDate: null,
-              role: v.role, positionCode: v.role, password: password.hash, isActive: true,
+              role: v.role, positionCode: v.role, password: password.hash, ...temporaryPasswordMarks(), isActive: true,
               permissions: JSON.stringify(defaultPermissions()),
               position: v.position || null, department: v.department || null, email: v.email || null,
               departmentId: deptPlan.target.get(row.row) ?? null,
@@ -429,7 +439,7 @@ export function registerUserRoutes(app: Express, d: UserDeps): void {
               historyUsers.push({ id: existingUser.id, from: existingUser.departmentId ?? null, to: newDept });
             }
             const before = Object.fromEntries(Object.keys(data).map((key) => [key, existingUser[key]]));
-            const changed = await tx.user.updateMany({ where: { id: existingUser.id, ...before }, data });
+            const changed = await tx.user.updateMany({ where: { id: existingUser.id, ...before }, data: { ...data, version: { increment: 1 } } });
             if (changed.count !== 1) throw Object.assign(new Error('Сотрудник изменился во время импорта. Повторите предпросмотр.'), { status: 409 });
             const after = Object.fromEntries(Object.keys(data).map((key) => [key, data[key]]));
             undoItems.push({ kind: 'update', id: existingUser.id, before, after });
@@ -478,7 +488,7 @@ export function registerUserRoutes(app: Express, d: UserDeps): void {
             const deleted = await tx.user.deleteMany({ where: { id: item.id, ...item.after } });
             if (deleted.count !== 1) throw Object.assign(new Error('Профиль изменился во время отмены. Отмена не выполнена.'), { status: 409 });
           } else {
-            const restored = await tx.user.updateMany({ where: { id: item.id, ...item.after }, data: item.before });
+            const restored = await tx.user.updateMany({ where: { id: item.id, ...item.after }, data: { ...item.before, version: { increment: 1 } } });
             if (restored.count !== 1) throw Object.assign(new Error('Профиль изменился во время отмены. Отмена не выполнена.'), { status: 409 });
           }
         }
@@ -596,6 +606,10 @@ app.get('/api/users', async (req: Request, res: Response) => {
           hideOnline: true,
           lastLoginAt: true,
           createdAt: true,
+          mustChangePassword: true,
+          tempPasswordUntil: true,
+          dismissedAt: true,
+          version: true,
         },
       }),
       prisma.user.findMany({
@@ -671,7 +685,7 @@ app.post('/api/users', async (req: Request, res: Response) => {
     }
     const login = await checkedSymbol(prisma, req.body.symbol, null);
     if (login.ok === false) {
-      return res.status(login.status).json({ ...(login.status === 400 && /уже внесен/.test(login.message) ? { code: 'P2002' } : {}), message: login.message });
+      return res.status(login.status).json({ ...(login.code ? { code: login.code } : {}), message: login.message });
     }
     const symbol = login.symbol;
 
@@ -683,7 +697,10 @@ app.post('/api/users', async (req: Request, res: Response) => {
     // Подразделение: одно, из справочника; без него человек остаётся «без подразделения»
     const departmentId = req.body.departmentId ? String(req.body.departmentId) : null;
     if (departmentId) await assertAssignable(prisma, departmentId);
-    const passwordHash = await hashPassword(String(password || randomBytes(18).toString('base64url')));
+    // Пароль, который задал не сам человек, — временный: с первого входа он ставит свой.
+    // Не задан — придумывает сервер и показывает администратору один раз, в этом ответе
+    const issued = typeof password === 'string' && password ? null : temporaryPassword();
+    const passwordHash = await hashPassword(issued ?? String(password));
     // Профиль и первая запись истории подразделения — одним действием: иначе сбой
     // между ними оставлял человека в подразделении без истории
     const created = await prisma.$transaction(async (tx: any) => { const newUser = await tx.user.create({
@@ -700,6 +717,7 @@ app.post('/api/users', async (req: Request, res: Response) => {
         positionCode: decision.positionCode,
         extraPositions: decision.extraPositions,
         password: passwordHash,
+        ...temporaryPasswordMarks(),
         isActive: typeof isActive === 'boolean' ? isActive : true,
         validUntil: createdUntil,
         // По умолчанию сотруднику доступно всё, кроме управления проектами
@@ -714,12 +732,12 @@ app.post('/api/users', async (req: Request, res: Response) => {
     });
     if (departmentId) await tx.userDepartmentHistory.create({ data: { userId: newUser.id, fromId: null, toId: departmentId, by: String(actor.id), reason: 'Создание сотрудника' } });
     return newUser; });
-    const { password: _pw, ...safeNewUser } = created as any;
-    res.json(safeNewUser);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ...safeEmployee(created), ...(issued ? { temporaryPassword: issued } : {}) });
   } catch (error: any) {
     if (error instanceof DepartmentError) return res.status(error.status).json({ message: error.message, error: error.message });
     // Два одновременных создания с одним логином: проверка дубля прошла у обоих, уникальный индекс — у одного
-    if (error?.code === 'P2002') return res.status(400).json({ code: 'P2002', message: 'Ошибка: сотрудник с таким табельным номером уже внесен в базу данных!' });
+    if (error?.code === 'P2002') return res.status(400).json({ code: 'P2002', message: 'Такой логин только что занял другой сотрудник. Выберите другой.' });
     res.status(500).json({ error: error.message });
   }
 });
@@ -735,6 +753,8 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     // профиле, а срез тела делался лишь для не-администраторов (server.ts).
     // Срез здесь, а не только в шлюзе: правило должно держаться без него.
     const selfAdmin = actor?.role === 'ADMIN' && actor.id === id;
+    // Отказ вслух: молча отброшенное поле выглядело бы как «сохранено»
+    if (selfAdmin && req.body?.isActive === false) return res.status(400).json({ success: false, message: 'Свой профиль отключить нельзя: попросите другого администратора или владельца.' });
     if (selfAdmin) req.body = Object.fromEntries(SELF_EDIT_FIELDS.map((key) => [key, req.body?.[key]]).filter(([, value]) => value !== undefined));
     const { name, role, password, isActive, validUntil, symbol, permissions } = req.body;
 
@@ -742,6 +762,7 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     if (!target) {
       return res.status(404).json({ success: false, message: 'Сотрудник не найден в базе данных.' });
     }
+    if (target.role === 'SERVICE') return res.status(403).json({ message: 'Это служебная запись программы, а не сотрудник.' });
 
     if (permissions !== undefined) {
       const unreadable = permissionsError(permissions);
@@ -754,13 +775,17 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
       const migrationError = legacyBootstrapMigrationError(actor?.role, target.symbol, symbol, password);
       if (migrationError) return res.status(actor?.role === 'OWNER' ? 400 : 403).json({ message: migrationError });
       const migrated = await checkedSymbol(prisma, symbol, id);
-      if (migrated.ok === false) return res.status(migrated.status).json({ message: migrated.status === 400 && /уже внесен/.test(migrated.message) ? 'Такой логин уже занят другим профилем' : migrated.message });
+      if (migrated.ok === false) return res.status(migrated.status).json({ message: migrated.message });
     }
     if (target.role === 'OWNER') return res.status(403).json({ message: 'Профиль владельца защищен; обычный маршрут его не изменяет' });
     if (String(role ?? '').trim().toUpperCase() === 'OWNER') return res.status(403).json({ message: 'Роль владельца не назначается через сотрудников' });
     if (actor?.role !== 'OWNER' && !selfAdmin && (target.role === 'ADMIN' || String(role ?? '').trim().toUpperCase() === 'ADMIN' || req.body.accessLevel === 'ADMIN' || administrativeGrants(permissions))) return res.status(403).json({ message: 'Администратора и его права меняет только владелец' });
     if (actor?.id !== id && !administratorPermission(actor, 'admin.users.manage')) return res.status(403).json({ message: 'Нет права управлять сотрудниками' });
     if (actor?.role !== 'OWNER' && actor?.role !== 'ADMIN' && (role !== undefined || permissions !== undefined || isActive !== undefined || validUntil !== undefined || symbol !== undefined)) return res.status(403).json({ message: 'Сотрудник не меняет собственные права доступа' });
+    // Карточку открыли до чужой правки — показываем, что изменилось, а не затираем
+    const expectedVersion = expectedVersionOf(req.body.expectedVersion);
+    if (expectedVersion === null) return res.status(400).json({ success: false, message: 'Некорректная версия профиля.' });
+    if (expectedVersion !== undefined && expectedVersion !== (target.version ?? 1)) throw new EmployeeConflict(target);
     // Должности и уровень доступа: обязательная основная должность, дополнительные без дублей;
     // «администратор» — уровень, его назначает и снимает только владелец
     const decision = await decidePositions(prisma, req.body, target, actor?.role === 'OWNER');
@@ -773,7 +798,7 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     if (typeof symbol === 'string' && symbol.trim() && symbol.trim() !== target.symbol) {
       const checked = await checkedSymbol(prisma, symbol, id);
       if (checked.ok === false) {
-        return res.status(checked.status).json({ success: false, message: checked.status === 400 && /уже внесен/.test(checked.message) ? 'Такой табельный номер (логин) уже занят другим сотрудником.' : checked.message });
+        return res.status(checked.status).json({ success: false, message: checked.message });
       }
       nextSymbol = checked.symbol;
     }
@@ -804,16 +829,9 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
       parsedValidUntil = p;
     }
 
-    // Защита от самоблокировки: нельзя отключить/ограничить последнего активного администратора
+    // Последнего администратора нельзя ни отключить, ни ограничить прошедшим сроком, ни снять с уровня
     const willDeactivate = isActive === false || (parsedValidUntil !== null && parsedValidUntil.getTime() < Date.now());
-    if (target.role === 'ADMIN' && willDeactivate) {
-      const activeAdmins = await prisma.user.count({
-        where: { role: { in: ['ADMIN', 'OWNER'] }, isActive: true, id: { not: id } }
-      });
-      if (activeAdmins === 0) {
-        return res.status(400).json({ success: false, message: 'Нельзя отключить последнего активного администратора — иначе никто не сможет управлять системой.' });
-      }
-    }
+    const losesAdmin = target.role === 'ADMIN' && (willDeactivate || decision.level !== 'ADMIN');
 
     const data: any = {};
     // ФИО: если пришли части — пересобираем и единую строку, чтобы два
@@ -836,8 +854,12 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     if (!('unchanged' in decision)) {
       data.role = decision.role; data.positionCode = decision.positionCode; data.extraPositions = decision.extraPositions;
     }
-    if (nextPasswordHash) data.password = nextPasswordHash;
-    if (typeof isActive === 'boolean') data.isActive = isActive;
+    // Свой пароль — постоянный, заданный администратором — временный
+    if (nextPasswordHash) Object.assign(data, { password: nextPasswordHash }, actor?.id === id ? OWN_PASSWORD_MARKS : temporaryPasswordMarks());
+    if (typeof isActive === 'boolean') {
+      data.isActive = isActive;
+      if (isActive) data.dismissedAt = null;
+    }
     if (validUntil !== undefined) data.validUntil = parsedValidUntil;
     if (permissions !== undefined) {
       data.permissions = permissions === null ? null
@@ -861,21 +883,21 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
       }
     }
     const permsChanged = permissions !== undefined && (data.permissions || null) !== (target.permissions || null);
-    const updated = deptChange
-      ? await prisma.$transaction(async (tx: any) => {
-          const row = await tx.user.update({ where: { id }, data });
-          await tx.userDepartmentHistory.createMany({ data: historyRows([deptChange!], String(actor.id), '', 'Правка карточки сотрудника') });
-          return row;
-        })
-      : await prisma.user.update({ where: { id }, data });
+    const updated = await prisma.$transaction(async (tx: any) => {
+      if (losesAdmin) await assertNotLastAdministrator(tx, id);
+      const row = await writeEmployee(tx, target, data);
+      if (deptChange) await tx.userDepartmentHistory.createMany({ data: historyRows([deptChange], String(actor.id), '', 'Правка карточки сотрудника') });
+      return row;
+    }, losesAdmin ? { isolationLevel: 'Serializable' } : undefined);
     invalidateAuthUser(id);   // права и роль применяются немедленно
     // Личное уведомление сотруднику об изменении его прав доступа
     if (permsChanged) {
       await notifyUser(id, 'ДОСТУП', 'Изменены ваши права доступа', 'Администратор обновил доступные вам функции.', '/');
     }
-    const { password: _pw, ...safeUpdated } = updated as any;
-    res.json({ success: true, user: safeUpdated });
+    res.json({ success: true, user: safeEmployee(updated) });
   } catch (error: any) {
+    if (sendEmployeeRefusal(res, error)) return;
+    if (error?.code === 'P2002') return res.status(400).json({ success: false, code: 'P2002', message: 'Такой логин только что занял другой сотрудник. Выберите другой.' });
     if (error instanceof DepartmentError) return res.status(error.status).json({ success: false, message: error.message });
     res.status(500).json({ success: false, message: error.message });
   }
@@ -892,20 +914,22 @@ app.delete('/api/users/:id', async (req: Request, res: Response) => {
     const actor = (req as any).authUser;
     if (target.role === 'OWNER') return res.status(403).json({ message: 'Профиль владельца нельзя удалить' });
     if (!administratorPermission(actor, 'admin.users.manage') || (target.role === 'ADMIN' && actor?.role !== 'OWNER')) return res.status(403).json({ message: 'Нет права удалять этот профиль' });
-    if (target.role === 'ADMIN') {
-      const otherAdmins = await prisma.user.count({ where: { role: { in: ['ADMIN', 'OWNER'] }, isActive: true, id: { not: id } } });
-      if (otherAdmins === 0) {
-        return res.status(400).json({ success: false, message: 'Нельзя удалить последнего администратора.' });
-      }
-    }
+    if (target.role === 'SERVICE') return res.status(403).json({ message: 'Служебную запись программы удалить нельзя' });
+    if (actor?.id === id) return res.status(400).json({ success: false, message: 'Свой профиль удалить нельзя.' });
+    if (target.role === 'ADMIN') await assertNotLastAdministrator(prisma, id);
+    // Удаляется только заведённый по ошибке: у поработавшего пропали бы переписка и имя под документами
+    const traces = await employeeTraces(prisma, target);
+    if (traces.length) throw new EmployeeRefusal(409, `Профиль нельзя удалить (${traces.join(', ')}). Отметьте сотрудника уволенным: вход закроется, а записи останутся.`, 'HAS_RECORDS');
     // R2S-10: схема удаляет вместе с сотрудником его личную переписку (onDelete: Cascade),
     // но на базе без внешних ключей строки оставались без хозяина. Удаляем явно, как сделала бы база
     // Без общей транзакции: таблицу ребёнка (ответы Помощника) могут ещё не создать, а на
     // PostgreSQL ошибка внутри транзакции обрывает её целиком. Сотрудник удаляется последним,
     // так что сбой посередине оставит его на месте — удаление можно повторить
     await deleteWithCascade(prisma, 'User', [id]);
+    invalidateAuthUser(id);
     res.json({ success: true });
   } catch (error: any) {
+    if (sendEmployeeRefusal(res, error)) return;
     res.status(500).json({ success: false, message: error.message });
   }
 });

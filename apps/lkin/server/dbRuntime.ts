@@ -23,8 +23,8 @@ export interface DbRuntimeDeps {
   prepare: (client: any) => Promise<void>;
   /** Сделать клиента рабочим: с этого мгновения им пользуются все маршруты */
   adopt: (client: any, url: string) => void;
-  /** База готова после запуска или смены: фоновые работы */
-  onReady: () => void;
+  /** Последнее перед входом людей (должности, код владельца) и фоновые работы. Бросает — повторим */
+  onReady: () => Promise<void>;
   log: (message: string) => void;
 }
 
@@ -40,6 +40,7 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let checking: Promise<void> | null = null;
+  let settled = false;
   // Смена адреса обгоняет незаконченную попытку: её результат уже никому не нужен
   let generation = 0;
 
@@ -66,15 +67,25 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
       throw error;
     }
   };
-  const use = (next: { client: any; url: string }) => {
+  /** Пускать людей рано: пока заводятся должности, вошедшего тут же выбросило бы из программы */
+  const settle = async (mine: number): Promise<void> => {
+    if (!settled) {
+      set({ state: 'connecting', code: null, message: 'Готовим программу к работе…' });
+      await deps.onReady();
+      if (mine !== generation) return;
+      settled = true;
+    }
+    attempt = 0;
+    set({ state: 'ready', code: null, message: '' });
+  };
+  const use = async (next: { client: any; url: string }, mine: number): Promise<void> => {
     const old = client;
-    client = next.client; url = next.url; attempt = 0;
+    client = next.client; url = next.url; attempt = 0; settled = false;
     if (timer) { clearTimeout(timer); timer = null; }
     deps.adopt(client, url);
-    set({ state: 'ready', code: null, message: '' });
     // Запросы, начатые на прежней базе, успевают закончиться
     if (old) setTimeout(() => { void Promise.resolve(old.$disconnect?.()).catch(() => {}); }, 15_000).unref?.();
-    deps.onReady();
+    await settle(mine);
   };
 
   /** Связи нет: клиент уже был — ждём её возврата, не было — готовим заново */
@@ -84,13 +95,12 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
       if (client) {
         await deps.probe(url, 4000);
         if (mine !== generation) return;
-        attempt = 0;
-        set({ state: 'ready', code: null, message: '' });
+        await settle(mine);
         return;
       }
       const next = await open(url);
       if (mine !== generation) { void Promise.resolve(next.client.$disconnect?.()).catch(() => {}); return; }
-      use(next);
+      await use(next, mine);
     } catch (error) {
       if (mine !== generation) return;
       fail(toFailure(error));
@@ -124,7 +134,9 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
         throw toFailure(error);
       }
       if (mine !== generation) { void Promise.resolve(next.client.$disconnect?.()).catch(() => {}); throw dbFailure('DB_BUSY', 'Подключение уже меняется в другом окне.'); }
-      use(next);
+      // База уже сменилась. Не вышла последняя подготовка — повторим сами, вводить адрес заново не нужно
+      try { await use(next, mine); }
+      catch (error) { if (mine === generation) { fail(toFailure(error)); later(); } }
       return { url: next.url };
     },
 

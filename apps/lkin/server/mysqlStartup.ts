@@ -35,7 +35,7 @@ export function readSchemaSample(): string {
 }
 
 export function createMysqlRuntime(deps: MysqlStartupDeps) {
-  let ready: () => void = () => {};
+  let ready: () => Promise<void> = async () => {};
   let schema: SchemaResult | null = null;
   const probe = (url: string, timeoutMs?: number) => probeDatabase(deps.driver(), url, timeoutMs);
   const upgrade = async (client: any): Promise<SchemaResult> => (schema = await upgradeMysqlSchema(client, readSchemaSample(), deps.log));
@@ -58,7 +58,7 @@ export function createMysqlRuntime(deps: MysqlStartupDeps) {
     instance: process.env.LKIN_SETTINGS_ID || randomUUID(),
 
     /** Сервер уже слушает порт: теперь подключаемся, окно видит ход дела */
-    begin(onReady: () => void): void {
+    begin(onReady: () => Promise<void>): void {
       ready = onReady;
       void (async () => {
         if (deps.envUrl) {
