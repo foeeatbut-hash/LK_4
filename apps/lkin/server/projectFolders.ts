@@ -30,7 +30,9 @@ async function writeSetting(db: any, key: string, value: unknown): Promise<void>
 
 const TEMPLATE_KEY = 'explorer_project_template';
 const UPLOAD_LIMIT_KEY = 'explorer_upload_max_bytes';
-export const DEFAULT_UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/** Размер файла в базе — целое на 31 разряд: 2 ГБ без одного байта. Больше записать нечем */
+export const MAX_FILE_SIZE = 2 ** 31 - 1;
+export const DEFAULT_UPLOAD_MAX_BYTES = MAX_FILE_SIZE;
 
 export async function getFolderTemplate(db: any): Promise<FolderTemplateItem[]> {
   const stored = await readSetting(db, TEMPLATE_KEY);
@@ -46,12 +48,11 @@ export async function setFolderTemplate(db: any, raw: unknown): Promise<{ items:
 
 export async function getUploadLimit(db: any): Promise<number> {
   const stored = Number(await readSetting(db, UPLOAD_LIMIT_KEY));
-  return Number.isFinite(stored) && stored > 0 ? Math.floor(stored) : DEFAULT_UPLOAD_MAX_BYTES;
+  return Number.isFinite(stored) && stored > 0 ? Math.min(MAX_FILE_SIZE, Math.floor(stored)) : DEFAULT_UPLOAD_MAX_BYTES;
 }
-/** Не больше 4 ГБ: выше номера кусков в fileChunks.ts не пропустят */
 export async function setUploadLimit(db: any, bytes: number): Promise<string> {
-  if (!Number.isFinite(bytes) || bytes < 1024 * 1024 || bytes > 4 * 1024 * 1024 * 1024) return 'Предел — от 1 МБ до 4 ГБ';
-  await writeSetting(db, UPLOAD_LIMIT_KEY, Math.floor(bytes));
+  if (!Number.isFinite(bytes) || bytes < 1024 * 1024 || bytes > MAX_FILE_SIZE + 1) return 'Предел — от 1 МБ до 2 ГБ';
+  await writeSetting(db, UPLOAD_LIMIT_KEY, Math.min(MAX_FILE_SIZE, Math.floor(bytes)));
   return '';
 }
 

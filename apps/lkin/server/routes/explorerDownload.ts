@@ -20,9 +20,9 @@ import { writeZip, zipLimitProblem, type ZipItem } from '../zipStream.js';
 import { CATALOG_SECTIONS, catalogEntries, catalogRead } from '../explorerCatalog.js';
 import {
   Refusal, buildCtx, childFiles, childFolders, join, resolve, type Ctx, type ExplorerRpcDeps, type Node,
-} from './explorerRpc.js';
+} from '../explorerCore.js';
 
-const STATUS: Record<string, number> = { ENOENT: 404, EACCES: 403, EEXIST: 409, EINVAL: 400, E2BIG: 413, EOUTSIDE: 400 };
+const STATUS: Record<string, number> = { ENOENT: 404, EACCES: 403, EBUSY: 423, EEXIST: 409, EINVAL: 400, E2BIG: 413, EOUTSIDE: 400 };
 const MAX_ENTRIES = 20_000;
 const MAX_DEPTH = 40;
 const TICKET_MS = 2 * 60 * 1000;
