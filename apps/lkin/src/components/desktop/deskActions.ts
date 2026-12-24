@@ -6,6 +6,7 @@
  */
 import { useDesktopStore } from '../../store/desktopStore';
 import { deskId, freeName } from '../../lib/deskFiles';
+import { createBlankDiskFile } from '../../lib/diskOffice';
 import { windowsFilesRequest, type WindowsFileRef } from '../../lib/windowsFiles';
 import { createEntry, isCreated, type CreateKind, DEFAULT_NAME, finalName } from '../files/createEntry';
 import { pasteClip, type ClipItem, type OpResult } from '../files/fileOps';
@@ -15,16 +16,23 @@ const NO_DESK = 'Рабочий стол Windows этого компьютера
 const ownNames = () => get().items.filter((i) => !i.shared).map((i) => i.entry.name);
 
 /** Создать сразу настоящим файлом на столе. Возвращает его адрес */
-export async function createHere(kind: CreateKind): Promise<{ id: string; ref: WindowsFileRef }> {
+export async function createHere(kind: CreateKind): Promise<{ id: string; name: string; ref: WindowsFileRef; note: string }> {
   const { root } = get();
   if (!root) throw new Error(NO_DESK);
+  if (kind === 'doc' || kind === 'sheet') {
+    // Документы создаёт Офис: он же сам подберёт свободное имя
+    const made = await createBlankDiskFile(kind, { rootId: root.id, relativePath: '' });
+    await get().load();
+    return { id: deskId(made.name, false), name: made.name, ref: made.ref, note: made.note };
+  }
   const name = freeName(finalName(kind, DEFAULT_NAME[kind]), ownNames());
   const made = await createEntry(windowsFilesRequest, { place: 'windows', kind, parent: { rootId: root.id, relativePath: '' }, name });
   await get().load();
   if (!isCreated(made)) throw new Error('message' in made ? made.message : 'Не удалось создать');
   // Имя мог занять кто-то в этот же миг: берём то, под которым файл лёг на самом деле
   const ref = made.ref || { rootId: root.id, relativePath: name };
-  return { id: deskId(ref.relativePath.split('/').pop() || name, false), ref };
+  const real = ref.relativePath.split('/').pop() || name;
+  return { id: deskId(real, false), name: real, ref, note: '' };
 }
 
 /**

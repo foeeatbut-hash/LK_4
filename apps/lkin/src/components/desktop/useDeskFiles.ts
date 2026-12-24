@@ -13,8 +13,8 @@ import { useToastStore } from '../../store/toastStore';
 import { rememberSectionUse } from '../../store/workspaceStore';
 import { BIN_ID, type DeskItem } from '../../lib/desktop';
 import { isShortcut, renamedTo, type DeskFile } from '../../lib/deskFiles';
-import { canOpenInFlux, faceOf } from '../../lib/fileTypes';
-import { fileRefHref, folderRefHref, windowsFilesRequest, windowsPropertiesHref, type WindowsFileRef, type WindowsFilesRequest } from '../../lib/windowsFiles';
+import { diskHref } from '../../lib/diskOffice';
+import { folderRefHref, windowsFilesRequest, windowsPropertiesHref, type WindowsFileRef, type WindowsFilesRequest } from '../../lib/windowsFiles';
 import { getClip, makeClip, setClip, type OpResult } from '../files/fileOps';
 import type { CreateKind } from '../files/createEntry';
 import { bringToDesk, createHere, removeFromDesk } from './deskActions';
@@ -51,10 +51,9 @@ export function useDeskFiles() {
       if (item.kind === 'bin') { go(BIN_HREF); return; }
       if (!isDeskFile(item)) return;
       if (item.kind === 'folder') { go(folderRefHref(item.ref)); return; }
-      // Ярлык и файл, для которого у LK-in нет своей программы, запускает сама Windows
-      const face = faceOf(item.entry.name);
-      if (isShortcut(item.entry) || (!canOpenInFlux(item.entry.name) && face !== 'image' && face !== 'plain')) { void inWindows(item); return; }
-      go(fileRefHref(item.ref));
+      // Ярлык и файл, для которого у LK-in нет редактора, запускает сама Windows
+      const href = isShortcut(item.entry) ? null : diskHref({ ref: item.ref, name: item.entry.name });
+      if (href) go(href); else void inWindows(item);
     };
 
     return {
@@ -69,7 +68,9 @@ export function useDeskFiles() {
           const made = await createHere(kind);
           desk.getState().select([made.id]);
           // Документ и таблицу открываем сразу: их создают, чтобы писать
-          if (kind === 'doc' || kind === 'sheet') { go(fileRefHref(made.ref)); return null; }
+          if (made.note) addToast(made.note, 'info');
+          const href = kind === 'doc' || kind === 'sheet' ? diskHref(made) : null;
+          if (href) { go(href); return null; }
           return made.id;
         } catch (cause) { failed(cause, 'Не удалось создать'); return null; }
       },
@@ -96,13 +97,11 @@ export function useDeskFiles() {
         }
       },
 
-      take: async (ids: string[], cut: boolean) => {
+      take: (ids: string[], cut: boolean) => {
         const items = filesOf(ids);
         if (!items.length) return;
-        try {
-          const { rootId } = items[0].ref;
-          setClip(await makeClip(windowsFilesRequest, items.map((i) => ({ ...i.entry, rootId: i.ref.rootId })), rootId, cut));
-        } catch (cause) { failed(cause, 'Не удалось скопировать'); }
+        const { rootId } = items[0].ref;
+        setClip(makeClip(items.map((i) => ({ ...i.entry, rootId: i.ref.rootId })), rootId, cut));
       },
       paste: async () => {
         const clip = getClip();
@@ -115,10 +114,10 @@ export function useDeskFiles() {
         } catch (cause) { failed(cause, 'Не удалось вставить'); }
       },
 
-      /** Перенос мышью: с Ctrl — копия. Содержимое сверяется хешем, как при «Вырезать» */
+      /** Перенос мышью: с Ctrl — копия. */
       bring: async (items: { ref: WindowsFileRef; name: string; kind: DeskFile['entry']['kind'] }[], copy: boolean, into?: WindowsFileRef) => {
         try {
-          const clip = await makeClip(windowsFilesRequest, items.map((i) => ({
+          const clip = makeClip(items.map((i) => ({
             name: i.name, relativePath: i.ref.relativePath, rootId: i.ref.rootId, kind: i.kind,
             storage: 'windows' as const, fileId: '', size: 0, modifiedAt: '', linked: false,
           })), items[0].ref.rootId, !copy);

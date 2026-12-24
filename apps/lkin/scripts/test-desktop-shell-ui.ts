@@ -7,9 +7,8 @@
  *   3. Маленький экран: окно не остаётся за краем. Клавиатура. Зависшая программа не открывается сама.
  *   4. Две записи одного стола: проигравшая получает 409 и нынешнее значение; чужой стол недоступен.
  *
- * Диск: если служба знает стол Windows (server/disk, папки заданы через LKIN_DESKTOP_DIR и
- * LKIN_PUBLIC_DESKTOP_DIR), отвечает она; иначе — заглушка `disk` ниже. Настоящего рабочего стола Windows
- * здесь нет в обоих случаях.
+ * Диск отдаёт настоящая служба «Проводника» (server/disk), но папки пробные: LKIN_DESKTOP_DIR и
+ * LKIN_PUBLIC_DESKTOP_DIR. Настоящего рабочего стола Windows здесь нет.
  *
  * База: по умолчанию одноразовая SQLite. FLUX_TEST_DATABASE_URL — одноразовая MySQL/MariaDB с уже созданными
  * таблицами; принимается только 127.0.0.1 и имя flux_test_*.
@@ -20,7 +19,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -33,37 +31,6 @@ const check = (label: string, ok: unknown, detail?: unknown) => {
   assert.ok(ok, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail)}`}`);
   passed++; console.log(`✓ ${label}`);
 };
-
-/** Пробная папка вместо «Проводника»: столько команд, сколько нужно столу */
-function disk(dirs: Record<string, string>, bin: string) {
-  const drafts = new Map<string, { parent: any; name: string; bytes: Buffer }>();
-  const at = (ref: any) => path.join(dirs[ref.rootId], ref.relativePath);
-  const entry = (rootId: string, rel: string) => {
-    const s = fs.statSync(path.join(dirs[rootId], rel));
-    return { name: path.basename(rel), relativePath: rel, storage: 'windows', kind: s.isDirectory() ? 'directory' : 'file', fileId: `${s.ino}`, size: s.size, modifiedAt: s.mtime.toISOString(), linked: false };
-  };
-  const put = (parent: any, name: string) => ({ rootId: parent.rootId, relativePath: [parent.relativePath, name].filter(Boolean).join('/') });
-  return (r: any): any => {
-    try {
-      const free = (ref: any) => { if (fs.existsSync(at(ref))) throw Object.assign(new Error('Такое имя уже есть.'), { code: 'EEXIST' }); return ref; };
-      switch (r.action) {
-        case 'roots': return { ok: true, data: [{ id: 'my', kind: 'desktop', name: 'Рабочий стол', available: true }, { id: 'all', kind: 'publicDesktop', name: 'Общий стол', available: true }] };
-        case 'list': return { ok: true, data: { entries: fs.readdirSync(at(r.ref)).map((n) => entry(r.ref.rootId, [r.ref.relativePath, n].filter(Boolean).join('/'))), nextOffset: null, total: 0 } };
-        case 'mkdir': { const ref = free(put(r.parent, r.name)); fs.mkdirSync(at(ref)); return { ok: true, data: entry(ref.rootId, ref.relativePath) }; }
-        case 'createDraft': { const id = crypto.randomUUID(); drafts.set(id, { parent: r.parent, name: r.name, bytes: Buffer.from(r.base64, 'base64') }); return { ok: true, data: { ref: { ...put(r.parent, r.name), draftId: id } } }; }
-        case 'publishDraft': { const d = drafts.get(r.ref.draftId)!; const ref = free(put(d.parent, d.name)); fs.writeFileSync(at(ref), d.bytes); return { ok: true, data: { ref, file: entry(ref.rootId, ref.relativePath) } }; }
-        case 'rename': { const ref = free(put({ rootId: r.ref.rootId, relativePath: path.dirname(r.ref.relativePath).replace(/^\.$/, '') }, r.name)); fs.renameSync(at(r.ref), at(ref)); return { ok: true, data: entry(ref.rootId, ref.relativePath) }; }
-        case 'move': { const ref = free(put(r.parent, r.name)); fs.renameSync(at(r.ref), at(ref)); return { ok: true, data: entry(ref.rootId, ref.relativePath) }; }
-        case 'copy': { const ref = free(put(r.parent, r.name)); fs.cpSync(at(r.ref), at(ref), { recursive: true }); return { ok: true, data: entry(ref.rootId, ref.relativePath) }; }
-        case 'trash': fs.renameSync(at(r.ref), path.join(bin, path.basename(r.ref.relativePath))); return { ok: true, data: {} };
-        case 'fileHash': return { ok: true, data: { sha256: crypto.createHash('sha256').update(fs.readFileSync(at(r.ref))).digest('hex') } };
-        case 'recycleBin': return { ok: true, data: { supported: true, items: fs.readdirSync(bin).map((name) => ({ name })) } };
-        case 'watch': case 'unwatch': return { ok: true, data: {} };
-        default: return { ok: false, error: { code: 'ENOTSUP', message: 'В пробной папке этого нет.' } };
-      }
-    } catch (e: any) { return { ok: false, error: { code: e.code || 'E', message: e.message } }; }
-  };
-}
 
 function database(directory: string): Record<string, string> {
   const url = process.env.FLUX_TEST_DATABASE_URL;
@@ -112,10 +79,8 @@ async function main() {
     };
     const admin = await session('test.admin');
 
-    const answer = disk({ my, all }, bin);
     const roots = (await admin('POST', '/api/explorer/rpc', { action: 'roots' })).body.data;
-    const served = Array.isArray(roots) && roots.some((r: any) => r.kind === 'desktop');
-    console.log(`Диск: ${served ? 'настоящая служба' : 'заглушка'}`);
+    assert.ok(Array.isArray(roots) && roots.some((r: any) => r.kind === 'desktop'), 'сервер отдаёт рабочий стол пробной папкой');
     browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
     const errors: string[] = [];
     /** Другой компьютер — браузер с чистой памятью */
@@ -124,7 +89,6 @@ async function main() {
       const page = await context.newPage();
       last = page;
       page.on('pageerror', (e: Error) => errors.push(e.message));
-      if (!served) await page.route('**/api/explorer/rpc', (route: any) => route.fulfill({ json: answer(JSON.parse(route.request().postData())) }));
       await page.goto(base, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('input', { timeout: 90_000 });
       const inputs = await page.$$('input');
@@ -164,7 +128,25 @@ async function main() {
     await icon(a, 'my:итог.txt').click(); await a.keyboard.press('Delete');
     await a.getByRole('button', { name: 'В корзину' }).click();
     await icon(a, 'my:итог.txt').waitFor({ state: 'detached' });
-    check('убранного на столе больше нет', !onDisk().includes('Итог.txt') && (served || fs.readdirSync(bin).includes('Итог.txt')));
+    check('убранного на столе больше нет', !onDisk().includes('Итог.txt'));
+
+    fs.writeFileSync(path.join(my, 'Живой.txt'), 'x');
+    await icon(a, 'my:живой.txt').waitFor({ timeout: 15_000 });
+    check('изменение в папке видно без обновления', true);
+    await icon(a, 'my:живой.txt').dblclick();
+    await a.locator('[data-win]', { hasText: 'Живой.txt' }).first().waitFor({ timeout: 30_000 });
+    check('текст открылся в своём редакторе', true);
+    await a.locator('[data-win]').first().getByLabel(/^Закрыть/).first().click();
+    await a.locator('[data-win]').first().waitFor({ state: 'detached' });
+    await a.mouse.click(900, 600, { button: 'right' });
+    await a.getByText('Создать', { exact: true }).hover();
+    await a.getByText('Документ', { exact: true }).click();
+    await a.locator('[data-win]', { hasText: 'Новый документ.docx' }).first().waitFor({ timeout: 30_000 });
+    const made = path.join(my, 'Новый документ.docx');
+    check('новый документ сразу лежит на столе Windows и открыт', fs.existsSync(made) && fs.statSync(made).size > 500);
+    check('рядом с ним нет лишних файлов', !onDisk().split('|').some((n) => /tmp|~\$|\.part$/i.test(n)), onDisk());
+    await a.locator('[data-win]').first().getByLabel(/^Закрыть/).first().click();
+    await a.locator('[data-win]').first().waitFor({ state: 'detached' });
 
     const before = await icon(a, 'my:проект').boundingBox();
     await icon(a, 'my:проект').dragTo(a.locator('[data-flux-desk]'), { targetPosition: { x: 1000, y: 500 } });
