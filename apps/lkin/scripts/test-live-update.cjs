@@ -1,5 +1,5 @@
-// Windows: LKIN и LKOUT запущены через local/lk.ps1 start (LKIN без сборки, на локальной базе с тестовыми
-// профилями). Проходит путь кнопки «Обновить»: правка исходников → prepare → apply → новый код работает.
+// Windows: LKIN и LKOUT запущены через local/lk.ps1 start (LKIN без сборки, на временной MySQL: DATABASE_URL,
+// с тестовыми профилями: LKIN_TEST_PROFILES=1). Проходит путь кнопки «Обновить»: правка исходников → prepare → apply → новый код работает.
 //   node apps/lkin/scripts/test-live-update.cjs <папка исходников>
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,6 +16,12 @@ function check(ok, name) {
 
 async function main() {
   check((await text(LKIN + '/')).includes('/@vite/client'), 'LKIN работает из исходников, без сборки');
+  // LKIN открывается сразу, а базу подключает следом
+  let base = false;
+  for (const end = Date.now() + 60000; !base && Date.now() < end; await wait(500)) {
+    base = !!(await json(LKIN + '/api/health').catch(() => null))?.ok;
+  }
+  check(base, 'LKIN открыл базу');
   const signIn = async () => (await fetch(LKIN + '/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ symbol: 'test.owner', password: 'Test-Profile-2026' }),
