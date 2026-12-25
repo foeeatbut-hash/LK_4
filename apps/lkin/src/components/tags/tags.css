@@ -138,7 +138,7 @@
 .tg-legend i { width: 12px; height: 12px; box-sizing: border-box; border: 1px solid var(--t-line); border-radius: 3px; background: var(--t-bar); }
 .tg-legend .c > span { min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
 .tg-note { position: absolute; left: 50%; top: 50%; max-width: calc(100% - 220px); padding: 4px 12px; overflow: hidden; border-radius: 6px; background: var(--tg-bar); color: var(--tg-bar-text); text-overflow: ellipsis; white-space: nowrap; translate: -50% -50%; }
-.tg-hand { position: absolute; inset: 2px 176px 2px 8px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 12px; border-radius: 8px; background: var(--tg-bar); color: var(--tg-bar-text); white-space: nowrap; }
+.tg-hand { position: absolute; inset: 2px 8px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 12px; border-radius: 8px; background: var(--tg-bar); color: var(--tg-bar-text); white-space: nowrap; }
 .tg-hand > span { flex: 0 1 auto; min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .tg-hand .b, .tg-hand .f { flex: none; color: var(--flux-text); }
 .tg .tg-hand .b.ghost { border-color: currentColor; background: none; color: inherit; }
@@ -188,3 +188,5 @@
 .tg-tip footer span { padding: 0 4px; border: 1px solid var(--t-line); border-radius: 4px; background: var(--t-bg); color: var(--t-text); font-size: 12px; line-height: 16px; }
 @keyframes tg-tip { from { opacity: 0; scale: .35; } }
 @media (prefers-reduced-motion: reduce) { .tg-tip { animation: none; } .tg-field.go > .tg-t, .tg-over button, .tg .b { transition: none; } }
+/* Под настройками поля нет: ни мышью, ни клавиатурой до него не достать */
+.tg-app:has(> .tg-set) > :not(.tg-set) { visibility: hidden; }

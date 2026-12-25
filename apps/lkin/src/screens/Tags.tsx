@@ -46,7 +46,7 @@ const isRealUnit = (code: string) => code[0] === 'U' && !code.startsWith('U000')
 function Screen({ projectId, board }: { projectId: string; board: BoardState }) {
   const m = board.model, navigate = useNavigate(), [params, setParams] = useSearchParams();
   const [s, setState] = React.useState<ViewState>(START), [prefs, setLocal] = React.useState<TagPrefs>(() => readPrefs(getPref('tags.view', null)));
-  const [busy, setBusy] = React.useState(false), [width, setWidth] = React.useState(1200), [go, setGo] = React.useState(false), scroller = React.useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = React.useState(false), [width, setWidth] = React.useState(0), [go, setGo] = React.useState(false), scroller = React.useRef<HTMLDivElement>(null);
   const set = React.useCallback((p: Patch) => setState((x) => ({ ...x, ...(typeof p === 'function' ? p(x) : p) })), []);
   const setPrefs = React.useCallback((p: Partial<TagPrefs>) => setLocal((x) => { const n = { ...x, ...p }; setPref('tags.view', n); return n; }), []);
   useWindowTitle('Теги');
@@ -137,7 +137,7 @@ function Screen({ projectId, board }: { projectId: string; board: BoardState }) 
       </header>
       {prefs.overview && m.rows.length > 0 && <Overview />}
       <div ref={scroller} className="tg-scroll" onMouseDown={() => { if (s.popup) set({ popup: '' }); }}>
-        <Field scroller={scroller} go={go} />
+        {width > 0 && <Field scroller={scroller} go={go} />}
         {s.card && <TagCard key={s.card} scroller={scroller} />}
         {s.rename && <RenameCard key={s.rename} scroller={scroller} />}
       </div>

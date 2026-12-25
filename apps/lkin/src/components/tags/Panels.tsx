@@ -20,7 +20,7 @@ export function Overview() {
   const { sections, s, set, scrollTop } = useTags();
   const choose = (section: number) => { scrollTop(); set(calm({ section, popup: '' })); };
   return <nav className="tg-over" aria-label="Разделы оборудования">
-    <button type="button" aria-pressed={s.section < 0} onClick={() => choose(-1)}><span><b>Весь проект</b><small>{num(sections.units)} единиц, {tagsWord(sections.tags)}</small></span><Bar states={sections.all} /></button>
+    <button type="button" aria-pressed={s.section < 0} onClick={() => choose(-1)}><span><b>Весь проект</b><small>{count(sections.units, 'единица', 'единицы', 'единиц')}, {tagsWord(sections.tags)}</small></span><Bar states={sections.all} /></button>
     {sections.counts.map((c, i) => c.own + c.inside > 0 && <button key={i} type="button" aria-pressed={s.section === i} onClick={() => choose(s.section === i ? -1 : i)}><span><b>{SECTIONS[i]}</b><small>{[c.own && `отдельно ${num(c.own)}`, c.inside && `в установках ${num(c.inside)}`].filter(Boolean).join(', ')}</small></span><Bar states={c.states} /></button>)}
   </nav>;
 }
