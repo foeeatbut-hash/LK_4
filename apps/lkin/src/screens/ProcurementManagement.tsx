@@ -55,6 +55,7 @@ const ACTUALITY_LABELS: Record<string, { label: string; tone: Tone }> = {
   critical: { label: 'Критично', tone: 'rose' },
   info: { label: 'В работе', tone: 'sky' },
   draft: { label: 'Устарело', tone: 'slate' },
+  none: { label: 'Без отметки', tone: 'slate' },
 };
 
 function parseMeta(tag: any): any {
@@ -70,14 +71,12 @@ function parseMeta(tag: any): any {
   }
 }
 
+// Отметку ставит программа «Теги». Новый тег без отметки не считается устаревшим
 function tagActuality(meta: any): string {
-  const descriptions = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
-  if (descriptions.length === 0) return 'draft';
-  if (descriptions.some((d: any) => d.status === 'critical')) return 'critical';
-  if (descriptions.some((d: any) => d.status === 'warning')) return 'warning';
-  if (descriptions.some((d: any) => d.status === 'info')) return 'info';
-  if (descriptions.some((d: any) => d.status === 'actual')) return 'actual';
-  return 'draft';
+  const levels = ['critical', 'warning', 'info', 'actual', 'draft'];
+  if (levels.includes(meta?.actuality)) return meta.actuality;
+  const d = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
+  return levels.find((level) => d.some((x: any) => x?.status === level)) || 'none';
 }
 
 // Перенос отметок старого формата (orderedAt/approvedAt/purchasedAt) в stageLog
@@ -567,7 +566,7 @@ function ProcurementTab() {
 
   // ── Строка позиции (общая для списка и дерева) ──────────────────────────────
   const renderRow = (row: Row, treeLevel: number | null, treeHasChildren?: boolean, treeExpanded?: boolean, onTreeToggle?: () => void, measureRef?: (el: HTMLElement | null) => void, vIndex?: number) => {
-    const act = ACTUALITY_LABELS[row.actuality] || ACTUALITY_LABELS.draft;
+    const act = ACTUALITY_LABELS[row.actuality] || ACTUALITY_LABELS.none;
     const isSelected = selectedIds.has(row.tag.id);
     return (
       <tr

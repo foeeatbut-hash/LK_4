@@ -268,7 +268,7 @@ export async function buildPassport(prisma: any, tagRow: any, opts: PassportOpti
     tag: {
       id: tagRow.id, projectId, projectName: snap.projectName, identifier: str(tagRow.identifier), brand: str(tagRow.brand),
       department: str(tagRow.department), wbs: str(tagRow.wbs), fluid: str(tagRow.fluid),
-      mainName: str(meta.mainName), actuality: snap.tags.find((t) => t.id === tagRow.id)?.actuality || 'draft',
+      mainName: str(meta.mainName), actuality: snap.tags.find((t) => t.id === tagRow.id)?.actuality || 'none',
       createdAt: iso(tagRow.createdAt), updatedAt: iso(tagRow.updatedAt),
     },
     notes: passportNotes({

@@ -104,11 +104,4 @@ export function registerTagRoutes(app: Express): void {
       res.status(500).json({ error: err.message });
     }
   });
-
-  // Старый импорт `POST /api/projects/:projectId/excel/parse-and-import` удалён (E3):
-  // окно его не вызывало, а сам он писал реестр без права «Импорт из бланков»
-  // и в обход защит нового импорта (план с токеном, сверка версий). Импорт
-  // идёт через /api/equipment/import-… и /api/equipment/source-import/….
-
-  // Fetch systems with nested structure for project
 }

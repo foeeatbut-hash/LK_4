@@ -72,6 +72,7 @@ const openComponentAction = (c: { id: string; name: string }): GuideAction =>
 // ── Классификация актуальности ──
 
 const ACTUALITY_RU: Record<string, string> = {
+  none: 'без отметки',
   actual: 'актуален', warning: 'есть предупреждение', critical: 'критично устарел',
   info: 'есть заметка', draft: 'черновик — данные не подтверждены',
 };

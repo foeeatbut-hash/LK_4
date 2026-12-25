@@ -130,14 +130,12 @@ export function paramsOf(specs: any, overrides: any): ParamLite[] {
   return out;
 }
 
-/** Актуальность тега по его описаниям — та же лестница, что в реестре */
+/** Актуальность тега, как её отметили в «Тегах»; у прежних записей без отметки худшее из описаний. `none` — отметки нет */
 export function actualityOf(meta: any): string {
+  const levels = ['critical', 'warning', 'info', 'actual', 'draft'];
+  if (levels.includes(meta?.actuality)) return meta.actuality;
   const d = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
-  if (d.length === 0) return 'draft';
-  for (const level of ['critical', 'warning', 'info', 'actual']) {
-    if (d.some((x: any) => x?.status === level)) return level;
-  }
-  return 'draft';
+  return levels.find((level) => d.some((x: any) => x?.status === level)) || 'none';
 }
 
 /** Плоский текст HTML-заметки — по нему ищем упоминания */
