@@ -50,7 +50,7 @@ export default function LinksView({ api, data, canEdit, onChanged }: { api: Blan
   };
   const save = async () => {
     setBusy(true);
-    try { await api.setLinks(from, [...picked.on]); addToast('Связи сохранены', 'success'); setAgain((n) => n + 1); onChanged(); } catch (e: any) { addToast(e.message, 'error'); } finally { setBusy(false); }
+    try { await api.setLinks(from, [...was], [...picked.on]); addToast('Связи сохранены', 'success'); setAgain((n) => n + 1); onChanged(); } catch (e: any) { addToast(e.message, 'error'); } finally { setBusy(false); }
   };
   const classes = React.useMemo(() => { const n = new Set(data.positions.map((p) => p.cls)); return data.classes.filter((c) => n.has(c.id)).map((c) => ({ value: c.id, label: c.plural || c.title })); }, [data]);
   const shown = React.useMemo(() => findPicks(sorted, query, cls).filter((p) => p.key !== from && (!only || picked.on.has(p.key))), [sorted, query, cls, only, picked, from]);

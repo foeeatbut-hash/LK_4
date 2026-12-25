@@ -47,7 +47,8 @@ export const blanksApi = (p: string) => ({
   script: (text: string) => call<ScriptAnswer>(p, '/script', 'POST', { text }),
   tryExprs: (b: { keys: string[]; exprs: string[]; rowMark: string; mode: BlankRules['mode'] }) => call<{ tried: BlankTried[] }>(p, '/try', 'POST', b).then((r) => r.tried),
   links: (key: string) => call<{ links: Array<{ key: string; origin: BlankLinkOrigin }> }>(p, `/links?key=${enc(key)}`).then((r) => r.links),
-  setLinks: (from: string, to: string[]) => call(p, '/links', 'PUT', { from, to }),
+  /** was — что человек видел: сервер запишет только разницу и не тронет правку соседа */
+  setLinks: (from: string, was: string[], to: string[]) => call(p, '/links', 'PUT', { from, was, to }),
   made: () => call<{ made: BlankMadeView[] }>(p, '/made').then((r) => r.made),
   check: (ids: string[]) => call<{ checks: BlankCheck[] }>(p, '/made/check', 'POST', { ids }).then((r) => r.checks),
   update: (id: string) => call<{ ok: boolean; text: string; beside: boolean }>(p, `/made/${enc(id)}/update`, 'POST', {}),

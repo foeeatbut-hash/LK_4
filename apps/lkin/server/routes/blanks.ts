@@ -7,6 +7,7 @@ import { checkScript, problemsText, promptText, readScript } from '../../office/
 import { blankBytes } from '../../src/lib/blankFiles.js';
 import { buildTemplate } from '../blank/build.js';
 import { loadWorld } from '../blank/data.js';
+import { saveLinks } from '../blank/links.js';
 import { inspect, madeView, makeBeside, makeRows, openTemplate, planRows, questionsIn, Rechecker, targetsOf, tryExprs, fill, updateMade, type Answers, type Job } from '../blank/make.js';
 import { announce, archiveTemplate, bodyOf, cleanRules, createTemplate, listTemplates, MAX_TEMPLATE, revisions, saveBody, saveRules, templateRow, viewOf } from '../blank/store.js';
 import { putSample } from '../blank/place.js';
@@ -156,26 +157,8 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
     if (!(await deps.enforce(req, res, 'tags.manage'))) return;
     const from = String(req.body?.from || '');
     const world = await loadWorld(projectId);
-    const p = world.positions.get(from);
-    const want = new Set(strings(req.body?.to).filter((k) => k !== from && world.positions.has(k)));
-    if (!p) throw new AppError(404, 'Такой позиции в проекте уже нет');
-    const now = new Date();
-    const by = cardActor(req).name;
-    const db = getPrisma();
-    await db.$transaction(async (tx: any) => {
-      const before = await tx.positionLink.findMany({ where: { projectId, fromKey: from, off: true }, select: { toKey: true } });
-      await tx.positionLink.deleteMany({ where: { projectId, fromKey: from } });
-      // Связь с холста приходит сама. Внутри установки программа гадает, только пока человек
-      // ничего не отметил, поэтому оставленное из её догадки становится отметкой человека
-      const drawn = (k: string) => world.origins.get(`${from}\n${k}`) === 'canvas';
-      // Что программа находит сама, а человек убрал, запоминаем отдельно: иначе связь вернулась бы.
-      // Убранное раньше остаётся убранным, пока его не отметят снова
-      const off = new Set([...before.map((r: any) => String(r.toKey)), ...p.links].filter((k) => !want.has(k)));
-      await tx.positionLink.createMany({ data: [
-        ...[...want].filter((k) => !drawn(k)).map((toKey) => ({ projectId, fromKey: from, toKey, off: false, createdByName: by, createdAt: now })),
-        ...[...off].map((toKey) => ({ projectId, fromKey: from, toKey, off: true, createdByName: by, createdAt: now })),
-      ] });
-    });
+    if (!world.positions.has(from)) throw new AppError(404, 'Такой позиции в проекте уже нет');
+    await saveLinks(projectId, world, { from, to: strings(req.body?.to), ...(Array.isArray(req.body?.was) ? { was: strings(req.body.was) } : {}) }, cardActor(req).name);
     announce(projectId);
     res.json({ ok: true });
   }));

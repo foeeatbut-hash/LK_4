@@ -74,6 +74,20 @@ async function suite(label: string, raw: any) {
     say('снятая связь внутри установки не возвращается после следующей правки', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan', await links('el:e-cab'));
     await call('PUT', `${B}/links`, { from: 'el:e-cab', to: [] });
     say('можно убрать все связи', (await links('el:e-cab')).length === 0, await links('el:e-cab'));
+    // Двое правят один шкаф: каждый видел своё, правки не стирают друг друга
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: [], to: ['el:e-fan2'] });
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: [], to: ['el:e-fan'] });
+    say('связь, добавленная соседом, не считается убранной', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan,el:e-fan2', await links('el:e-cab'));
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: ['el:e-fan'], to: [] });
+    say('снята только та связь, которую снял человек', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan2', await links('el:e-cab'));
+    const codes: number[] = [];
+    for (let n = 0; n < 12; n++) codes.push(...(await Promise.all([0, 1, 2, 3].map((q) => call('PUT', `${B}/links`, q % 2 ? { from: 'el:e-cab', was: n % 2 ? ['el:e-fan'] : [], to: n % 2 ? [] : ['el:e-fan'] } : { from: 'el:e-cab', was: n % 2 ? ['el:e-valve'] : [], to: n % 2 ? [] : ['el:e-valve'] })))).map((x) => x.status));
+    say('одновременные сохранения связей проходят без ошибок', codes.every((c) => c === 200), codes);
+    say('после них остались связи обоих', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan2', await links('el:e-cab'));
+    const twins = await Promise.all([1, 2, 3, 4].map(() => call('POST', B, { name: 'Общий', format: 'excel' })));
+    say('одновременно созданные шаблоны получают разные имена', twins.map((x) => x.body?.template?.name).sort().join() === 'Общий,Общий (2),Общий (3),Общий (4)', twins.map((x) => x.body?.template?.name || x.body));
+    const extra = { in: twins.map((x) => String(x.body?.template?.id)) };
+    await raw.blankDocBody.deleteMany({ where: { templateId: extra } }); await raw.blankDocTemplate.deleteMany({ where: { id: extra } });
     await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan', 'el:e-fan2'] });
     await call('PUT', `${B}/links`, { from: 'tag:t-far', to: [] });
     say('убранная связь с холста не возвращается', (await links('tag:t-far')).length === 0);

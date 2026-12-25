@@ -8,6 +8,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { BlankFormat, BlankRules, BlankTemplateView } from '../../office/blank/types.js';
 import { AppError, broadcast, getPrisma } from '../context.js';
+import { retryDeadlock } from '../dbRetry.js';
+import { lockRows } from '../explorerCore.js';
 
 const CHUNK = 1024 * 1024;
 const KEEP_REVISIONS = 20;
@@ -62,7 +64,9 @@ export async function createTemplate(t: NewTemplate, by: Actor): Promise<Templat
   if (t.bytes.length > MAX_TEMPLATE) throw new AppError(413, `Файл шаблона больше ${MAX_TEMPLATE / 1048576} МБ`);
   const id = randomUUID();
   const sha = sha256(t.bytes);
-  const row = await getPrisma().$transaction(async (tx: any) => {
+  const row = await retryDeadlock(() => getPrisma().$transaction(async (tx: any) => {
+    // Двое создают шаблоны разом: по очереди второй увидит имя первого и получит «(2)»
+    await lockRows(tx, 'Project', [t.projectId]);
     const made = await tx.blankDocTemplate.create({ data: {
       id, projectId: t.projectId, name: await freeName(tx, t.projectId, t.name), note: t.note || '', shelf: String(t.shelf || '').trim().slice(0, 80), format: t.format,
       rules: JSON.stringify(cleanRules(t.rules)), script: t.script || '', rev: 1, sha, size: t.bytes.length,
@@ -70,7 +74,7 @@ export async function createTemplate(t: NewTemplate, by: Actor): Promise<Templat
     } });
     await putBody(tx, id, 1, t.bytes, sha, by.name);
     return made;
-  }, { timeout: 60_000 });
+  }, { maxWait: 15_000, timeout: 60_000 }));
   announce(t.projectId, id);
   return viewOf(row);
 }
