@@ -9,16 +9,16 @@ import { Eye, Filter, HelpCircle, PanelRightClose, Repeat2, Sigma, Table2 } from
 import { readChip, toneOf, writeChip } from '../../../../office/blank/lang';
 import type { BlankData, BlankInspect, BlankTemplateView } from '../../../../office/blank/types';
 import { useToastStore } from '../../../store/toastStore';
-import { useWindowStore } from '../../../store/windowStore';
 import { Btn, IconBtn, Select, Tabs } from '../../ui';
-import { refHref, type BlanksApi } from '../api';
+import type { BlanksApi } from '../api';
 import ChatDialog from '../ChatDialog';
 import { namesOf } from '../names';
+import { openSample } from '../openTemplate';
 import { byTag } from '../pick';
 import CheckTab from './CheckTab';
 import ChipTab from './ChipTab';
 import type { BlankEditor, Spot } from './editorLink';
-import type { Place } from './exprs';
+import { inCell, type Place } from './exprs';
 import ParamPicker, { type Pickable, type PickBase } from './ParamPicker';
 import RepeatDialog, { TableDialog } from './RepeatDialog';
 import RulesTab, { type TemplateChange } from './RulesTab';
@@ -77,8 +77,8 @@ export default function TemplatePanel({ api, t, data, shelves, editor, spot, com
   const insert = (raw: string) => { need()?.insert(raw); };
   const pick = (p: Pickable) => {
     // В тексте число без единицы не прочесть, а в столбце она стоит в заголовке
-    const unit = p.unit && !excel && !(spot.inRow && spot.rowMark) ? '1' : undefined;
-    insert(writeChip(p.raw, { unit }));
+    if (spot.inRow && /^#row\b/.test(spot.rowMark) && /^row\b/.test(p.raw)) { insert(inCell(p.raw)); return; }
+    insert(writeChip(p.raw, { unit: p.unit && !excel ? '1' : undefined }));
   };
   const check = React.useCallback(async (show: boolean) => {
     if (!editor) return;
@@ -106,7 +106,7 @@ export default function TemplatePanel({ api, t, data, shelves, editor, spot, com
     try {
       if (editor && !locked && !await editor.save()) throw new Error('Шаблон не записался, поэтому показывать пока нечего');
       const r = await api.sample(t.id, { keys, rules: t.rules, onEmpty: 'dash' });
-      useWindowStore.getState().open(refHref(r.ref));
+      openSample(r.ref);
     } catch (e: any) { addToast(e.message, 'error'); } finally { setBusy(false); }
   };
   const edit = () => {
@@ -148,18 +148,16 @@ export default function TemplatePanel({ api, t, data, shelves, editor, spot, com
   ];
   const wrong = found?.problems || 0;
   return (
-    <aside className="flex h-full min-h-0 flex-col bg-[var(--flux-bg)]" aria-label="Параметры шаблона" data-blank-panel={tab}>
+    <aside className="flex h-full min-h-0 flex-col text-[13px] bg-[var(--flux-bg)]" aria-label="Параметры шаблона" data-blank-panel={tab}>
       <div className="flex shrink-0 items-center gap-1 border-b border-[var(--flux-line)] px-2">
         <Tabs label="Панель шаблона" value={tab} onChange={(v) => { setTab(v); if (v === 'check') void check(true); }} tabs={[{ value: 'insert', label: 'Вставить' }, { value: 'chip', label: 'Параметр' }, { value: 'check', label: 'Проверка', count: wrong || undefined }, { value: 'rules', label: 'Документ' }]} />
-        <span className="flex-1" /><IconBtn label="Спрятать панель" onClick={onHide}><PanelRightClose className="h-4 w-4" /></IconBtn>
       </div>
-      {!one && samples.length > 0 && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--flux-line)] px-3 py-2">
-          <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">На примере</span>
-          <Select aria-label="Позиция-пример" value={sampleKey} onChange={setPicked} options={samples.map((p) => ({ value: p.key, label: [p.tag, p.name].filter(Boolean).join(' · ') }))} className="min-w-0 flex-1" />
-          <IconBtn label="Показать документ с данными" disabled={busy || !editor} onClick={() => void preview()}><Eye className="h-4 w-4" /></IconBtn>
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--flux-line)] px-3 py-2">
+        <span className={`text-xs text-slate-500 dark:text-slate-400 ${one || !samples.length ? 'min-w-0 flex-1 truncate' : 'shrink-0'}`}>{!samples.length ? 'В проекте нет подходящих позиций' : one ? 'Один документ на все выбранные' : 'На примере'}</span>
+        {!one && samples.length > 0 && <Select aria-label="Позиция-пример" value={sampleKey} onChange={setPicked} options={samples.map((p) => ({ value: p.key, label: [p.tag, p.name].filter(Boolean).join(' · ') }))} className="min-w-0 flex-1" />}
+        <IconBtn label="Показать документ с данными" disabled={busy || !editor} onClick={() => void preview()}><Eye className="h-4 w-4" /></IconBtn>
+        <IconBtn label="Спрятать панель" onClick={onHide}><PanelRightClose className="h-4 w-4" /></IconBtn>
+      </div>
       {tab === 'insert' && <>
         <div className="flex shrink-0 flex-wrap gap-1 border-b border-[var(--flux-line)] px-3 py-2">{quick.map(([id, label, icon]) => <Btn key={id} size="sm" disabled={locked || !editor} onClick={() => run(id)}>{icon}{label}</Btn>)}</div>
         {spot.cell && <p className="shrink-0 px-3 pt-2 text-xs text-slate-500 dark:text-slate-400">Вставится в ячейку <b className="font-semibold">{spot.cell}</b></p>}

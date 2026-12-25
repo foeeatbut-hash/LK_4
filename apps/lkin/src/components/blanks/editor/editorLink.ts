@@ -2,6 +2,7 @@
  * Просьбы панели к редактору внутри окна. У Документа параметр — поле с подписью, у Таблицы —
  * текст {{…}} в ячейке; панель об этой разнице не думает.
  */
+import { toneOf } from '../../../../office/blank/lang';
 import { chipsOfText } from '../../../../office/blank/script';
 import type { OfficeLink } from '../../office/DiskOfficeEditor';
 import { chipLabel, type Names } from '../names';
@@ -47,5 +48,8 @@ export class BlankEditor {
     else this.link.tell('blankTable', { head, row: row.map((r) => (r ? this.chip(r) : null)), repeat: this.chip(repeat) });
   }
   goto(raw: string): void { this.link.tell(this.excel ? 'blank:goto' : 'blankGoto', { key: raw }); }
-  bad(raws: string[]): void { if (!this.excel) this.link.tell('blankBad', raws); }
+  /** Лист рисует вместо записи название параметра и спрашивает его, встретив новую запись */
+  name(raws: string[]): void { this.link.tell('blank:names', { names: Object.fromEntries(raws.map((r) => [r, { label: chipLabel(r, this.names()), tone: toneOf(r) }])) }); }
+  /** Параметры, которым не нашлось данных: в редакторе они красные */
+  bad(raws: string[]): void { this.link.tell(this.excel ? 'blank:bad' : 'blankBad', raws); }
 }

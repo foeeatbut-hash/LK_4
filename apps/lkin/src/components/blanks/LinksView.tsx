@@ -77,7 +77,7 @@ export default function LinksView({ api, data, canEdit, onChanged }: { api: Blan
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--flux-line)] px-3 py-2">
           <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">{me?.tag || me?.name} управляет</span>
           <label className="relative min-w-[140px] max-w-[260px] flex-1"><Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Тег, название, установка" aria-label="Поиск оборудования" className="w-full pl-7" /></label>
-          <Select aria-label="Тип оборудования" value={cls} onChange={setCls} options={[{ value: '', label: 'Любое оборудование' }, ...classes]} />
+          <Select aria-label="Тип оборудования" value={cls} onChange={setCls} options={[{ value: '', label: 'Любое оборудование' }, ...classes]} className="!w-[200px]" />
           <label className="flex items-center gap-2 text-xs"><Switch checked={only} onChange={setOnly} label="Только отмеченные" />Только отмеченные</label>
         </div>
         {failure ? <p role="alert" className="fx-error p-3">{failure}</p> : (

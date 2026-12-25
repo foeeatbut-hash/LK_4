@@ -54,7 +54,7 @@ const MAX_UNSAVED_MS = 20_000;
 const SAVE_MS = 180_000;
 
 
-export default function DiskOfficeEditor({ kind, fileRef, overlay }: { kind: DiskEditorKind; fileRef: WindowsFileRef; overlay?: OfficeOverlay }) {
+export default function DiskOfficeEditor({ kind, fileRef, overlay, quiet }: { kind: DiskEditorKind; fileRef: WindowsFileRef; overlay?: OfficeOverlay; /** Не напоминать, что это только просмотр: окно говорит об этом само */ quiet?: boolean }) {
   const paneId = usePaneId();
   const over = useRef(overlay);
   over.current = overlay;
@@ -484,7 +484,7 @@ export default function DiskOfficeEditor({ kind, fileRef, overlay }: { kind: Dis
           <Empty title={`«${name}» не открывается`} text={failure}><Btn onClick={() => reload()}>Попробовать ещё раз</Btn></Empty>
         </div>
       )}
-      {phase === 'ready' && file.trouble && <DiskNotice trouble={file.trouble} dirty={dirty} busy={busy} on={actions} />}
+      {phase === 'ready' && file.trouble && !(quiet && file.trouble.kind === 'readonly') && <DiskNotice trouble={file.trouble} dirty={dirty} busy={busy} on={actions} />}
     </div>
   );
 }

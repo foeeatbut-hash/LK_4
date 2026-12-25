@@ -26,7 +26,7 @@ export default function BlankTemplateHost() {
   if (!ref) return <Empty title="Шаблон не выбран" text="Откройте его в программе «Бланки»." />;
   const [projectId, id] = path.split('/');
   const kind = /\.xlsx$/i.test(path) ? 'sheets' as const : 'docs' as const;
-  if (id === '~пример') return <DiskOfficeEditor key={path} kind={kind} fileRef={ref} />;
+  if (id === '~пример') return <DiskOfficeEditor key={path} kind={kind} fileRef={ref} quiet />;
   return <Editor key={`${projectId}/${id}`} projectId={projectId} id={id} kind={kind} fileRef={ref} />;
 }
 
@@ -63,26 +63,31 @@ function Editor({ projectId, id, kind, fileRef }: { projectId: string; id: strin
     return () => window.removeEventListener('socket:blanks:changed', changed);
   }, [projectId, id, load]);
 
+  const asked = React.useRef<BlankEditor | null>(null);
   const show = React.useCallback((on: boolean) => { setHidden(!on); try { localStorage.setItem(HIDDEN, on ? '0' : '1'); } catch { /* частное окно */ } }, []);
   const overlay = React.useMemo<OfficeOverlay>(() => ({
-    onLink: (l) => { setLink(l); setReady(false); setSpot(NOWHERE); },
+    // «Готов» от редактора может прийти раньше связи: сбрасываем его, только когда связь пропала
+    onLink: (l) => { setLink(l); if (!l) { setReady(false); setSpot(NOWHERE); } },
     onTell: (what, payload) => {
       if (what === 'blank:ready') setReady(true);
       if (what === 'blank:selection') setSpot(spotOf(kind === 'sheets', payload));
+      if (what === 'blank:names' && Array.isArray(payload?.keys)) asked.current?.name(payload.keys.map(String));
       if (what === 'blank:done' && payload && !payload.ok) addToast(payload.text || 'Редактор не смог этого сделать', 'error');
       if (what === 'blank:command') { if (payload?.command !== 'preview') show(true); setCommand((c) => ({ name: String(payload?.command || ''), n: c.n + 1 })); }
     },
   }), [kind, addToast, show]);
   const editor = React.useMemo(() => (link ? new BlankEditor(link, () => now.current.names, () => now.current.spot) : null), [link]);
-  // Вкладку «Шаблон» редактор показывает по просьбе: в обычных документах её нет
-  React.useEffect(() => { if (editor) editor.on(); }, [editor, ready]);
+  asked.current = editor;
+  // Вкладку «Шаблон» редактор показывает по просьбе: в обычных документах её нет.
+  // Повтор при новых названиях: лист спросит подписи заново
+  React.useEffect(() => { if (editor) editor.on(); }, [editor, ready, names]);
 
   if (failure && !t) return <Empty title="Шаблон не открывается" text={failure} />;
   const locked = !can(user as any, 'blanks.manage') || !!t?.archived;
   return (
     <div className="@container flex h-full min-h-0 w-full" data-blank-template-editor={id}>
       <div className="relative min-w-0 flex-1">
-        <DiskOfficeEditor key={turn} kind={kind} fileRef={fileRef} overlay={overlay} />
+        <DiskOfficeEditor key={turn} kind={kind} fileRef={fileRef} overlay={overlay} quiet={locked} />
         {hidden && <IconBtn label="Показать панель параметров" onClick={() => show(true)} className="absolute right-3 top-1/2 z-10 border border-[var(--flux-line)] bg-white dark:bg-slate-900"><PanelRightOpen className="h-4 w-4" /></IconBtn>}
       </div>
       {/* Спрятанная панель остаётся на месте: команды ленты и окна «Расчёт», «Условие» живут в ней */}

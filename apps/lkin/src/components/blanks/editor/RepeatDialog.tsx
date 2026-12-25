@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Btn, Dialog, Field, IconBtn, Input, Select, Status, Switch } from '../../ui';
 import { chipLabel } from '../names';
 import ConditionEditor from './ConditionEditor';
-import { bases, readRepeat, repeatRaw, type Repeat } from './exprs';
+import { bases, inCell, readRepeat, repeatRaw, rowsText, type Repeat } from './exprs';
 import type { PickBase } from './ParamPicker';
 import ParamPicker from './ParamPicker';
 import { useTried } from './useTried';
@@ -31,7 +31,7 @@ function Source({ value, onChange, dir, base, sample }: { value: Repeat; onChang
         <Field label="Если список пуст"><Input value={value.empty} onChange={(e) => onChange({ ...value, empty: e.target.value })} placeholder={dir === 'row' ? 'убрать строку' : 'убрать эту часть'} /></Field>
       </div>
       <Only value={value.where} onChange={(where) => onChange({ ...value, where })} base={inside} sample={dir === 'row' ? 'Первая строка' : 'Первая позиция'} />
-      {got && <Status tone={got.empty ? 'amber' : 'emerald'} title={got.text}>{got.empty ? `${sample}: в списке никого нет` : `${sample}: ${got.text}`}</Status>}
+      {got && <Status tone={got.empty ? 'amber' : 'emerald'} title={got.text}>{got.empty ? `${sample}: в списке никого нет` : `${sample}: ${rowsText(got.text)}`}</Status>}
     </>
   );
 }
@@ -73,7 +73,7 @@ export function TableDialog({ base, sample, onClose, onDone }: { base: PickBase;
   const move = (i: number, by: number) => setCols((was) => { const next = [...was]; const [x] = next.splice(i, 1); next.splice(i + by, 0, x); return next; });
   return (
     <Dialog title="Таблица: строка на каждую позицию" width="max-w-2xl" onClose={onClose} footer={<>
-      <Btn onClick={onClose}>Отмена</Btn><Btn tone="primary" disabled={!cols.length} onClick={() => onDone(cols.map((c) => c.head), cols.map((c) => c.raw), repeatRaw(r, 'row'))}>Вставить таблицу</Btn>
+      <Btn onClick={onClose}>Отмена</Btn><Btn tone="primary" disabled={!cols.length} onClick={() => onDone(cols.map((c) => c.head), cols.map((c) => inCell(c.raw)), repeatRaw(r, 'row'))}>Вставить таблицу</Btn>
     </>}>
       <div className="flex flex-col gap-3">
         <Source value={r} onChange={setR} dir="row" base={base} sample={sample} />

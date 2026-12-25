@@ -5,7 +5,8 @@
 import React from 'react';
 import { FileInput, FileSpreadsheet, FileText, Plus, Sparkles } from 'lucide-react';
 import type { BlankData, BlankFormat, BlankTemplateView } from '../../office/blank/types';
-import { blanksApi, templateHref } from '../components/blanks/api';
+import { openTemplate } from '../components/blanks/openTemplate';
+import { blanksApi } from '../components/blanks/api';
 import ChatDialog from '../components/blanks/ChatDialog';
 import FillView from '../components/blanks/FillView';
 import Gallery from '../components/blanks/Gallery';
@@ -16,7 +17,6 @@ import { Btn, Empty, SectionHead, Tabs } from '../components/ui';
 import { can } from '../lib/permissions';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
-import { useWindowStore } from '../store/windowStore';
 
 type Tab = 'templates' | 'made' | 'links';
 export default function BlanksScreen() {
@@ -56,9 +56,13 @@ function Blanks({ projectId }: { projectId: string }) {
 
   const shelves = React.useMemo(() => [...new Set((list || []).map((t) => t.shelf).filter(Boolean))], [list]);
   const start = async (make: () => Promise<BlankTemplateView>) => {
-    try { const t = await make(); load(); useWindowStore.getState().open(templateHref(t)); } catch (e: any) { addToast(e.message, 'error'); }
+    try { const t = await make(); load(); openTemplate(t); } catch (e: any) { addToast(e.message, 'error'); }
   };
-  const blank = (format: BlankFormat) => void start(() => api.create({ format, rules: { mode: 'each', forClass: data?.positions.some((p) => p.cls === 'ШКАФ') ? 'ШКАФ' : '' } }));
+  // Кнопку могут нажать раньше, чем пришли данные проекта: тогда дождаться их, а не решить, что шкафов нет
+  const blank = (format: BlankFormat) => void start(async () => {
+    const { positions } = data || await api.data();
+    return api.create({ format, rules: { mode: 'each', forClass: positions.some((p) => p.cls === 'ШКАФ') ? 'ШКАФ' : '' } });
+  });
   const take = async (f: File | undefined) => { if (f) await start(async () => api.importFile(f.name, await f.arrayBuffer())); if (file.current) file.current.value = ''; };
   const create = (primary: boolean) => canEdit && <Btn tone={primary ? 'primary' : 'plain'} data-blank-create onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}><Plus />Создать шаблон</Btn>;
   const t = filling ? list?.find((x) => x.id === filling) : null;

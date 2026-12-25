@@ -60,8 +60,10 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
       const known = params.get(at);
       if (known) { known.total++; if (x.value) known.filled++; if (!known.unit) known.unit = x.unit; } else params.set(at, { cls: p.cls, group: x.group, key: x.key, unit: x.unit, filled: x.value ? 1 : 0, total: 1 });
     }
+    /** Установка позиции именем, а не ключом: его читают и по нему ищут */
+    const unitOf = (p: { key: string; unit: string }) => { const u = p.unit && p.unit !== p.key ? world.positions.get(p.unit) : undefined; return u ? u.name || u.tag : ''; };
     const data: BlankData = {
-      positions: [...world.positions.values()].map((p) => ({ key: p.key, tag: p.tag, name: p.name, brand: p.brand, cls: p.cls, kind: p.kind, system: p.system, unit: p.unit, links: p.links.length })),
+      positions: [...world.positions.values()].map((p) => ({ key: p.key, tag: p.tag, name: p.name, brand: p.brand, cls: p.cls, kind: p.kind, system: p.system, unit: unitOf(p), links: p.links.length })),
       classes: CLASSES.map((c) => ({ id: c.id, title: c.title, plural: c.plural })), project: [...world.project.values()], params: [...params.values()],
     };
     res.json(data);

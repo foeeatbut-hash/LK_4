@@ -4,6 +4,7 @@
  */
 import { classOf, norm, num, parse, readChip, writeChip, RELATIONS, type Ast, type Seg } from '../../../../office/blank/lang';
 import type { BlankMode, BlankParamInfo } from '../../../../office/blank/types';
+import { count } from '../api';
 import type { Names } from '../names';
 
 /** Откуда берётся параметр там, где стоит курсор */
@@ -27,7 +28,7 @@ export type Test = 'filled' | 'empty' | '=' | '!=' | '>' | '<' | '>=' | '<=' | '
 export interface Rule { left: string; test: Test; right: string }
 export interface Rules { join: 'and' | 'or'; list: Rule[] }
 export const TESTS: Array<{ value: Test; label: string }> = [
-  { value: 'filled', label: 'заполнено или есть' }, { value: 'empty', label: 'пусто или нет' }, { value: '=', label: 'равно' }, { value: '!=', label: 'не равно' },
+  { value: 'filled', label: 'заполнено' }, { value: 'empty', label: 'не заполнено' }, { value: '=', label: 'равно' }, { value: '!=', label: 'не равно' },
   { value: '>', label: 'больше' }, { value: '<', label: 'меньше' }, { value: '>=', label: 'не меньше' }, { value: '<=', label: 'не больше' }, { value: 'has', label: 'содержит' },
 ];
 export const lone = (t: Test): boolean => t === 'filled' || t === 'empty';
@@ -95,3 +96,10 @@ export function readRepeat(raw: string, names: Names, mode: BlankMode): Repeat {
   const cls = last.own ? '' : classOf(last.w, names);
   return { base: srcOf({ t: 'path', v: cls ? ast.v.slice(0, -1) : ast.v }), cls, where: c.opt.where || '', sort: c.opt.sort || '', empty: c.opt.empty || '', keep: Object.fromEntries(Object.entries(c.opt).filter(([k]) => !['where', 'sort', 'empty'].includes(k))) };
 }
+/**
+ * Значение в строке повтора. У одной позиции из десяти нет марки — это не повод не делать
+ * документ, поэтому пустая клетка сразу получает прочерк; в тексте о пустом спросят
+ */
+export const inCell = (raw: string): string => (raw === 'n' || /\|/.test(raw) ? raw : writeChip(raw, { empty: 'dash' }));
+/** Ответ сервера о повторе «3: В-01, КЛ-01, М-01» — словами */
+export const rowsText = (text: string): string => text.replace(/^(\d+): /, (_m, n: string) => `${count(Number(n), 'позиция', 'позиции', 'позиций')}: `);

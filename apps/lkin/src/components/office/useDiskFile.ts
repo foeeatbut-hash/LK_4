@@ -155,7 +155,8 @@ export function useDiskFile(ref: WindowsFileRef, app: 'docs' | 'sheets' | 'pdf' 
     changed ? { kind: 'changed' }
     : gone ? { kind: 'gone', text: gone }
     : meta?.lock ? { kind: 'lock', text: meta.lock.text }
-    : mode === 'view' ? { kind: 'held', free: !holder, text: holder ? (holder.lost ? `${holder.name} потерял связь, правка пока за ним` : `Файл правит ${holder.name}`) : 'Правка свободна' }
+    // Править нельзя вообще — тогда и предлагать «Править» нечего: ниже скажем, почему
+    : mode === 'view' && !(alone && meta && !meta.writable) ? { kind: 'held', free: !holder, text: holder ? (holder.lost ? `${holder.name} потерял связь, правка пока за ним` : `Файл правит ${holder.name}`) : 'Правка свободна' }
     : meta && !meta.writable ? { kind: 'readonly', text: meta.reason || 'Файл только для чтения' }
     : meta?.rescue ? { kind: 'rescue', rescue: meta.rescue }
     : error ? { kind: 'error', ...error }

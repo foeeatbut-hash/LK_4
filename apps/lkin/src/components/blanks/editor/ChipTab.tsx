@@ -5,6 +5,7 @@ import { parse, readChip, toneOf, writeChip } from '../../../../office/blank/lan
 import { Btn, Empty, Field, Input, Select, Status, Switch } from '../../ui';
 import { chipLabel } from '../names';
 import type { Spot } from './editorLink';
+import { rowsText } from './exprs';
 import type { PickBase } from './ParamPicker';
 import PickButton from './PickButton';
 import { useTried } from './useTried';
@@ -36,7 +37,7 @@ export default function ChipTab({ spot, chosen, onChoose, base, sample, locked, 
       <div className="flex flex-col gap-1">
         <span className="text-[15px] font-semibold text-slate-900 dark:text-white">{chipLabel(chosen, base.names)}</span>
         <span className="text-xs text-slate-500 dark:text-slate-400">{KIND[tone]}</span>
-        {got && !closing && <Status tone={problems.some((p) => p.level === 'error') ? 'rose' : got.empty ? 'amber' : 'emerald'} title={got.text}>{problems.length ? problems[0].text : got.empty ? `${sample}: ${chip.dir ? 'в списке никого нет' : 'не заполнено'}` : `${sample}: ${chip.dir === 'if' || chip.dir === 'show' ? (got.text === 'да' ? 'останется' : 'уберётся') : got.text}`}</Status>}
+        {got && !closing && <Status tone={problems.some((p) => p.level === 'error') ? 'rose' : got.empty ? 'amber' : 'emerald'} title={got.text}>{problems.length ? problems[0].text : got.empty ? `${sample}: ${chip.dir ? 'в списке никого нет' : 'не заполнено'}` : `${sample}: ${chip.dir === 'if' || chip.dir === 'show' ? (got.text === 'да' ? 'останется' : 'уберётся') : chip.dir ? rowsText(got.text) : got.text}`}</Status>}
         {problems[0]?.hint && !locked && <span className="flex flex-wrap items-center gap-1 text-xs">Похоже на: {problems[0].hint.map((h) => <Btn key={h} size="sm" onClick={() => put(chip.expr.replace(problems[0].src === chip.expr && /\[[^\]]*\]$/.test(chip.expr) ? /\[[^\]]*\]$/ : /[^.]+$/, /^[a-z]/i.test(h) && !/\s/.test(h) ? h : `[${h}]`), {})}>{h}</Btn>)}</span>}
       </div>
       {closing ? <p className="text-xs text-slate-500 dark:text-slate-400">Граница повтора или условия. Настройки в начальной отметке, выше в документе.</p>

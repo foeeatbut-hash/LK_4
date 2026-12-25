@@ -13,8 +13,9 @@ import { useFluxSaveStore } from '../../store/fluxSaveStore';
 import { useToastStore } from '../../store/toastStore';
 import { useWindowStore } from '../../store/windowStore';
 import { Badge, Btn, Empty, Field, IconBtn, Input, Select, Status, Switch, Toolbar } from '../ui';
-import { count, docs, refHref, templateHref, type Answers, type BlanksApi, type OnEmpty } from './api';
+import { count, docs, type Answers, type BlanksApi, type OnEmpty } from './api';
 import { folderTitle, parentOf, showFolder, startFolder, type Folder } from './folder';
+import { openSample, openTemplate } from './openTemplate';
 import NameField from './NameField';
 import { namesOf } from './names';
 import { byTag, findPicks, NOTHING, type Picked } from './pick';
@@ -95,7 +96,7 @@ export default function FillView({ api, template, data, canEdit, onBack, onDone 
     setFolder({ rootId: ref.rootId, relativePath: ref.relativePath, title });
   };
   const preview = async (key: string) => {
-    try { const r = await api.sample(template.id, { keys: one ? keys : [key], answers, rules, onEmpty: 'dash' }); useWindowStore.getState().open(refHref(r.ref)); }
+    try { const r = await api.sample(template.id, { keys: one ? keys : [key], answers, rules, onEmpty: 'dash' }); openSample(r.ref); }
     catch (e: any) { addToast(e.message, 'error'); }
   };
   const make = async () => {
@@ -118,7 +119,7 @@ export default function FillView({ api, template, data, canEdit, onBack, onDone 
     { title: 'Наименование', width: 'minmax(140px,2.2fr)', show: (p) => <span title={p.name}>{p.name || '—'}</span> },
     { title: 'Установка', width: 'minmax(60px,.8fr)', show: (p) => p.unit || p.system || '—' },
     { title: 'Управляет', width: '76px', show: (p) => <span className="tabular-nums">{p.links || '—'}</span> },
-    { title: 'Готовность', width: 'minmax(96px,1.2fr)', show: (p) => {
+    { title: 'Готовность', width: 'minmax(130px,1.6fr)', show: (p) => {
       const r = plan.get(p.key);
       if (!picked.on.has(p.key) || one) return null;
       return !r ? <span className="text-slate-400">…</span> : r.missing.length
@@ -135,7 +136,7 @@ export default function FillView({ api, template, data, canEdit, onBack, onDone 
         <span className="min-w-0 truncate text-[13px] font-semibold text-slate-900 dark:text-white" title={template.note || template.name}>{template.name}</span>
         <Badge>{template.format === 'excel' ? 'Excel' : 'Word'}</Badge>
         <span className="flex-1" />
-        {canEdit && <Btn onClick={() => useWindowStore.getState().open(templateHref(template))}><Pencil />Изменить шаблон</Btn>}
+        {canEdit && <Btn onClick={() => openTemplate(template)}><Pencil />Изменить шаблон</Btn>}
       </Toolbar>
       <div className="flex min-h-0 flex-1 flex-col @[860px]:flex-row">
         <div className="flex min-h-[220px] min-w-0 flex-1 flex-col">
@@ -151,7 +152,7 @@ export default function FillView({ api, template, data, canEdit, onBack, onDone 
           <PositionList list={shown} picked={picked} onPick={setPicked} columns={columns} label="Для чего сделать документы"
             empty={<Empty title={data.positions.length ? 'Ничего не найдено' : 'В проекте нет оборудования и тегов'} text={data.positions.length ? 'Измените поиск или выберите другой тип оборудования.' : 'Заведите их в «Оборудовании» или «Тегах».'} />} />
         </div>
-        <aside className="fx-side flex max-h-[55%] w-full shrink-0 flex-col gap-4 overflow-y-auto border-l border-[var(--flux-line)] p-4 @[860px]:max-h-none @[860px]:w-[340px]" aria-label="Настройки документов">
+        <aside className="fx-side flex max-h-[55%] text-[13px] w-full shrink-0 flex-col gap-4 overflow-y-auto border-l border-[var(--flux-line)] p-4 @[860px]:max-h-none @[860px]:w-[340px]" aria-label="Настройки документов">
           <div className="flex flex-col gap-1">
             <span className="fx-label">Куда сохранить</span>
             <div className="flex gap-1.5"><span className="fx-input block min-w-0 flex-1 truncate leading-7" title={folder.title} data-blank-folder>{folder.title}</span><Btn onClick={() => void pickFolder()}><FolderOpen />Выбрать</Btn></div>
@@ -212,7 +213,7 @@ function RunView({ run, folder, template, onStop, onAgain, onBack }: { run: { ro
             <Btn tone="primary" onClick={onAgain}>{bad ? 'Вернуться к выбору' : 'Сделать ещё'}</Btn>
           </>}
         </div>
-        <div className="h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-valuemin={0} aria-valuemax={run.total} aria-valuenow={run.rows.length}><div className="h-full bg-emerald-600 transition-[width]" style={{ width: `${(run.rows.length / Math.max(1, run.total)) * 100}%` }} /></div>
+        {run.busy && <div className="h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-valuemin={0} aria-valuemax={run.total} aria-valuenow={run.rows.length}><div className="h-full bg-emerald-600 transition-[width]" style={{ width: `${(run.rows.length / Math.max(1, run.total)) * 100}%` }} /></div>}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="fx-table w-full"><tbody>
