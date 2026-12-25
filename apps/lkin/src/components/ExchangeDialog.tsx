@@ -20,7 +20,7 @@ import { Download, Upload, ClipboardCopy, X, Loader2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useNavigate } from 'react-router-dom';
 import { useToastStore } from '../store/toastStore';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { saveNewFile } from '../lib/officeFiles';
 import { saveBlob } from '../lib/saveToWindows';
 import {
   summary, blocker, toCsv, toClipboard, fileName, pickColumns,
@@ -82,10 +82,10 @@ export default function ExchangeDialog(p: ExchangeProps) {
         XLSX.utils.book_append_sheet(book, sheet, p.section.slice(0, 28) || 'Данные');
         const out = XLSX.write(book, { bookType: 'xlsx', type: 'array' });
         if (target === 'office') {
-          const made = await saveNewFile(out, name, 'exports');
-          addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
+          const made = await saveNewFile(out, name);
+          addToast(made.said, 'success');
           p.onClose();
-          navigate(editorHref(made));
+          if (made.href) navigate(made.href);
           return;
         }
         const saved = await saveBlob(name, new Blob([out], { type: 'application/octet-stream' }));

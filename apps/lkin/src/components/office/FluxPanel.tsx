@@ -5,7 +5,7 @@ import { Btn, Empty, IconBtn, Input } from '../ui';
 import ProjectDataPanel from './ProjectDataPanel';
 import TextTranslationPanel from './TextTranslationPanel';
 import FileEnglishVersion from '../translate/FileEnglishVersion';
-import { editorHref, saveNewFile } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
 import { fileName as exportFileName, toCsv, toXlsx } from '../../lib/exchange';
 import { loadProcurementStages, loadStageTemplates, resolveTemplate } from '../../lib/procurementStages';
 import { rowsOfProject } from '../../lib/equipmentRows';
@@ -409,8 +409,8 @@ export default function FluxPanel(props: FluxPanelProps) {
       } else {
         const bytes = await toXlsx(headers, body, title);
         if (format === 'office') {
-          const made = await saveNewFile(bytes, name, 'exports');
-          navigate(editorHref(made));
+          const made = await saveNewFile(bytes, name);
+          if (made.href) navigate(made.href);
         } else if (!await downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name)) return;
       }
       setInsertMessage(`${format === 'csv' ? 'CSV сохранён.' : format === 'office' ? 'Книга сохранена в Офисе.' : 'XLSX сохранён.'} · ${rows.length} строк`);

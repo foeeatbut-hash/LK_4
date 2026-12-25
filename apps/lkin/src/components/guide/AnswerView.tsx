@@ -3,7 +3,8 @@ import { ArrowRight, BookOpen, ChevronRight, ExternalLink, MapPin, Play } from '
 import { useGuideStore } from '../../guide/store';
 import type { GuideAction, GuideCard, GuideMessage, GuideTable } from '../../guide/types';
 import { exportTableToExcel, exportTableToWord } from '../../guide/support/tableExport';
-import { editorHref, saveNewFile } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
+import { useToastStore } from '../../store/toastStore';
 
 // ── Отрисовка ответа (карточки, таблицы, уточнения) ──
 
@@ -27,7 +28,7 @@ function ActionChip({ action, onRun }: { action: GuideAction; onRun: (a: GuideAc
 
 function AnswerTable({ table }: { table: GuideTable }) {
   const runAction = useGuideStore((s) => s.runAction);
-  const projectId = useGuideStore((s) => s.projectId);
+  const addToast = useToastStore((s) => s.addToast);
   const [sort, setSort] = useState<{ column: number; direction: 1 | -1 } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [exporting, setExporting] = useState(false);
@@ -59,8 +60,9 @@ function AnswerTable({ table }: { table: GuideTable }) {
       const rows = selected.size ? table.rows.filter((_, i) => selected.has(i)) : table.rows;
       const source = { title: table.title, columns: table.columns, rows };
       const file = format === 'xlsx' ? await exportTableToExcel(source) : exportTableToWord(source);
-      const saved = await saveNewFile(file.bytes, file.name, 'exports', undefined, projectId || undefined);
-      runAction({ kind: 'navigate', label: 'Открыть файл', route: editorHref(saved) });
+      const saved = await saveNewFile(file.bytes, file.name);
+      addToast(saved.said, 'success');
+      if (saved.href) runAction({ kind: 'navigate', label: 'Открыть файл', route: saved.href });
     } catch (error) {
       setExportError(error instanceof Error ? `Не удалось создать файл: ${error.message}` : 'Не удалось создать файл. Проверьте соединение и повторите.');
     } finally { setExporting(false); }

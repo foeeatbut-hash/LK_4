@@ -14,7 +14,7 @@ import { useCatalogLive } from '../components/catalog/useCatalogLive';
 import { useToastStore } from '../store/toastStore';
 import { useWindowStore } from '../store/windowStore';
 import { can } from '../lib/permissions';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { saveNewFile } from '../lib/officeFiles';
 import NoProject from '../components/NoProject';
 import SectionErrorBoundary from '../components/SectionErrorBoundary';
 import ItemsTable from '../components/builder/ItemsTable';
@@ -142,8 +142,8 @@ export default function BuilderScreen() {
       const bytes = await exportListXlsx(catalog, b.items, b.list?.name || 'Спецификация');
       const name = `${(b.list?.name || 'Спецификация').replace(/[\\/:*?"<>|]+/g, '-')}.xlsx`;
       const made = await saveNewFile(bytes, name);
-      addToast(`Спецификация выгружена: ${made.name}`, 'success');
-      navigate(editorHref(made));
+      addToast(made.said, 'success');
+      if (made.href) navigate(made.href);
     } catch (e: any) { addToast(e?.message || 'Не выгрузилось', 'error'); }
   };
 
