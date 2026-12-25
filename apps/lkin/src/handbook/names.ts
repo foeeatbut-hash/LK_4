@@ -65,6 +65,7 @@ export const THING_RU: Record<string, string> = {
   DocStandard: 'стандарт документооборота',
   Equipment: 'оборудование',
   EquipmentHistory: 'история оборудования',
+  EquipmentRecord: 'установка или отдельное изделие',
   EquipmentSystem: 'система оборудования',
   FeedbackAttachment: 'вложение обращения',
   FeedbackComment: 'сообщение в обращении',

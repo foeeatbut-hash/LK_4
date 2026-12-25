@@ -84,7 +84,7 @@ function send(P, give, drop) { const op = uid(); MINE.add(op); QUE.push({ op, ch
 async function pump() {
   if (busy || !QUE.length) return; busy = true; let wait = 0;
   try { await ENV.save(QUE[0]); QUE.shift(); off = false; } catch (e) {
-    if (e.status >= 400 && e.status < 500 && e.status !== 408) { QUE = []; undo = []; off = false; DIRTY.add('*'); ENV.fail(e.message); } else { off = true; wait = 4000; }
+    if (e.status >= 400 && e.status < 500 && e.status !== 408) { QUE = []; undo = []; off = false; DIRTY.add('*'); $('#toast').hidden = true; ENV.fail(e.message); } else { off = true; wait = 4000; }
   }
   busy = false; saveMark(); if (QUE.length) { if (wait) setTimeout(pump, wait); else pump(); } else refresh();
 }
@@ -122,7 +122,7 @@ function plan(ids) {
   ids.forEach((id) => { const e = IX.get(id); if (!e) return; if (e.l === 'U') { put(e); e.els.filter((x) => AUTO(x.l)).forEach(put); } else if (e.l === '#') e.els.filter((x) => AUTO(x.l)).forEach(put); else put(e); });
   return list;
 }
-// Тег компании выключен: у позиции без кода KKS тег строится по схеме проекта, элемент 10SAD12AH001_KA40, деталь внутри него 10SAD12AH001_KN01-M01
+// Тег компании выключен: у позиции без кода KKS тег строится по схеме проекта, элемент 10AAA10AH001_KA40, деталь внутри него 10AAA10AH001_KN01-M01
 const KKL = { K: ['KA', 10], F: ['KT', 10], X: ['KC', 10], V: ['KN', 1], N: ['-E', 10] };
 function schemeTag(e) {
   if (e.kks) return e.kks; if (e.l === 'U') return e.m.name; const o = e.up || (e.unit ? e.unit.id : e.upEq), base = topT(o) || (IX.get(o) || {}).kks || ''; if (!base) return '';

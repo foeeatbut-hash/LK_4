@@ -5,6 +5,7 @@
  * варианта: права по выбранному проекту, новые байты вместо записи, ничего не
  * хранится на сервере.
  */
+import { recordTable } from './equipmentSeed';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import JSZip from 'jszip';
@@ -37,14 +38,13 @@ const prisma: any = {
     count: async () => tags.length,
     aggregate: async () => ({ _max: { createdAt: null, updatedAt: null } }),
   },
-  equipmentSystem: { findMany: async () => [] },
+  equipmentRecord: recordTable(),
   catalogClass: { findMany: async () => [{ id: 'seeded' }] },
   catalogManufacturer: { findMany: async () => [] },
   catalogFamily: { findMany: async () => [] },
   catalogComponent: { findMany: async () => [] },
   catalogTagRule: { findMany: async () => [] },
   blankTemplate: { count: async () => 1 },
-  componentElement: { findMany: async () => [], count: async () => 0, aggregate: async () => ({ _max: { updatedAt: null } }) },
   appSetting: { findFirst: async () => null },
   // Каталог проверяет индексы через PRAGMA: хватает запомнить созданные
   $queryRawUnsafe: async (sql: string) => {

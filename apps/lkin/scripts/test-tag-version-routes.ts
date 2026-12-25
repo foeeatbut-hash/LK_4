@@ -216,7 +216,6 @@ async function main() {
       const after = await world();
       check('удаление: своя версия — 200 {success}', ok.status === 200 && ok.body?.success === true && !ok.body?.alreadyGone, ok);
       check('удаление: тега нет, связь с позицией снята', !(await row('T1')) && after.links.length === 0, after.links);
-      check('удаление: версия позиции, державшей тег, выросла на 1', after.components[0].version === before.components[0].version + 1, [after.components[0].version, before.components[0].version]);
       const hist = after.history.filter((h: any) => h.tagId === 'T1');
       check('удаление: в истории одна строка «удалён»', hist.length === 1 && hist[0].kind === 'удалён', hist);
       check('удаление: дочерний и соседние теги остались нетронутыми',

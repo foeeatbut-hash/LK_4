@@ -446,9 +446,9 @@ console.log('\n9. Храповик дизайна (docs/methodology/01-design.md
     'разрядка (tracking-wide/wider/widest)': 0,
     'курсив (italic)': 2,
     'цветная полоса слева (border-l-2/4)': 11,
-    'значок в зелёном квадратике': 12,
+    'значок в зелёном квадратике': 1,
     'крупная тень (shadow-lg/xl/2xl)': 18,
-    'половинные оттенки (slate-503, emerald-995…)': 336,
+    'половинные оттенки (slate-503, emerald-995…)': 301,
   };
   const STD = new Set([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
   const PATTERNS: Record<string, RegExp> = {
@@ -541,7 +541,6 @@ console.log('\n10. Запись в версионные модели не обх
     }
     return n;
   }), {
-    'server/equipmentParamAccess.ts': { n: 1, why: 'тип параметра функции, а не запись' },
   });
 
   // 3. Версию ставят руками значением (а не `increment`): «хватка» строки перед записью, откат
@@ -574,9 +573,9 @@ console.log('\n10. Запись в версионные модели не обх
     return out;
   };
   const guarded = tally((_rel, src) => callsOf(src).filter((c) => /\bopenCheck\s*:/.test(c)).length);
-  // Позиция; установка и тег; реестр ВДР и его строка. Убрали защиту у одного из них — число упадёт
-  ok('guardedDelete: защита открытой записи стоит у удаления позиции, установки, тега, реестра и строки ВДР, проекта и пункта справочника',
-    guarded['server/routes/equipmentEdit.ts'] === 1 && guarded['server/routes/tags.ts'] === 2 && guarded['server/routes/vdr.ts'] === 2
+  // Тег; реестр ВДР и его строка. Убрали защиту у одного из них — число упадёт
+  ok('guardedDelete: защита открытой записи стоит у удаления тега, реестра и строки ВДР, проекта и пункта справочника',
+    guarded['server/routes/tags.ts'] === 1 && guarded['server/routes/vdr.ts'] === 2
       && guarded['server/routes/projects.ts'] === 1 && guarded['server/routes/dictionaries.ts'] === 1, guarded);
   compare('guardedDelete без openCheck', tally((_rel, src) => callsOf(src).filter((c) => !/\bopenCheck\s*:/.test(c)).length), {
     // 'server/routes/…': { n: 1, why: 'строки 2–4 очерёдности: … (удаление вне оборудования)' },

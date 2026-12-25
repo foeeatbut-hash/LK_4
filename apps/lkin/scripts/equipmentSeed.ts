@@ -25,3 +25,14 @@ export const calcUnit = (name: string, fan = 'ВСК-6') => ({
 });
 export const addUnit = (key: string, ord: number, src: any): Change => ({ op: 'new', key, ord, doc: emptyDoc('unit', src) });
 export const addSolo = (key: string, ord: number, src: any): Change => ({ op: 'new', key, ord, doc: emptyDoc('solo', src) });
+
+type Group = [string, Array<[string, string, string?]>];
+/** Отдельное изделие строкой таблицы: `l` — вид (V вентилятор, K клапан, F фильтр) */
+export const soloRow = (projectId: string, key: string, l: string, groups: Group[] = [], ord = 1) => ({
+  projectId, key, ord, rev: `${projectId}:${key}:${JSON.stringify(groups)}`,
+  body: JSON.stringify(emptyDoc('solo', { kks: key, row: '1', file: 'Спецификация 9.1', name: key, brand: 'ТЕСТ', l, own: l, dis: '', g: groups.map(([t, rows]) => [t, rows.map(([k, v, u]) => [k, v, u || ''])]) })),
+});
+/** Подставная таблица позиций для проверок без базы */
+export const recordTable = (rows: ReturnType<typeof soloRow>[] = []) => ({
+  findMany: async ({ where }: any) => rows.map((r) => ({ id: r.rev, ...r })).filter((r) => (where?.projectId ? r.projectId === where.projectId : true) && (where?.id?.in ? where.id.in.includes(r.id) : true)),
+});

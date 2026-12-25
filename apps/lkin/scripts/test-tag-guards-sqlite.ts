@@ -11,8 +11,7 @@
  *  E8  библиотечные схемы и справочники правит только администратор;
  *  E9  резерв счётчика получает id, снимается по нему и проверяется на пересечения;
  *  E10 замороженная позиция стенда не правится присланным `status`;
- *  E11 правила тегов проекта — с правом «Справочники и шаблоны» и сверкой версии;
- *  E12 тег не привязывается к позиции другого проекта и ко второй позиции.
+ *  E11 правила тегов проекта — с правом «Справочники и шаблоны» и сверкой версии.
  *
  * Запуск: npx tsx scripts/test-tag-guards-sqlite.ts
  */
@@ -96,14 +95,11 @@ async function main() {
       const foreign = await send('boss', 'POST', '/api/projects/p1/tags/capture-undo', { deleteIds: [manualId], restore: [], seen: { [manualId]: manual.body.tag.version } });
       check('E4 тег, заведённый не захватом, отмена не удаляет — 409', foreign.status === 409 && !!(await raw.tag.findUnique({ where: { id: manualId } })), foreign);
       // Привязанный к оборудованию тег
-      await raw.equipmentSystem.create({ data: { id: 's1', name: 'у1', projectId: 'p1' } });
-      await raw.monoblock.create({ data: { id: 'm1', name: 'мн1', systemId: 's1' } });
-      await raw.componentElement.create({ data: { id: 'c1', name: 'бл1.1', itemCode: 'бл1.1', monoblockId: 'm1' } });
-      await raw.componentElement.update({ where: { id: 'c1' }, data: { tags: { connect: { id: ids[0] } } } });
+      await raw.tag.update({ where: { id: ids[0] }, data: { positionId: 'position-1' } });
       const vers = Object.fromEntries((await raw.tag.findMany({ where: { id: { in: ids } } })).map((t: any) => [t.id, t.version]));
       const bound = await send('boss', 'POST', '/api/projects/p1/tags/capture-undo', { deleteIds: ids, restore: [], seen: vers });
       check('E4 тег, привязанный к оборудованию, отмена не удаляет — 409, ничего не удалено', bound.status === 409 && (await raw.tag.count({ where: { id: { in: ids } } })) === 2, bound);
-      await raw.componentElement.update({ where: { id: 'c1' }, data: { tags: { disconnect: { id: ids[0] } } } });
+      await raw.tag.update({ where: { id: ids[0] }, data: { positionId: null } });
       const ok = await send('boss', 'POST', '/api/projects/p1/tags/capture-undo', { deleteIds: ids, restore: [], seen: vers });
       check('E4 с правом и версиями отмена удаляет заведённое захватом', ok.status === 200 && ok.body.deleted === 2, ok);
     }
@@ -199,21 +195,6 @@ async function main() {
       const a = await send('boss', 'PUT', '/api/projects/p1/tag-policy', { policy: first.body.policy, expectedVersion: v });
       const b = await send('boss', 'PUT', '/api/projects/p1/tag-policy', { policy: first.body.policy, expectedVersion: v });
       check('E11 первая правка проходит, вторая по той же версии — 409', a.status === 200 && b.status === 409 && b.body.code === 'VERSION_CONFLICT', { a, b });
-    }
-
-    // ── E12 ──
-    {
-      const t1 = (await send('admin', 'POST', '/api/projects/p1/tags', { identifier: 'BIND-1' })).body.tag;
-      const t2 = (await send('admin', 'POST', '/api/projects/p2/tags', { identifier: 'BIND-2' })).body.tag;
-      await raw.componentElement.create({ data: { id: 'c2', name: 'бл1.2', itemCode: 'бл1.2', monoblockId: 'm1' } });
-      const cross = await send('admin', 'POST', `/api/components/c1/tags/${t2.id}`, {});
-      check('E12 тег другого проекта к позиции не привязывается — 409', cross.status === 409 && (await raw.componentElement.findUnique({ where: { id: 'c1' }, include: { tags: true } })).tags.length === 0, cross);
-      const [x, y] = await Promise.all([
-        send('admin', 'POST', `/api/components/c1/tags/${t1.id}`, {}),
-        send('admin', 'POST', `/api/components/c2/tags/${t1.id}`, {}),
-      ]);
-      const holders = (await raw.tag.findUnique({ where: { id: t1.id }, include: { componentElements: true } })).componentElements;
-      check('E12 два одновременных запроса — тег держит одна позиция', holders.length === 1 && [x.status, y.status].sort().join() === '200,409', { x: x.status, y: y.status, holders: holders.length });
     }
 
     console.log(`\nВСЕ ПРОВЕРКИ ПРОЙДЕНЫ (${checks})`);

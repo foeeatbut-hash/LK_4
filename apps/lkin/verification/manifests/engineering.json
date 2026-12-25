@@ -13,8 +13,7 @@
         "src/components/registry/RegistryHeader.tsx",
         "src/lib/tagTree.ts",
         "src/lib/tagLayout.ts",
-        "src/lib/tagExchange.ts",
-        "server/equipmentTags.ts"
+        "src/lib/tagExchange.ts"
       ]
     },
     {
@@ -25,21 +24,18 @@
       ],
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx",
-        "src/components/equipment/CatalogSourcePanel.tsx",
-        "src/components/EquipmentImportPreview.tsx",
-        "src/lib/equipmentExchange.ts",
-        "equipment/composition.ts",
-        "equipment/notes.ts",
-        "src/components/equipment/EquipmentXmlSourcePanel.tsx",
-        "src/lib/equipmentSourcesLocal.ts",
-        "equipment/sourceXml.ts",
-        "equipment/sourceValueComparison.ts",
-        "server/equipmentSourceReview.ts",
-        "server/equipmentXmlUndo.ts",
-        "server/routes/equipmentXmlSources.ts",
-        "server/routes/equipmentUndo.ts",
-        "server/equipmentParser.ts"
+        "src/screens/equipment/engine.js",
+        "src/screens/equipment/markup.ts",
+        "equipment/units/docs.ts",
+        "equipment/units/model.js",
+        "equipment/units/specification.js",
+        "equipment/units/verosa.js",
+        "equipment/units/positions.ts",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts",
+        "server/equipment/positions.ts",
+        "server/equipment/tree.ts",
+        "src/lib/equipmentExchange.ts"
       ]
     },
     {
@@ -96,7 +92,6 @@
         "src/components/e3flux/useSchemeData.ts",
         "src/components/e3flux/useSchemeState.ts",
         "src/components/e3flux/E3PlanQuestions.tsx",
-        "src/components/equipment/E3SchemeLine.tsx",
         "server/e3Impact.ts",
         "src/components/e3flux/E3ExportDialog.tsx",
         "src/components/e3flux/E3ExportBar.tsx",
@@ -198,35 +193,8 @@
       "timeoutMs": 900000
     },
     {
-      "id": "eng-equipment-hierarchy",
-      "path": "scripts/test-equipment-hierarchy.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-undo",
-      "path": "scripts/test-equipment-undo.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
       "id": "eng-e3-attribute-upload",
       "path": "scripts/test-e3-attribute-upload.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-identity",
-      "path": "scripts/test-equipment-identity.ts",
       "layer": "unit",
       "platform": "any",
       "resources": [],
@@ -389,35 +357,6 @@
       "timeoutMs": 900000
     },
     {
-      "id": "eng-equipment-catalog-sources",
-      "path": "scripts/test-equipment-catalog-sources.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-catalog-ui",
-      "path": "scripts/test-equipment-catalog-ui.mjs",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-catalog-revision-guard",
-      "path": "scripts/test-equipment-catalog-revision-guard.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "sqlite-fixture"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
       "id": "eng-builder-blank-formulas",
       "path": "scripts/test-catalog-blank.ts",
       "layer": "unit",
@@ -470,68 +409,6 @@
       "timeoutMs": 900000
     },
     {
-      "id": "eng-equipment-composition-live",
-      "path": "scripts/test-equip-composition-live.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 360000,
-      "external": true
-    },
-    {
-      "id": "eng-equipment-multi-import-live",
-      "path": "scripts/test-import-many-live.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 360000,
-      "external": true
-    },
-    {
       "id": "eng-builder-live-regressions",
       "path": "scripts/test-builder-live.ts",
       "layer": "api-db",
@@ -540,75 +417,6 @@
         "flux-test-api",
         "api:fixture",
         "catalog:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 360000,
-      "external": true
-    },
-    {
-      "id": "eng-equipment-position-add-live",
-      "path": "scripts/test-position-add-live.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture",
-        "database:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_DB_FIXTURE_URL"
-        }
-      ],
-      "timeoutMs": 360000,
-      "external": true
-    },
-    {
-      "id": "eng-equipment-calc-wizard-live",
-      "path": "scripts/test-equip-calc-live.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture",
-        "browser:chromium",
-        "browser:global"
       ],
       "prerequisites": [
         {
@@ -732,62 +540,8 @@
       "external": true
     },
     {
-      "id": "eng-equipment-xml-routes-sqlite",
-      "path": "scripts/test-equipment-xml-routes-sqlite.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-xml-undo-structure",
-      "path": "scripts/test-equipment-xml-undo-structure.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-source-targets",
-      "path": "scripts/test-equipment-source-targets.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-source-import",
-      "path": "scripts/test-equipment-source-import.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-document-import-source",
-      "path": "scripts/test-equipment-document-import-source.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-param-access",
-      "path": "scripts/test-equipment-param-access.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-version-client",
-      "path": "scripts/test-equipment-version-client.ts",
+      "id": "eng-versioned-write",
+      "path": "scripts/test-versioned-write.ts",
       "layer": "unit",
       "platform": "any",
       "resources": [],
@@ -811,18 +565,6 @@
       "resources": [],
       "prerequisites": [],
       "timeoutMs": 900000
-    },
-    {
-      "id": "eng-equipment-version-ui",
-      "path": "scripts/test-equipment-version-ui.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "sqlite-fixture",
-        "playwright"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 300000
     },
     {
       "id": "eng-project-entity-ids",
@@ -857,14 +599,15 @@
       "script": "scripts/test-e3-unitr.ts"
     },
     {
-      "id": "eng-veza-xml-parts",
-      "path": "scripts/test-e3-solutions.ts",
-      "layer": "unit",
+      "id": "eng-equipment-units",
+      "path": "scripts/test-equipment-units.ts",
+      "layer": "api-db",
       "platform": "any",
-      "resources": [],
+      "resources": [
+        "sqlite-fixture"
+      ],
       "prerequisites": [],
-      "timeoutMs": 900000,
-      "script": "scripts/test-veza-xml-parts.ts"
+      "timeoutMs": 900000
     }
   ],
   "actions": [
@@ -1364,8 +1107,7 @@
       "program": "registry",
       "label": "Показать импортированную иерархию тегов",
       "sources": [
-        "src/screens/Registry.tsx",
-        "server/equipmentTags.ts"
+        "src/screens/Registry.tsx"
       ],
       "triggers": [
         "open tree view with existing parent links"
@@ -1413,557 +1155,197 @@
       "manual": []
     },
     {
-      "id": "equipment.change-category",
+      "id": "equipment.open-unit",
       "program": "equipment",
-      "label": "Выбрать категорию оборудования",
+      "label": "Открыть установку и элемент",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
-        "category button"
+        "tree row",
+        "table row"
       ],
       "risk": "normal",
       "expected": [
-        "Список содержит только позиции категории; выбранный блок и агрегатный режим сброшены по контракту."
+        "Видны блоки, состав, характеристики и теги выбранной установки текущего проекта."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Выбрать категорию оборудования» и повторно открыть изменённые данные.",
+          "scenario": "Открыть установку в дереве и элемент внутри неё.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Карточка относится к выбранной строке; соседние записи не меняются."
           ]
         }
       ]
     },
     {
-      "id": "equipment.open-block",
+      "id": "equipment.load-files",
       "program": "equipment",
-      "label": "Открыть блок/установку и выбрать элемент",
+      "label": "Загрузить спецификации Excel и расчёты XML",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "block card click",
-        "row click"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Карточка и состав соответствуют выбранному блоку и текущему проекту."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Открыть блок/установку и выбрать элемент» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.open-operations",
-      "program": "equipment",
-      "label": "Открыть центр фоновых операций",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "header button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Показываются реальные состояния импорта/экспорта; повторное чтение совпадает с серверной операцией."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Запустить разрешённый тестовый импорт и сверить статус операции через API после завершения.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.open-export",
-      "program": "equipment",
-      "label": "Открыть выгрузку текущей категории или установки",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "header button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "В адрес переданы текущий projectId и область выбранного блока/категории."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Открыть выгрузку текущей категории или установки» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.document-import",
-      "program": "equipment",
-      "label": "Импортировать бланк/ведомость/каталог из файла",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
         "header button",
-        "file picker"
+        "drop files"
       ],
       "risk": "critical",
       "expected": [
-        "Предпросмотр объясняет распознанные строки и пропуски; подтверждение меняет только выбранный проект, отмена не пишет."
+        "До подтверждения в базу ничего не пишется; расчёт с именем установки из спецификации ложится на неё, код и теги остаются."
       ],
       "checks": [
         {
-          "suite": "eng-equipment-model",
-          "layer": "unit",
-          "claims": [
-            "Разбор синтетического состава сохраняет раздельные установки и не переносит тег второй установки в первую."
-          ]
-        },
-        {
-          "suite": "eng-equipment-composition-live",
+          "suite": "eng-equipment-units",
           "layer": "api-db",
           "claims": [
-            "План и запись импорта сохраняют синтетический состав оборудования, примечания и вложенные теги."
-          ]
-        },
-        {
-          "suite": "eng-equipment-multi-import-live",
-          "layer": "api-db",
-          "claims": [
-            "Несколько расчётов загружаются одной партией, сохраняя имя исходного файла для каждой установки."
-          ]
-        },
-        {
-          "suite": "eng-equipment-calc-wizard-live",
-          "layer": "browser-live",
-          "claims": [
-            "Синтетический XML расчёта распознаётся в мастере выбора файла и доходит до предпросмотра импорта."
+            "Загрузка сохраняется в базе, повторное чтение возвращает тот же состав; чужие установки не меняются."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Импортировать синтетическую ведомость с двумя тегами, неверным количеством и ручным override; прочитать строки проекта повторно.",
+          "scenario": "Загрузить спецификацию и расчёт одной установки, подтвердить, открыть экран заново.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Марки и характеристики из расчёта, код и тег прежние."
           ]
         }
       ]
     },
     {
-      "id": "equipment.undo-import",
+      "id": "equipment.accept-calculation",
       "program": "equipment",
-      "label": "Отменить последний импорт",
+      "label": "Принять изменённый расчёт по позициям",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
-        "undo banner button"
+        "changes list"
       ],
       "risk": "critical",
       "expected": [
-        "Предыдущие значения восстановлены один раз; повторная отмена безопасно отклоняется/не меняет данные."
-      ],
-      "checks": [
-        {
-          "suite": "eng-equipment-undo",
-          "layer": "unit",
-          "claims": [
-            "План отмены возвращает старое значение, но пропускает запись, изменённую после импорта."
-          ]
-        },
-        {
-          "suite": "eng-equipment-multi-import-live",
-          "layer": "api-db",
-          "claims": [
-            "Одна отмена удаляет всё оборудование, созданное партией из нескольких файлов."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Отменить последний импорт» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.dismiss-undo",
-      "program": "equipment",
-      "label": "Скрыть предложение отмены импорта",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "banner icon button"
-      ],
-      "risk": "cosmetic",
-      "expected": [
-        "Скрывается только подсказка для текущего проекта; импорт остаётся сохранённым."
+        "Записывается только отмеченное; остальные установки и их теги не меняются."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Скрыть предложение отмены импорта» и повторно открыть изменённые данные.",
+          "scenario": "Загрузить изменённый расчёт, снять отметку с одной позиции, принять остальное.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Изменились только отмеченные позиции."
           ]
         }
       ]
     },
     {
-      "id": "equipment.settings-conflict-mode",
+      "id": "equipment.edit",
       "program": "equipment",
-      "label": "Выбрать способ разрешения ревизионного конфликта",
+      "label": "Изменить характеристику, состав, отменить",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
-        "settings dialog segment buttons"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Режим конфликта сохраняется и применяется к следующему редактированию."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Выбрать способ разрешения ревизионного конфликта» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.settings-category",
-      "program": "equipment",
-      "label": "Добавить или удалить пользовательскую категорию оборудования",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "settings dialog button",
-        "confirm dialog"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Новая категория доступна после повторного открытия; защищённые системные категории удалить нельзя."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Добавить или удалить пользовательскую категорию оборудования» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.show-history",
-      "program": "equipment",
-      "label": "Открыть историю ревизий установки/блока",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "card action"
-      ],
-      "risk": "normal",
-      "expected": [
-        "История относится к текущему блоку и упорядочена по версии/дате; данные не мутируют."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Открыть историю ревизий установки/блока» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.add-edit-delete-item",
-      "program": "equipment",
-      "label": "Добавить, изменить или удалить позицию оборудования",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "toolbar/form button",
-        "card context menu"
+        "value click",
+        "undo button"
       ],
       "risk": "critical",
       "expected": [
-        "Сохраняются только заданные поля позиции; отмена формы не меняет БД; удаление затрагивает выбранный ID."
+        "Правка сохраняется; если место успел изменить другой сотрудник, приходит 409 и свежие данные."
       ],
       "checks": [
         {
-          "suite": "eng-equipment-composition-live",
+          "suite": "eng-equipment-units",
           "layer": "api-db",
           "claims": [
-            "Добавленная вручную позиция сохраняется внутри выбранной позиции и переживает повторный импорт."
-          ]
-        },
-        {
-          "suite": "eng-equipment-position-add-live",
-          "layer": "api-db",
-          "claims": [
-            "MariaDB хранит выбранный двигатель как parentElementId ручной позиции и null для верхнего уровня моноблока; без родительского тега экранная иерархия оставляет его корневым."
+            "Две правки одного места: вторая получает 409; правки разных мест сохраняются обе."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Добавить, изменить или удалить позицию оборудования» и повторно открыть изменённые данные.",
+          "scenario": "Изменить значение, отменить, повторить с двух компьютеров.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Значение возвращается; второй сотрудник видит сообщение о чужой правке."
           ]
         }
       ]
     },
     {
-      "id": "equipment.add-notes",
+      "id": "equipment.pick-catalog",
       "program": "equipment",
-      "label": "Изменить примечания состава оборудования",
+      "label": "Добавить изделие из каталога ко многим позициям",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
-        "inline/form action"
+        "Каталог button"
       ],
-      "risk": "normal",
+      "risk": "critical",
       "expected": [
-        "Примечание прикреплено к правильному элементу и сохраняется после перезагрузки."
+        "Справа только подходящие изделия; добавляется ко всем отмеченным; про теги программа спрашивает."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Изменить примечания состава оборудования» и повторно открыть изменённые данные.",
+          "scenario": "Отметить три одинаковые позиции и добавить к ним изделие.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Изделие появилось у трёх позиций, у остальных ничего не изменилось."
           ]
         }
       ]
     },
     {
-      "id": "equipment.change-quantity-composition",
+      "id": "equipment.tags",
       "program": "equipment",
-      "label": "Изменить количество/состав установки",
+      "label": "Присвоить и снять теги",
       "sources": [
         "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
+        "src/screens/equipment/engine.js",
+        "server/routes/equipment.ts",
+        "server/equipment/store.ts"
       ],
       "triggers": [
-        "numeric input",
-        "composition action"
+        "selection bar",
+        "card"
       ],
       "risk": "critical",
       "expected": [
-        "Количество компонентов и расчётные итоги соответствуют отдельно заданным значениям; ноль и неверный ввод обрабатываются явно."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Изменить количество/состав установки» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.connect-tags",
-      "program": "equipment",
-      "label": "Привязать или отвязать тег оборудования",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "tag picker",
-        "chip remove"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Связь видна с обеих сторон и не меняет чужие теги."
+        "Номера даёт программа «Теги»; один тег стоит на одной позиции."
       ],
       "checks": [
         {
-          "suite": "eng-equipment-composition-live",
+          "suite": "eng-equipment-units",
           "layer": "api-db",
           "claims": [
-            "Импорт и ручное добавление позиции устанавливают родство между тегами оборудования."
+            "Теги новых позиций появляются вместе с записью состава."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Привязать или отвязать тег оборудования» и повторно открыть изменённые данные.",
+          "scenario": "Отметить несколько позиций и присвоить теги.",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.apply-catalog-source",
-      "program": "equipment",
-      "label": "Выбрать источник/версию каталога для позиции",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "catalog source panel",
-        "select"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Используется выбранная версия и производитель; после смены источника старое обозначение не выдаётся за новую ревизию."
-      ],
-      "checks": [
-        {
-          "suite": "eng-equipment-catalog-sources",
-          "layer": "unit",
-          "claims": [
-            "Разрешение источника берёт значение из выбранного режима и сохраняет отдельно фактический исходный параметр."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Выбрать источник/версию каталога для позиции» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.refresh-catalog-source",
-      "program": "equipment",
-      "label": "Обновить данные из связанного каталога",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "source panel button"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Предпросмотр показывает разницу; применение обновляет только не исправленные вручную поля по контракту.",
-        "Публикация новой версии обновляет статус и поиск, сохраняя выбранный вариант, предпросмотр и неизменённый снимок проекта до явного применения."
-      ],
-      "checks": [
-        {
-          "suite": "eng-equipment-catalog-sources",
-          "layer": "unit",
-          "claims": [
-            "Смена источника не подменяет характеристику, заданную входным XML."
-          ]
-        },
-        {
-          "suite": "eng-equipment-catalog-ui",
-          "layer": "unit",
-          "claims": [
-            "Событие публикации показывает доступную ревизию и помечает старый выбор, не меняя снимок проекта, выбранный вариант или предпросмотр."
-          ]
-        },
-        {
-          "suite": "eng-equipment-catalog-revision-guard",
-          "layer": "api-db",
-          "claims": [
-            "Сохранение каталожного предпросмотра принимает только ту опубликованную ревизию, которую проверял пользователь; конфликт сохраняет ручные значения, а XML-режим остаётся доступным."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Обновить данные из связанного каталога» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.export-copy-office",
-      "program": "equipment",
-      "label": "Копировать/отправить оборудование в другую программу",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/BlockCard.tsx"
-      ],
-      "triggers": [
-        "export action",
-        "copy button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Экспорт содержит ожидаемые строки, единицы, идентификаторы тегов и контекст проекта."
-      ],
-      "checks": [
-        {
-          "suite": "eng-equipment-model",
-          "layer": "unit",
-          "claims": [
-            "Обменная таблица сохраняет отдельные строки тегов и нормализует значения совместимых единиц."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Копировать/отправить оборудование в другую программу» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Номера не повторяются."
           ]
         }
       ]
@@ -2638,68 +2020,33 @@
       ]
     },
     {
-      "id": "equipment.in-scheme-e3",
-      "program": "e3flux",
-      "label": "Строка «В схеме E3» в карточке позиции",
-      "sources": [
-        "src/components/equipment/E3SchemeLine.tsx",
-        "server/routes/e3Exports.ts"
-      ],
-      "triggers": [
-        "row action"
-      ],
-      "risk": "normal",
-      "expected": [
-        "У выгруженной позиции видны проект E3, лист и обозначение; «изменилась после выгрузки» — по версии позиции; строка открывает E3Flux на этой позиции; в истории — «Выгружена в E3»."
-      ],
-      "checks": [
-        {
-          "suite": "eng-e3-export-http",
-          "layer": "unit",
-          "claims": [
-            "Сводка связей и записи журнала и истории после выгрузки."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Выгрузить узел, открыть позицию в Оборудовании, нажать строку «В схеме E3».",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
       "id": "equipment.import-in-scheme-warning",
       "program": "e3flux",
-      "label": "Предупреждение и уведомление о позициях, уже стоящих в схеме КИП",
+      "label": "Уведомление о позициях, уже стоящих в схеме КИП",
       "sources": [
         "server/e3Impact.ts",
-        "server/equipmentPlan.ts",
-        "server/equipmentImport.ts"
+        "server/equipment/store.ts"
       ],
       "triggers": [
         "file picker"
       ],
       "risk": "critical",
       "expected": [
-        "Предпросмотр импорта говорит «N позиций уже в схеме КИП»; после записи тому, кто выгружал, уходит одно уведомление на ввоз."
+        "После загрузки файлов тому, кто выгружал, уходит одно уведомление на загрузку."
       ],
       "checks": [
         {
           "suite": "eng-e3-impact",
           "layer": "unit",
           "claims": [
-            "Подсчёт позиций в схеме и одно уведомление на ввоз автору выгрузки."
+            "Одно уведомление на загрузку автору выгрузки."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Загрузить расчёт, меняющий выгруженную позицию: в предпросмотре предупреждение, после записи у КИП уведомление.",
+          "scenario": "Загрузить расчёт, меняющий выгруженную позицию.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -4024,115 +3371,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "equipment.xml-source-review",
-      "program": "equipment",
-      "label": "Связать XML источника и рассмотреть новую ревизию",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/equipment/EquipmentXmlUpdatesDialog.tsx",
-        "src/components/equipment/EquipmentXmlSourcePanel.tsx",
-        "src/lib/equipmentSourcesLocal.ts",
-        "server/routes/equipmentXmlSources.ts",
-        "server/routes/equipmentSourceImport.ts",
-        "server/equipmentSourceTargets.ts",
-        "server/equipmentSourceTargets.ts",
-        "server/equipmentSourceReview.ts",
-        "server/equipmentXmlUndo.ts"
-      ],
-      "triggers": [
-        "source XML picker",
-        "check revisions",
-        "open XML updates for all project sources",
-        "preview and rebind one or many source folders",
-        "review selected candidates sequentially",
-        "accept/keep change",
-        "import first XML revision",
-        "undo review"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Папка и Windows file refs остаются локальными; сервер проверяет исходный SHA и хранит только разобранные характеристики. Проверка не меняет импортированный baseline; частичные решения не удаляют отсутствующие параметры, ручные значения требуют явного подтверждения, undo пропускает конфликтующие правки.",
-        "Ревизии A/B/C и числовые номера сортируются естественно, включая 10 после 3; дополнительные имена учитываются только из порядка источника.",
-        "Обновления XML показывает проектные теги, текущую и новую ревизию, число полевых и структурных отличий, а также локальные ошибки без кандидата.",
-        "Перепривязка папок показывает точный путь-план, проверяет source/candidate CAS, инвалидирует только pending/partial кандидаты и поддерживает CAS-откат локальных capability-ссылок."
-      ],
-      "checks": [
-        {
-          "suite": "eng-equipment-xml-routes-sqlite",
-          "layer": "api-db",
-          "claims": [
-            "SQLite fixture проверяет component and installation root+nested parameter candidates, atomic multi-position apply/undo, stale child CAS, failed XML, imported/reviewed baseline, same-SHA rebase, manual override, project permissions and restart persistence.",
-            "Folder rebind atomically checks every source and latest-candidate snapshot, rolls back the entire batch on a mismatch, stales only pending/partial candidates with actor history, and leaves approved candidates untouched."
-          ]
-        },
-        {
-          "suite": "eng-equipment-xml-undo-structure",
-          "layer": "api-db",
-          "claims": [
-            "SQLite undo проверяет восстановление структурных полей, безопасное снятие созданных строк с сохранением тегов, блокировку отката при новых дочерних позициях, перепривязке источника и CAS-конфликте."
-          ]
-        },
-        {
-          "suite": "eng-equipment-source-targets",
-          "layer": "unit",
-          "claims": [
-            "Установка сопоставляет вложенные позиции только по точному уникальному тегу или точному коду и моноблоку; структурные добавления, удаления и неоднозначности остаются review-only."
-          ]
-        },
-        {
-          "suite": "eng-equipment-source-import",
-          "layer": "api-db",
-          "claims": [
-            "Первичный XML импорт проходит preview/apply, привязывает тег установки после успешного импорта и повтор той же ревизии идемпотентен."
-          ]
-        },
-        {
-          "suite": "eng-equipment-param-access",
-          "layer": "api-db",
-          "claims": [
-            "Каталожные effective-параметры нельзя изменить через обычные API-маршруты; XML и manual overrides сохраняют каталог неизменным."
-          ]
-        },
-        {
-          "suite": "eng-equipment-version-client",
-          "layer": "unit",
-          "claims": [
-            "Каждое действие экрана над позицией, блоком и установкой отправляет версию записи, которую видел экран; отказ по версии узнаётся по коду, а не по тексту."
-          ]
-        },
-        {
-          "suite": "eng-refusal-texts",
-          "layer": "unit",
-          "claims": [
-            "Каждый случай отказа (изменили, удалили, открыта у сотрудника, уже удалена, массовое действие) даёт точный текст словаря; код отказа в текст не попадает, формы слов верны для любого существительного словаря."
-          ]
-        },
-        {
-          "suite": "eng-open-records",
-          "layer": "api-db",
-          "claims": [
-            "Отметки открытых записей: окно присылает полный список, лишние строки этого окна стираются, свои окна и отметки старше 90 секунд запись не держат, чужой ключ окна ничего не стирает; маршрут принимает только вошедшего, модели из перечня версионных и не больше 50 записей."
-          ]
-        },
-        {
-          "suite": "eng-equipment-version-ui",
-          "layer": "browser-live",
-          "claims": [
-            "При правке типа, значения и удалении по устаревшей версии экран показывает отказ сервера, перечитывает данные, не затирает чужую правку и не теряет набранное; повтор после перечитывания проходит."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В двух темах открыть «Обновления XML» для проекта, проверить колонки и структурное число изменений, выбрать один и несколько источников, просмотреть точный план папок по тегам, подтвердить и отменить перепривязку; открыть позиции последовательно, решить одно поле и оставить другое. Сузить окно до 280px.",
-          "expected": [
-            "Таблица не показывает абсолютные пути; полевая разница подсвечена жёлтым до решения, ручной конфликт заметен отдельно; локальная ошибка видна без кандидата; partial review сохраняется после перезагрузки, baseline обновляется только после завершённого решения."
-          ]
-        }
-      ]
     }
   ],
   "connections": [
@@ -4178,29 +3416,6 @@
           "scenario": "Открыть две тестовые установки в разных проектах и переключить проект во время загрузки.",
           "expected": [
             "Загрузка старого проекта не появляется в окне нового проекта."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment-to-explorer",
-      "from": "equipment",
-      "to": "explorer",
-      "status": "conditional",
-      "sources": [
-        "src/screens/Equipment.tsx",
-        "src/components/EquipmentImportPreview.tsx"
-      ],
-      "expected": [
-        "Импорт выбранного файла использует файл/папку текущего проекта, если запуск пришёл из Проводника."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "windows-native",
-          "scenario": "Открыть документ из проектной папки и передать его в импорт оборудования.",
-          "expected": [
-            "Выбранный проект и байты исходного файла совпадают с выбранной записью Проводника."
           ]
         }
       ]
