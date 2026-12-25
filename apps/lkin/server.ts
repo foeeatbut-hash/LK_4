@@ -57,6 +57,7 @@ import { projectWriteRefusal } from './server/fileWriteGuard.js';
 import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
+import { registerEquipmentRoutes } from './server/routes/equipment.js';
 import { registerBlankRoutes } from './server/routes/blanks.js';
 import { setupTemplatePlaces } from './server/blank/place.js';
 import { registerDiskOfficeRoutes } from './server/diskOffice/routes.js';
@@ -79,6 +80,7 @@ import { registerEquipmentDocumentBindingRoutes } from './server/routes/equipmen
 import { registerEquipmentSourceImportRoutes } from './server/routes/equipmentSourceImport.js';
 import { registerTableTemplateRoutes } from './server/routes/tableTemplates.js';
 import { registerCatalogRoutes } from './server/routes/catalog.js';
+import { registerProductRoutes } from './server/routes/products.js';
 import { registerE3AttributeRoutes } from './server/routes/e3Attributes.js';
 import { registerE3SolutionRoutes } from './server/routes/e3Solutions.js';
 import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUpload.js';
@@ -1160,6 +1162,7 @@ async function enforce(req: Request, res: Response, feature: string): Promise<bo
 }
 
 registerProjectRoutes(app, { enforce, notifyAll });
+registerEquipmentRoutes(app, { enforce }); // «Оборудование»: состав проекта
 registerBlankRoutes(app, { enforce }); // «Бланки»: шаблоны документов и заполнение
 setupTemplatePlaces((user) => userCan(user, 'blanks.manage'));
 
@@ -1279,6 +1282,7 @@ registerE3AttributeUploadRoutes(app);
 registerE3ExportRoutes(app, userCan);
 const e3BridgeHub = attachE3BridgeHub(httpServer);
 registerE3BridgeRoutes(app, e3BridgeHub);
+registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
 registerBuilderRoutes(app);
 // Тегирование: правила присвоения тегов (docs/lkin/tagging.md)
