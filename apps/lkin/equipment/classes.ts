@@ -31,7 +31,7 @@ export type ClassId =
   | 'УСТАНОВКА' | 'МОНОБЛОК' | 'СЕКЦИЯ'
   | 'ВЕНТИЛЯТОР' | 'ДВИГАТЕЛЬ' | 'КЛАПАН' | 'ПРИВОД' | 'КОРОБКА' | 'ФИЛЬТР'
   | 'НАГРЕВАТЕЛЬ' | 'ТЭН' | 'ОХЛАДИТЕЛЬ' | 'УВЛАЖНИТЕЛЬ' | 'РЕКУПЕРАТОР' | 'ШУМОГЛУШИТЕЛЬ'
-  | 'ОБВЯЗКА' | 'НАСОС' | 'ДАТЧИК' | 'ЗАВЕСА' | 'ОСНАЩЕНИЕ' | 'ПРОЧЕЕ';
+  | 'ОБВЯЗКА' | 'НАСОС' | 'ДАТЧИК' | 'ЗАВЕСА' | 'ШКАФ' | 'ОСНАЩЕНИЕ' | 'ПРОЧЕЕ';
 
 export interface ClassDef {
   id: ClassId;
@@ -66,6 +66,7 @@ export const CLASSES: ClassDef[] = [
   { id: 'ДАТЧИК', title: 'Датчик', plural: 'Датчики',
     kinds: ['Реле перепада давления', 'Термостат защиты от замораживания', 'ПТС', 'Температуры', 'Давления'] },
   { id: 'ЗАВЕСА', title: 'Воздушная завеса', plural: 'Воздушные завесы', kinds: ['С водяным нагревом', 'С электронагревом', 'Без нагрева'] },
+  { id: 'ШКАФ', title: 'Шкаф управления', plural: 'Шкафы управления', kinds: [] },
   { id: 'ОСНАЩЕНИЕ', title: 'Оснащение', plural: 'Оснащение',
     kinds: ['Светильник с выключателем', 'Сервисный выключатель', 'Лючок замера'] },
   { id: 'ПРОЧЕЕ', title: 'Прочее', plural: 'Прочее', kinds: [] },
@@ -150,10 +151,15 @@ export function classOf(p: Classifiable, opts: { shell?: boolean } = {}): ClassI
   if (code === '__unit__') return 'УСТАНОВКА';
   if (code.endsWith('_общие')) return 'МОНОБЛОК';
   const role = String(p.role || 'БЛОК');
-  if (role !== 'БЛОК') return isClassId(role) ? role : 'ПРОЧЕЕ';
+  const unknown = (): ClassId => (looksLikeCabinet(String(p.name || '')) ? 'ШКАФ' : 'ПРОЧЕЕ');
+  if (role !== 'БЛОК') return isClassId(role) && role !== 'ПРОЧЕЕ' ? role : unknown();
   if (opts.shell) return 'СЕКЦИЯ';
-  return BLOCK_CLASS[String(p.equipType || '').toUpperCase()] || 'ПРОЧЕЕ';
+  return BLOCK_CLASS[String(p.equipType || '').toUpperCase()] || unknown();
 }
+
+/** Шкаф управления узнаётся по названию: отдельного вида узла у него в выгрузках нет */
+const CABINET = /(?<!\p{L})(?:шкаф|шквал|щит)(?:а|ы|ов)?(?!\p{L})/iu;
+export const looksLikeCabinet = (name: string): boolean => CABINET.test(name);
 
 type Rule = [RegExp, string];
 

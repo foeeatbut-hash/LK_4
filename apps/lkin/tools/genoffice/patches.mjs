@@ -32,14 +32,14 @@ export const PATCHES = [
     id: 'flux-docs-parameter-hint',
     file: 'apps/docs/src/renderer/editor/marks.ts',
     find: "        title: t('editorFieldHint', { instr: instruction }),\n",
-    replace: "        title: /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'Параметр Flux. Действия доступны по правой кнопке мыши.' : t('editorFieldHint', { instr: instruction }),\n",
+    replace: "        title: /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'Параметр шаблона' : t('editorFieldHint', { instr: instruction }),\n",
   },
   {
     // Метки параметров Flux выделены внутри ячейки; остальные поля Word сохраняют оформление.
     id: 'flux-docs-inline-parameter-chip',
     file: 'apps/docs/src/renderer/editor/marks.ts',
     find: "        'data-instr-field': instruction,\n        class: `doc-ref-field${zoteroClass}`,\n",
-    replace: "        'data-instr-field': instruction,\n        'data-flux-parameter': /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'true' : undefined,\n        contenteditable: /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'false' : undefined,\n        class: `doc-ref-field${zoteroClass}${/^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? ' flux-parameter-chip' : ''}`,\n",
+    replace: "        'data-instr-field': instruction,\n        'data-flux-parameter': /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'true' : undefined,\n        contenteditable: /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'false' : undefined,\n        class: `doc-ref-field${zoteroClass}${/^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? ' flux-parameter-chip' : ''}`,\n",
   },
   {
     // Цвет берётся из темы бумаги; рамка и отступ ограничены только токенами дополнения.
@@ -198,7 +198,7 @@ export const PATCHES = [
     file: 'apps/sheets/src/renderer/App.tsx',
     find: "import { focusWorksheet } from './sheet-focus'\n",
     replace: "import { focusWorksheet } from './sheet-focus'\n" +
-      "import './flux/sheets-collab'\n",
+      "import './flux/sheets-collab'\nimport './flux/blank-sheets'\n",
   },
   {
     // Модулю совместной правки нужны Univer (мутации) и состояние книги
@@ -210,6 +210,56 @@ export const PATCHES = [
       "    ;(window as any).__fluxSheets = { univerRef, lazyWorkbookRef }\n" +
       "    // The hidden spare can have a canvas/editor",
   },
+  {
+    // Редактор стоит в окне программы, и щелчок по панели параметров рядом уводит
+    // фокус из него целиком. Это не выход из колонтитула: Word тоже держит его
+    // открытым, пока человек в другом окне. Закрываем, когда он вернулся в текст.
+    id: 'flux-docs-hf-outside-focus',
+    file: 'apps/docs/src/renderer/editor/hf-editor.ts',
+    find: "      if (document.activeElement && host.contains(document.activeElement)) return\n      exit()\n",
+    replace: "      if (document.activeElement && host.contains(document.activeElement)) return\n" +
+      "      // пока идёт blur, окно ещё числит фокус за собой: спрашиваем шагом позже\n" +
+      "      setTimeout(() => {\n" +
+      "        const inside = (el: Element | null) => !!el && (host.contains(el) || !!el.closest(KEEP_OPEN_SELECTOR))\n" +
+      "        if (exited || inside(document.activeElement)) return\n" +
+      "        if (document.hasFocus()) return exit()\n" +
+      "        const back = (ev: FocusEvent) => {\n" +
+      "          document.removeEventListener('focusin', back, true)\n" +
+      "          if (!exited && !inside(ev.target instanceof Element ? ev.target : null)) exit()\n" +
+      "        }\n" +
+      "        document.addEventListener('focusin', back, true)\n" +
+      "      }, 0)\n",
+  },
+  {
+    // Сохранение закрывало открытый колонтитул, а у нас оно идёт само через секунду
+    // после правки: человек набирал бы колонтитул по одному слову
+    id: 'flux-docs-hf-save-keeps-open',
+    file: 'apps/docs/src/renderer/editor/hf-editor.ts',
+    find: "  const onCommitEvent = () => {\n    const next = changed()\n    if (next) opts.onCommit(next)\n    exit()\n",
+    replace: "  const onCommitEvent = (ev: Event) => {\n    const next = changed()\n    if (next) opts.onCommit(next)\n    if ((ev as CustomEvent).detail !== 'save') exit()\n",
+  },
+  {
+    id: 'flux-docs-hf-save-event',
+    file: 'apps/docs/src/renderer/file-actions.ts',
+    find: "    // flush pending in-place table cell / textbox edits into the PM doc first\n    window.dispatchEvent(new Event('ai-docs-commit-tables'))\n",
+    replace: "    // flush pending in-place table cell / textbox edits into the PM doc first\n    window.dispatchEvent(new CustomEvent('ai-docs-commit-tables', { detail: 'save' }))\n",
+  },
+  {
+    // Колонтитул редактор читал упрощённо: от поля оставался текст, и первая же
+    // правка колонтитула стирала в нём все параметры. Свои поля держим полями.
+    id: 'flux-docx-hf-parameter',
+    file: 'packages/docx-engine/src/parse.ts',
+    find: "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n",
+    replace: "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n" +
+      "  if (/^\\s*DOCPROPERTY\\s+(?:\"|&quot;)flux:/i.test(field.instr) && field.children.length === 0 && field.separateEnd >= 0)\n" +
+      "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n",
+  },
+  {
+    id: 'flux-docx-hf-parameter-simple',
+    file: 'packages/docx-engine/src/parse.ts',
+    find: "        return `<w:r>${rPr}<w:t>${PAGE_MARK}</w:t></w:r>`\n      }\n      return inner ?? whole\n",
+    replace: "        return `<w:r>${rPr}<w:t>${PAGE_MARK}</w:t></w:r>`\n      }\n      if (/^\\s*DOCPROPERTY\\s+(?:\"|&quot;)flux:/i.test(instr)) return whole\n      return inner ?? whole\n",
+  },
   // ── Вкладка Flux в ленте Word и Таблицы (inject/flux-ribbon.tsx) ──
   // Раньше здесь была одна кнопка; теперь настоящая вкладка с группами
   // «Переводчик», «Данные», «Шаблоны», «Документ». Каждая кнопка шлёт окну Flux
@@ -218,41 +268,43 @@ export const PATCHES = [
     id: 'flux-ribbon-docs-import',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: "} from './ribbon-tabs'\n",
-    replace: "} from './ribbon-tabs'\nimport { FluxRibbonTab } from '../flux/flux-ribbon'\n",
+    replace: "} from './ribbon-tabs'\nimport { FluxRibbonTab } from '../flux/flux-ribbon'\nimport { BlankRibbonTab } from '../flux/blank-ribbon'\n",
   },
   {
     id: 'flux-ribbon-docs',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: '        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">',
     prior: FLUX_TAB_BUTTON_OLD_DOCS,
-    replace: '        <button type="button" className={`ribbon-tab ${(tab as string) === \'flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((tab as string) === \'flux\'); setTab(\'flux\' as never); setDropdown(null) }}>Flux</button>\n' +
+    replace: '        <button type="button" data-blank-tab="" className={`ribbon-tab ${(tab as string) === \'lk-blank\' ? \'active\' : \'\'}`} aria-label="Шаблон" title="Шаблон" onClick={() => { collapse.onTabPress((tab as string) === \'lk-blank\'); setTab(\'lk-blank\' as never); setDropdown(null) }}>Шаблон</button>\n' +
+      '        <button type="button" className={`ribbon-tab ${(tab as string) === \'flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((tab as string) === \'flux\'); setTab(\'flux\' as never); setDropdown(null) }}>Flux</button>\n' +
       '        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">',
   },
   {
     id: 'flux-ribbon-docs-body',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: "        {tab === 'headerFooter' && hfEditing ? (",
-    replace: "        {(tab as string) === 'flux' ? (\n          <FluxRibbonTab variant=\"docs\" />\n        ) : tab === 'headerFooter' && hfEditing ? (",
+    replace: "        {(tab as string) === 'lk-blank' ? (\n          <BlankRibbonTab variant=\"docs\" />\n        ) : (tab as string) === 'flux' ? (\n          <FluxRibbonTab variant=\"docs\" />\n        ) : tab === 'headerFooter' && hfEditing ? (",
   },
   {
     id: 'flux-ribbon-sheets-import',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: "} from './clear-selection-keyboard'\n",
-    replace: "} from './clear-selection-keyboard'\nimport { FluxRibbonTab } from './flux/flux-ribbon'\n",
+    replace: "} from './clear-selection-keyboard'\nimport { FluxRibbonTab } from './flux/flux-ribbon'\nimport { BlankRibbonTab } from './flux/blank-ribbon'\n",
   },
   {
     id: 'flux-ribbon-sheets',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: '          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"',
     prior: FLUX_TAB_BUTTON_OLD_SHEETS,
-    replace: '          <button type="button" className={`ribbon-tab ${(activeTab as string) === \'Flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((activeTab as string) === \'Flux\'); setActiveTab(\'Flux\' as never) }}>Flux</button>\n' +
+    replace: '          <button type="button" data-blank-tab="" className={`ribbon-tab ${(activeTab as string) === \'Blank\' ? \'active\' : \'\'}`} aria-label="Шаблон" title="Шаблон" onClick={() => { collapse.onTabPress((activeTab as string) === \'Blank\'); setActiveTab(\'Blank\' as never) }}>Шаблон</button>\n' +
+      '          <button type="button" className={`ribbon-tab ${(activeTab as string) === \'Flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((activeTab as string) === \'Flux\'); setActiveTab(\'Flux\' as never) }}>Flux</button>\n' +
       '          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"',
   },
   {
     id: 'flux-ribbon-sheets-body',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: "  if (activeTab === 'Chart Design') {\n    const canConvert",
-    replace: "  if ((activeTab as string) === 'Flux') return <FluxRibbonTab variant=\"sheets\" />\n  if (activeTab === 'Chart Design') {\n    const canConvert",
+    replace: "  if ((activeTab as string) === 'Blank') return <BlankRibbonTab variant=\"sheets\" />\n  if ((activeTab as string) === 'Flux') return <FluxRibbonTab variant=\"sheets\" />\n  if (activeTab === 'Chart Design') {\n    const canConvert",
   },
   {
     id: 'flux-ribbon-pdf',

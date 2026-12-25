@@ -57,6 +57,8 @@ import { projectWriteRefusal } from './server/fileWriteGuard.js';
 import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
+import { registerBlankRoutes } from './server/routes/blanks.js';
+import { setupTemplatePlaces } from './server/blank/place.js';
 import { registerDiskOfficeRoutes } from './server/diskOffice/routes.js';
 import { startDiskOffice } from './server/diskOffice/store.js';
 import { ensureRemoteSchema } from './server/schema-sync.js';
@@ -1158,6 +1160,8 @@ async function enforce(req: Request, res: Response, feature: string): Promise<bo
 }
 
 registerProjectRoutes(app, { enforce, notifyAll });
+registerBlankRoutes(app, { enforce }); // «Бланки»: шаблоны документов и заполнение
+setupTemplatePlaces((user) => userCan(user, 'blanks.manage'));
 
 // ── Личные уведомления ───────────────────────────────────────────────────────
 async function notify(userId: string, category: string, title: string, body = '', targetRoute = '') {

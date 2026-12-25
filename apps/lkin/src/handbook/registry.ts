@@ -7,6 +7,7 @@ import { E3_ARTICLES } from './e3Articles';
 import { DOCFLOW_ARTICLES } from './docflowArticles';
 import { REQUEST_ARTICLES } from './requestArticles';
 import { OFFICE_ARTICLES } from './officeArticles';
+import { BLANK_ARTICLES } from './blankArticles';
 import { TAGGING_ARTICLES } from './taggingArticles';
 import { indexOf, searchHandbook, articleForRoute, type HandbookArticle, type HandbookHit } from './model';
 import { resolveSectionPath } from '../lib/sectionAliases';
@@ -24,6 +25,7 @@ export const ARTICLES: HandbookArticle[] = [
   ...TAGGING_ARTICLES,
   ...WORK_ARTICLES,
   ...OFFICE_ARTICLES,
+  ...BLANK_ARTICLES,
   ...DOCFLOW_ARTICLES,
   ...BUILDER_ARTICLES,
   ...E3_ARTICLES,

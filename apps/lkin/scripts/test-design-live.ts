@@ -52,6 +52,7 @@ const SECTIONS: Array<[string, string, boolean]> = [
   ['E3Flux', '/e3flux', true],
   ['Проводник', '/explorer', true],
   ['Каталог', '/catalog', true],
+  ['Бланки', '/blanks', true],
 ];
 
 const PROBE = String.raw`(() => {

@@ -1,5 +1,6 @@
 /** Один помощник Windows на программу: корзина, миниатюры, «Открыть с помощью», классическое меню. */
 import { NativeShellHost } from './native/shellHost.js';
+import { hiddenHost } from './native/hiddenSource.js';
 import { locatePath } from './places.js';
 import { locateRef } from './resolve.js';
 import { ShellCommands } from './shellCommands.js';
@@ -11,4 +12,4 @@ export const shell = new ShellCommands({
   refForShellPath: locatePath,
   filename: async (ref) => (await locateRef(ref)).path,
 }, shellHost, {}, pictures);
-export function closeShell(): void { void shellHost.close(); void pictures.close(); }
+export function closeShell(): void { hiddenHost.close(); void shellHost.close(); void pictures.close(); }

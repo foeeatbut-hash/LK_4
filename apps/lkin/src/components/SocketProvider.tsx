@@ -240,6 +240,11 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('socket:project:changed', { detail: data }));
     };
 
+    // Шаблоны бланков или сделанные по ним документы изменили здесь или на другом компьютере
+    const handleBlanksChanged = (data: { projectId?: string; templateId?: string }) => {
+      window.dispatchEvent(new CustomEvent('socket:blanks:changed', { detail: data }));
+    };
+
     const handleEntityIdsMigrated = (data: { migrationId: string; state?: 'APPLIED' | 'UNDONE' }) => {
       window.dispatchEvent(new CustomEvent('socket:entity:ids:migrated', { detail: data }));
     };
@@ -316,6 +321,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('entity:changed', handleEntityChanged);
     activeSocket.on('shell:changed', handleShellChanged);
     activeSocket.on('project:changed', handleProjectChanged);
+    activeSocket.on('blanks:changed', handleBlanksChanged);
     activeSocket.on('entity:ids:migrated', handleEntityIdsMigrated);
     activeSocket.on('e3:changed', handleE3Changed);
     activeSocket.on('vdr:changed', handleVdrChanged);
@@ -365,6 +371,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('entity:changed', handleEntityChanged);
       activeSocket.off('shell:changed', handleShellChanged);
       activeSocket.off('project:changed', handleProjectChanged);
+      activeSocket.off('blanks:changed', handleBlanksChanged);
       activeSocket.off('entity:ids:migrated', handleEntityIdsMigrated);
       activeSocket.off('e3:changed', handleE3Changed);
       activeSocket.off('vdr:changed', handleVdrChanged);

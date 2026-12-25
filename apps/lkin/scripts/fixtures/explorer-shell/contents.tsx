@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import ContentsPane from '../../../src/components/files/ContentsPane';
 import CommandBar from '../../../src/components/files/CommandBar';
 import { useSelection } from '../../../src/components/files/useSelection';
-import { DEFAULT_VIEW, type FolderView } from '../../../src/components/files/viewModel';
+import { DEFAULT_VIEW, orderedEntries, type FolderView } from '../../../src/components/files/viewModel';
 import type { WindowsFileEntry } from '../../../src/lib/windowsFiles';
 import '../../../src/index.css';
 
@@ -13,12 +13,13 @@ const entries: WindowsFileEntry[] = Array.from({ length: 80 }, (_, index) => ({
   modifiedAt: '2026-01-01T00:00:00.000Z', linked: false,
 }));
 function Fixture() {
-  const selection = useSelection(entries, 'contents-fixture');
   const [view, setView] = React.useState<FolderView>(DEFAULT_VIEW);
+  const ordered = React.useMemo(() => orderedEntries(entries, view), [view]);
+  const selection = useSelection(ordered, 'contents-fixture');
   React.useEffect(() => { (window as any).__fixtureView = view; }, [view]);
   return <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column' }}>
     <CommandBar view={view} onView={setView} selected={selection.selected.length} busy={false} canPaste={false} onCut={() => undefined} onCopy={() => undefined} onPaste={() => undefined} onRename={() => undefined} onDelete={() => undefined} onUndo={() => undefined} onRedo={() => undefined} pane="none" onPane={() => undefined} onProperties={() => undefined} />
-    <ContentsPane entries={entries} rootId="fixture" selection={selection} view={view} onViewChange={setView} onOpen={(entry) => { (window as any).__opened = entry.fileId; }} onContext={() => undefined} onDragStart={() => undefined} />
+    <ContentsPane entries={ordered} rootId="fixture" selection={selection} view={view} onViewChange={setView} onOpen={(entry) => { (window as any).__opened = entry.fileId; }} onContext={() => undefined} onDragStart={() => undefined} />
   </div>;
 }
 const bridgeCalls: unknown[] = [];

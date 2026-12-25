@@ -120,7 +120,7 @@ export default function RecyclePane({ onChanged, request = windowsFilesRequest }
             <div role="listbox" aria-multiselectable="true" aria-label="Удалённые объекты" className="relative" style={{ height: virtual.getTotalSize() }}>
               {virtual.getVirtualItems().map(({ index, start }) => {
                 const item = rows[index], on = selected.has(item.id);
-                return <div key={item.id} role="option" aria-selected={on} title={item.location} onClick={(event) => pick(index, event)} className={`absolute inset-x-0 grid cursor-default select-none items-center gap-2 px-3 ${on ? T.paneSelected : T.paneHover}`} style={{ ...GRID, height: ROW, top: start }}>
+                return <div key={item.id} role="option" aria-selected={on} title={item.location} onClick={(event) => pick(index, event)} className={`absolute inset-x-0 grid cursor-default select-none items-center gap-2 px-3 rounded ${T.item}`} style={{ ...GRID, height: ROW, top: start }}>
                   <input type="checkbox" aria-label={`Выбрать ${item.name}`} checked={on} onClick={(event) => event.stopPropagation()} onChange={() => pick(index, { ctrlKey: true, metaKey: false, shiftKey: false })} />
                   <span className="flex min-w-0 items-center gap-2">{item.kind === 'directory' ? <FileIcon kind="folder" size={ICON_SIZE.row} /> : <FileBadge file={item.name} size={ICON_SIZE.row} />}<span className="truncate">{item.name}</span></span>
                   <span className={`truncate text-xs ${T.muted}`}>{item.location}</span><span className="truncate text-xs">{dateText(item.deletedAt)}</span><span className="truncate text-xs">{sizeText(item.size)}</span><span className="truncate text-xs">{sourceName(item)}</span>

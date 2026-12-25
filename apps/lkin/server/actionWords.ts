@@ -117,6 +117,7 @@ const EXPLORER: Record<string, string> = {
   move: 'Переместил в Проводнике', copy: 'Скопировал в Проводнике', trash: 'Удалил в корзину',
   permanentDelete: 'Удалил безвозвратно', recycleBinRestore: 'Вернул из корзины',
   recycleBinPurge: 'Стёр из корзины', recycleBinEmpty: 'Очистил корзину',
+  archive: 'Сжал в архив', extract: 'Извлёк из архива',
   undo: 'Отменил действие в Проводнике', redo: 'Повторил действие в Проводнике',
 };
 const EXPLORER_READS = new Set([

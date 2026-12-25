@@ -34,6 +34,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { createWordHeaderActions } from './docs-header-merge'
 import { installParameterChipStyle } from './parameter-chip-style'
 import { isPhasedContentPending } from '../phased-content'
+import './blank-docs'
 import { waitForEditor } from './editor-readiness'
 
 /** Свои изменения уходят на сервер, пришедшие — нет */
@@ -231,6 +232,12 @@ function reviveUndoManager(editor: Editor): void {
   ] }))
 }
 
+/**
+ * В шаблоне бланка (blank-docs.ts) человек сам строит документ: строки и абзацы с параметрами
+ * он удаляет, копирует и переносит, как любой текст. Защита нужна готовым документам.
+ */
+const isTemplate = (): boolean => document.documentElement.hasAttribute('data-lk-blank')
+
 function installFluxFieldGuard(editor: Editor): void {
   try { editor.unregisterPlugin(fieldGuardKey) } catch { /* первый запуск */ }
   editor.registerPlugin(new Plugin({
@@ -238,7 +245,7 @@ function installFluxFieldGuard(editor: Editor): void {
     filterTransaction(tr, state) {
       const syncChange = tr.getMeta(ySyncPluginKey)
       const undoState = yUndoPluginKey.getState(state)
-      if (!tr.docChanged || tr.getMeta('fluxFieldCommand') || tr.getMeta('history$') || tr.getMeta('uiEvent') === 'undo' || tr.getMeta('uiEvent') === 'redo' || syncChange?.isChangeOrigin || undoState?.undoManager?.undoing || undoState?.undoManager?.redoing) return true
+      if (!tr.docChanged || isTemplate() || tr.getMeta('fluxFieldCommand') || tr.getMeta('history$') || tr.getMeta('uiEvent') === 'undo' || tr.getMeta('uiEvent') === 'redo' || syncChange?.isChangeOrigin || undoState?.undoManager?.undoing || undoState?.undoManager?.redoing) return true
       let blocked = false
       for (const step of tr.steps) {
         const ranges: number[][] = []
@@ -282,11 +289,11 @@ function installFluxFieldGuard(editor: Editor): void {
           }
           if (event.key !== 'Backspace' && event.key !== 'Delete') return false
           const stop = (): true => { event.preventDefault(); return true }
-          if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return selectionTouchesFluxField(view.state, event.key) ? stop() : false
+          if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return !isTemplate() && selectionTouchesFluxField(view.state, event.key) ? stop() : false
           // Поле не стирается случайно: первое нажатие выделяет его целиком, второе
           // удаляет (как чип). Остальные случаи у поля по-прежнему блокируются.
           const range = fluxFieldRange(view.state, event.key)
-          if (!range) return selectionTouchesFluxField(view.state, event.key) ? stop() : false
+          if (!range) return !isTemplate() && selectionTouchesFluxField(view.state, event.key) ? stop() : false
           const { from, to, empty } = view.state.selection
           if (from === range.from && to === range.to) view.dispatch(view.state.tr.delete(range.from, range.to).setMeta('fluxFieldCommand', true).scrollIntoView())
           else if (empty) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, range.from, range.to)))

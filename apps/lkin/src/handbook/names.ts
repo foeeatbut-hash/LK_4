@@ -20,7 +20,11 @@
 /** Что хранится: имя в базе → как это называют люди. */
 export const THING_RU: Record<string, string> = {
   AppSetting: 'настройка программы',
-  BlankTemplate: 'шаблон бланка',
+  BlankTemplate: 'шаблон бланка подбора',
+  BlankDocTemplate: 'шаблон документа с параметрами',
+  BlankDocBody: 'версия шаблона',
+  BlankMade: 'сделанный по шаблону документ',
+  PositionLink: 'чем управляет шкаф',
   CatalogClass: 'класс оборудования',
   CatalogComponent: 'комплектующее из Каталога',
   CatalogFamily: 'семейство оборудования',
