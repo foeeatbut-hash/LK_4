@@ -97,7 +97,7 @@ export async function loadProjectSlice(projectId: string) {
   const prisma = getPrisma();
   const [tags, systems] = await Promise.all([
     prisma.tag.findMany({
-      where: { projectId },
+      where: { projectId, OR: [{ tagStatus: null }, { tagStatus: { not: 'void' } }] },
       include: { componentElements: { include: { monoblock: { include: { system: true } } } } },
       orderBy: { identifier: 'asc' },
     }),

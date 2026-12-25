@@ -10,8 +10,6 @@ import { useDisplayStore } from '../../src/store/displayStore';
 import { useDesktopStore } from '../../src/store/desktopStore';
 import { ENV_CONFIG } from '../../src/config/env';
 import DocflowScreen from '../../src/screens/DocflowScreen';
-import TagCatalogClass from '../../src/components/registry/TagCatalogClass';
-import TagVdrDocs from '../../src/components/registry/TagVdrDocs';
 import FileCell from '../../src/components/vdr/RowFileCells';
 import { CREATE_STAND, createStand, createBridge, createFetch } from './docflow-create-stand';
 import { DOCFLOW, docflowBindings, docflowFetch, docflowFiles, posts as docflowPosts, classStand, kitStand, issueStand, waitClassStand } from './docflow-stand';
@@ -294,7 +292,7 @@ function Fixture() {
   return <div style={{ position: 'absolute', inset: 0, width: '100vw', height: '100vh' }}>
     {/* Переход между программами должен менять экран: оставшийся Проводник
         иначе прочтёт параметры ДО как своё пустое место и перепишет адрес. */}
-    {desktop ? <Desktop key={desktop} /> : <div className="h-full"><LocationDebug />{CREATE_STAND && new URLSearchParams(location.search).get('screen') === 'filecell' ? <FileCell projectId="project-1" itemId="i1" revision="B" role="file" links={[{ id: 'old', itemId: 'i1', revision: 'A', role: 'file', fileName: 'old_A.docx' } as any]} bindings={[]} canAssign onAssign={() => undefined} onChanged={() => undefined} /> : new URLSearchParams(location.search).get('screen') === 'tagclass' ? <TagCatalogClass tag={{ id: 'tag-1', equipment: { type: 'AHU', catalogClassId: classStand.value } }} projectId="project-1" onChanged={() => undefined} /> : new URLSearchParams(location.search).get('screen') === 'tagdocs' ? <TagVdrDocs tagId="tag-1" projectId="project-1" /> : route.pathname === '/docflow' ? <DocflowScreen /> : <Explorer />}</div>}
+    {desktop ? <Desktop key={desktop} /> : <div className="h-full"><LocationDebug />{CREATE_STAND && new URLSearchParams(location.search).get('screen') === 'filecell' ? <FileCell projectId="project-1" itemId="i1" revision="B" role="file" links={[{ id: 'old', itemId: 'i1', revision: 'A', role: 'file', fileName: 'old_A.docx' } as any]} bindings={[]} canAssign onAssign={() => undefined} onChanged={() => undefined} /> : route.pathname === '/docflow' ? <DocflowScreen /> : <Explorer />}</div>}
     <ToastProvider />
   </div>;
 }

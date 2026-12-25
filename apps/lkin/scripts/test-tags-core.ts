@@ -7,6 +7,7 @@ import { TagModel } from '../shared/tags/model.js';
 import { planRename, nextFree } from '../shared/tags/rename.js';
 import { renumberUnit } from '../shared/tags/renumber.js';
 import { checkTags } from '../shared/tags/checks.js';
+import { applyAction } from '../shared/tags/actions.js';
 import type { Position, TagRow } from '../shared/tags/types.js';
 
 let done = 0;
@@ -162,5 +163,9 @@ test('случайные изменения состава: коды не пов
       for (const r of live) { const w = before.get(r.id); if (w?.state === 'out') assert(r.code === w.code && r.proj === w.proj, `шаг ${i}: выданный ${w.code} изменился`); }
     }
   }
+});
+test('отметка актуальности ставится взятым тегам и не трогает номер и состояние', () => {
+  const { rows } = run([], P1), fan = by(rows, 'U001-V01'), out = applyAction(rows, { kind: 'mark', ids: [fan.id], act: 'warning' }, S()).rows;
+  assert.deepEqual(out.filter((r, i) => r !== rows[i]).map((r) => [r.code, r.state, r.act]), [['U001-V01', 'draft', 'warning']]);
 });
 console.log(`\nПроверок прошло: ${done}`);

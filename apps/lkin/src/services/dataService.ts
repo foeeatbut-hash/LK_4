@@ -561,83 +561,9 @@ export const dataService = {
     return request<EquipmentHistory[]>(`/components/${componentId}/history`);
   },
 
-  // --- TAGS AND GENERATOR ---
+  // --- TAGS ---
   async getTags(projectId: string): Promise<any> {
     return request<any>(`/projects/${projectId}/tags`);
-  },
-
-  async createTag(projectId: string, tagData: Partial<Tag>): Promise<Tag> {
-    return request<Tag>(`/projects/${projectId}/tags`, {
-      method: 'POST',
-      body: JSON.stringify(tagData),
-    });
-  },
-
-  async updateTag(tagId: string, tagData: Partial<Tag>): Promise<Tag> {
-    return request<Tag>(`/tags/${tagId}`, {
-      method: 'PUT',
-      body: JSON.stringify(tagData),
-    });
-  },
-
-  async deleteTag(tagId: string): Promise<{ success: boolean }> {
-    return request<{ success: boolean }>(`/tags/${tagId}`, {
-      method: 'DELETE',
-    });
-  },
-
-  // Разбор Excel-файла (из Проводника) на вкладки/строки для мастера импорта
-  async parseExcelSheets(fileId: string): Promise<{ sheets: { name: string; rows: string[][]; totalRows: number }[]; fileName: string }> {
-    return request('/excel/sheets', { method: 'POST', body: JSON.stringify({ fileId }) });
-  },
-
-  // Массовый импорт размеченных тегов
-  async bulkImportTags(
-    projectId: string,
-    rows: { identifier: string; brand?: string; name?: string; department?: string; fluid?: string; wbs?: string; parent?: string; actuality?: string }[],
-    mode: 'add' | 'update',
-    // Версии тегов, которые видел предпросмотр мастера: сервер сверяет их до первой записи.
-    // Отказ приходит как `WriteRefusal` с перечнем `changed` / `gone` (components/registry/planWrite.ts)
-    seen?: Record<string, number>,
-  ): Promise<{ created: number; updated: number; duplicates: string[] }> {
-    return requestWrite(`/projects/${projectId}/tags/bulk-import`, 'POST', { rows, mode, ...(seen ? { seen } : {}) });
-  },
-
-  // Применение плана захвата с экрана: решение своё у каждой строки
-  async applyCapturedTags(
-    projectId: string,
-    rows: {
-      identifier: string; brand?: string; name?: string; department?: string;
-      fluid?: string; wbs?: string; actuality?: string;
-      action: 'create' | 'skip' | 'fill' | 'replace' | 'duplicate' | 'link';
-      targetId?: string;
-    }[],
-    // Версии существующих тегов, которые план дополняет или заменяет (сверка в транзакции до записи)
-    seen?: Record<string, number>,
-  ): Promise<{
-    created: { id: string; identifier: string }[];
-    filled: { id: string; identifier: string }[];
-    duplicated: { id: string; identifier: string }[];
-    linked: { id: string; identifier: string }[];
-    skipped: string[];
-    /** Версии записанных тегов: по ним отмена узнаёт, менял ли тег кто-то ещё */
-    versions?: Record<string, number>;
-  }> {
-    return requestWrite(`/projects/${projectId}/tags/capture-apply`, 'POST', { rows, ...(seen ? { seen } : {}) });
-  },
-
-  // Отмена захвата: снимок прежних значений даёт клиент — он снял его до применения
-  async undoCapturedTags(
-    projectId: string,
-    payload: {
-      deleteIds: string[];
-      restore: { id: string; brand: string | null; department: string | null;
-                 fluid: string | null; wbs: string | null; metadata: string | null }[];
-      /** Версии тегов после применения: тег менял кто-то ещё — отмена откажет с перечнем */
-      seen?: Record<string, number>;
-    },
-  ): Promise<{ deleted: number; restored: number }> {
-    return requestWrite(`/projects/${projectId}/tags/capture-undo`, 'POST', payload);
   },
 
   async linkTagToComponent(componentId: string, tagId: string): Promise<any> {
@@ -649,13 +575,6 @@ export const dataService = {
   async unlinkTagFromComponent(componentId: string, tagId: string): Promise<any> {
     return request(`/components/${componentId}/tags/${tagId}`, {
       method: 'DELETE',
-    });
-  },
-
-  async generateTag(tagGeneratorPayload: any): Promise<{ tag: Tag }> {
-    return request<{ tag: Tag }>('/tags/generate', {
-      method: 'POST',
-      body: JSON.stringify(tagGeneratorPayload),
     });
   },
 

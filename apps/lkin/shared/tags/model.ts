@@ -92,7 +92,7 @@ export class TagModel {
       case 'main': return this.main(r);
       case 'code': return this.own(r.code);
       case 'name': return this.name(r);
-      case 'nick': return r.code.includes('-') ? '' : r.nick;
+      case 'nick': return r.code.includes('-') || r.nick === this.main(r) ? '' : r.nick;
       case 'type': return className(letterOf(r.code));
       case 'parent': { const up = r.code.includes('-') ? this.byCode.get(parentCode(r.code)) : undefined; return up ? this.main(up) : r.code.startsWith(`${COMMON}-`) ? 'Общее для проекта' : ''; }
       case 'stw': return STATE_NAMES[this.stateOf(r)];

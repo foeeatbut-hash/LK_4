@@ -18,7 +18,7 @@
 
 import { mentions, projectSnapshot, whereUsed, type NoteLite, type StageLite, type UsageGroup } from './insight.js';
 import { parseMetadata } from './tagHistory.js';
-import { normCode } from '../src/capture/recognize.js';
+import { normCode } from '../src/lib/normCode.js';
 
 /** Откуда примечание: по этому полю окно рисует подпись и фильтр. */
 export type NoteSource = 'tags' | 'procurement' | 'notebook' | 'cad';

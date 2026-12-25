@@ -468,7 +468,7 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || el.tagCodes[i] || '—',
             subtitle: t ? `${t.stageLabel}${t.brand ? ' · ' + t.brand : ''}` : 'тег',
-            route: `/registry?focus=${encodeURIComponent(tid)}`,
+            route: `/registry?tag=${encodeURIComponent(tid)}`,
           };
         }),
       },
@@ -513,7 +513,7 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           const t = snap.tags.find(x => x.id === tid);
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || '—', subtitle: t?.mainName || 'тег',
-            route: `/registry?focus=${encodeURIComponent(tid)}`,
+            route: `/registry?tag=${encodeURIComponent(tid)}`,
           };
         }),
       },
@@ -546,14 +546,14 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           const t = snap.tags.find(x => x.id === tid);
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || '—', subtitle: t?.mainName || 'тег',
-            route: t ? `/registry?focus=${encodeURIComponent(t.id)}` : '',
+            route: t ? `/registry?tag=${encodeURIComponent(t.id)}` : '',
           };
         }),
         ...item.tagCodes.filter(code => !item.tagIds.some(tid => snap.tags.find(x => x.id === tid)?.identifier === code)).map(code => {
           const t = snap.tags.find(x => x.identifier === code);
           return {
             kind: 'tag' as const, id: t?.id || code, title: code, subtitle: t?.mainName || 'тег',
-            route: t ? `/registry?focus=${encodeURIComponent(t.id)}` : '',
+            route: t ? `/registry?tag=${encodeURIComponent(t.id)}` : '',
           };
         }),
       ],
@@ -600,7 +600,7 @@ export function searchAll(snap: ProjectSnapshot, query: string, limit = 30): Sea
     push({
       kind: 'tag', id: t.id, title: t.identifier,
       subtitle: [t.mainName, t.brand, t.stageLabel].filter(Boolean).join(' · ') || 'тег',
-      route: `/registry?focus=${encodeURIComponent(t.id)}`,
+      route: `/registry?tag=${encodeURIComponent(t.id)}`,
       score: Math.max(scoreOf(t.identifier, q), scoreOf(t.mainName, q) - 10, scoreOf(t.brand, q) - 15),
     });
   }

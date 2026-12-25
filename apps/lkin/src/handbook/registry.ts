@@ -8,7 +8,6 @@ import { DOCFLOW_ARTICLES } from './docflowArticles';
 import { REQUEST_ARTICLES } from './requestArticles';
 import { OFFICE_ARTICLES } from './officeArticles';
 import { BLANK_ARTICLES } from './blankArticles';
-import { TAGGING_ARTICLES } from './taggingArticles';
 import { indexOf, searchHandbook, articleForRoute, type HandbookArticle, type HandbookHit } from './model';
 import { resolveSectionPath } from '../lib/sectionAliases';
 
@@ -22,7 +21,6 @@ import { resolveSectionPath } from '../lib/sectionAliases';
 export const ARTICLES: HandbookArticle[] = [
   ...CORE_ARTICLES,
   ...REQUEST_ARTICLES,
-  ...TAGGING_ARTICLES,
   ...WORK_ARTICLES,
   ...OFFICE_ARTICLES,
   ...BLANK_ARTICLES,

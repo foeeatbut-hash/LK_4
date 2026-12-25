@@ -74,7 +74,7 @@ async function main() {
     // кроме двух, у кого «version» — своё доменное число (номер настроек и шаблона), а не версия записи,
     // и ещё двух, у кого номер поднимает свой код записи: сотрудник (employeeAccess, departments) и стол (shellState).
     // Новая модель с такой колонкой роняет проверку: её надо внести в список или в исключения сознательно
-    const OWN_VERSION = new Set(['ProjectTagPolicy', 'BlankTemplate', 'User', 'UserShellState']);
+    const OWN_VERSION = new Set(['ProjectTagPolicy', 'TagBook', 'BlankTemplate', 'User', 'UserShellState']);
     const schemaModels = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
       .filter((m) => /^\s*version\s+Int\s+@default\(1\)/m.test(m[2]) && !OWN_VERSION.has(m[1]))
       .map((m) => m[1]).sort();

@@ -144,6 +144,8 @@ async function suite(label: string, raw: any) {
   t = Date.now(); const all = await act({ kind: 'approve', ids: B.rows.map((r) => r.id) }, 'P2'); const ta = Date.now() - t;
   say('10 000 тегов', loaded.status === 200 && B.rows.length === 10010 && all.body.changed?.length === 10010, [loaded, B.rows.length, all.status, all.body.error]);
   t = Date.now(); const small = await act({ kind: 'draft', ids: [B.rows[5].id] }, 'P2'); const t1 = Date.now() - t;
+  t = Date.now(); const bigLog = (await call('GET', '/P2/tag-board/log')).body.lines; const tl = Date.now() - t;
+  say('журнал: действие над всем проектом посчитано целиком, одной строкой', bigLog.some((l: any) => l.what === 'Утверждён' && l.tag === '10 010 тегов') && bigLog.some((l: any) => l.what === 'Создан' && l.tag === '10 010 тегов') && tl < 3000, [tl, bigLog.slice(0, 4)]);
   say('10 000 тегов за разумное время', tw < 30000 && tr < 3000 && ta < 20000 && t1 < 2500 && small.body.changed.length === 1, { tw, tr, ta, t1 });
   console.log(`${label}: 10 010 тегов — загрузить с оборудованием ${tw} мс, открыть ${tr} мс, утвердить все ${ta} мс, один тег ${t1} мс`);
 

@@ -1,7 +1,7 @@
 import type { Tour, TourExpectedResult, TourStep } from './support/tours';
 
 const PROJECT_TOURS = new Set([
-  'add-tag', 'generate-tag', 'link-tags', 'delete-tag',
+  'add-tag', 'delete-tag',
   'view-equipment', 'resolve-conflict',
   'create-dictionary', 'import-dictionary', 'tag-template',
   'procurement-stages', 'procurement-templates', 'equipment-tag-link',

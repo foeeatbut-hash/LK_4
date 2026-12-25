@@ -457,7 +457,7 @@ FileNode, Dictionary, DictionaryItem, TagTemplate) есть целая коло�
   (`registry/planWrite.ts`, `vdr/planRefusal.ts`, `equipment/planRefusal.ts`).
   Отмена действия — текст `undoChangedText`.
 - **Переведены:** «Оборудование» (`equipment.md`), теги — «Реестр» и
-  «Закупки» (`registry.md`), ВДР (`docflow.md`), «Проекты» (`projects.md`),
+  «Закупки» (`management.md`), ВДР (`docflow.md`), «Проекты» (`projects.md`),
   «Справочники» (`directory.md`); у каждой раздел «Сверка версии при записи».
   Файлы Проводника — маршруты `explorer.ts` и `desktop.ts`. Папки, запись из Office, файлы чата и архивы — не
   переведены.

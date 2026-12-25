@@ -88,11 +88,6 @@ import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUplo
 import { registerE3ExportRoutes } from './server/routes/e3Exports.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
 import { registerBuilderRoutes } from './server/routes/builder.js';
-import { registerTaggingRoutes } from './server/routes/tagging.js';
-import { registerTaggingExtraRoutes } from './server/routes/taggingExtra.js';
-import { registerTaggingItemRoutes } from './server/routes/taggingItems.js';
-import { registerTaggingMigrationRoutes } from './server/routes/taggingMigrations.js';
-import { seedTaggingDemoOnce } from './server/taggingSeed.js';
 import { registerEquipmentViewRoutes } from './server/routes/equipmentViews.js';
 import { registerImportJobRoutes } from './server/routes/importJobs.js';
 import { startImportJobs } from './server/importJobs.js';
@@ -139,7 +134,6 @@ import { registerCalendarRoutes } from './server/routes/calendar.js';
 import { registerMemberRoutes } from './server/routes/members.js';
 import { registerDepartmentRoutes } from './server/routes/departments.js';
 import { registerEquipmentUndoRoutes } from './server/routes/equipmentUndo.js';
-import { registerTagPolicyRoutes } from './server/routes/tagPolicy.js';
 import { registerUserRoutes, seedRoles, backfillNameParts } from './server/routes/users.js';
 import { positionPermissions } from './server/positionPermissions.js';
 import { extraPositionCodes, mergePositionPermissions, primaryPositionCode } from './shared/positions.js';
@@ -1256,7 +1250,6 @@ registerMemberRoutes(app);
 registerEquipmentUndoRoutes(app);
 
 // Правила тегов проекта: чтение, изменение и проверка на примере
-registerTagPolicyRoutes(app);
 
 registerDictionaryRoutes(app);
 registerTagRoutes(app, { io, notifyAll });
@@ -1287,11 +1280,6 @@ registerE3BridgeRoutes(app, e3BridgeHub);
 registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
 registerBuilderRoutes(app);
-// Тегирование: правила присвоения тегов (docs/lkin/tagging.md)
-registerTaggingRoutes(app);
-registerTaggingExtraRoutes(app);
-registerTaggingItemRoutes(app);
-registerTaggingMigrationRoutes(app);
 registerEquipmentViewRoutes(app);
 registerImportJobRoutes(app);
 // Фоновый ввоз расчётов: очередь живёт в базе и переживает закрытое окно
@@ -1360,7 +1348,6 @@ async function prepareReadyDatabase(): Promise<void> {
       }
     } else await ownerSetup.prepareOwnerSetup();
     await seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
-    await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
   }, 120_000);
   runDatabaseReady();
   liveRelay.start();
