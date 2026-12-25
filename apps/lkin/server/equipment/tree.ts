@@ -9,7 +9,10 @@ import { positionTags, type PositionTagRow } from '../tags/service.js';
 import { readPositions } from './positions.js';
 
 export interface TreeComponent {
-  id: string; name: string; itemCode: string; equipType: ClassId; equipClass: ClassId; role: string; model: string;
+  id: string;
+  /** Ключ позиции внутри «Оборудования»: по нему записываются правки */
+  key: string;
+  name: string; itemCode: string; equipType: ClassId; equipClass: ClassId; role: string; model: string;
   /** JSON: { groups: [{ title, params: [{ key, value, unit }] }] } */
   specs: string;
   tags: PositionTagRow[]; parentElementId: string | null; sourceOrder: number; sourceKind: string; manual: boolean; status: 'OK';
@@ -37,10 +40,22 @@ export async function readSystems(db: any, projectId: string): Promise<TreeSyste
     if (!block) { blocks.set(blockId, block = { id: blockId, name: p.block, components: [] }); system.monoblocks.push(block); }
     const cls = classOfKind(p.kind);
     block.components.push({
-      id: p.id, name: p.name, itemCode: p.kind === 'U' ? UNIT_CODE : p.kks, equipType: cls, equipClass: cls, role: cls, model: p.brand,
+      id: p.id, key: p.key, name: p.name, itemCode: p.kind === 'U' ? UNIT_CODE : p.kks, equipType: cls, equipClass: cls, role: cls, model: p.brand,
       specs: JSON.stringify({ groups: p.groups.map(([title, rows]) => ({ title, params: rows.map(([key, value, unit]) => ({ key, value, unit: unit || '' })) })) }),
       tags: tags.get(p.id) || [], parentElementId: p.insideId, sourceOrder: p.order, sourceKind: p.from, manual: p.from === 'cat' || p.from === 'hand', status: 'OK',
     });
   }
   return [...systems.values()];
+}
+
+export interface TreeElement extends TreeComponent { monoblock: { id: string; name: string; system: TreeSystem } }
+/** Все позиции проекта подряд, у каждой видно, в каком она блоке и установке */
+export const elementsOf = (systems: TreeSystem[]): TreeElement[] => systems.flatMap((system) => system.monoblocks.flatMap((m) => m.components.map((c) => ({ ...c, monoblock: { id: m.id, name: m.name, system } }))));
+export const readElements = async (db: any, projectId: string): Promise<TreeElement[]> => elementsOf(await readSystems(db, projectId));
+
+/** Поставить позиции их тегам: поле componentElements у каждого тега */
+export function placeTags<T extends { id: string }>(tags: T[], elements: TreeElement[]): Array<T & { componentElements: TreeElement[] }> {
+  const at = new Map<string, TreeElement[]>();
+  for (const el of elements) for (const t of el.tags) { const list = at.get(t.id); if (list) list.push(el); else at.set(t.id, [el]); }
+  return tags.map((t) => ({ ...t, componentElements: at.get(t.id) || [] }));
 }

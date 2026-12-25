@@ -3,11 +3,9 @@
  *
  * Два шага (flux-data-safety): `plan` читает книгу и называет, что изменится, —
  * ничего не пишет; `apply` пересчитывает тот же план по свежим данным и пишет
- * одной транзакцией. Данные КИП ложатся в группу «КИП» характеристик позиции,
- * поэтому запись идёт так же, как у обновления характеристик импортом: строка
- * истории с партией и рост версии позиции. Из-за этого отмена партии — тот же
- * маршрут, что у импорта расчёта (`/api/equipment/import-undo`): отдельного
- * механизма отката здесь нет и быть не должно.
+ * одной транзакцией. Данные КИП ложатся правками «Оборудования» в группу «КИП»
+ * позиции (server/equipment/store.ts). Окну возвращаются обратные правки: отмена
+ * загрузки отправляет их тем же путём, что и любую другую правку состава.
  *
  * Книга приходит уже прочитанной окном (листы в виде таблиц) и проверяется как
  * чужой ввод: размеры ограничены, ключи строк сверяются с проектом.
@@ -17,12 +15,13 @@ import { getPrisma, sendError } from '../context.js';
 import { isPrivilegedUser } from '../accessPolicy.js';
 import { canSeeProject } from './members.js';
 import { catalogSetting } from '../catalogWorkspace.js';
-import { withBump } from '../equipmentVersion.js';
-import { bindingKey } from '../equipmentCatalog.js';
+import { invert, ownerKey, type Change } from '../../equipment/units/docs.js';
+import { saveChanges } from '../equipment/store.js';
+import { readElements, type TreeElement } from '../equipment/tree.js';
+import { cardActor } from './projectCard.js';
 import { assertEquipmentPerm } from '../equipmentPermission.js';
-import { classifyAll } from '../../equipment/classes.js';
 import type { E3Attribute, E3AttributeBook } from '../../e3/attributes.js';
-import { kipOf, planUpload, readBook, withKip, type BookSheet, type UploadPlan, type UploadPosition } from '../../e3/attributeUpload.js';
+import { KIP_GROUP, kipOf, planUpload, readBook, type BookSheet, type UploadPlan, type UploadPosition } from '../../e3/attributeUpload.js';
 
 const MAX_SHEETS = 40;
 const MAX_ROWS = 50_000;
@@ -46,7 +45,7 @@ function sheetsOf(raw: unknown): BookSheet[] {
   });
 }
 
-interface Loaded { plan: UploadPlan; issues: string[]; byId: Map<string, any> }
+interface Loaded { plan: UploadPlan; issues: string[]; byId: Map<string, TreeElement> }
 
 export function registerE3AttributeUploadRoutes(app: Express, deps: { loadBook?: (db: any) => Promise<E3Attribute[]> } = {}): void {
   const loadBook = deps.loadBook || (async (db: any) => ((await catalogSetting(db, 'e3_attributes', { items: [] })) as E3AttributeBook).items || []);
@@ -59,32 +58,11 @@ export function registerE3AttributeUploadRoutes(app: Express, deps: { loadBook?:
     if (!projectId || !(await canSeeProject(String(me.id), projectId, isPrivilegedUser(me)))) throw new Refusal(403, 'Нет доступа к проекту. Попросите добавить вас в состав.');
     const db = getPrisma();
     const read = readBook(sheetsOf(sheetsRaw));
-    const systems = await db.equipmentSystem.findMany({
-      where: { projectId },
-      include: { monoblocks: { include: { components: { include: { tags: true } } } } },
+    const byId = new Map((await readElements(db, projectId)).map((c) => [c.id, c]));
+    const positions: UploadPosition[] = [...byId.values()].map((c) => {
+      const tags = c.tags.map((t) => t.identifier);
+      return { id: c.id, cls: c.equipClass, tags, label: tags[0] || c.name || c.itemCode, kip: kipOf(c.specs) };
     });
-    const positions: UploadPosition[] = [];
-    const byId = new Map<string, any>();
-    // Позиции с каталожной привязкой: их характеристики ведёт «Каталог» (R2S-4)
-    const allIds = systems.flatMap((s: any) => (s.monoblocks || []).flatMap((m: any) => (m.components || []).map((c: any) => String(c.id))));
-    const bound = new Set<string>();
-    for (let i = 0; i < allIds.length; i += 500) {
-      const keys = allIds.slice(i, i + 500).map(bindingKey);
-      const rows = await db.appSetting.findMany({ where: { key: { in: keys }, userId: null }, select: { key: true } });
-      for (const r of rows) bound.add(String(r.key).slice(bindingKey('').length));
-    }
-    for (const sys of systems) {
-      const list = (sys.monoblocks || []).flatMap((m: any) => m.components || []);
-      const types = classifyAll(list.map((c: any) => ({ ...c, tags: c.tags || [] })));
-      for (const c of list) {
-        byId.set(c.id, c);
-        const tags = (c.tags || []).map((t: any) => t.identifier);
-        positions.push({
-          id: c.id, cls: types.get(c.id)?.cls || 'ПРОЧЕЕ', tags, label: tags[0] || c.name || c.itemCode,
-          removed: c.status === 'REMOVED', catalogBound: bound.has(String(c.id)), kip: kipOf(c.specs),
-        });
-      }
-    }
     return { plan: planUpload(read, await loadBook(db), positions), issues: read.issues, byId };
   }
 
@@ -103,25 +81,12 @@ export function registerE3AttributeUploadRoutes(app: Express, deps: { loadBook?:
     try { await assertEquipmentPerm(req, 'equipment.manage'); } catch (e: any) { throw new Refusal(403, e.message); }
     const { plan, issues, byId } = await build(req, req.body?.sheets);
     if (!plan.writes.length) throw new Refusal(409, 'Книга ничего не меняет — записывать нечего');
-    const batchId = `kip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const db = getPrisma();
-    await db.$transaction(async (tx: any) => {
-      for (const w of plan.writes) {
-        const el = byId.get(w.id);
-        const specs = withKip(el.specs, w.changes);
-        // Запись под версией, прочитанной для плана (R2S-4): правка коллеги между
-        // чтением и записью не затирается — вся книга отменяется с понятной причиной
-        const version = Number(el.version || 1);
-        const done = await tx.componentElement.updateMany({ where: { id: el.id, version }, data: withBump({ specs }) });
-        if (done.count !== 1) {
-          throw new Refusal(409, `Позицию «${w.label}» изменили, пока читалась книга. Ничего не записано — загрузите книгу ещё раз`);
-        }
-        // История с партией — по ней отмена вернёт прежние характеристики
-        await tx.equipmentHistory.create({
-          data: { elementId: el.id, version: el.version, oldSpecs: el.specs ?? null, newSpecs: specs, changeType: 'UPDATE', batchId },
-        });
-      }
-    }, { maxWait: 10_000, timeout: 120_000 });
-    res.json({ ok: true, batchId, written: plan.writes.length, values: plan.writes.reduce((n, w) => n + w.changes.length, 0), errors: plan.errors, notes: plan.notes, issues });
+    // У каждой правки стоит прежнее значение: если коллега успел изменить то же место, не пишется ничего
+    const changes: Change[] = plan.writes.flatMap((w) => {
+      const el = byId.get(w.id)!, had = kipOf(el.specs);
+      return w.changes.map((c): Change => ({ op: 'set', key: ownerKey(el.key), sec: 'edits', at: `${el.key}|${KIP_GROUP}|${c.attr}`, was: had[c.attr], now: c.after }));
+    });
+    await saveChanges(String(req.params.projectId), { changes, give: [], drop: [] }, cardActor(req));
+    res.json({ ok: true, undo: invert(changes), written: plan.writes.length, values: changes.length, errors: plan.errors, notes: plan.notes, issues });
   }));
 }

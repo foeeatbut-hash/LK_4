@@ -5,6 +5,7 @@ import { canSeeProject } from './members.js';
 import { handleFRequest } from '../services/guideF.js';
 import { backfillGuideReplies, sanitizeGuideReplies, UNKNOWN_SCOPE } from '../services/guideReplies.js';
 import { isAdminActor, isRealProjectId } from '../projectAccess.js';
+import { placeTags, readElements, readSystems } from '../equipment/tree.js';
 
 /**
  * Проектные данные для Flux Guide — чтение, навигация и обучающие сценарии.
@@ -144,23 +145,6 @@ export function matchNumericRange(p: SpecParam, min: number, max: number, filter
   return matchNumeric(p, '>=', min, filterUnit) && matchNumeric(p, '<=', max, filterUnit);
 }
 
-/** Сравнение ревизий: какие параметры изменились между oldSpecs и newSpecs. */
-export function diffSpecs(oldRaw: string | null, newRaw: string | null): Array<{ key: string; group: string; old: string; new: string }> {
-  const oldList = flattenSpecs(oldRaw).list;
-  const newList = flattenSpecs(newRaw).list;
-  const keyOf = (p: SpecParam) => `${FOLD(p.group)}|${FOLD(p.key)}`;
-  const oldMap = new Map(oldList.map((p) => [keyOf(p), p]));
-  const newMap = new Map(newList.map((p) => [keyOf(p), p]));
-  const out: Array<{ key: string; group: string; old: string; new: string }> = [];
-  for (const [k, p] of newMap) {
-    const before = oldMap.get(k);
-    if (!before) out.push({ key: p.key, group: p.group, old: '—', new: p.value });
-    else if (before.value !== p.value || before.unit !== p.unit) out.push({ key: p.key, group: p.group, old: `${before.value}${before.unit ? ' ' + before.unit : ''}`, new: `${p.value}${p.unit ? ' ' + p.unit : ''}` });
-  }
-  for (const [k, p] of oldMap) if (!newMap.has(k)) out.push({ key: p.key, group: p.group, old: p.value, new: '—' });
-  return out;
-}
-
 // ── Метаданные тега: актуальность и этап закупки ──
 
 const parseTagMeta = (t: any): any => { try { return t.metadata ? JSON.parse(t.metadata) : {}; } catch { return {}; } };
@@ -230,17 +214,13 @@ const pageOf = (req: Request): { limit: number; offset: number } => {
 interface FlatComponent {
   id: string; name: string; itemCode: string; equipType: string; role: string;
   systemName: string; systemCategory: string; monoblockName: string;
-  status: string; hasConflict: boolean; paramConflicts: string | null; version: number;
+  status: string;
   tags: Array<{ id: string; identifier: string }>;
   specs: SpecParam[]; specsTotal: number;
 }
 
 export async function flatComponents(projectId: string): Promise<FlatComponent[]> {
-  const systems = await getPrisma().equipmentSystem.findMany({
-    where: { projectId },
-    include: { monoblocks: { include: { components: { include: { tags: true } } } } },
-    orderBy: { createdAt: 'asc' },
-  });
+  const systems = await readSystems(getPrisma(), projectId);
   const out: FlatComponent[] = [];
   for (const sys of systems as any[]) {
     for (const mono of (sys.monoblocks || [])) {
@@ -251,8 +231,7 @@ export async function flatComponents(projectId: string): Promise<FlatComponent[]
           equipType: comp.equipType || comp.equipClass || 'ПРОЧЕЕ',
           role: comp.role || 'БЛОК',
           systemName: sys.name, systemCategory: sys.category, monoblockName: mono.name,
-          status: comp.status, hasConflict: !!comp.hasConflict,
-          paramConflicts: comp.paramConflicts || null, version: comp.version || 1,
+          status: comp.status,
           tags: (comp.tags || []).map((t: any) => ({ id: t.id, identifier: t.identifier })),
           specs: f.list, specsTotal: f.total,
         });
@@ -297,10 +276,9 @@ export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }):
       const projectId = await requireProject(req, res);
       if (!projectId) return;
       const prisma = getPrisma();
-      const [tags, systems, monoblocks, components, stages, project] = await Promise.all([
+      const [tags, systems, components, stages, project] = await Promise.all([
         prisma.tag.findMany({ where: { projectId }, select: { id: true, identifier: true, metadata: true } }),
-        prisma.equipmentSystem.findMany({ where: { projectId } }),
-        prisma.monoblock.findMany({ where: { system: { projectId } } }),
+        readSystems(prisma, projectId),
         flatComponents(projectId),
         procurementStages(),
         prisma.project.findUnique({ where: { id: projectId }, select: { name: true, code: true, status: true, customer: true } }),
@@ -320,11 +298,10 @@ export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }):
         counts: {
           tags: tags.length,
           systems: systems.length,
-          monoblocks: monoblocks.length,
+          monoblocks: systems.reduce((n, s) => n + s.monoblocks.filter((m) => m.name).length, 0),
           components: components.length,
           componentsNoTag: components.filter((c) => !c.tags.length).length,
           duplicates: duplicates.length,
-          conflicts: components.filter((c) => c.hasConflict).length,
         },
         categories: [...categories.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => ({ type, count })),
         stages,
@@ -401,10 +378,7 @@ export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }):
       const identifier = String(req.params.identifier || '').trim();
       if (!identifier || identifier.length > 120) return fail(res, 400, 'BAD_TAG', 'Некорректный код тега.');
 
-      const rows = await getPrisma().tag.findMany({
-        where: { projectId },
-        include: { componentElements: { include: { monoblock: { include: { system: true } } } } },
-      });
+      const rows = placeTags(await getPrisma().tag.findMany({ where: { projectId } }), await readElements(getPrisma(), projectId));
       const matches = (rows as any[]).filter((t) => String(t.identifier).trim() === identifier);
       // Точное совпадение — критично: похожие коды (002B / 0028) не подставляются
       if (!matches.length) return res.json({ status: 'no-match', identifier });
@@ -487,50 +461,6 @@ export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }):
       }
       const { limit, offset } = pageOf(req);
       res.json({ total: rows.length, items: rows.slice(offset, offset + limit), truncated: offset + limit < rows.length });
-    } catch (err: any) { fail(res, 500, 'UNAVAILABLE', err.message); }
-  });
-
-  // ── Ревизии: история изменений позиций и конфликты (ТЗ §12.6, §34.2-16) ──
-  app.get('/api/guide/project/:projectId/revisions', async (req: Request, res: Response) => {
-    try {
-      const projectId = await requireProject(req, res);
-      if (!projectId) return;
-      const prisma = getPrisma();
-      const componentId = String(req.query.componentId || '').trim();
-      const tag = String(req.query.tag || '').trim();
-      const q = FOLD(String(req.query.q || ''));
-      const conflictsOnly = String(req.query.conflicts || '') === '1';
-
-      let components = await flatComponents(projectId);
-      if (componentId) components = components.filter((c) => c.id === componentId);
-      if (tag) {
-        components = components.filter((c) => c.tags.some((t) => t.identifier === tag)); // точный код
-      }
-      if (q) components = components.filter((c) => FOLD(c.name).includes(q) || FOLD(c.itemCode).includes(q));
-      if (conflictsOnly) components = components.filter((c) => c.hasConflict);
-
-      const ids = components.slice(0, 25).map((c) => c.id);
-      const history = ids.length ? await prisma.equipmentHistory.findMany({
-        where: { elementId: { in: ids } },
-        orderBy: { changedAt: 'desc' },
-        take: 200,
-      }) : [];
-
-      const byComponent = new Map<string, any[]>();
-      for (const h of history as any[]) {
-        (byComponent.get(h.elementId) || byComponent.set(h.elementId, []).get(h.elementId)!).push(h);
-      }
-      const rows = components.slice(0, 25).map((c) => ({
-        componentId: c.id, name: c.name, itemCode: c.itemCode, equipType: c.equipType,
-        system: c.systemName, monoblock: c.monoblockName, tags: c.tags.map((t) => t.identifier),
-        hasConflict: c.hasConflict,
-        conflicts: (parseJsonSafe((c as any).paramConflicts) || []) as Array<{ group: string; key: string; oldValue: string; newValue: string; unit: string }>,
-        revisions: (byComponent.get(c.id) || []).slice(0, 5).map((h) => ({
-          id: h.id, version: h.version, changedAt: h.changedAt, changeType: h.changeType,
-          changes: diffSpecs(h.oldSpecs, h.newSpecs).slice(0, 10),
-        })),
-      }));
-      res.json({ total: components.length, items: rows, truncated: components.length > 25 });
     } catch (err: any) { fail(res, 500, 'UNAVAILABLE', err.message); }
   });
 

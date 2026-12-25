@@ -12,7 +12,7 @@
  * Модуль без React: его использует экран Guide и вызов F в Мессенджере.
  */
 import {
-  guideSummary, guideTags, guideComponents, guideTagLookup, guideSpec, guideRevisions, guideFiles,
+  guideSummary, guideTags, guideComponents, guideTagLookup, guideSpec, guideFiles,
   type GuideTag, type GuideComponent, type GuideSpecRow,
 } from './projects';
 import { parseQuestion, FIELDS, EQUIPMENT_TYPES, type ParsedQuestion, type FieldType } from './questionParser';
@@ -470,53 +470,12 @@ async function clarifySystemAnswer(p: ParsedQuestion, ctx: AskContext): Promise<
   });
 }
 
-async function revisionsAnswer(p: ParsedQuestion, ctx: AskContext): Promise<GuideMessage> {
-  const params: Record<string, string | number> = { limit: 10 };
-  if (p.codes[0]) params.tag = p.codes[0];
-  else if (p.systemNames[0]) params.q = p.systemNames[0];
-  else {
-    const word = p.normalized.match(/у\s+([а-яa-z0-9\-]+)/i);
-    if (word) params.q = word[1];
-  }
-  if (inc(p.normalized, 'конфликт')) params.conflicts = 1;
-  const res = await guideRevisions(ctx.userId, ctx.projectId!, params);
-  if (!res.items.length) {
-    return say('Изменений характеристик для этого запроса в журнале нет.', {
-      text: 'Ревизии записываются при загрузке новых расчётов и правках. Если изменений не было, журнал пуст — придумывать историю помощник не будет.',
-      source: sourceOf(ctx, 'Журнал оборудования'),
-    });
-  }
-  const withConflicts = res.items.filter((r) => r.hasConflict);
-  const table = {
-    title: 'Ревизии позиций',
-    columns: ['Позиция', 'Тег', 'Система', 'Изменения (Было → Стало)', 'Когда'],
-    rows: res.items.flatMap((r) => {
-      const rev = r.revisions[0];
-      if (!rev) return [[r.name, r.tags.join(', ') || '—', r.system, r.hasConflict ? '⚠ конфликт ревизии' : '—', '—']];
-      const diff = rev.changes.length
-        ? rev.changes.slice(0, 3).map((c) => `${c.key}: ${c.old} → ${c.new}`).join('; ') + (rev.changes.length > 3 ? ` (+${rev.changes.length - 3})` : '')
-        : 'без изменений значений';
-      return [[`${r.name} (v${rev.version})`, r.tags.join(', ') || '—', r.system, diff, new Date(rev.changedAt).toLocaleDateString('ru-RU')]];
-    }),
-    total: res.total,
-  };
-  return say(
-    withConflicts.length
-      ? `Найдено позиций: ${res.total}, из них с конфликтом ревизии: ${withConflicts.length}.`
-      : `Последние изменения характеристик: ${res.total} поз.`,
-    {
-      outcome: `Ревизии: ${res.total} поз.${withConflicts.length ? ` Конфликтов: ${withConflicts.length}` : ''}`,
-      text: withConflicts.length
-        ? 'Есть позиции с конфликтом ревизии: новая поставка отличается от сохранённых характеристик. Принять или отклонить ревизию может только человек — в карточке позиции.'
-        : 'Ревизии записываются при загрузке новых расчётов и правках характеристик.',
-      table,
-      actions: [
-        { kind: 'navigate', label: 'Открыть Оборудование', route: '/equipment' },
-        { kind: 'open-article', label: 'Что делать при конфликте', route: '/guide?article=equipment' },
-      ],
-      source: sourceOf(ctx, 'Журнал оборудования'),
-    },
-  );
+function revisionsAnswer(ctx: AskContext): GuideMessage {
+  return say('История изменений оборудования не ведётся.', {
+    text: 'В «Оборудовании» видны текущие данные. У исправленного значения показано, что было в файле.',
+    actions: [{ kind: 'navigate', label: 'Открыть Оборудование', route: '/equipment' }],
+    source: sourceOf(ctx, 'Оборудование'),
+  });
 }
 
 async function filesAnswer(p: ParsedQuestion, ctx: AskContext): Promise<GuideMessage> {
@@ -674,7 +633,6 @@ async function summaryAnswer(ctx: AskContext, summary?: Awaited<ReturnType<typeo
         { label: 'Позиции оборудования', value: String(s.counts.components) },
         { label: 'Позиции без тега', value: String(s.counts.componentsNoTag) },
         { label: 'Дубликаты тегов', value: String(s.counts.duplicates) },
-        { label: 'Конфликты ревизий', value: String(s.counts.conflicts) },
       ],
     }],
     table: s.categories.length ? {
@@ -786,7 +744,7 @@ export async function answerQuestion(question: string, ctx: AskContext): Promise
         if (a) return [a];
         break;
       }
-      case 'equipment_revision': return [await revisionsAnswer(p, ctx)];
+      case 'equipment_revision': return [revisionsAnswer(ctx)];
       case 'document_search': return [await filesAnswer(p, ctx)];
       case 'open_export': {
         const tour = findBestTour(text, allowEntitlement);

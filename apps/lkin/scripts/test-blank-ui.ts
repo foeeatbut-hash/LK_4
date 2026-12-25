@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { chromium, type Page } from 'playwright-core';
-import { PASSPORT, seedBlanks } from './blankSeed';
+import { PASSPORT, seedBlanks, setPower } from './blankSeed';
 import { findChrome } from './chromePath';
 
 const require = createRequire(__filename);
@@ -164,7 +164,7 @@ async function main() {
     check('файл на рабочем столе, внутри данные и правка из Документа', fs.existsSync(file) && /венткамера/.test(await textOf(file)) && /400/.test(await textOf(file)) && /В-01/.test(await textOf(file)), fs.readdirSync(desk));
 
     console.log('── что изменилось');
-    await db.componentElement.update({ where: { id: 'e-fan' }, data: { overrides: JSON.stringify({ 'Двигатель||Мощность': '15' }) } });
+    await setPower(db, '15');
     await app.getByRole('tab', { name: 'Сделанные документы' }).click();
     const made = app.locator('[data-blank-made][data-state="changed"]').first();
     check('видно, что данные изменились', await until(() => made.isVisible(), 12_000), await app.textContent());

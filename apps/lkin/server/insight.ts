@@ -15,6 +15,7 @@
 
 import { overrideKey } from './specUtils.js';
 import { noteText } from '../src/lib/htmlToMarkdown.js';
+import { readSystems } from './equipment/tree.js';
 
 // ── Что такое «слово» при поиске обозначений ────────────────────────────────
 // В JS \b и \w не считают кириллицу словом, поэтому границы задаются явно.
@@ -56,11 +57,9 @@ export interface TagLite {
 export interface ElementLite {
   id: string; name: string; itemCode: string; equipType: string;
   systemId: string; systemName: string; monoblockName: string;
-  status: string; hasConflict: boolean; conflictType: string;
-  paramConflicts: { group: string; key: string; oldValue: string; newValue: string }[];
+  status: string;
   params: ParamLite[];
   tagIds: string[]; tagCodes: string[];
-  version: number; updatedAt: string | null;
 }
 
 export interface FileLite {
@@ -171,10 +170,7 @@ export async function projectSnapshot(prisma: any, projectId: string, opts: Snap
     prisma.project.findMany({ select: { id: true, name: true } }).catch(() => []),
     prisma.appSetting.findFirst({ where: { key: 'procurement_stages', userId: null } }).catch(() => null),
     prisma.tag.findMany({ where: { projectId } }),
-    prisma.equipmentSystem.findMany({
-      where: { projectId },
-      include: { monoblocks: { include: { components: { include: { tags: { select: { id: true, identifier: true } } } } } } },
-    }),
+    readSystems(prisma, projectId),
     prisma.fileNode.findMany({
       where: {
         deletedAt: null, type: { not: 'CHAT_FILE' },
@@ -257,13 +253,9 @@ export async function projectSnapshot(prisma: any, projectId: string, opts: Snap
           equipType: String(c.equipType || 'ПРОЧЕЕ'),
           systemId: sys.id, systemName: String(sys.name || ''), monoblockName: String(mono.name || ''),
           status: String(c.status || 'OK'),
-          hasConflict: !!c.hasConflict, conflictType: String(c.conflictType || ''),
-          paramConflicts: Array.isArray(safeJson(c.paramConflicts, [])) ? safeJson(c.paramConflicts, []) : [],
-          params: paramsOf(c.specs, c.overrides),
+          params: paramsOf(c.specs, null),
           tagIds: (c.tags || []).map((t: any) => t.id),
           tagCodes: (c.tags || []).map((t: any) => String(t.identifier || '')),
-          version: Number(c.version || 1),
-          updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
         });
       }
     }
@@ -398,7 +390,6 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           kind: 'element', id: e.id, title: e.itemCode,
           subtitle: `${e.systemName} · ${e.monoblockName} · ${e.equipType.toLowerCase()}`,
           route: `/equipment?element=${encodeURIComponent(e.id)}`,
-          badge: e.hasConflict ? 'конфликт' : undefined,
         })),
       },
       {

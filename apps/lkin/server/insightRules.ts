@@ -85,11 +85,6 @@ function daysSince(iso: string | null): number | null {
   return Math.floor((Date.now() - t) / dayMs);
 }
 
-const RU_CONFLICT: Record<string, string> = {
-  ORPHANED_TAG: 'тег остался без своего элемента',
-  TYPE_MISMATCH: 'тип оборудования не совпал с прежним',
-};
-
 export interface CheckOptions {
   /** Сколько дней на этапе закупки считать «зависло» */
   stuckDays?: number;
@@ -120,36 +115,6 @@ export function projectCheck(snap: ProjectSnapshot, opts: CheckOptions = {}): Ch
   const elRoute = (e: ElementLite) => `/equipment?element=${encodeURIComponent(e.id)}`;
   const tagRoute = (t: TagLite) => `/registry?focus=${encodeURIComponent(t.id)}`;
   const elWhere = (e: ElementLite) => `${e.systemName} · ${e.monoblockName}`;
-
-  // 1. Конфликты после импорта расчёта — это уже посчитано программой при
-  // импорте, но видно только внутри карточки, и такие элементы месяцами
-  // остаются незамеченными
-  add({
-    id: 'element-conflict',
-    title: 'Элементы с конфликтом после импорта',
-    why: 'Программа при импорте расчёта не смогла сопоставить данные сама — пока конфликт не разрешён, характеристики элемента ненадёжны.',
-    severity: 'critical',
-    findings: snap.elements.filter(e => e.hasConflict).map(e => ({
-      id: e.id, title: e.itemCode,
-      subtitle: `${elWhere(e)} · ${RU_CONFLICT[e.conflictType] || 'конфликт данных'}`,
-      route: elRoute(e),
-    })),
-  });
-
-  // 2. Расхождения значений после ревизии: старое и новое лежат рядом и ждут
-  // человека, а расчёт тем временем идёт по старому
-  add({
-    id: 'param-conflict',
-    title: 'Характеристики ждут решения',
-    why: 'После новой ревизии расчёта значения разошлись. Пока не выбрано, какое верно, спецификация считается по старому.',
-    severity: 'critical',
-    findings: snap.elements.filter(e => e.paramConflicts.length > 0).map(e => ({
-      id: e.id, title: e.itemCode,
-      subtitle: `${elWhere(e)} · ${e.paramConflicts.length} ${plural(e.paramConflicts.length, 'значение', 'значения', 'значений')}: ` +
-        e.paramConflicts.slice(0, 3).map(c => c.key).join(', '),
-      route: elRoute(e),
-    })),
-  });
 
   // 3. Дубли обозначений — два тега с одним кодом расходятся в данных, и какой
   // из них попал в документ, узнать потом невозможно
@@ -343,112 +308,4 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (b === 1) return one;
   if (b >= 2 && b <= 4) return few;
   return many;
-}
-
-// ── Лист изменений ──────────────────────────────────────────────────────────
-
-export interface ParamChange {
-  group: string;
-  key: string;
-  was: string;
-  now: string;
-  kind: 'added' | 'removed' | 'changed';
-}
-
-export interface ChangeEntry {
-  id: string;
-  at: string;
-  /** Элемент, к которому относится запись — по нему открываются его связи */
-  elementId: string;
-  itemCode: string;
-  where: string;
-  version: number;
-  changeType: string;
-  changes: ParamChange[];
-  route: string;
-}
-
-export interface ChangeList {
-  since: string | null;
-  until: string;
-  total: number;
-  entries: ChangeEntry[];
-}
-
-interface FlatSpecs { [path: string]: { group: string; key: string; value: string } }
-
-/** Характеристики в плоский вид «группа|ключ» — так их можно сравнивать */
-export function flatten(specsJson: any): FlatSpecs {
-  const out: FlatSpecs = {};
-  let parsed: any = null;
-  try { parsed = typeof specsJson === 'string' ? JSON.parse(specsJson) : specsJson; } catch (_) { return out; }
-  const groups = Array.isArray(parsed?.groups) ? parsed.groups : [];
-  for (const g of groups) {
-    const group = String(g?.title || '');
-    for (const p of (g?.params || [])) {
-      if (!p?.key) continue;
-      out[`${group}|${p.key}`] = { group, key: String(p.key), value: String(p.value ?? '') };
-    }
-  }
-  return out;
-}
-
-/**
- * Что изменилось между двумя снимками характеристик.
- *
- * Сравниваем по паре «группа + название», а не по порядку: при импорте порядок
- * параметров меняется, и сравнение по позиции показывало бы изменённым весь
- * список целиком.
- */
-export function diffSpecs(oldJson: any, newJson: any): ParamChange[] {
-  const a = flatten(oldJson);
-  const b = flatten(newJson);
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  const out: ParamChange[] = [];
-  for (const k of keys) {
-    const was = a[k]?.value ?? '';
-    const now = b[k]?.value ?? '';
-    if (was === now) continue;
-    const meta = b[k] || a[k];
-    out.push({
-      group: meta.group, key: meta.key, was, now,
-      kind: !(k in a) ? 'added' : !(k in b) ? 'removed' : 'changed',
-    });
-  }
-  return out.sort((x, y) => x.group.localeCompare(y.group, 'ru') || x.key.localeCompare(y.key, 'ru'));
-}
-
-const RU_CHANGE: Record<string, string> = { CREATE: 'заведён', UPDATE: 'изменён', DELETE: 'удалён', REMOVE: 'снят' };
-
-/**
- * Лист изменений по истории оборудования.
- *
- * Записи без единого изменённого значения выбрасываются: в истории остаются
- * сохранения, где поменялось что-то служебное, и в листе они выглядели бы
- * пустыми строками.
- */
-export function changeList(rows: any[], since: string | null, elementsById: Map<string, ElementLite>): ChangeList {
-  const entries: ChangeEntry[] = [];
-  for (const r of rows) {
-    const el = elementsById.get(r.elementId);
-    const changes = diffSpecs(r.oldSpecs, r.newSpecs);
-    if (changes.length === 0 && r.changeType === 'UPDATE') continue;
-    entries.push({
-      id: r.id,
-      at: r.changedAt ? new Date(r.changedAt).toISOString() : '',
-      elementId: el?.id || '',
-      itemCode: el?.itemCode || '—',
-      where: el ? `${el.systemName} · ${el.monoblockName}` : '',
-      version: Number(r.version || 0),
-      changeType: RU_CHANGE[String(r.changeType)] || String(r.changeType || ''),
-      changes,
-      route: el ? `/equipment?element=${encodeURIComponent(el.id)}` : '',
-    });
-  }
-  return {
-    since,
-    until: new Date().toISOString(),
-    total: entries.reduce((n, e) => n + Math.max(1, e.changes.length), 0),
-    entries,
-  };
 }

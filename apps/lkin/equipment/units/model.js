@@ -82,12 +82,17 @@ export function buildIndex(S) {
   return { all: IX, units, onSolo, keys };
 }
 
+/** Группы, которых нет в файлах: добавленное человеком и значения из книги атрибутов E3 */
+export const OWN_GROUP = 'Добавлено вручную', KIP_GROUP = 'КИП';
+
 /** Характеристики позиции с ручными правками: [название, значение, единица, что было в файле] */
 export function groupsWith(e, edits) {
   const ed = edits[e.id];
   if (!ed) return e.g || [];
   const G = (e.g || []).map(([t, ps]) => [t, ps.map((p) => { const k = t + '|' + p[0]; return k in ed ? [p[0], ed[k], p[2], p[1]] : p; })]);
-  const own = Object.keys(ed).filter((k) => k.startsWith('Добавлено вручную|'));
-  if (own.length) G.unshift(['Добавлено вручную', own.map((k) => [k.slice(k.indexOf('|') + 1), ed[k], ''])]);
+  for (const t of [KIP_GROUP, OWN_GROUP]) {
+    const own = Object.keys(ed).filter((k) => k.startsWith(t + '|'));
+    if (own.length) G.unshift([t, own.map((k) => [k.slice(t.length + 1), ed[k], ''])]);
+  }
   return G;
 }

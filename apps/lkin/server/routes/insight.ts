@@ -1,12 +1,11 @@
 import type { Express, Request, Response } from 'express';
 import { getPrisma, sendError, resolveProjectId } from '../context.js';
 import { projectSnapshot, whereUsed, searchAll, type UsageKind } from '../insight.js';
-import { projectCheck, changeList } from '../insightRules.js';
+import { projectCheck } from '../insightRules.js';
 import { readableAccounts } from '../mail/access.js';
 
 /**
- * Связи проекта: «где используется», проверка проекта, лист изменений и общий
- * поиск.
+ * Связи проекта: «где используется», проверка проекта и общий поиск.
  *
  * Всё считается на сервере по одному срезу данных. Делать это в браузере
  * нельзя: разделы подгружают только видимую часть своих списков, и связь тега с
@@ -85,27 +84,6 @@ export function registerInsightRoutes(app: Express): void {
       if (cur) await prisma.appSetting.update({ where: { id: cur.id }, data: { value } });
       else await prisma.appSetting.create({ data: { key: 'insight_muted', value, userId: null } });
       res.json({ muted: next });
-    } catch (err: any) { sendError(res, err); }
-  });
-
-  // ── Лист изменений ────────────────────────────────────────────────────────
-  app.get('/api/insight/changes', async (req: Request, res: Response) => {
-    try {
-      const prisma = getPrisma();
-      const projectId = await resolveProjectId(req.query.projectId as string);
-      if (!projectId) return res.json({ since: null, until: new Date().toISOString(), total: 0, entries: [] });
-      const days = Number(req.query.days || 14);
-      const since = req.query.since
-        ? new Date(String(req.query.since))
-        : new Date(Date.now() - (isFinite(days) ? days : 14) * 24 * 60 * 60 * 1000);
-
-      const snap = await projectSnapshot(prisma, projectId, { userId: actorOf(req)?.id });
-      const byId = new Map(snap.elements.map(e => [e.id, e]));
-      const rows = await prisma.equipmentHistory.findMany({
-        where: { changedAt: { gte: since }, elementId: { in: [...byId.keys()] } },
-        orderBy: { changedAt: 'desc' }, take: 500,
-      });
-      res.json(changeList(rows, since.toISOString(), byId));
     } catch (err: any) { sendError(res, err); }
   });
 

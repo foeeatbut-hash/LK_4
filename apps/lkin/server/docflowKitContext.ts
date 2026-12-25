@@ -1,4 +1,5 @@
-import { resolveCatalogSpecs } from '../equipment/catalogSpecs.js';
+import { stamp } from '../equipment/units/docs.js';
+import { placeTags, readElements } from './equipment/tree.js';
 import { DocflowPlanError } from './docflowPlans.js';
 import { readSettings, rawSettingsConfig } from './docflowSettings.js';
 import { validateDocflowReferences } from './docflowConfigRefs.js';
@@ -17,37 +18,27 @@ export async function loadKitContext(prisma: any, projectId: string) {
   await validateDocflowReferences(prisma, await rawSettingsConfig(prisma, projectId));
   const settings = await readSettings(prisma, projectId);
   await validateDocflowReferences(prisma, settings.config);
-  const tags: any[] = await prisma.tag.findMany({ where: { projectId }, orderBy: { id: 'asc' }, include: {
-    equipment: true, componentElements: { orderBy: { id: 'asc' }, include: { monoblock: { include: { system: true } } } },
-  } });
-  const ids = tags.flatMap(tag => tag.componentElements.map((el: any) => `equipment_catalog_binding:${el.id}`));
-  const bindings = await readInBatches<any>(ids, part => prisma.appSetting.findMany({ where: { key: { in: part }, userId: null } }));
+  const tags: any[] = placeTags(await prisma.tag.findMany({ where: { projectId }, orderBy: { id: 'asc' }, include: { equipment: true } }), await readElements(prisma, projectId));
   const mapping = new Map(settings.config.equipmentClasses.map(row => [row.type, row.classId]));
   for (const tag of tags) {
-    tag.active = tag.componentElements.filter((el: any) => el.status !== 'REMOVED');
-    if (tag.active.some((el: any) => el.monoblock.system.projectId !== projectId)) throw new DocflowPlanError('Позиция оборудования связана с чужим проектом', 403);
-    const classes: string[] = [];
+    tag.active = tag.componentElements;
     tag.parameters = new Map<string, Set<string>>();
     tag.sourceVersions = [];
     for (const el of tag.active) {
-      const stored = bindings.find(row => row.key === `equipment_catalog_binding:${el.id}`)?.value || '';
-      const binding = parse(stored);
-      if (binding.mode !== 'xml' && binding.sourceType === 'family' && binding.snapshot?.classId) classes.push(binding.snapshot.classId);
-      const effective = resolveCatalogSpecs(el.specs, el.overrides, binding.mode || 'xml', binding.snapshot, { values: binding.values, revision: binding.sourceRevision, acceptedCatalogParams: binding.acceptedCatalogParams }).effective;
-      for (const p of effective) {
-        const key = `${p.group}||${p.key}`;
+      for (const g of parse(el.specs).groups || []) for (const p of g.params) {
+        const key = `${g.title}||${p.key}`;
         const values: Set<string> = tag.parameters.get(key) || new Set();
         values.add(String(p.value).trim()); tag.parameters.set(key, values);
       }
-      tag.sourceVersions.push([el.id, el.version, stored]);
+      tag.sourceVersions.push([el.id, stamp(el.specs), '']);
     }
     const types = [...new Set<string>(tag.active.map((el: any) => el.equipType).filter(Boolean))];
     const type = String(tag.equipment?.type || (types.length === 1 ? types[0] : '')).trim().toUpperCase();
-    const distinctClasses = [...new Set(classes)];
-    tag.classId = tag.equipment?.catalogClassId || (distinctClasses.length === 1 ? distinctClasses[0] : distinctClasses.length ? '' : mapping.get(type) || '');
+    tag.classId = tag.equipment?.catalogClassId || mapping.get(type) || '';
     const systems = [...new Map<string, any>(tag.active.map((el: any) => [el.monoblock.system.id, el.monoblock.system])).values()];
     tag.group = systems.length === 1 ? systems[0] : null;
-    tag.removed = !!tag.componentElements.length && !tag.active.length;
+    // Позицию убрали из «Оборудования», тег остался снятым
+    tag.removed = tag.tagStatus === 'void';
   }
   const items: any[] = await prisma.docRegisterItem.findMany({ where: { projectId }, orderBy: { id: 'asc' } });
   const itemIds = items.map(item => item.id);

@@ -17,7 +17,7 @@ import { classifyAll, classTitle, modelOf } from '../equipment/classes.js';
 import { compareBy } from './constructorSort.js';
 import { getPrisma, upsertSetting } from './context.js';
 import { equipmentMark } from './equipment/store.js';
-import { readSystems } from './equipment/tree.js';
+import { elementsOf, placeTags, readSystems } from './equipment/tree.js';
 import { parseRuNumber } from './normalize.js';
 import { overrideKey } from './specUtils.js';
 
@@ -96,16 +96,11 @@ export function elementParamValue(el: any, group: string, key: string): string {
 // ── Срез проекта: теги + элементы с распарсенными specs ──
 export async function loadProjectSlice(projectId: string) {
   const prisma = getPrisma();
-  const [tags, systems] = await Promise.all([
+  const [rows, systems] = await Promise.all([
     prisma.tag.findMany({ where: { projectId }, orderBy: { identifier: 'asc' } }),
     readSystems(prisma, projectId),
   ]);
-  const byTag = new Map<string, any[]>();
-  for (const system of systems) for (const m of system.monoblocks) for (const el of m.components) for (const t of el.tags) {
-    if (!byTag.has(t.id)) byTag.set(t.id, []);
-    byTag.get(t.id)!.push({ ...el, monoblock: { ...m, components: undefined, system } });
-  }
-  for (const tag of tags) tag.componentElements = byTag.get(tag.id) || [];
+  const tags: any[] = placeTags(rows, elementsOf(systems));
   const elements: any[] = [];
   for (const sys of systems) {
     // Состав: тег владельца и тег установки — сразу у каждой строки. Считать
