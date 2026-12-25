@@ -13,6 +13,7 @@ import { ACT_NAMES } from '../../shared/tags/model';
 import { canRename } from '../../shared/tags/rename';
 import type { Actuality, TagRow } from '../../shared/tags/types';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu';
+import NoProject from '../components/NoProject';
 import { Btn, Empty } from '../components/ui';
 import { Field } from '../components/tags/Field';
 import { CheckDialog, ExportDialog, LogDialog, MatchDialog, RetagDialog } from '../components/tags/Dialogs';
@@ -33,7 +34,7 @@ import { useToastStore } from '../store/toastStore';
 
 export default function TagsScreen() {
   const project = useStore((s) => s.activeProject);
-  if (!project) return <Empty title="Проект не выбран" text="Выберите проект справа внизу: теги у каждого проекта свои." />;
+  if (!project) return <NoProject what="Теги" />;
   return <Loader key={project.id} projectId={project.id} />;
 }
 function Loader({ projectId }: { projectId: string }) {
