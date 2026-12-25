@@ -535,9 +535,28 @@ CREATE TABLE `Tag` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NULL,
     `codeKey` VARCHAR(191) NULL,
+    `positionId` VARCHAR(191) NULL,
+    `tagStatus` VARCHAR(191) NULL,
+    `innerCode` VARCHAR(191) NULL,
+    `projectCode` TEXT NULL,
+    `tagInfo` TEXT NULL,
 
+    INDEX `Tag_projectId_positionId_idx`(`projectId`, `positionId`),
     UNIQUE INDEX `Tag_projectId_codeKey_key`(`projectId`, `codeKey`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `TagBook` (
+    `projectId` VARCHAR(191) NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `settings` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `dropped` LONGTEXT NULL,
+    `undo` LONGTEXT NULL,
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedBy` VARCHAR(191) NULL,
+
+    PRIMARY KEY (`projectId`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable

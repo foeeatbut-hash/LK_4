@@ -60,7 +60,10 @@ export type TagChangeKind = typeof TAG_CHANGE_KIND[keyof typeof TAG_CHANGE_KIND]
 
 /** Подписи полей для человека; неизвестное поле показывается как есть. */
 export const TAG_FIELD_LABEL: Record<string, string> = {
-  identifier: 'Код',
+  identifier: 'Тег',
+  innerCode: 'Тег компании',
+  tagStatus: 'Состояние',
+  question: 'Вопрос',
   brand: 'Марка',
   department: 'Отдел',
   wbs: 'WBS',

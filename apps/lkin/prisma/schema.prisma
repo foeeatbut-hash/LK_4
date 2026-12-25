@@ -629,6 +629,18 @@ model Tag {
   /// второй такой же код в проекте. NULL — у старых повторов, найденных при заполнении.
   codeKey     String?
 
+  /// ── Программа «Теги» (server/tags). NULL — тег заведён раньше неё или другой программой ──
+  /// Постоянный номер позиции «Оборудования», которой принадлежит тег
+  positionId  String?
+  /// draft | ok | out | void
+  tagStatus   String?
+  /// Место в дереве и тег компании без кода проекта: U012-V01-M01
+  innerCode   String?
+  /// Тег проекта; пусто, если его нет. Полный тег для всех программ лежит в identifier
+  projectCode String?
+  /// JSON: сведения о позиции и служебные поля тега (server/tags/rows.ts)
+  tagInfo     String?
+
   project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   equipment         Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
   mainFiles         FileNode[]         @relation("FileMainTags")
@@ -636,6 +648,22 @@ model Tag {
   componentElements ComponentElement[]
 
   @@unique([projectId, codeKey])
+  @@index([projectId, positionId])
+}
+
+/// Настройки программы «Теги» и то, что она помнит о проекте: одна запись на проект
+model TagBook {
+  projectId String    @id
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version   Int       @default(1)
+  /// JSON: TagSettings (shared/tags/settings.ts)
+  settings  String    @default("{}")
+  /// JSON: теги убранных черновиков по номеру позиции: вернётся позиция, вернётся и тег
+  dropped   String?
+  /// JSON: теги до последнего пересчёта, чтобы его можно было отменить
+  undo      String?
+  updatedAt DateTime  @default(now()) @updatedAt
+  updatedBy String?
 }
 
 model EquipmentSystem {
