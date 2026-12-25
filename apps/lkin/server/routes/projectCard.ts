@@ -6,6 +6,7 @@ import { canSeeProject } from './members.js';
 import {
   CardRefusal, createParam, projectCard, projectParams, projectHistory, saveProjectCard, updateParam, type CardActor, type ParamInput,
 } from '../projectCard.js';
+import { withCodeChange } from '../tags/service.js';
 import type { ProjectCardChanges } from '../../shared/projectCard.js';
 
 /**
@@ -64,10 +65,10 @@ export function registerProjectCardRoutes(app: Express, enforce: Enforce): void 
     const { projectId } = req.params;
     const changes = req.body?.changes;
     if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new CardRefusal(400, 'PROJECT_FIELD_INVALID', 'Нет перечня правок');
-    const saved = await saveProjectCard(getPrisma(), {
+    const saved = await withCodeChange(projectId, 'code' in changes, () => saveProjectCard(getPrisma(), {
       projectId, changes: changes as ProjectCardChanges, actor: cardActor(req),
       codeTaken: req.body?.duplicateCode === 'allow' ? undefined : (twin, code) => codeTakenText(req, twin, code),
-    });
+    }));
     if (!saved) return sendRecordGone(res, 'project');
     announceProject(projectId);
     res.json(await projectCard(getPrisma(), projectId));

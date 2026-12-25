@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '../context.js';
 import { withDbLock } from '../dbLock.js';
 import { readPositions } from '../equipment/positions.js';
-import { inTagTransaction } from '../tagHistory.js';
+import { inTagTransaction, markTransactionClient } from '../tagHistory.js';
 import { applyAction, TagRefusal, undoRenumber, type TagAction } from '../../shared/tags/actions.js';
 import { latin, tagsWord } from '../../shared/tags/classes.js';
 import { fillProjectTags } from '../../shared/tags/projectTags.js';
@@ -107,14 +107,18 @@ export const saveSettings = (db: any, projectId: string, actor: TagActor, raw: u
 });
 
 /** Код проекта сменили в его карточке: он стоит впереди каждого тега */
-export async function projectCodeChanged(tx: any, projectId: string, actor: TagActor, wasCode: string, code: string): Promise<void> {
+export async function projectCodeChanged(db: any, projectId: string, actor: TagActor, wasCode: string, code: string): Promise<void> {
   const from = prefixOf(wasCode), to = prefixOf(code);
   if (from === to) return;
+  const tx = markTransactionClient(db);
   const book = await readBook(tx, projectId), was = await readRows(tx, projectId);
   if (!was.length) return;
   const rows = was.map((r) => (r.proj && book.settings.project.code && from && r.proj.startsWith(from) ? { ...r, proj: to + r.proj.slice(from.length), rulePrefix: r.rulePrefix.startsWith(from) ? to + r.rulePrefix.slice(from.length) : r.rulePrefix } : r));
   await resave(tx, projectId, actor, was, rows, { ...book, prefix: from }, { settings: book.settings, prefix: to });
 }
+/** Правка проекта, при которой мог смениться код: пока он меняется, теги никто не пишет */
+export const withCodeChange = <T,>(projectId: string, code: boolean, work: () => Promise<T>): Promise<T> => (code ? withDbLock(`tags:${projectId}`, work) : work());
+export const CODE_CHANGE_TIME = LONG;
 /** Сколько тегов уже выдано наружу: после этого код проекта не меняют */
 export const issuedCount = (db: any, projectId: string): Promise<number> => db.tag.count({ where: { projectId, tagStatus: 'out' } });
 
