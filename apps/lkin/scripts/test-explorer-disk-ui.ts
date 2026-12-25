@@ -131,9 +131,9 @@ async function main() {
     check('перенесённое выделено', await until(async () => /Выбрано: 2/u.test(await status.textContent() || '')), await status.textContent());
     await page.waitForTimeout(400); await focus(); await page.keyboard.press('Control+z');
     check('одно Ctrl+Z возвращает оба', await until(() => has(desk, 'Письмо.txt') && has(desk, 'Смета 2027.txt') && !has(docs, 'Письмо.txt')), [fs.readdirSync(desk), fs.readdirSync(docs)]);
-    await open('desktop'); await row('Письмо.txt').dragTo(row('Чертежи'));
+    await open('desktop'); await row('Письмо.txt').dragTo(row('Чертежи'), { sourcePosition: { x: 40, y: 12 } });
     check('перетаскивание в папку переносит', await until(() => has(path.join(desk, 'Чертежи'), 'Письмо.txt') && !has(desk, 'Письмо.txt')));
-    await row('Отчёт.txt').dragTo(win.locator('[role="treeitem"]', { hasText: 'Загрузки' }).first());
+    await row('Отчёт.txt').dragTo(win.locator('[role="treeitem"]', { hasText: 'Загрузки' }).first(), { sourcePosition: { x: 40, y: 12 } });
     check('перетаскивание на папку дерева', await until(() => has(downloads, 'Отчёт.txt')), fs.readdirSync(downloads));
 
     console.log('── изменения из Windows');

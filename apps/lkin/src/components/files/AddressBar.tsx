@@ -116,7 +116,7 @@ export default function AddressBar({
           <AddressInput place={place} catalog={catalog} onCancel={() => setEditing(false)} onOpen={(next, select) => { setEditing(false); onOpen(next, select); }} />
         ) : (
           /* Щелчок мимо крошек — текстовый путь. Крошки гасят всплытие сами: у них свои действия */
-          <div ref={crumbsRef} onClick={() => setEditing(true)} className="relative flex h-full min-w-0 flex-1 cursor-text items-center overflow-hidden pl-3 text-[13px]">
+          <div ref={crumbsRef} onClick={() => setEditing(true)} className="relative flex h-full min-w-0 flex-1 cursor-text items-center overflow-hidden pl-3 text-[14px]">
             {/* Невидимая копия звеньев: по ней меряется, сколько их поместится (см. свёртку выше) */}
             <div ref={ghostRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex h-0 overflow-hidden whitespace-nowrap">
               {trail.map((step, index) => <span key={index} className="flex shrink-0"><span className="px-2">{step.name}</span>{step.kind !== 'home' && <span className="w-5" />}</span>)}

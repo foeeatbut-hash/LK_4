@@ -92,7 +92,9 @@ async function loadUntil(page: Page, count: number) {
     await page.getByRole('row', { name: /Проекты/ }).click({ button: 'right' });
     ok('Контекстное меню папки содержит явное действие привязки к проекту', await page.locator(MENU).getByRole('button', { name: 'Привязать к проекту', exact: true }).isVisible());
     await page.keyboard.press('Escape');
-    ok('Командная строка даёт управляющему кнопку привязки папки', await page.getByRole('button', { name: /Привязать папку/ }).isVisible());
+    await page.getByRole('button', { name: 'Дополнительно' }).click();
+    ok('«Дополнительно» даёт управляющему привязку папки', await page.locator(MENU).getByRole('button', { name: /Привязать папку/ }).isVisible());
+    await page.keyboard.press('Escape');
     ok('Пока в общем журнале нет привязок, мост не считает ключи мест (нет опросов сети при открытии папки)', await page.evaluate(() => !(window as any).__windowsFilesCalls.some((request: any) => request.action === 'locationKeys')));
     // Сотрудник без права project.manage: привязки видит, но действий привязки в интерфейсе нет.
     const guest = await browser.newPage({ viewport: { width: 1280, height: 820 } });
@@ -103,7 +105,8 @@ async function loadUntil(page: Page, count: number) {
     await guest.locator(MENU).getByRole('button', { name: 'Открыть', exact: true }).waitFor();
     ok('Без права «Управление проектами» пункта «Привязать к проекту» в меню папки нет', await guest.locator(MENU).getByRole('button', { name: 'Привязать к проекту', exact: true }).count() === 0);
     await guest.keyboard.press('Escape');
-    ok('Без права «Управление проектами» кнопки «Привязать папку» нет', await guest.getByRole('button', { name: /Привязать папку/ }).count() === 0);
+    await guest.getByRole('button', { name: 'Дополнительно' }).click();
+    ok('Без права «Управление проектами» пункта «Привязать папку» нет', await guest.getByRole('button', { name: /Привязать папку/ }).count() === 0);
     await guest.close();
     // Есть общая привязка: ключи считаются одним запросом на видимые строки, а не по запросу на строку.
     const bound = await browser.newPage({ viewport: { width: 1280, height: 820 } });
@@ -280,7 +283,7 @@ async function loadUntil(page: Page, count: number) {
     ok('Снимки Проводника сохранены в светлой и тёмной теме при 1280 и 1024px', await page.locator('[data-windows-explorer]').isVisible());
 
     await changeView(page, 'Плитки');
-    ok('Переключение на плитки работает', await page.getByRole('button', { name: /Отчёт\.xlsx/ }).count() === 1);
+    ok('Переключение на плитки работает', await page.locator('[data-entry-key]', { hasText: 'Отчёт.xlsx' }).count() === 1);
     await changeView(page, 'Список');
 
     // --- Выделение нескольких объектов
@@ -309,14 +312,14 @@ async function loadUntil(page: Page, count: number) {
     // --- Страницы и прокрутка: обновление не теряет подгруженное и не сбрасывает прокрутку
     await page.evaluate(() => (window as any).__go('/explorer?root=desktop-id&path=Большая'));
     await page.getByRole('row', { name: /Файл 001/ }).waitFor();
-    ok('Большая папка открывается первой страницей', (await page.locator('[data-explorer-status]').textContent())?.includes('Элементов: 200+') === true);
-    await loadUntil(page, 400);
-    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 299 * 34; });
+    ok('Большая папка дочитывается сама, без прокрутки', await page.waitForFunction(() => document.querySelector('[data-explorer-status]')?.textContent?.includes('Элементов: 450')).then(() => true, () => false));
+    await loadUntil(page, 450);
+    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 299 * 32; });
     await page.getByRole('row', { name: /Файл 300/ }).waitFor();
     await loadUntil(page, 450);
     await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = element.scrollHeight; });
     await page.getByRole('row', { name: /Файл 450/ }).waitFor();
-    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 150 * 34; });
+    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 150 * 32; });
     await page.getByRole('row', { name: /Файл 150/ }).waitFor();
     await page.getByRole('row', { name: /Файл 150/ }).click();
     await page.evaluate(() => { document.querySelector<HTMLElement>('[data-windows-explorer] main .overflow-auto')!.scrollTop = 2400; });
@@ -328,7 +331,7 @@ async function loadUntil(page: Page, count: number) {
     const scrollAfter = await page.evaluate(() => document.querySelector<HTMLElement>('[data-windows-explorer] main .overflow-auto')!.scrollTop);
     ok('Обновление перечитывает уже показанные страницы, а не только первую', (await page.locator('[data-explorer-status]').textContent())?.includes('Элементов: 450') === true);
     ok('Обновление не сбрасывает прокрутку', scrollBefore > 1000 && Math.abs(scrollAfter - scrollBefore) <= 2);
-    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 149 * 34; });
+    await page.locator('[data-windows-explorer] main .overflow-auto').evaluate((element) => { element.scrollTop = 149 * 32; });
     await page.getByRole('row', { name: /Файл 150/ }).waitFor();
     ok('Выделение в большой папке переживает обновление', await page.getByRole('row', { name: /Файл 150/ }).getAttribute('aria-selected') === 'true' && await selectedRows() === 1);
     await page.keyboard.press('Home');
@@ -528,13 +531,13 @@ async function loadUntil(page: Page, count: number) {
       },
       right: async () => {
         await fresh('', /Инструкция\.docx/); await changeView(page, 'Плитки'); await focusList();
-        const tiles = page.locator('button[data-entry-key]');
+        const tiles = page.locator('[data-entry-key]');
         await page.keyboard.press('ArrowRight'); const first = await tiles.nth(0).getAttribute('aria-selected');
         await page.keyboard.press('ArrowRight'); const second = await tiles.nth(1).getAttribute('aria-selected');
         return first === 'true' && second === 'true' && await tiles.nth(0).getAttribute('aria-selected') === 'false';
       },
       left: async () => {
-        const tiles = page.locator('button[data-entry-key]');
+        const tiles = page.locator('[data-entry-key]');
         await tiles.nth(1).click(); await page.keyboard.press('ArrowLeft');
         const moved = await tiles.nth(0).getAttribute('aria-selected') === 'true' && await tiles.nth(1).getAttribute('aria-selected') === 'false';
         await changeView(page, 'Список');
@@ -567,7 +570,7 @@ async function loadUntil(page: Page, count: number) {
     ok('Русская клавиша Ctrl+С копирует выбранные файлы по physical KeyC', russianCopyPrevented && russianCopies.length === 2 && russianCopies.every((request: any) => request.parent.relativePath === 'Проекты' && /^Большая\/Файл 01[67]/.test(request.ref.relativePath)));
 
     await fresh('Проекты', /Отчёт\.xlsx/);
-    await row(/Отчёт\.xlsx/).dragTo(row(/Архив/));
+    await row(/Отчёт\.xlsx/).dragTo(row(/Архив/), { sourcePosition: { x: 40, y: 12 } });
     await page.waitForFunction(() => (window as any).__windowsFilesCalls.some((request: any) => request.action === 'move' && request.ref.relativePath === 'Проекты/Отчёт.xlsx' && request.parent.relativePath === 'Проекты/Архив'));
     ok('Перетаскивание файла в папку отправляет ровно одну команду перемещения', (await callsOf('move')).filter((request: any) => request.ref.relativePath === 'Проекты/Отчёт.xlsx' && request.parent.relativePath === 'Проекты/Архив').length === 1);
     // Перетаскивание переместило файл в Архив: контекстное меню проверяем на результате операции.

@@ -5,6 +5,7 @@ import { promises as fs, type BigIntStats, type Dirent } from 'node:fs';
 import path from 'node:path';
 import type { WindowsFileEntry, WindowsFileRef, WindowsFolderNode } from '../../filesystem/contracts.js';
 import { DiskError, asDiskError } from './errors.js';
+import { hiddenHost } from './native/hiddenSource.js';
 import { baseRel, joinRel, validName } from './names.js';
 import { locateRef, type Located } from './resolve.js';
 
@@ -26,15 +27,24 @@ export async function eachLimit<T>(items: T[], limit: number, work: (item: T, in
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const index = next++; await work(items[index], index); } }));
 }
 
-/** Скрытые имена одной папки. В Windows это признак файла, по имени его не узнать; встроенная команда отвечает за десятки миллисекунд. */
+let warm = false;
+/**
+ * Скрытые имена одной папки. В Windows это признак файла, по имени его не узнать.
+ * Спрашиваем постоянного помощника: он отвечает за миллисекунды. Пока он только
+ * поднимается или запрещён политикой, отвечает встроенная команда.
+ */
 export async function hiddenNames(folder: string): Promise<Set<string>> {
   if (process.platform !== 'win32') return new Set();
+  const lower = (names: string[]) => new Set(names.filter(Boolean).map((name) => name.toLowerCase()));
+  const asked = hiddenHost.call('hidden', { folder }).then((names) => lower(Array.isArray(names) ? names : []));
+  if (warm) { const answer = await asked.catch(() => null); if (answer) return answer; warm = false; }
+  else asked.then(() => { warm = true; }, () => undefined);
   const names = await new Promise<string>((resolve) => {
     // Путь едет переменной среды: он не часть команды, и знаки «&» или «%» в имени папки ничего не запустят. /u — ответ в UTF-16
     execFile('cmd.exe', ['/u', '/d', '/v:off', '/s', '/c', '"dir /a:h /b "%LKIN_DIR%""'], { env: { ...process.env, LKIN_DIR: folder }, windowsHide: true, windowsVerbatimArguments: true, timeout: 3000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' },
       (_error, out) => resolve(Buffer.from(out || '').toString('utf16le')));
   });
-  return new Set(names.split(/\r?\n/u).filter(Boolean).map((name) => name.toLowerCase()));
+  return lower(names.split(/\r?\n/u));
 }
 export const isHidden = (name: string, hidden: Set<string>) => hidden.has(name.toLowerCase()) || ALWAYS_HIDDEN.has(name.toLowerCase()) || name.startsWith('~$') || (process.platform !== 'win32' && name.startsWith('.'));
 

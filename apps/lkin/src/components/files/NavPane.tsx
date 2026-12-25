@@ -37,7 +37,7 @@ const takesDraft = (row: NavRow) => !!row.place?.ref && !row.place.ref.draftId &
 /** Куда можно положить: настоящая папка, не «Этот компьютер» и не строка «Каталога ВЕЗА» */
 const takesFiles = (row: NavRow) => row.place?.kind === 'folder' && !!row.place.ref && !row.place.ref.draftId && !row.flux;
 
-export default function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: {
+function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: {
   place: Place;
   onOpen: (place: Place) => void;
   /** Пункт «Открыть в новой вкладке» в меню; без него пункта нет */
@@ -189,3 +189,6 @@ export default function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: 
     </div>
   );
 }
+
+/** Место не сменилось — дерево не перерисовывается: выделение файлов справа его не касается */
+export default React.memo(NavPane);
