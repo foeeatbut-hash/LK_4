@@ -26,10 +26,10 @@ export async function copyListToProject(list: SelectionList, project: { id: stri
   const done = `Спецификация «${made.name}» скопирована в проект «${project.name}».`;
   if (!sourceDocs.length) return { list: made, message: done };
   const choice = await selectAsk('Документ в новом проекте', copyDocQuestion(sourceDocs), COPY_DOC_OPTIONS, 'none');
-  if (choice !== 'new') return { list: made, message: `${done} Без документа: создать его можно потом кнопкой «Документ».` };
+  if (choice !== 'new') return { list: made, message: `${done} Без документа.` };
   const registers = await fetch(`/api/vdr/registers?projectId=${encodeURIComponent(project.id)}`).then((r) => (r.ok ? r.json() : { registers: [] })).catch(() => ({ registers: [] }));
   const registerId = registers.registers?.[0]?.id;
-  if (!registerId) return { list: made, message: `${done} В проекте «${project.name}» нет реестра ДО: документ создадите кнопкой «Документ», когда реестр появится.` };
+  if (!registerId) return { list: made, message: `${done} В проекте «${project.name}» нет реестра ДО: документ не создан.` };
   const created: string[] = []; const failed: string[] = [];
   for (const doc of sourceDocs) {
     const answer = await docflowCall<{ binding: { item?: { revision: string } } }>('POST', '/api/docflow/bindings', { projectId: project.id, program: 'builder', objectId: made.id, docType: doc.docType, objectLabel: made.name, registerId, titleRu: made.name });

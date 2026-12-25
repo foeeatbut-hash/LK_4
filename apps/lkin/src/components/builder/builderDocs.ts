@@ -1,10 +1,11 @@
 import React from 'react';
 import { docflowCall } from '../../lib/docflowApi';
 import type { DocLinkDto, IssueDto } from '../../../shared/docflow/links';
-import type { OfficeDocType } from '../office/OfficeSidePanel';
+
+export interface OfficeDocType { code: string; label: string }
 
 /**
- * Документы спецификации Конструктора в панели «Офис» и в выпуске: тип строки
+ * Документы спецификации Конструктора в выпуске: тип строки
  * ДО. Бланк-заказ — E06, как в бланках проекта 22062 (22062-U001-E06-001).
  * У спецификации их может быть несколько (бланк и опросный лист), у каждого
  * своя строка ДО и свои ревизии.
@@ -12,7 +13,6 @@ import type { OfficeDocType } from '../office/OfficeSidePanel';
 export const BUILDER_DOC_TYPES: OfficeDocType[] = [
   { code: 'E06', label: 'Бланк-заказ' },
 ];
-
 
 export interface BuilderDocument {
   loaded: boolean;

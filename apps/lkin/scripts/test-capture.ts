@@ -3,14 +3,13 @@
  *
  * Проверяем то, что легко сломать незаметно: семейства образцов, коды с
  * цифры (ISA/KKS), структурную нормализацию, раскладку строки по полям,
- * определение колонок по содержимому и восемь классов конфликтов.
+ * определение колонок по содержимому.
  */
 import {
   recognize, buildShape, buildTableRows, fitsShape, shapeScore, findCodes,
   normCode, mixedScript, distribute, classifyColumns, CaptureItem,
 } from '../src/capture/recognize';
 import { buildVocab } from '../src/capture/vocab';
-import { buildPlan, ExistingTag } from '../src/capture/plan';
 
 let ok = 0, fail = 0;
 const eq = (name: string, got: any, want: any) => {
@@ -134,61 +133,6 @@ console.log('Таблица: шапка и определение колонок
   const shifted = [['1', 'Приточная установка', 'AHU-9'], ['2', 'Вентилятор', 'FAN-11']];
   const m = classifyColumns(shifted, 0, buildShape(PROJECT), VOCAB);
   eq('код найден в третьей колонке', m[2], 'identifier');
-}
-
-console.log('Классы конфликтов');
-{
-  const existing: ExistingTag[] = [
-    { id: '1', identifier: 'AHU-2', brand: 'ВЕЗА КЦКП' },
-    { id: '2', identifier: 'V-13', brand: null },
-    { id: '3', identifier: 'V-12', brand: 'Belimo' },
-    { id: '4', identifier: 'FAN-07', brand: 'НЕД' },
-  ];
-  const shape = buildShape(existing.map(e => e.identifier));
-  const rows = [
-    { key: 'a', identifier: 'AHU-9', verdict: 'fits' as const, spans: [] },
-    { key: 'b', identifier: 'AHU-2', brand: 'Systemair', verdict: 'fits' as const, spans: [] },
-    { key: 'c', identifier: 'V-13', brand: 'Belimo', verdict: 'fits' as const, spans: [] },
-    { key: 'd', identifier: 'FAN-07', verdict: 'fits' as const, spans: [] },
-    { key: 'e', identifier: 'АHU-2', verdict: 'fits' as const, spans: [] },   // русская А
-    { key: 'f', identifier: 'ahu 2', verdict: 'fits' as const, spans: [] },
-    { key: 'g', identifier: 'ЩИТОК-777777', verdict: 'doubt' as const, spans: [] },
-  ];
-  const plan = buildPlan(rows as any, existing, shape);
-  const cls = Object.fromEntries(plan.map(p => [p.key, p.cls]));
-  const act = Object.fromEntries(plan.map(p => [p.key, p.action]));
-
-  eq('новый код', cls.a, 'new');
-  eq('расхождение полей', cls.b, 'exactDiff');
-  eq('расхождение не перетирает чужое', act.b, 'skip');
-  eq('есть чем дополнить', cls.c, 'exactFill');
-  eq('дополняем только пустые', act.c, 'fill');
-  eq('дубль без нового', cls.d, 'exactSame');
-  eq('русская буква в коде', cls.e, 'layoutAlike');
-  eq('привязываем к существующему', act.e, 'link');
-  eq('регистр и разделители', cls.f, 'caseAlike');
-  eq('не похож на теги проекта', cls.g, 'offShape');
-  eq('сомнительный не отмечен', plan.find(p => p.key === 'g')!.on, false);
-  eq('новый отмечен', plan.find(p => p.key === 'a')!.on, true);
-
-  // Иерархический код не должен слипаться с плоским
-  const hier = buildPlan(
-    [{ key: 'h', identifier: 'бл2.1', verdict: 'fits', spans: [] }] as any,
-    [{ id: '7', identifier: 'бл21' }], buildShape(['бл21', 'бл22']),
-  );
-  eq('бл2.1 не привязывается к бл21', hier[0].cls === 'caseAlike', false);
-
-  const typo = buildPlan(
-    [{ key: 'z', identifier: 'AUH-2', verdict: 'fits', spans: [] }] as any,
-    [{ id: '9', identifier: 'AHU-2' }], shape,
-  );
-  eq('перестановка букв ловится', typo[0].cls, 'fuzzyAlike');
-
-  const other = buildPlan(
-    [{ key: 'y', identifier: 'AHU-21', verdict: 'fits', spans: [] }] as any,
-    [{ id: '8', identifier: 'AHU-211' }], shape,
-  );
-  eq('разные номера не считаются похожими', other[0].cls, 'new');
 }
 
 console.log('Переразметка колонок вручную');

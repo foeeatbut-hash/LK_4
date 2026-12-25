@@ -101,23 +101,6 @@ async function call(method: string, path: string, body?: unknown): Promise<{ sta
   const item = (await call('GET', `/api/builder/lists/${listId}`)).json?.items?.find((i: any) => i.id === `${R}-1`);
   ok('у позиции записаны ссылки на теги', Object.keys(item?.tagIds || {}).length === 2, item?.tagIds);
 
-  console.log('5. Правка каталога: снимок и откат');
-  const fam = cat.json.families.find((x: any) => x.id === 'veza-klara');
-  const workspace1 = (await call('GET', '/api/catalog/workspace')).json;
-  const publishedFamily = workspace1.catalog?.families?.find((x: any) => x.id === 'veza-klara');
-  const put = await call('PUT', '/api/catalog/family/veza-klara', {
-    ...fam, description: { ru: 'Проверка правки' }, _publishedHash: publishedFamily?._publishedHash,
-  });
-  ok('изменение существующего семейства принято в черновик по опубликованной версии', put.status === 200 && !!put.json?.revision, put);
-  const workspace2 = (await call('GET', '/api/catalog/workspace')).json;
-  const draft = (workspace2.drafts || []).find((x: any) => x.entity === 'family' && x.id === 'veza-klara');
-  const cat2 = await call('GET', '/api/catalog');
-  ok('черновик виден автору, опубликованный каталог не меняется', draft?.document?.description?.ru === 'Проверка правки' && cat2.json.families.find((x: any) => x.id === 'veza-klara')?.description?.ru === fam.description?.ru, draft);
-  const discard = await call('POST', '/api/catalog/workspace/discard', { entity: 'family', id: 'veza-klara', revision: draft?.revision });
-  ok('черновик отменяется без изменения опубликованного семейства', discard.status === 200 && !(await call('GET', '/api/catalog/workspace')).json?.drafts?.some((x: any) => x.entity === 'family' && x.id === 'veza-klara'), discard.json);
-  const bad = await call('PUT', '/api/catalog/family/veza-broken', { id: 'veza-broken', classId: 'cls-valve', code: '', positions: [], params: [] });
-  ok('семейство без кода не сохраняется', bad.status === 400, bad);
-
   console.log('6. Обучение');
   await call('POST', '/api/catalog/learn', { classId: 'cls-valve', signature: 'проверка подписи # x #', familyId: 'veza-klara', values: { exec: 'Н', W: 500 } });
   const learned = (await call('GET', '/api/catalog/learn?classId=cls-valve')).json?.learned || [];
@@ -269,21 +252,6 @@ async function call(method: string, path: string, body?: unknown): Promise<{ sta
     if (deniedUid) await call('DELETE', `/api/users/${deniedUid}`);
     if (grantUid) await call('DELETE', `/api/users/${grantUid}`);
     await call('DELETE', `/api/users/${uid}`);
-  }
-
-  console.log('12. Загрузка каталога из файла отменяется');
-  {
-    const mf = cat.json.manufacturers[0]?.id;
-    const fam = { id: `${R}-fam`, classId: 'cls-valve', manufacturerId: mf, code: 'ПРОВЕРКА-1', title: { ru: 'Проверка' }, kind: 'air', typeLabel: { ru: 'Проверка' }, shapes: ['rect'], params: [], positions: [{ key: 'series', label: { ru: 'Серия' }, formats: ['ПРОВЕРКА-1'] }], rules: [], match: { kinds: [] }, specs: [], status: 'draft' };
-    const packet = { format: 'flux-catalog', mode: 'plan', families: [fam] };
-    const planOnly = await call('POST', '/api/catalog/import', packet);
-    ok('план загрузки ничего не пишет', planOnly.json?.plan?.[0]?.action === 'new' && !(await call('GET', '/api/catalog')).json.families.some((x: any) => x.id === fam.id));
-    const applied = await call('POST', '/api/catalog/import', { ...packet, mode: 'apply', preview: planOnly.json?.preview });
-    const importedWorkspace = (await call('GET', '/api/catalog/workspace')).json;
-    const importedDraft = (importedWorkspace.drafts || []).find((x: any) => x.entity === 'family' && x.id === fam.id);
-    ok('загрузка записала новый семейство в черновики, не в опубликованный каталог', applied.status === 200 && !!importedDraft && !(await call('GET', '/api/catalog')).json.families.some((x: any) => x.id === fam.id), importedDraft);
-    const discardImported = importedDraft ? await call('POST', '/api/catalog/workspace/discard', { entity: 'family', id: fam.id, revision: importedDraft.revision }) : { status: 0, json: null };
-    ok('импортированный черновик отменяется и уходит из рабочей области', discardImported.status === 200 && !(await call('GET', '/api/catalog/workspace')).json?.drafts?.some((x: any) => x.entity === 'family' && x.id === fam.id), discardImported.json);
   }
 
   console.log('13. Удаление проекта уносит его ведомости');

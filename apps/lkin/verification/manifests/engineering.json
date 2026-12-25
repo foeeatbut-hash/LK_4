@@ -50,28 +50,21 @@
       ],
       "sources": [
         "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx",
-        "src/components/catalog/CatalogReader.tsx",
-        "src/components/catalog/CatalogStudio.tsx",
-        "src/components/catalog/CatalogDialogs.tsx",
-        "src/components/catalog/reader/readerModel.ts",
-        "src/components/catalog/reader/CatalogNav.tsx",
-        "src/components/catalog/reader/CatalogGrid.tsx",
-        "src/components/catalog/reader/ModelPage.tsx",
-        "src/components/catalog/reader/ModelTabs.tsx",
-        "src/components/catalog/reader/ModelParts.tsx",
-        "src/components/catalog/reader/ModelMarking.tsx",
-        "src/components/catalog/reader/CompareAndPreview.tsx",
-        "server/routes/catalogUsage.ts",
-        "src/components/catalog/CatalogPublications.tsx",
-        "src/components/catalog/CatalogAccess.tsx",
-        "src/components/catalog/CatalogSpreadsheetPanel.tsx",
-        "catalog/model.ts",
-        "catalog/query.ts",
-        "catalog/publication.ts",
-        "catalog/sheetImport.ts",
-        "src/components/catalog/ProjectCatalog.tsx",
-        "src/components/catalog/ProjectFamilyEditor.tsx"
+        "src/components/catalog/products/ProductCatalog.tsx",
+        "src/components/catalog/products/view.ts",
+        "src/components/catalog/products/CatalogSide.tsx",
+        "src/components/catalog/products/ProductCards.tsx",
+        "src/components/catalog/products/ProductTable.tsx",
+        "src/components/catalog/products/ProductPage.tsx",
+        "src/components/catalog/products/MarkBuilder.tsx",
+        "src/components/catalog/products/CompareBar.tsx",
+        "src/components/catalog/products/FillDialog.tsx",
+        "catalog/products/library.ts",
+        "catalog/products/table.ts",
+        "server/products.ts",
+        "server/routes/products.ts",
+        "src/services/productService.ts",
+        "src/store/productStore.ts"
       ]
     },
     {
@@ -277,6 +270,17 @@
       "timeoutMs": 900000
     },
     {
+      "id": "eng-catalog-products",
+      "path": "scripts/test-products.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 300000
+    },
+    {
       "id": "eng-e3-attributes",
       "path": "scripts/test-e3-attributes.ts",
       "layer": "unit",
@@ -351,33 +355,6 @@
     {
       "id": "eng-e3-impact",
       "path": "scripts/test-e3-impact.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-catalog-query",
-      "path": "scripts/test-catalog-query.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-catalog-publication",
-      "path": "scripts/test-catalog-review.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-catalog-sources",
-      "path": "scripts/test-catalog-sources.ts",
       "layer": "unit",
       "platform": "any",
       "resources": [],
@@ -868,40 +845,6 @@
       ],
       "prerequisites": [],
       "timeoutMs": 900000
-    },
-    {
-      "id": "catalog-project",
-      "path": "scripts/test-catalog-project.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "sqlite-fixture"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 120000
-    },
-    {
-      "id": "catalog-global-boundary",
-      "path": "scripts/test-catalog-global-boundary.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "sqlite-fixture"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 120000
-    },
-    {
-      "id": "catalog-project-ui",
-      "path": "scripts/test-catalog-project-ui.ts",
-      "layer": "component",
-      "platform": "any",
-      "resources": [
-        "chromium",
-        "vite"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 120000
     },
     {
       "id": "eng-e3-unitr",
@@ -2764,386 +2707,233 @@
       ]
     },
     {
-      "id": "catalog.switch-read-management",
-      "program": "catalog",
-      "label": "Переключить чтение каталога и управление данными",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "header button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Возврат в чтение сохраняет текущий выбранный рабочий набор и права доступа."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Переключить чтение каталога и управление данными» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
       "id": "catalog.search-filter-sort",
       "program": "catalog",
-      "label": "Искать семейства, фильтровать и менять порядок каталога",
+      "label": "Искать изделия по марке, названию и числам, отбирать и менять порядок",
       "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
+        "src/components/catalog/products/ProductCatalog.tsx",
+        "src/components/catalog/products/view.ts",
+        "catalog/products/library.ts"
       ],
       "triggers": [
         "search field",
-        "filter/sort controls"
+        "filters",
+        "sort select"
       ],
       "risk": "normal",
       "expected": [
-        "Результат содержит точные ожидаемые семейства и соответствующие обозначения/версии."
+        "Показаны изделия, подходящие под запрос и отбор; рядом с пунктом стоит число изделий после нажатия."
       ],
       "checks": [
         {
-          "suite": "eng-catalog-query",
-          "layer": "unit",
+          "suite": "eng-catalog-products",
+          "layer": "api-db",
           "claims": [
-            "Чистый запрос каталога находит известное семейство и не выдаёт отсутствующие условные значения за факты."
+            "Поиск с числами и полной маркой находит ожидаемые изделия."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Искать семейства, фильтровать и менять порядок каталога» и повторно открыть изменённые данные.",
+          "scenario": "В тестовом проекте выполнить действие «Искать изделия по марке, названию и числам, отбирать и менять порядок».",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Показаны изделия, подходящие под запрос и отбор; рядом с пунктом стоит число изделий после нажатия."
           ]
         }
       ]
     },
     {
-      "id": "catalog.open-family-detail",
+      "id": "catalog.open-product",
       "program": "catalog",
-      "label": "Открыть семейство и его состав/характеристики",
+      "label": "Открыть изделие, его характеристики, исполнения и документы",
       "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
+        "src/components/catalog/products/ProductPage.tsx"
       ],
       "triggers": [
-        "row/card click"
+        "card click",
+        "tabs",
+        "arrow keys"
       ],
       "risk": "normal",
       "expected": [
-        "Показаны параметры ровно выбранного familyId и версии."
+        "Страница ложится поверх списка; после возврата список стоит на том же месте."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Открыть семейство и его состав/характеристики» и повторно открыть изменённые данные.",
+          "scenario": "В тестовом проекте выполнить действие «Открыть изделие, его характеристики, исполнения и документы».",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Страница ложится поверх списка; после возврата список стоит на том же месте."
           ]
         }
       ]
     },
     {
-      "id": "catalog.create-edit-family",
+      "id": "catalog.build-mark",
       "program": "catalog",
-      "label": "Создать или изменить семейство и его обозначение",
+      "label": "Собрать обозначение или разобрать готовую марку",
       "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
+        "src/components/catalog/products/MarkBuilder.tsx",
+        "catalog/products/library.ts"
       ],
       "triggers": [
-        "editor form",
-        "save button"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Сохранённая версия имеет ожидаемые позиции, коды и правила; отмена оставляет прежнюю ревизию."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Создать или изменить семейство и его обозначение» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.create-edit-components",
-      "program": "catalog",
-      "label": "Управлять комплектующими/компонентами",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "components panel",
-        "form actions"
+        "selects",
+        "mark field"
       ],
       "risk": "normal",
       "expected": [
-        "Компонент привязан к выбранной семье/производителю; независимый повторный запрос возвращает новые связи."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Управлять комплектующими/компонентами» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.import-spreadsheet",
-      "program": "catalog",
-      "label": "Импортировать таблицу каталога",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "file picker",
-        "import wizard"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Предпросмотр показывает сопоставление столбцов/строк; импорт не меняет записи до подтверждения и сохраняет правильную версию."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Импортировать таблицу каталога» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.source-edit",
-      "program": "catalog",
-      "label": "Редактировать источник, производителя, ссылку и документы",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "source editor form"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Источник сохраняет явно введённые атрибуты и привязки семейства; ошибочная ссылка отображается как ошибка."
+        "Обозначение меняется с каждым выбором; недопустимое сочетание названо словами."
       ],
       "checks": [
         {
-          "suite": "eng-catalog-sources",
-          "layer": "unit",
+          "suite": "eng-catalog-products",
+          "layer": "api-db",
           "claims": [
-            "Привязка исходного файла добавляется только выбранной редакции и не меняет опубликованный объект."
+            "Полная марка разбирается на параметры своего семейства."
           ]
         }
       ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Редактировать источник, производителя, ссылку и документы» и повторно открыть изменённые данные.",
+          "scenario": "В тестовом проекте выполнить действие «Собрать обозначение или разобрать готовую марку».",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Обозначение меняется с каждым выбором; недопустимое сочетание названо словами."
           ]
         }
       ]
     },
     {
-      "id": "catalog.review-change",
+      "id": "catalog.compare",
       "program": "catalog",
-      "label": "Проверить различия версии до публикации",
+      "label": "Сравнить до пяти изделий",
       "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
+        "src/components/catalog/products/CompareBar.tsx"
       ],
       "triggers": [
-        "review action"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Список изменений сравнивает фактические поля независимо; требующие решения различия не пропускаются молча."
-      ],
-      "checks": [
-        {
-          "suite": "eng-catalog-publication",
-          "layer": "unit",
-          "claims": [
-            "Сравнение редакций показывает изменённое поле по стабильному ключу и сохраняет нулевое и удалённое значения."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Проверить различия версии до публикации» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.publish-version",
-      "program": "catalog",
-      "label": "Опубликовать/выпустить новую версию каталога",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "publication action",
-        "confirm dialog"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Публикация создаёт новую версию, сохраняет предшественника и не перезаписывает прошлую версию."
-      ],
-      "checks": [
-        {
-          "suite": "eng-catalog-publication",
-          "layer": "unit",
-          "claims": [
-            "Сравнение редакций готовит точные изменения для проверки; запись/публикация версии этим набором не проверяется."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Опубликовать/выпустить новую версию каталога» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.link-version-equipment",
-      "program": "catalog",
-      "label": "Связать оборудование с версией каталога",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "equipment source picker"
-      ],
-      "risk": "critical",
-      "expected": [
-        "В карточке оборудования сохраняется неизменяемая ссылка на точную версию/источник, выбранную при подборе."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Связать оборудование с версией каталога» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.assign-access",
-      "program": "catalog",
-      "label": "Настроить доступ сотрудников к каталогу",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "access tab",
-        "permission controls"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Только разрешённые роли могут изменять данные; запрет проверяется также на запросе сервера."
-      ],
-      "checks": [
-        {
-          "suite": "eng-builder-permissions",
-          "layer": "unit",
-          "claims": [
-            "Явный запрет на право catalog.manage сохраняется и сильнее права роли."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Настроить доступ сотрудников к каталогу» и повторно открыть изменённые данные.",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "catalog.catalog-sheet-output",
-      "program": "catalog",
-      "label": "Передать выбранный каталог в Таблицу",
-      "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
-      ],
-      "triggers": [
-        "spreadsheet panel button"
+        "compare button"
       ],
       "risk": "normal",
       "expected": [
-        "Таблица содержит версии и параметры тех же выбранных семейств, без скрытых строк."
+        "Таблица лежит поверх списка и не сдвигает его; отличия выделены."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Передать выбранный каталог в Таблицу» и повторно открыть изменённые данные.",
+          "scenario": "В тестовом проекте выполнить действие «Сравнить до пяти изделий».",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Таблица лежит поверх списка и не сдвигает его; отличия выделены."
           ]
         }
       ]
     },
     {
-      "id": "catalog.data-issue-feedback",
+      "id": "catalog.save-product",
       "program": "catalog",
-      "label": "Сообщить о проблеме в данных каталога",
+      "label": "Записать изделие в общую базу или только в проект",
       "sources": [
-        "src/screens/CatalogScreen.tsx",
-        "src/components/catalog/CatalogManagement.tsx"
+        "src/components/catalog/products/FillDialog.tsx",
+        "src/components/catalog/products/ProductPage.tsx",
+        "server/products.ts",
+        "server/routes/products.ts"
       ],
       "triggers": [
-        "data issue button",
-        "feedback dialog"
+        "POST /api/catalog/products/save",
+        "POST /api/catalog/products/to-common"
       ],
-      "risk": "normal",
+      "risk": "critical",
       "expected": [
-        "Обращение ссылается на конкретное семейство/версию и не включает несвязанные значения."
+        "Запись проекта не меняет общую; чужая правка не затирается; без права запись отклонена сервером."
       ],
-      "checks": [],
+      "checks": [
+        {
+          "suite": "eng-catalog-products",
+          "layer": "api-db",
+          "claims": [
+            "Права, исключения проекта, версии и повтор проверяются через HTTP и базу."
+          ]
+        }
+      ],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В тестовом проекте выполнить действие «Сообщить о проблеме в данных каталога» и повторно открыть изменённые данные.",
+          "scenario": "В тестовом проекте выполнить действие «Записать изделие в общую базу или только в проект».",
           "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
+            "Запись проекта не меняет общую; чужая правка не затирается; без права запись отклонена сервером."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.remove-product",
+      "program": "catalog",
+      "label": "Убрать изделие, вернуть как в общей базе и отменить",
+      "sources": [
+        "src/components/catalog/products/ProductCatalog.tsx",
+        "server/products.ts",
+        "server/routes/products.ts"
+      ],
+      "triggers": [
+        "POST /api/catalog/products/remove",
+        "POST /api/catalog/products/restore"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Удалённая запись возвращается отменой с прежними характеристиками."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-products",
+          "layer": "api-db",
+          "claims": [
+            "Удаление и возврат записи сохраняют характеристики и версию."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Убрать изделие, вернуть как в общей базе и отменить».",
+          "expected": [
+            "Удалённая запись возвращается отменой с прежними характеристиками."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog.import-table",
+      "program": "catalog",
+      "label": "Добавить изделия таблицей из Excel",
+      "sources": [
+        "src/components/catalog/products/FillDialog.tsx",
+        "catalog/products/table.ts"
+      ],
+      "triggers": [
+        "paste field",
+        "column selects"
+      ],
+      "risk": "critical",
+      "expected": [
+        "До подтверждения ничего не записано; повторы пропущены, новые разделы названы."
+      ],
+      "checks": [
+        {
+          "suite": "eng-catalog-products",
+          "layer": "api-db",
+          "claims": [
+            "Столбцы узнаются по заголовкам, повторы и строки без марки не добавляются."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В тестовом проекте выполнить действие «Добавить изделия таблицей из Excel».",
+          "expected": [
+            "До подтверждения ничего не записано; повторы пропущены, новые разделы названы."
           ]
         }
       ]
@@ -4343,89 +4133,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "catalog.project",
-      "program": "catalog",
-      "label": "Каталог проекта по подтверждённому плану",
-      "sources": [
-        "server/projectCatalogData.ts",
-        "server/projectCatalogPlans.ts",
-        "server/routes/projectCatalog.ts",
-        "shared/catalogProject.ts",
-        "src/services/projectCatalogService.ts"
-      ],
-      "triggers": [
-        "GET /api/catalog/project",
-        "POST /api/catalog/project/plan",
-        "POST /api/catalog/project/apply",
-        "POST /api/catalog/project/undo"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Сервер проверяет право и принадлежность всех позиций проекту; общий каталог не меняется",
-        "Закреплённая основа, разница, обновление и отмена сохраняют ручные изменения; повтор и конкуренция защищены сервером"
-      ],
-      "checks": [
-        {
-          "suite": "catalog-project",
-          "layer": "api-db",
-          "claims": [
-            "Права, ссылки, закрепление редакции, обновление, повтор и отмена проверяются через HTTP и SQLite"
-          ]
-        },
-        {
-          "suite": "catalog-global-boundary",
-          "layer": "api-db",
-          "claims": [
-            "Прежние маршруты чтения и записи общего каталога не раскрывают и не меняют проектные позиции"
-          ]
-        },
-        {
-          "suite": "catalog-project-ui",
-          "layer": "component",
-          "claims": [
-            "План требует подтверждения, разница и отмена доступны; обе темы и узкое окно проверяются на фикстуре"
-          ]
-        }
-      ],
-      "manual": []
-    },
-    {
-      "id": "catalog.propose-project-family",
-      "program": "catalog",
-      "label": "Подготовить проектную позицию к обычной публикации",
-      "sources": [
-        "src/components/catalog/ProjectCatalog.tsx",
-        "src/services/catalogService.ts",
-        "src/services/catalogWorkspaceService.ts"
-      ],
-      "triggers": [
-        "PUT /api/catalog/:entity/:id",
-        "POST /api/catalog/workspace/discard"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Общий черновик требует обычного права редактирования и явного подтверждения; проектные права его не дают",
-        "Новый ID, повтор и отмена сохраняют исходную позицию и опубликованный общий каталог"
-      ],
-      "checks": [
-        {
-          "suite": "catalog-project",
-          "layer": "api-db",
-          "claims": [
-            "Право проекта не позволяет подготовить общий черновик; подготовка и отмена выполняются обычными адресами без публикации"
-          ]
-        },
-        {
-          "suite": "catalog-project-ui",
-          "layer": "component",
-          "claims": [
-            "Предпросмотр не пишет, отказ и повтор сохраняют ID, метаданные проекта не передаются, публикация остаётся отдельной"
-          ]
-        }
-      ],
-      "manual": []
     }
   ],
   "connections": [
@@ -4499,8 +4206,8 @@
       ]
     },
     {
-      "id": "catalog-to-feedback",
-      "from": "catalog",
+      "id": "builder-model-to-feedback",
+      "from": "builder",
       "to": "feedback",
       "status": "conditional",
       "sources": [
@@ -4508,13 +4215,13 @@
         "src/components/catalog/dataIssue.ts"
       ],
       "expected": [
-        "Сообщение о проблеме содержит ID семейства и версии, выбранные в Каталоге."
+        "Сообщение о проблеме содержит ID семейства и версии, выбранные в Конструкторе."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Отправить синтетическое замечание о версии каталога и открыть его в замечаниях.",
+          "scenario": "Отправить синтетическое замечание о модели из Конструктора и открыть его в замечаниях.",
           "expected": [
             "Замечание связано с тем же семейством и версией; секретные/чужие данные отсутствуют."
           ]
@@ -4600,15 +4307,15 @@
         "src/components/builder/useItemOps.ts"
       ],
       "expected": [
-        "Подбор позиции использует семейства и правила каталога выбранного класса и версии."
+        "Кнопка «Каталог» в Конструкторе открывает программу «Каталог»."
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Подобрать позицию в Конструкторе и открыть указанную версию в Каталоге.",
+          "scenario": "Открыть Каталог кнопкой из Конструктора.",
           "expected": [
-            "Выбранное семейство/ревизия совпадают между позиционной карточкой и Каталогом."
+            "Открылось окно Каталога, ведомость Конструктора осталась открытой."
           ]
         }
       ]

@@ -188,7 +188,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: re(`${P}\\/blanks\\/(prompt|script|try|script\\/file|made\\/check|[^/]+\\/(inspect|sample|plan))$`), kind: 'чтение', why: 'Бланки: задание для чата, проверка кода и шаблона, просмотр без записи, сверка сделанных документов' },
   // ── право проверяет обработчик ──
   { method: ANY, path: re(`${P}\\/blanks\\/(made\\/[^/]+(\\/(update|beside|issued))?|[^/]+\\/make)$`), kind: 'обработчик', why: 'Бланки: документы по шаблону делает любой участник проекта, файлы ложатся только на его компьютер (routes/blanks.ts)' },
-  { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Правка Каталога», «Черновики», «Импорт», «Публикация», «Каталог проекта» (catalogAllowed)' },
+  { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Общая база каталога», «Пополнение общей базы», «Каталог проекта», «Загрузка справочников E3» (rightsOf в routes/products.ts, catalogAllowed)' },
   { method: ANY, path: re(`^\\/api\\/e3-exports\\/|${P}\\/(e3\\/|e3-profile$|e3-layout$)`), kind: 'обработчик', why: 'Выгрузка в E3.series: право «Выгрузка в E3.series» и доступ к проекту' },
   { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/catalog-classes(?:\/|$)/, kind: 'обработчик', why: 'Классы тегов: «Правка характеристик оборудования» в обработчике' },
   { method: /^POST$/, path: /^\/api\/explorer\/project-bindings$/, kind: 'обработчик', why: 'Привязка папок к проектам: администратор или «Управление проектами»' },
