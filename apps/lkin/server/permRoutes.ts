@@ -41,8 +41,6 @@ const serverAction = (body: unknown, actions: Set<string>): boolean => {
 const EQUIPMENT = { perm: 'equipment.manage', title: 'Правка характеристик оборудования' };
 const TAGS = { perm: 'tags.manage', title: 'Создание и правка тегов' };
 const UPLOAD = { perm: 'files.upload', title: 'Загрузка файлов' };
-/** Ручная позиция с тегом в теле заводит и тег: тогда нужны оба права (как в обработчике, server/routes/equipmentEdit.ts) */
-const bodyHasTag = (body: unknown): boolean => !!String((body as { tag?: unknown } | null | undefined)?.tag ?? '').trim();
 
 export const PERM_ROUTES: PermRule[] = [
   { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+(?:\/card|\/params(?:\/[^/]+)?)?$/,
@@ -77,27 +75,6 @@ export const PERM_ROUTES: PermRule[] = [
   // E6: «четыре глаза» и другие настройки Тегирования проекта — работа того, кто публикует схемы
   { method: /^(PUT|PATCH)$/, path: /^\/api\/projects\/[^/]+\/tagging\/settings\/?$/,
     perm: 'tagging.publish', title: 'Публикация схем' },
-  // R2S-6: справочник обозначений импорта меняют и PUT, и DELETE, а не только POST
-  { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/(equipment\/import|import\/)/,
-    perm: 'equipment.import', title: 'Импорт из бланков' },
-  // R2S-2: очередь импорта пишет реестр оборудования, как мастер импорта. Отмену партии
-  // разрешает обработчик: автору или тому, у кого есть право импорта (исключение ниже).
-  { method: /^POST$/, path: /^\/api\/import-jobs\/?$/, perm: 'equipment.import', title: 'Импорт из бланков' },
-  { method: /^(PUT|PATCH)$/, path: /^\/api\/(components|equipment|monoblocks|systems)\//, ...EQUIPMENT },
-  // Ручное снятие конфликта меняет компонент так же, как правка, но ходит методом POST
-  { method: /^POST$/, path: /^\/api\/components\/[^/]+\/resolve-conflict\/?$/, ...EQUIPMENT },
-  // E-new1: главная правка характеристик (принять расчёт, ручное значение, принять и править поле)
-  { method: /^POST$/, path: /^\/api\/(equipment\/component|components)\/[^/]+\/(resolve|override|accept-field|manual-edit-field)\/?$/, ...EQUIPMENT },
-  // E1: удаление установки целиком, с блоками, позициями и привязками XML
-  { method: /^DELETE$/, path: /^\/api\/systems\/[^/]+\/?$/, ...EQUIPMENT },
-  // E2: позиции оборудования вручную — удалить, завести (с тегом — и тег), привязать и отвязать тег
-  { method: /^DELETE$/, path: /^\/api\/equipment\/component\/[^/]+\/?$/, ...EQUIPMENT },
-  { method: /^POST$/, path: /^\/api\/equipment\/(component|monoblock)\/[^/]+\/position\/?$/, ...EQUIPMENT, also: [TAGS], when: bodyHasTag },
-  { method: /^POST$/, path: /^\/api\/equipment\/(component|monoblock)\/[^/]+\/position\/?$/, ...EQUIPMENT },
-  { method: /^POST$/, path: /^\/api\/equipment\/component\/[^/]+\/tag\/?$/, ...EQUIPMENT, also: [TAGS] },
-  { method: /^(POST|DELETE)$/, path: /^\/api\/components\/[^/]+\/tags\/[^/]+\/?$/, ...EQUIPMENT, also: [TAGS] },
-  // E-new2: общий для всей программы список категорий оборудования
-  { method: /^POST$/, path: /^\/api\/equipment\/categories\/?$/, ...EQUIPMENT },
   // R2S-4: книга атрибутов E3 переписывает характеристики всех позиций проекта; план ничего не пишет
   { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/e3-attribute-upload\/apply\/?$/, ...EQUIPMENT },
   // Создание и переименование файлов и папок; PATCH — переименование старым путём, как rename в RPC
@@ -187,7 +164,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: ANY, path: /^\/api\/e3\/(pair-code|bridges|cmd)(?:\/|$)/, kind: 'своё', why: 'Свои мосты E3 и команды им' },
   { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|disk-[^/]+\/(chunk|done))$/, kind: 'обработчик', why: 'Загрузка в папку этого компьютера: только с него самого, права на папку проверяет Windows' },
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
-  { method: /^(POST|DELETE)$/, path: /^\/api\/(equipment\/view-templates|table-templates)(?:\/|$)/, kind: 'своё',
+  { method: /^(POST|DELETE)$/, path: /^\/api\/table-templates(?:\/|$)/, kind: 'своё',
     why: 'Виды таблиц: личный шаблон меняет только хозяин; общий вид таблицы — общий для отдела' },
   { method: /^PUT$/, path: /^\/api\/shell\/[^/]+$/, kind: 'своё', why: 'Свой рабочий стол: окна, значки и личные настройки; чей — решает сессия (shellState.ts)' },
   { method: /^POST$/, path: /^\/api\/settings\/[^/]+$/, kind: 'обработчик', why: 'Свои настройки; общие — только администратор или правило ключа (settings.ts)' },
@@ -197,7 +174,6 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/calendar\/events$/, kind: 'своё', why: 'Своё событие календаря' },
   { method: /^(PUT|DELETE)$/, path: /^\/api\/calendar\/events\/[^/]+$/, kind: 'обработчик', why: 'Событие меняет автор; проектное — только тот, кто видит проект (U5, calendar.ts)' },
   { method: /^POST$/, path: /^\/api\/calendar\/events\/[^/]+\/answer$/, kind: 'своё', why: 'Свой ответ на приглашение' },
-  { method: /^POST$/, path: /^\/api\/import-jobs\/[^/]+\/cancel$/, kind: 'обработчик', why: 'Отмена партии импорта: автору или с правом «Импорт из бланков» (R2S-2, importJobs.ts)' },
   { method: /^POST$/, path: /^\/api\/modules\/(crashes|journal)$/, kind: 'своё', why: 'Обезличенные счётчики сбоев и журнал своих программ' },
   { method: /^PUT$/, path: /^\/api\/modules\/connection-policy\/rules$/, kind: 'обработчик', why: 'Правила подключений программ: только администратор (moduleJournal.ts)' },
   { method: ANY, path: /^\/api\/feedback\/automatic-incidents(?:\/|$)/, kind: 'обработчик', why: 'Автоматические сбои: пишет программа, разбирает — «Разбор обращений»' },
@@ -206,8 +182,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/tag-plan$/, kind: 'чтение', why: 'План тегов ведомости' },
   { method: /^POST$/, path: re(`${P}\\/tagging\\/calc\\/`), kind: 'чтение', why: 'Расчёт и проверка правил тегов' },
   { method: /^POST$/, path: re(`${P}\\/(tag-check|tag-policy\\/preview|e3-attribute-upload\\/plan)$`), kind: 'чтение', why: 'Проверка тегов, предпросмотр правил тегов и плана книги E3' },
-  { method: /^POST$/, path: /^\/api\/(excel\/sheets|equipment\/parse-calc|explorer\/zip-ticket)$/, kind: 'чтение', why: 'Листы книги, разбор расчёта, билет на скачивание архивом' },
-  { method: /^POST$/, path: /^\/api\/equipment\/(component\/[^/]+\/catalog-source\/preview|source-import\/preview|projects\/[^/]+\/source-targets\/preview)$/, kind: 'чтение', why: 'Предпросмотр привязки к каталогу и ввоза из источника' },
+  { method: /^POST$/, path: /^\/api\/(excel\/sheets|explorer\/zip-ticket)$/, kind: 'чтение', why: 'Листы книги, билет на скачивание архивом' },
   { method: /^POST$/, path: /^\/api\/project-data\/(query|fn|resolve|office\/query|office-local\/(changes|state|preview|update-fields)|files\/[^/]+\/preview)$/, kind: 'чтение',
     why: 'Данные проекта для документа Офиса: чтение и расчёт без записи' },
   { method: /^POST$/, path: re(`${P}\\/blanks\\/(prompt|script|try|script\\/file|made\\/check|[^/]+\\/(inspect|sample|plan))$`), kind: 'чтение', why: 'Бланки: задание для чата, проверка кода и шаблона, просмотр без записи, сверка сделанных документов' },
@@ -215,8 +190,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: ANY, path: re(`${P}\\/blanks\\/(made\\/[^/]+(\\/(update|beside|issued))?|[^/]+\\/make)$`), kind: 'обработчик', why: 'Бланки: документы по шаблону делает любой участник проекта, файлы ложатся только на его компьютер (routes/blanks.ts)' },
   { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Правка Каталога», «Черновики», «Импорт», «Публикация», «Каталог проекта» (catalogAllowed)' },
   { method: ANY, path: re(`^\\/api\\/e3-exports\\/|${P}\\/(e3\\/|e3-profile$|e3-layout$)`), kind: 'обработчик', why: 'Выгрузка в E3.series: право «Выгрузка в E3.series» и доступ к проекту' },
-  { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/(catalog-classes|document-bindings|sources)(?:\/|$)/, kind: 'обработчик', why: 'Классы, привязки документов и источники XML: «Правка характеристик оборудования» в обработчике' },
-  { method: /^POST$/, path: /^\/api\/equipment\/source-import\/apply$/, kind: 'обработчик', why: 'Ввоз из источника: «Правка характеристик оборудования» в обработчике' },
+  { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/catalog-classes(?:\/|$)/, kind: 'обработчик', why: 'Классы тегов: «Правка характеристик оборудования» в обработчике' },
   { method: /^POST$/, path: /^\/api\/explorer\/project-bindings$/, kind: 'обработчик', why: 'Привязка папок к проектам: администратор или «Управление проектами»' },
   { method: /^(PUT|POST)$/, path: /^\/api\/explorer\/(settings|network)$/, kind: 'обработчик', why: 'Настройки Проводника — администратор; сетевые папки — только на этой машине' },
   { method: /^POST$/, path: /^\/api\/users\/import\/(preview|apply|undo)$/, kind: 'обработчик', why: 'Импорт сотрудников: «Добавление» и «Управление сотрудниками»' },

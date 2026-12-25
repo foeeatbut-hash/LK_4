@@ -36,7 +36,7 @@ const el = (over: Partial<ElementLite> = {}): ElementLite => ({
     { group: 'Аэродинамика', key: 'Расход воздуха', value: '5000', unit: 'м3/ч' },
     { group: 'Аэродинамика', key: 'Полное давление', value: '850', unit: 'Па' },
   ],
-  tagIds: ['t1'], tagCodes: ['AHU-2'], version: 1, updatedAt: null, ...over,
+  tagIds: ['t1'], tagCodes: ['AHU-2'], ...over,
 });
 
 const snap = (over: Partial<ProjectSnapshot> = {}): ProjectSnapshot => ({

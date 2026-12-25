@@ -3,7 +3,7 @@ import { getPrisma, resolveProjectId, sendError } from '../context.js';
 import { applyScopeRecursive, withoutContent } from './explorer.js';
 import { ensureDeskFolder, ensureOfficeOnDesk } from '../systemFolders.js';
 import { assertExpectedVersion, expectedVersionOf, guardedWrite, sendRecordGone, sendGuardRefusal } from '../versionGuard.js';
-import { badVersion } from '../equipmentStale.js';
+import { badVersion } from '../badVersion.js';
 import { editChangedText } from '../../src/lib/refusalTexts.js';
 import { FOLDER_NOT_FOUND, canAccessFolder, canWriteFile, getMainAdminId, personalScopeWhere } from '../fileAccess.js';
 import { isPrivilegedUser } from '../accessPolicy.js';

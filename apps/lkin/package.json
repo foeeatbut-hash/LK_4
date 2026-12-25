@@ -11,7 +11,7 @@
     "first-admins": "tsx scripts/first-admins.ts",
     "build:office": "node tools/genoffice/build.mjs bundle",
     "prebuild": "node tools/genoffice/build.mjs prepare",
-    "build": "node scripts/assemble-catalog-manuals.cjs && npm run generate:all && vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs && esbuild server/equipmentXmlWorker.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/.equipment-xml-worker.cjs",
+    "build": "node scripts/assemble-catalog-manuals.cjs && npm run generate:all && vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
     "start": "node scripts/lkin-start.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",

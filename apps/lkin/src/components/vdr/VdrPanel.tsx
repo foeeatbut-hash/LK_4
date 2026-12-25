@@ -654,7 +654,7 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
   // Запись не принята: причина и перечень «было → стало» на месте, набранное цело. Запись для
   // сравнения берётся ДО перечитывания; нетронутые поля берут текущие значения (иначе повторное
   // «Сохранить» вернуло бы чужую правку к старому), версия для повтора — из текущей записи
-  const refuseWrite = (result: import('../equipment/versionedWrite').WriteResult, fallback: string) => {
+  const refuseWrite = (result: import('../conflict/versionedWrite').WriteResult, fallback: string) => {
     const was = base.current;
     setRefusal(refusalOf(result, (cur) => itemChanges(was, cur, names), fallback));
     if (result.kind === 'conflict' && result.current?.id) {

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X, ArrowLeft, Link2, ShieldCheck, History } from 'lucide-react';
+import { X, ArrowLeft, Link2, ShieldCheck } from 'lucide-react';
 import { useInsightStore, type InsightMode } from '../../store/insightStore';
 import WhereUsedView from './WhereUsedView';
 import ProjectCheckView from './ProjectCheckView';

@@ -12,7 +12,7 @@ import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
-  Settings, Database, Terminal, Bell, Briefcase, Fan, Tag, Archive, ShieldCheck, PenLine, Languages, Globe, Puzzle, KeyRound, ArrowUpCircle, FolderKanban,
+  Settings, Database, Terminal, Bell, Briefcase, Tag, Archive, ShieldCheck, PenLine, Languages, Globe, Puzzle, KeyRound, ArrowUpCircle, FolderKanban,
 } from 'lucide-react';
 import { isOwner } from '../lib/roles';
 import { canAdmin } from '../lib/permissions';
@@ -22,7 +22,6 @@ import { SectionHead } from '../components/ui';
 import ManagementSection from '../components/settings/ManagementSection';
 import BackupSection from '../components/settings/BackupSection';
 import ReleaseSection from '../release/ReleaseSection';
-import EquipmentSection from '../components/settings/EquipmentSection';
 import TagsSection from '../components/settings/TagsSection';
 import ProjectParamsSection from '../components/settings/ProjectParamsSection';
 import DatabaseSection from '../components/settings/DatabaseSection';
@@ -34,7 +33,7 @@ import { canSeeSettingsSection, settingsSectionFromQuery } from '../lib/settings
 // Windows/iOS), содержимое выбранной категории справа. Сюда перенесены
 // настройки из профиля и из отдельных разделов.
 
-type SectionId = 'general' | 'signature' | 'password' | 'management' | 'equipment' | 'tags' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'tagrules' | 'designer-portal' | 'project-params';
+type SectionId = 'general' | 'signature' | 'password' | 'management' | 'tags' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'tagrules' | 'designer-portal' | 'project-params';
 
 // Настройки делятся ровно так же, как остальные данные программы (см.
 // src/lib/projectScope.ts): часть общая для всей программы, часть — своя у
@@ -59,7 +58,6 @@ const SECTIONS: Array<{
   // Свой пароль человек меняет сам; у владельца входа по паролю нет (см. settingsVisibility)
   { id: 'password', label: 'Пароль', icon: KeyRound, desc: 'Смена пароля для входа', scope: 'global' },
   { id: 'management', label: 'Менеджмент', icon: Briefcase, desc: 'Этапы закупки', scope: 'global' },
-  { id: 'equipment', label: 'Оборудование', icon: Fan, desc: 'Категории оборудования', scope: 'global' },
   // «Теги» здесь — про способ соединять теги на холсте, а не про сами теги:
   // настройка одна на программу. Сами теги живут в проекте.
   { id: 'tags', label: 'Теги', icon: Tag, desc: 'Схема связей', scope: 'global' },
@@ -185,7 +183,6 @@ export default function SettingsScreen() {
         {displayedSection === 'password' && <PasswordSection />}
         {displayedSection === 'management' && <ManagementSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'project-params' && <ProjectParamsSection />}
-        {displayedSection === 'equipment' && <EquipmentSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'tags' && <TagsSection addToast={addToast} />}
         {displayedSection === 'notifications' && (
           <SectionShell title="Уведомления" desc="Какие события показывать в панели уведомлений и как оповещать.">

@@ -30,7 +30,6 @@ import {
   STARTER_CLASSES, STARTER_KIP_RULES, checkPositions, ekubUnitFiles, hasSpringReturn, proposeKip, searchPositions, tagSearchKey,
   type KipPositionLike, type PositionLike,
 } from '../src/tagging/internal/index.js';
-import { systemTagsText, taggingHrefOf } from '../src/components/tagging/lk/systemTags.js';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
@@ -72,10 +71,6 @@ function pure() {
   check('поиск: кириллица-двойник в теге находится как латиница', tagSearchKey('U001-К01') === 'U001-K01' && s('АН001_КN01')[0]?.why === 'project' && s('U001-Ф').length === 0);
   check('поиск: одна буква — ничего', s('V').length === 0);
 
-  // Плашка в «Оборудовании»
-  check('плашка: черновики — жёлтая «Теги: черновик · N»', systemTagsText({ unit: { id: 'u', fullCode: '25017-U001' }, total: 5, drafts: 3 }).text === 'Теги: черновик · 3' && systemTagsText({ unit: { id: 'u', fullCode: '' }, total: 5, drafts: 3 }).warn);
-  check('плашка: без черновиков и без тегов — спокойный текст', !systemTagsText({ unit: { id: 'u', fullCode: '' }, total: 5, drafts: 0 }).warn && /ещё нет/.test(systemTagsText({ unit: null, total: 0, drafts: 0 }).text));
-  check('«Открыть в Тегировании» ведёт на вкладку «Установки» к этой установке', taggingHrefOf('abc') === '/tagging?tab=units&position=abc' && taggingHrefOf(null) === '/tagging?tab=units');
 
   // КИП: признаки проекта
   const P = (id: string, level: KipPositionLike['level'], classCode: string, parentId: string | null, extra: Partial<KipPositionLike> = {}): KipPositionLike => ({ id, level, classCode, parentId, status: 'draft', code: id, name: '', airOrder: 0, source: 'xml', attrs: {}, ...extra });

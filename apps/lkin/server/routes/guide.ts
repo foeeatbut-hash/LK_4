@@ -321,11 +321,7 @@ export function registerGuideRoutes(app: Express, deps: { io: SocketIOServer }):
       const stage = String(req.query.stage || '').trim();
       const actuality = String(req.query.actuality || '').trim();
 
-      const rows = await prisma.tag.findMany({
-        where: { projectId },
-        include: { componentElements: { select: { id: true, name: true, itemCode: true } } },
-        orderBy: { identifier: 'asc' },
-      });
+      const rows = placeTags(await prisma.tag.findMany({ where: { projectId }, orderBy: { identifier: 'asc' } }), await readElements(prisma, projectId));
       const stages = await procurementStages();
       let list = enrichTags(rows as any[], stages);
 

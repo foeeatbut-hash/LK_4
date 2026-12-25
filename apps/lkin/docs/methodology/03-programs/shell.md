@@ -504,7 +504,7 @@ FileNode, Dictionary, DictionaryItem, TagTemplate) есть целая коло�
   в момент действия (взять её ДО перечитывания данных), с `current` из
   отказа — `changesBetween` в `src/lib/recordChanges.ts`. Правила полей у
   программы свои и лежат рядом с ней (образец —
-  `src/components/equipment/changeRules.ts`): только то, что человек видит.
+  `src/components/conflict/changeRules.ts`): только то, что человек видит.
   Показ — `src/components/ui/ConflictNotice.tsx`: текст и перечень «поле:
   было → стало» (есть вариант с группами по записям — для массовых действий).
   В форме он стоит на месте строки ошибки, у действия без формы — окном.

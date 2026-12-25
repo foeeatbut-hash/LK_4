@@ -5,12 +5,11 @@ import { getPrisma } from '../context.js';
 import { canSeeProject } from './members.js';
 import { forgetProjectSelections } from './builder.js';
 import { nextProjectId } from '../entityIds.js';
-import { cleanupEquipmentDocumentBindingLedger } from './equipmentDocumentBindings.js';
 import { cleanupProjectFolderBindingLedger } from './projectFolderBindings.js';
 import { deleteProjectData } from '../projectDelete.js';
 import { ensureSharing, forgetFileShare } from '../fileSharing.js';
 import { expectedVersionOf, guardedWrite, guardedDelete, sendRecordGone, sendGuardRefusal } from '../versionGuard.js';
-import { badVersion } from '../equipmentStale.js';
+import { badVersion } from '../badVersion.js';
 import { projectOpenCascade } from '../projectOpenCascade.js';
 import { ensureProjectFolders, moveProjectFolderToTrash } from '../projectFolders.js';
 import { ensureDiskProject, ensureDiskRoot } from '../systemFolders.js';
@@ -163,7 +162,6 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
           // Папка проекта не удаляется, а уходит в корзину общего диска: файлы можно вернуть
           await moveProjectFolderToTrash(db, id, userId, { projectId: diskProjectId, rootId: diskRootId });
           removed = await deleteProjectData(db, id, forgetFileShare, { keepProjectRow: true });
-          await cleanupEquipmentDocumentBindingLedger(db, id);
           await cleanupProjectFolderBindingLedger(db, id);
         },
         transaction: { timeout: 120_000, maxWait: 30_000 },

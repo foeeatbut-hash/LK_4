@@ -21,8 +21,7 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ConflictNotice from '../src/components/ui/ConflictNotice';
-import { changedByOf, conflictOf, VERSION_CONFLICT, type WriteResult } from '../src/components/equipment/versionedWrite';
-import { refusalOf as equipmentRefusalOf } from '../src/components/equipment/conflictView';
+import { changedByOf, conflictOf, VERSION_CONFLICT, type WriteResult } from '../src/components/conflict/versionedWrite';
 import { resultOfRefusal, projectRefusalOf } from '../src/components/projects/projectWrite';
 import { refusalOf as dictRefusalOf } from '../src/components/dictionary/dictWrite';
 import { refusalOf as vdrRefusalOf } from '../src/components/vdr/vdrWrite';
@@ -59,7 +58,6 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
   {
     const conflict: WriteResult = { kind: 'conflict', message: 'Изменили.', current: { id: 'x', name: 'N', version: 2 }, changedBy: { name: 'Иванов И. И.', at: AT }, data: {} };
     const name = (r: any) => r?.changedBy?.name;
-    ok('оборудование', name(equipmentRefusalOf(conflict, 'component' as any, { id: 'x', name: 'M' }, 'сбой')) === 'Иванов И. И.');
     ok('справочник', name(dictRefusalOf(conflict, { id: 'x', code: 'A', nameRu: 'M' }, { parentName: () => '' } as any, 'сбой')) === 'Иванов И. И.');
     ok('ВДР', name(vdrRefusalOf(conflict, () => [], 'сбой')) === 'Иванов И. И.');
     ok('теги', name(tagRefusalOf(conflict as any, { id: 'x' }, {} as any, 'сбой')) === 'Иванов И. И.');

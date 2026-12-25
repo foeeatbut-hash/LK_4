@@ -24,14 +24,12 @@ interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
   emitTagChange: (type: 'linked' | 'updated', tagId: string, details?: any) => void;
-  emitEquipmentConflict: (componentId: string, systemId: string, message: string, changeDetails: string) => void;
 }
 
 const SocketContext = createContext<SocketContextType>({
   socket: null,
   isConnected: false,
   emitTagChange: () => {},
-  emitEquipmentConflict: () => {}
 });
 
 export const useRealTimeSync = () => useContext(SocketContext);
@@ -268,26 +266,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('socket:vdr:changed', { detail: data }));
     };
 
-    const handleEquipmentConflict = (data: {
-      componentId: string;
-      systemId: string;
-      message: string;
-      changeDetails: string;
-    }) => {
-      window.dispatchEvent(new CustomEvent('socket:equipment:conflict', { detail: data }));
-
-      // Кликабельный тост: переход к урегулированию конфликта
-      addToast(
-        `🚨 ${data.message || 'Обнаружен конфликт оборудования! Нажмите для перехода к урегулированию.'}`,
-        'error',
-        () => {
-          localStorage.setItem('focusedConflictId', data.componentId);
-          localStorage.setItem('focusedConflictSystemId', data.systemId);
-          navigateRef.current('/equipment');
-        }
-      );
-    };
-
     /**
      * Уведомление, толкнутое сервером.
      *
@@ -326,7 +304,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('presence:offline', handlePresenceOff);
     activeSocket.on('tag:linked', handleTagLinked);
     activeSocket.on('tag:updated', handleTagUpdated);
-    activeSocket.on('equipment:conflict', handleEquipmentConflict);
     activeSocket.on('entity:changed', handleEntityChanged);
     activeSocket.on('shell:changed', handleShellChanged);
     activeSocket.on('project:changed', handleProjectChanged);
@@ -378,7 +355,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('presence:offline', handlePresenceOff);
       activeSocket.off('tag:linked', handleTagLinked);
       activeSocket.off('tag:updated', handleTagUpdated);
-      activeSocket.off('equipment:conflict', handleEquipmentConflict);
       activeSocket.off('entity:changed', handleEntityChanged);
       activeSocket.off('shell:changed', handleShellChanged);
       activeSocket.off('project:changed', handleProjectChanged);
@@ -407,13 +383,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     socket.emit(eventName, { tagId, timestamp: new Date().toISOString(), details });
   };
 
-  const emitEquipmentConflict = (componentId: string, systemId: string, message: string, changeDetails: string) => {
-    if (!socket) return;
-    socket.emit('equipment:conflict', { componentId, systemId, message, changeDetails });
-  };
-
   return (
-    <SocketContext.Provider value={{ socket, isConnected, emitTagChange, emitEquipmentConflict }}>
+    <SocketContext.Provider value={{ socket, isConnected, emitTagChange }}>
       {children}
     </SocketContext.Provider>
   );

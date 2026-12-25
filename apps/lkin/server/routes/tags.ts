@@ -1,25 +1,19 @@
 import { nextTagIdentifier, serializeByProject } from '../tagSequence.js';
 import { isPrivilegedUser } from '../accessPolicy.js';
-import { refuseWithoutEquipment } from '../equipmentPermission.js';
 import type { Express, Request, Response } from 'express';
 import type { Server as SocketIOServer } from 'socket.io';
 import * as XLSX from 'xlsx';
-import { enrichEquipment } from '../equipmentCatalog.js';
-import { AppError, broadcast, getPrisma } from '../context.js';
+import { AppError, getPrisma } from '../context.js';
 import { refuseWithoutTagPerm } from '../tagPermission.js';
-import { assertTagBindable } from '../tagBinding.js';
-import { detachXmlSourcesInTransaction, type DetachedSource } from '../equipmentSourceDetach.js';
 import { nextProjectEntityId, nextProjectId } from '../entityIds.js';
-import { emitEntitiesChanged, emitEntityChanged, emitProjectDataChanged } from '../entityChanged.js';
+import { emitEntitiesChanged, emitEntityChanged } from '../entityChanged.js';
 import { fileBytes } from './fileChunks.js';
 import { canReadFile } from '../fileAccess.js';
 import { canSeeProject, hiddenProjectsOf } from './members.js';
-import { bumpElementsOfTags } from '../equipmentVersion.js';
-import { keepVersion } from '../versionBump.js';
-import { expectedVersionOf, guardedWrite, guardedDelete, sendRecordGone, sendGuardRefusal } from '../versionGuard.js';
-import { staleElement, staleSystemDelete, badVersion } from '../equipmentStale.js';
+import { expectedVersionOf, guardedDelete, sendGuardRefusal } from '../versionGuard.js';
+import { badVersion } from '../badVersion.js';
+import { placeTags, readElements } from '../equipment/tree.js';
 import { deleteChangedText, undoChangedText } from '../../src/lib/refusalTexts.js';
-import { sendEquipmentRefusal, systemCascade } from '../equipmentRefusal.js';
 import { writeTag, writeTags, metadataPatchOf, tagWriteFailure, tagFailure, assertFreeTagCode } from '../tagWrite.js';
 import { tagCodeKey, withCodeKey, isCodeKeyViolation } from '../tagCodeKey.js';
 import { assertSeenVersions, seenOf, sendPlanRefusal } from '../planGuard.js';
@@ -57,34 +51,23 @@ const NO_PROJECT = { error: 'Нет доступа к проекту. Попро
 /** Сколько тегов разрешено изменить одним массовым запросом */
 const BULK_TAG_LIMIT = 2000;
 
-export function registerTagRoutes(app: Express, deps: TagDeps): void {
-  const { io, notifyAll } = deps;
+export function registerTagRoutes(app: Express, _deps: TagDeps): void {
   app.get('/api/projects/:projectId/tags', async (req: Request, res: Response) => {
     const prisma = getPrisma();
     const { projectId } = req.params;
     try {
-      // componentElements: лёгкая проекция для клиента — по ней Менеджмент
-      // подбирает шаблон этапов (тип оборудования/категория установки), а экран
-      // «Оборудование» показывает занятость тега (один тег = одно изделие)
-      const include = {
-        equipment: true,
-        componentElements: {
-          select: {
-            id: true, name: true, itemCode: true, equipType: true, status: true,
-            monoblock: { select: { system: { select: { id: true, name: true, category: true } } } },
-          },
-        },
-      } as const;
       let tags;
       if (!projectId || projectId === 'null' || projectId === 'undefined' || projectId === 'default') {
         // «Все теги» без проекта раньше отдавали и закрытые проекты: скрытые от
         // человека проекты исключаем
         const me = (req as any).authUser;
         const hidden = await hiddenProjectsOf(String(me?.id || ''), isPrivilegedUser(me));
-        tags = await prisma.tag.findMany({ where: hidden.length ? { projectId: { notIn: hidden } } : undefined, include });
+        tags = await prisma.tag.findMany({ where: hidden.length ? { projectId: { notIn: hidden } } : undefined, include: { equipment: true } });
       } else {
         if (!(await mayUseProject(req, projectId))) return res.status(403).json(NO_PROJECT);
-        tags = await prisma.tag.findMany({ where: { projectId }, include });
+        // Где стоит тег: по типу и установке Менеджмент подбирает этапы закупки, карточка тега показывает место
+        const at = placeTags(await prisma.tag.findMany({ where: { projectId }, include: { equipment: true } }), await readElements(prisma, projectId));
+        tags = at.map((t) => ({ ...t, componentElements: t.componentElements.map(({ id, name, itemCode, equipType, status, monoblock: { system } }) => ({ id, name, itemCode, equipType, status, monoblock: { system: { id: system.id, name: system.name, category: system.category } } })) }));
       }
       res.json({ tags });
     } catch (err: any) {
@@ -475,7 +458,7 @@ export function registerTagRoutes(app: Express, deps: TagDeps): void {
           const ids = deleteIds.slice(0, 2000);
           // Коды читаем до удаления: после него записать в историю, что именно
           // удалено, было бы нечем
-          const found = await tx.tag.findMany({ where: { id: { in: ids }, projectId }, select: { id: true, identifier: true, componentElements: { select: { id: true, name: true } } } });
+          const found = await tx.tag.findMany({ where: { id: { in: ids }, projectId }, select: { id: true, identifier: true, positionId: true } });
           // E4: отмена удаляет только то, что завёл сам захват (запись «создан» с источником
           // «захват» в истории). Тег, заведённый иначе, присланный список не удалит
           const byCapture = new Set<string>((await tx.tagChange.findMany({
@@ -485,10 +468,9 @@ export function registerTagRoutes(app: Express, deps: TagDeps): void {
           const foreign = found.filter((g: any) => !byCapture.has(g.id));
           if (foreign.length) throw new AppError(409, `Отмена захвата не удаляет теги, заведённые не захватом: ${foreign.map((g: any) => g.identifier).slice(0, 10).join(', ')}. Ничего не изменено.`);
           // Тег, который успели привязать к оборудованию, отмена не трогает: позиция держала бы пустую связь
-          const bound = found.filter((g: any) => (g.componentElements || []).length);
+          const bound = found.filter((g: any) => g.positionId);
           if (bound.length) throw new AppError(409, `Тег ${bound.map((g: any) => `«${g.identifier}»`).slice(0, 10).join(', ')} уже привязан к оборудованию. Отвяжите его там или удалите тег вручную. Ничего не изменено.`);
           const going = found;
-          await bumpElementsOfTags(tx, going.map((g: any) => g.id));
           const r = await tx.tag.deleteMany({ where: { id: { in: ids }, projectId } });
           deleted = r.count;
           for (const g of going) { history.push(deletedSet(g)); changedTagIds.add(g.id); }
@@ -604,7 +586,7 @@ export function registerTagRoutes(app: Express, deps: TagDeps): void {
   // Delete tag
   //
   // Что уходит вместе с тегом. Только сама запись и её связи с позициями и файлами (в
-  // связующих таблицах); версия позиций, державших тег, растёт (`bumpElementsOfTags`).
+  // связующих таблицах).
   // Дочерние теги и связанные по схеме НЕ удаляются: родитель и связи лежат в их metadata
   // (`parentId`, `connections`), и экран снимает их отдельными правками до удаления. Строки
   // ВДР тоже остаются, связь с ними держится за id и помечена копией кода. Поэтому защита
@@ -625,7 +607,6 @@ export function registerTagRoutes(app: Express, deps: TagDeps): void {
         openCheck: { userId: String((req as any).authUser?.id || ''), nameOf: (row: any) => String(row?.identifier || '').trim() },
         before: async (db: any, current: any) => {
           markTagTransaction(db, prisma);
-          await bumpElementsOfTags(db, [current.id]);
           // История удалённого тега остаётся: таблица с тегом не связана; не записалась она — не удалился и тег
           await recordTagDeleted(db, tagChangeContext(req, current.projectId, TAG_SOURCE.tags), current);
         },

@@ -590,7 +590,7 @@ FileNode, Dictionary, DictionaryItem, TagTemplate; у ComponentElement была.
 current }`, нечитаемая — 400. Клиент без версии не ломается: запись сверяется
 с собственным чтением сервера. У Tag поле API `version` по-прежнему `updatedAt`.
 Часть 1 — поштучные маршруты оборудования (13) и экран «Оборудование»
-(`src/components/equipment/versionedWrite.ts`). Остальное — перечень ниже,
+(`src/components/conflict/versionedWrite.ts`). Остальное — перечень ниже,
 «К пункту 0.5: что осталось».
 
 0.6. **Ключ повтора — сделано 14.11.2026** (`server/opReceipt.ts`,

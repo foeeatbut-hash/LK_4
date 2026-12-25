@@ -14,7 +14,7 @@
  * «Закупок» (`bulkWrite.ts`). Без React и без сети: наборы гоняют это на голых объектах.
  */
 import type { ConflictGroup } from '../ui/ConflictNotice';
-import { conflictOf, goneOf, openOf } from '../equipment/versionedWrite';
+import { conflictOf, goneOf, openOf } from '../conflict/versionedWrite';
 import { tagChanges, type TagNames } from './changeRules';
 import type { TagRefusal } from './tagRefusal';
 
