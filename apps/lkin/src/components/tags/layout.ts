@@ -40,7 +40,11 @@ export function layoutTags(o: LayoutInput): Layout {
     const auto = big.length <= 3 && (!!o.query.trim() || o.narrow), isOpen = (g: string) => o.open[g] ?? auto;
     const F = [{ w: 30, h: 26, g: 5 }, { w: 148, h: 60, g: 8 }, { w: 204, h: 60, g: 10 }][z];
     if (z) F.w = fit(rows.filter((r) => !r.code.includes('-')).map((r) => (r.proj ? m.solo ? m.label(r, look.tag) : r.proj : '')), m.solo ? 176 : F.w);
+    /** Единица без состава не раскрывается: щелчок сразу открывает её карточку */
+    const hasInside = (u: string): boolean => (m.units.get(u) ?? []).some((r) => r.code !== u);
     const perUnits = Math.max(1, Math.floor((W + F.g) / (F.w + F.g)));
+    // Ряд заполняет всю ширину, справа не остаётся пустой полосы
+    if (z) F.w = Math.floor((W + F.g) / perUnits) - F.g;
     let x = LEFT, rowH = 0;
     const place = (w: number, h: number): [number, number] => { if (x > LEFT && x + w > LEFT + W) { x = LEFT; y += rowH + 30; rowH = 0; } const p: [number, number] = [x, y]; x += w + 34; rowH = Math.max(rowH, h + 10); return p; };
     const line = (gap: number) => { if (rowH) y += rowH + gap; x = LEFT; rowH = 0; };
@@ -76,9 +80,10 @@ export function layoutTags(o: LayoutInput): Layout {
       let h = 0;
       for (let l = 0; l < lines; l++) { lineY.push(h); h += S.a + 26 + Math.max(0, ...cols.slice(l * per, l * per + per).map((c) => c.kids.length)) * (S.c + 4); }
       const tw = common ? Math.min(W, Math.max(cols.length * (S.w + S.g) + 12, 400)) : W, [bx, by] = place(tw, 28 + h), { tail, ...rest } = about(list);
-      const tags = !root ? '' : m.solo ? `${m.main(root)}, ` : `${root.proj ? `${root.proj} (${m.own(u)})` : m.own(u)}, `;
+      const named = !!root?.nick && root.nick === m.main(root), kind = root ? m.name(root) : '';
+      const tags = !root ? '' : named ? `${kind}, ` : m.solo ? `${m.main(root)}, ` : `${root.proj ? `${root.proj} (${m.own(u)})` : m.own(u)}, `;
       titles.push({
-        x: bx, y: by, w: tw, name: common ? 'Общее для проекта' : root?.nick || (root ? m.name(root) : u), sub: tags + tail + (tw > 600 ? [root?.brand, root?.file].filter(Boolean).map((t) => ` · ${t}`).join('') : ''), ...rest,
+        x: bx, y: by, w: tw, name: common ? 'Общее для проекта' : root?.nick || (root ? m.name(root) : u), sub: tags + tail + (tw > 600 ? [root?.brand === kind ? '' : root?.brand, root?.file].filter(Boolean).map((t) => ` · ${t}`).join('') : ''), ...rest,
         ...(common ? {} : { unit: u, root: root?.id }),
       });
       for (let l = 0; l < lines; l++) { const n = Math.min(per, cols.length - l * per); if (n > 0) bands.push({ x: bx, y: by + 28 + lineY[l], w: n * (S.w + S.g) + (common ? 8 : 26), h: S.a + 16, kind: common ? 'plain' : 'flow' }); }
@@ -98,7 +103,7 @@ export function layoutTags(o: LayoutInput): Layout {
 
     const bySection = new Map<number, string[]>();
     for (const g of keys) { if (g === COMMON) continue; const s = o.sections.of(groups.get(g)![0].code), a = bySection.get(s); if (a) a.push(g); else bySection.set(s, [g]); }
-    for (const s of [...bySection.keys()].sort((a, b) => a - b)) {
+    for (const s of [...bySection.keys()].sort((a, b) => (a < 0 ? 99 : a) - (b < 0 ? 99 : b))) {
       line(30);
       const list = bySection.get(s)!, units = list.filter((g) => !small(g)), alone = list.filter(small);
       const n = units.length + alone.reduce((a, g) => a + new Set(groups.get(g)!.map((r) => unitOf(r.code))).size, 0);
@@ -109,11 +114,11 @@ export function layoutTags(o: LayoutInput): Layout {
         const row = units.slice(i, i + perUnits);
         row.forEach((u, j) => {
           const root = m.byCode.get(u);
-          if (root) box.set(root.id, { x: LEFT + j * (F.w + F.g), y, w: F.w, h: F.h, unit: u, members: groups.get(u)!, open: isOpen(u) });
+          if (root) box.set(root.id, { x: LEFT + j * (F.w + F.g), y, w: F.w, h: F.h, ...(hasInside(u) ? { unit: u, members: groups.get(u)!, open: isOpen(u) } : {}) });
         });
         y += F.h + F.g;
         row.forEach((u, j) => {
-          if (!isOpen(u) || !m.byCode.get(u)) return;
+          if (!isOpen(u) || !m.byCode.get(u) || !hasInside(u)) return;
           const p: Band = { kind: 'panel', x: LEFT - 8, y: y + 2, w: W + 16, h: 0 };
           bands.push(p, { kind: 'notch', x: LEFT + j * (F.w + F.g) + F.w / 2 - 6, y: y - 4, w: 12, h: 12 });
           y += 14; x = LEFT; rowH = 0;

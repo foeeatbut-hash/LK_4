@@ -26,7 +26,6 @@ export interface SectionCount { own: number; inside: number; states: Record<stri
 export class Sections {
   readonly counts = SECTIONS.map((): SectionCount => ({ own: 0, inside: 0, states: {} }));
   readonly all: Record<string, number> = {};
-  units = 0;
   tags = 0;
   private readonly roots = new Map<string, number>();
   constructor(readonly model: TagModel) {
@@ -35,7 +34,6 @@ export class Sections {
       if (root && (r.state !== 'void' || !this.roots.has(r.code))) this.roots.set(r.code, s);
       if (r.state === 'void') continue;
       this.tags++; this.all[st] = (this.all[st] ?? 0) + 1;
-      if (root) this.units++;
       if (s < 0) continue;
       const c = this.counts[s];
       if (root) c.own++; else c.inside++;

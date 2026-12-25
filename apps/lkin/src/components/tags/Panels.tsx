@@ -1,6 +1,6 @@
 /** Всё, что висит над полем: обзор разделов, предупреждение об отборе, фильтр, вид, сравнение. */
 import React from 'react';
-import { className, count, letterOf, tagsWord, unitOf, unitsWord } from '../../../shared/tags/classes';
+import { className, COMMON, count, letterOf, tagsWord, unitOf, unitsWord } from '../../../shared/tags/classes';
 import type { Field } from '../../../shared/tags/model';
 import type { TagModel } from '../../../shared/tags/model';
 import type { TagRow } from '../../../shared/tags/types';
@@ -10,17 +10,20 @@ import { SECTIONS } from './sections';
 import { back, calm, CLEAR, isolate, useTags } from './state';
 
 const num = (n: number) => n.toLocaleString('ru-RU');
-export const tally = (rows: readonly TagRow[]): string => `${unitsWord(new Set(rows.filter((r) => r.code[0] === 'U' && !r.code.startsWith('U000')).map((r) => unitOf(r.code))).size)}, ${tagsWord(rows.filter((r) => r.state !== 'void').length)}`;
+export function tally(rows: readonly TagRow[]): string {
+  const units = new Set(rows.map((r) => unitOf(r.code)).filter((u) => u !== COMMON)), n = units.size;
+  return `${[...units].every((u) => u[0] === 'U') ? unitsWord(n) : count(n, 'единица', 'единицы', 'единиц')}, ${tagsWord(rows.filter((r) => r.state !== 'void').length)}`;
+}
 
 function Bar({ states }: { states: Record<string, number> }) {
   return <i aria-hidden>{PAINTS.state.keys.filter((k) => states[k]).map((k) => <span key={k} data-tone={k} style={{ flex: states[k] }} />)}</i>;
 }
 /** Обзор: сколько чего в проекте и что из этого ждёт решения. Нажатие показывает раздел */
 export function Overview() {
-  const { sections, s, set, scrollTop } = useTags();
+  const { m, sections, s, set, scrollTop } = useTags();
   const choose = (section: number) => { scrollTop(); set(calm({ section, popup: '' })); };
   return <nav className="tg-over" aria-label="Разделы оборудования">
-    <button type="button" aria-pressed={s.section < 0} onClick={() => choose(-1)}><span><b>Весь проект</b><small>{count(sections.units, 'единица', 'единицы', 'единиц')}, {tagsWord(sections.tags)}</small></span><Bar states={sections.all} /></button>
+    <button type="button" aria-pressed={s.section < 0} onClick={() => choose(-1)}><span><b>Весь проект</b><small>{tally(m.rows)}</small></span><Bar states={sections.all} /></button>
     {sections.counts.map((c, i) => c.own + c.inside > 0 && <button key={i} type="button" aria-pressed={s.section === i} onClick={() => choose(s.section === i ? -1 : i)}><span><b>{SECTIONS[i]}</b><small>{[c.own && `отдельно ${num(c.own)}`, c.inside && `в установках ${num(c.inside)}`].filter(Boolean).join(', ')}</small></span><Bar states={c.states} /></button>)}
   </nav>;
 }
