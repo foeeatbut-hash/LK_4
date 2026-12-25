@@ -1,4 +1,5 @@
 /** Левая колонка: разделы с подразделами и изготовители. Рядом с пунктом — сколько останется после нажатия. */
+import { useEffect, useRef } from 'react';
 import { Box, Factory, Fan, Flame, Gauge, LayoutGrid, SlidersHorizontal, Snowflake, type LucideIcon } from 'lucide-react';
 import type { CatalogView, Query } from './view';
 
@@ -15,7 +16,10 @@ function Item({ title, hint, count, current, open, icon: Icon, onClick }: { titl
 }
 
 export default function CatalogSide({ view, query, opened, shown, onSection, onMaker, onAll }: Props) {
-  return <nav aria-label="Разделы" className="fx-side cat-side" data-shown={shown || undefined}>
+  // Раздел, выбранный не отсюда (после «Пополнить», по ссылке), должен быть виден
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }); }, [query.section, query.sub]);
+  return <nav ref={box} aria-label="Разделы" className="fx-side cat-side" data-shown={shown || undefined}>
     <Item title="Всё оборудование" count={view.allCount} current={!query.section && !query.maker} icon={LayoutGrid} onClick={onAll} />
     <div className="fx-gh">Типы оборудования</div>
     {view.sections.map((s) => {

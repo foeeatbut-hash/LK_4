@@ -1839,7 +1839,7 @@ input, textarea, [contenteditable="true"], [contenteditable=""],
   .cat-doc > span { flex: none; margin-left: auto; }
   .cat-editor { display: grid; gap: 8px; max-width: 760px; }
   .cat-editor-row, .cat-form-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .cat-editor-foot { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 8px 0; background: var(--flux-surface); }
+  .cat-editor-foot { position: sticky; bottom: -64px; display: flex; gap: 8px; padding: 8px 0; background: var(--flux-surface); }
 
   /* Маркировка */
   .cat-choices { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1899,7 +1899,9 @@ input, textarea, [contenteditable="true"], [contenteditable=""],
   .cat-preview th > .fx-input { width: 132px; margin-top: 4px; font-weight: 400; }
   .cat-preview td { white-space: nowrap; }
 
+  @container (max-width: 1180px) { .cat-table .cat-wide { display: none; } }
   @container (max-width: 880px) {
+    .cat-table .cat-maker { display: none; }
     .cat-root .cat-narrow { display: inline-flex; }
     .cat-root .cat-wide { display: none; }
     .cat-root .cat-bar, .cat-page-bar { padding-inline: 12px; }

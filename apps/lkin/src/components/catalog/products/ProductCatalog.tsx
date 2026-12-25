@@ -166,7 +166,7 @@ function Catalog({ library, records, can, projectId, projectName }: Pick<Loaded,
 
   // ── Клавиши: только в своём окне и пока человек не пишет ─────────
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || fill || (winId && topWindowId() !== winId) || document.querySelector('[role="dialog"]')) return;
+    if (e.defaultPrevented || fill || (winId && topWindowId() !== winId) || document.querySelector('[role="dialog"]:not([data-win])')) return;
     if (e.key === 'Escape') {
       if (draft) void leave.current().then((yes) => yes && setDraft(null));
       else if (product) void back(); else if (sideOpen) setSideOpen(false); else if (compareOpen) setCompareOpen(false); else if (query.q) filter({ q: '' });
