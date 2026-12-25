@@ -15,6 +15,7 @@
 
 import { overrideKey } from './specUtils.js';
 import { noteText } from '../src/lib/htmlToMarkdown.js';
+import { readSystems } from './equipment/tree.js';
 
 // ── Что такое «слово» при поиске обозначений ────────────────────────────────
 // В JS \b и \w не считают кириллицу словом, поэтому границы задаются явно.
@@ -56,11 +57,9 @@ export interface TagLite {
 export interface ElementLite {
   id: string; name: string; itemCode: string; equipType: string;
   systemId: string; systemName: string; monoblockName: string;
-  status: string; hasConflict: boolean; conflictType: string;
-  paramConflicts: { group: string; key: string; oldValue: string; newValue: string }[];
+  status: string;
   params: ParamLite[];
   tagIds: string[]; tagCodes: string[];
-  version: number; updatedAt: string | null;
 }
 
 export interface FileLite {
@@ -131,14 +130,12 @@ export function paramsOf(specs: any, overrides: any): ParamLite[] {
   return out;
 }
 
-/** Актуальность тега по его описаниям — та же лестница, что в реестре */
+/** Актуальность тега, как её отметили в «Тегах»; у прежних записей без отметки худшее из описаний. `none` — отметки нет */
 export function actualityOf(meta: any): string {
+  const levels = ['critical', 'warning', 'info', 'actual', 'draft'];
+  if (levels.includes(meta?.actuality)) return meta.actuality;
   const d = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
-  if (d.length === 0) return 'draft';
-  for (const level of ['critical', 'warning', 'info', 'actual']) {
-    if (d.some((x: any) => x?.status === level)) return level;
-  }
-  return 'draft';
+  return levels.find((level) => d.some((x: any) => x?.status === level)) || 'none';
 }
 
 /** Плоский текст HTML-заметки — по нему ищем упоминания */
@@ -171,10 +168,7 @@ export async function projectSnapshot(prisma: any, projectId: string, opts: Snap
     prisma.project.findMany({ select: { id: true, name: true } }).catch(() => []),
     prisma.appSetting.findFirst({ where: { key: 'procurement_stages', userId: null } }).catch(() => null),
     prisma.tag.findMany({ where: { projectId } }),
-    prisma.equipmentSystem.findMany({
-      where: { projectId },
-      include: { monoblocks: { include: { components: { include: { tags: { select: { id: true, identifier: true } } } } } } },
-    }),
+    readSystems(prisma, projectId),
     prisma.fileNode.findMany({
       where: {
         deletedAt: null, type: { not: 'CHAT_FILE' },
@@ -257,13 +251,9 @@ export async function projectSnapshot(prisma: any, projectId: string, opts: Snap
           equipType: String(c.equipType || 'ПРОЧЕЕ'),
           systemId: sys.id, systemName: String(sys.name || ''), monoblockName: String(mono.name || ''),
           status: String(c.status || 'OK'),
-          hasConflict: !!c.hasConflict, conflictType: String(c.conflictType || ''),
-          paramConflicts: Array.isArray(safeJson(c.paramConflicts, [])) ? safeJson(c.paramConflicts, []) : [],
-          params: paramsOf(c.specs, c.overrides),
+          params: paramsOf(c.specs, null),
           tagIds: (c.tags || []).map((t: any) => t.id),
           tagCodes: (c.tags || []).map((t: any) => String(t.identifier || '')),
-          version: Number(c.version || 1),
-          updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
         });
       }
     }
@@ -398,7 +388,6 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           kind: 'element', id: e.id, title: e.itemCode,
           subtitle: `${e.systemName} · ${e.monoblockName} · ${e.equipType.toLowerCase()}`,
           route: `/equipment?element=${encodeURIComponent(e.id)}`,
-          badge: e.hasConflict ? 'конфликт' : undefined,
         })),
       },
       {
@@ -468,7 +457,7 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || el.tagCodes[i] || '—',
             subtitle: t ? `${t.stageLabel}${t.brand ? ' · ' + t.brand : ''}` : 'тег',
-            route: `/registry?focus=${encodeURIComponent(tid)}`,
+            route: `/registry?tag=${encodeURIComponent(tid)}`,
           };
         }),
       },
@@ -513,7 +502,7 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           const t = snap.tags.find(x => x.id === tid);
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || '—', subtitle: t?.mainName || 'тег',
-            route: `/registry?focus=${encodeURIComponent(tid)}`,
+            route: `/registry?tag=${encodeURIComponent(tid)}`,
           };
         }),
       },
@@ -546,14 +535,14 @@ export function whereUsed(snap: ProjectSnapshot, kind: UsageKind, id: string): U
           const t = snap.tags.find(x => x.id === tid);
           return {
             kind: 'tag' as const, id: tid, title: t?.identifier || '—', subtitle: t?.mainName || 'тег',
-            route: t ? `/registry?focus=${encodeURIComponent(t.id)}` : '',
+            route: t ? `/registry?tag=${encodeURIComponent(t.id)}` : '',
           };
         }),
         ...item.tagCodes.filter(code => !item.tagIds.some(tid => snap.tags.find(x => x.id === tid)?.identifier === code)).map(code => {
           const t = snap.tags.find(x => x.identifier === code);
           return {
             kind: 'tag' as const, id: t?.id || code, title: code, subtitle: t?.mainName || 'тег',
-            route: t ? `/registry?focus=${encodeURIComponent(t.id)}` : '',
+            route: t ? `/registry?tag=${encodeURIComponent(t.id)}` : '',
           };
         }),
       ],
@@ -600,7 +589,7 @@ export function searchAll(snap: ProjectSnapshot, query: string, limit = 30): Sea
     push({
       kind: 'tag', id: t.id, title: t.identifier,
       subtitle: [t.mainName, t.brand, t.stageLabel].filter(Boolean).join(' · ') || 'тег',
-      route: `/registry?focus=${encodeURIComponent(t.id)}`,
+      route: `/registry?tag=${encodeURIComponent(t.id)}`,
       score: Math.max(scoreOf(t.identifier, q), scoreOf(t.mainName, q) - 10, scoreOf(t.brand, q) - 15),
     });
   }

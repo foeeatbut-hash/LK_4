@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { countOf } from '../../lib/plural';
 import ImportFileChooser from '../ImportFileChooser';
-import { editorHref } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
 import { appsFor, openHref } from '../../lib/fileTypes';
 import { openInWindowsSaid } from '../../lib/saveToWindows';
 import { useModalStore } from '../../store/modalStore';
@@ -86,7 +86,6 @@ const fmtD = (s?: string | null) => { try { return s ? new Date(s).toLocaleDateS
 const overdue = (s?: string | null) => !!s && new Date(s).getTime() < Date.now();
 const tagsOf = (it: Item): string[] => { try { const t = JSON.parse(it.equipmentTags || '[]'); return Array.isArray(t) ? t : []; } catch { return []; } };
 
-/** `onOffice` — открыть документ строки в панели «Офис» справа (DocflowScreen). */
 const inputCls = 'w-full mt-0.5 px-2.5 py-1.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500';
 
 // Поле и заголовок раздела — на уровне файла: компонент, объявленный внутри окна,
@@ -104,7 +103,7 @@ function Sect({ title }: { title: string }) {
   return <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-850 text-xs font-medium text-emerald-500">{title}</div>;
 }
 
-export default function VdrPanel({ onOffice }: { onOffice?: (row: { id: string; title: string }) => void } = {}) {
+export default function VdrPanel() {
   const user = useStore(s => s.user);
   const activeProject = useStore(s => s.activeProject);
   const { addToast } = useToastStore();
@@ -346,13 +345,14 @@ export default function VdrPanel({ onOffice }: { onOffice?: (row: { id: string; 
 
   const exportXlsx = async () => {
     if (!register) return;
-    const r = await fetch(`/api/vdr/registers/${register.id}/export`, { method: 'POST' });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d?.id) { addToast(d?.error || 'Ошибка экспорта', 'error'); return; }
-    // Книгу собирает сервер и сам кладёт её файлом во Flux (officeStore) —
-    // окну остаётся только открыть то, что получилось
-    navigate(editorHref(d));
-    addToast(`Выгружен «${d.name}»`, 'success');
+    try {
+      const r = await fetch(`/api/vdr/registers/${register.id}/export`, { method: 'POST' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error || `сервер ответил ${r.status}`);
+      // Книгу собирает сервер, а на компьютер она ложится как любая выгрузка
+      const made = await saveNewFile(await r.arrayBuffer(), decodeURIComponent(r.headers.get('X-File-Name') || 'ВДР.xlsx'));
+      addToast(made.said, 'success');
+      if (made.href) navigate(made.href);
+    } catch (e: any) { addToast(`Не удалось выгрузить: ${e?.message || e}`, 'error'); }
   };
 
   const registerRevisionUp = async () => {
@@ -544,10 +544,6 @@ export default function VdrPanel({ onOffice }: { onOffice?: (row: { id: string; 
                           {canIssue && docsOfProject && (STATUS_META[it.status]?.issue ?? false) && (
                             <button type="button" data-issue-row title="Выпустить…" aria-label="Выпустить" onClick={() => setIssueIds([it.id])} className="fx-ibtn"><ArrowUpCircle className="w-3.5 h-3.5" /></button>
                           )}
-                          {onOffice && (
-                            <button type="button" data-office-row title="Документ строки в панели «Офис»: правка, выгрузка, выпуск" aria-label="Открыть в Офисе"
-                              onClick={() => onOffice({ id: it.id, title: it.contractorNo || it.titleRu || it.titleEn })} className="fx-ibtn"><FileText className="w-3.5 h-3.5" /></button>
-                          )}
                           {it.status !== 'READY' && it.status !== 'ACCEPTED' && (
                             <button type="button" title="Готово — уведомить менеджера" onClick={() => patchItem(it.id, { status: 'READY' }, 'Менеджер уведомлён')}
                               aria-label="Готово — уведомить менеджера" className="fx-ibtn"><Send className="w-3.5 h-3.5" /></button>
@@ -654,7 +650,7 @@ function ItemCard({ item, register, standard, users, projectTags, onClose, onCha
   // Запись не принята: причина и перечень «было → стало» на месте, набранное цело. Запись для
   // сравнения берётся ДО перечитывания; нетронутые поля берут текущие значения (иначе повторное
   // «Сохранить» вернуло бы чужую правку к старому), версия для повтора — из текущей записи
-  const refuseWrite = (result: import('../equipment/versionedWrite').WriteResult, fallback: string) => {
+  const refuseWrite = (result: import('../conflict/versionedWrite').WriteResult, fallback: string) => {
     const was = base.current;
     setRefusal(refusalOf(result, (cur) => itemChanges(was, cur, names), fallback));
     if (result.kind === 'conflict' && result.current?.id) {

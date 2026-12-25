@@ -1,8 +1,7 @@
 /**
- * Каталог в окне: одна копия на все разделы.
+ * Справочник моделей для подбора: одна копия на все разделы.
  *
- * Каталог нужен и «Каталогу», и «Конструктору», и открыт может быть в
- * нескольких окнах сразу. Грузить его в каждое окно своим запросом — значит
+ * Справочник нужен «Конструктору» и открыт может быть в нескольких окнах сразу. Грузить его в каждое окно своим запросом — значит
  * держать несколько разных копий справочника, и правка в одном окне не
  * доезжала бы до подбора в другом. Здесь одна копия и метка версии: окно
  * перечитывает каталог, только когда метка на сервере сменилась.
@@ -27,8 +26,6 @@ interface CatalogState {
   load: (force?: boolean) => Promise<void>;
   loadLearned: () => Promise<void>;
   loadTemplates: () => Promise<void>;
-  /** Правка своей рукой — подставить сразу, не дожидаясь перечитывания */
-  putFamily: (f: Family) => void;
 }
 
 let inflight: Promise<void> | null = null;
@@ -70,12 +67,6 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
 
   loadTemplates: async () => {
     try { set({ templates: (await catalogService.templates()).templates }); } catch (e: any) { set({ error: e?.message || '' }); }
-  },
-
-  putFamily: (f) => {
-    const cat = get().catalog;
-    const families = cat.families.some((x) => x.id === f.id) ? cat.families.map((x) => (x.id === f.id ? f : x)) : [...cat.families, f];
-    set({ catalog: { ...cat, families } });
   },
 }));
 

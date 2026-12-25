@@ -13,7 +13,7 @@
  */
 import type { ConflictGroup } from '../ui/ConflictNotice';
 import type { FieldChange } from '../../lib/recordChanges';
-import { conflictOf, goneOf, openOf, type ChangedBy, type OpenHolder, type OpenRecordInfo } from '../equipment/versionedWrite';
+import { conflictOf, goneOf, openOf, type ChangedBy, type OpenHolder, type OpenRecordInfo } from '../conflict/versionedWrite';
 import { tagChanges, type TagNames } from './changeRules';
 
 export type TagRefusalKind = 'conflict' | 'gone' | 'open' | 'plain';
@@ -54,13 +54,6 @@ export async function outcomeOf(send: () => Promise<Response>): Promise<TagOutco
   if (open) return { kind: 'open', ...open, data };
   if (!res.ok) return { kind: 'refused', status: res.status, message: String(data?.error || ''), data };
   return { kind: 'ok', data };
-}
-
-/** Целая версия записи в адресе удаления (`?expectedVersion=`): нет версии — адрес прежний. */
-export function deleteUrl(id: string, version: unknown): string {
-  const n = typeof version === 'string' && version.trim() !== '' ? Number(version) : version;
-  const v = typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : undefined;
-  return `/api/tags/${encodeURIComponent(id)}${v === undefined ? '' : `?expectedVersion=${v}`}`;
 }
 
 /** Отказ → что показать; принятая запись — `null`. `shown` — тег, какой его видел экран в момент действия (до подмены). */

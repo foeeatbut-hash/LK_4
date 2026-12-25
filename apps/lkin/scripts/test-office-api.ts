@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { recordTable } from './equipmentSeed';
 import { setPrisma } from '../server/context.js';
 import { registerProjectOfficeRoutes } from '../server/routes/projectOffice.js';
 import { registerSchemaClient } from '../server/schemaRuntime.js';
@@ -21,14 +22,13 @@ const prisma: any = {
     count: async () => tags.length,
     aggregate: async () => ({ _max: { createdAt: null, updatedAt: null } }),
   },
-  equipmentSystem: { findMany: async () => [] },
+  equipmentRecord: recordTable(),
   catalogClass: { findMany: async () => [{ id: 'seeded' }] },
   catalogManufacturer: { findMany: async () => [] },
   catalogFamily: { findMany: async () => [] },
   catalogComponent: { findMany: async () => [] },
   catalogTagRule: { findMany: async () => [] },
   blankTemplate: { count: async () => 1 },
-  componentElement: { findMany: async () => [], count: async () => 0, aggregate: async () => ({ _max: { updatedAt: null } }) },
   appSetting: {
     findFirst: async ({ where }: any) => settingRows.get(keyOf(where.key, where.userId)) || null,
     create: async ({ data }: any) => {

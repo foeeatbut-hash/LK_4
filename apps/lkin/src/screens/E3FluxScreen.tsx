@@ -22,7 +22,7 @@ import type { GapWhere } from '../../e3/gaps';
 import { gapCount } from '../../e3/gaps';
 import NoProject from '../components/NoProject';
 import { SectionHead, Tabs } from '../components/ui';
-import { catalogWorkspaceService } from '../services/catalogWorkspaceService';
+import { catalogService } from '../services/catalogService';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 
@@ -44,11 +44,11 @@ export default function E3FluxScreen() {
   // Данные раздела «Нет данных» читаются всегда: число в названии вкладки должно быть видно с любой другой
   const gapsData = useGapsData(project?.id || '');
   useEffect(() => { if (focus) setTab('scheme'); }, [focus]);
-  // Права справочника — те же, что у рабочей области Каталога: справочник хранится там
+  // Права справочника — те же, что у общего справочника моделей: справочник хранится там
   const [rights, setRights] = useState({ edit: false, import: false });
   useEffect(() => {
     let alive = true;
-    catalogWorkspaceService.load().then((w) => { if (alive) setRights({ edit: !!w.rights.edit, import: !!w.rights.import }); }).catch(() => { /* без прав справочник открыт только для чтения */ });
+    catalogService.rights().then((r) => { if (alive) setRights(r); }).catch(() => { /* без прав справочник открыт только для чтения */ });
     return () => { alive = false; };
   }, []);
 

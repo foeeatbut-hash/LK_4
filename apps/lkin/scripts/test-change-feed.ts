@@ -227,13 +227,14 @@ async function scenario(label: string, raw: any, makeProjectTemplates: (id: stri
     await raw.dictionary.create({ data: { id: 'dcd', projectId: 'pd', name: 'С' } });
     await raw.dictionaryItem.create({ data: { id: 'dicd', dictionaryId: 'dcd', code: 'K', nameRu: 'К' } });
     await raw.tagTemplate.create({ data: { id: 'ttd', projectId: 'pd', schemaJson: '{}' } });
+    await raw.catalogProduct.create({ data: { id: 'cpd', projectId: 'pd', brand: 'К' } });
     await raw.folder.create({ data: { id: 'fod', name: 'папка', projectId: 'pd' } });
     await raw.fileNode.create({ data: { id: 'fd', name: 'f', filePath: '/f', folderId: 'fod' } });
     await runWithActor(ANNA, () => db.$transaction((tx: any) => deleteProjectData(tx, 'pd'), { timeout: 60_000 }));
-    const deleted = await raw.changeFeed.findMany({ where: { kind: 'delete', recordId: { in: ['pd', 'td', 'sd', 'md', 'cd', 'rd', 'id', 'dd', 'dcd', 'dicd', 'ttd', 'fd'] } } });
+    const deleted = await raw.changeFeed.findMany({ where: { kind: 'delete', recordId: { in: ['pd', 'td', 'sd', 'md', 'cd', 'rd', 'id', 'dd', 'dcd', 'dicd', 'ttd', 'cpd', 'fd'] } } });
     const byModel = Object.fromEntries(deleted.map((r: any) => [r.model, r.recordId]));
-    check(`${label}: каскад проекта — строка удаления у проекта и у детей всех 12 моделей`,
-      deleted.length === 12 && VERSIONED_MODELS.every((m) => byModel[m]) && deleted.every((r: any) => r.projectId === 'pd' && r.userId === ANNA.userId),
+    check(`${label}: каскад проекта — строка удаления у проекта и у детей всех 13 моделей`,
+      deleted.length === 13 && VERSIONED_MODELS.every((m) => byModel[m]) && deleted.every((r: any) => r.projectId === 'pd' && r.userId === ANNA.userId),
       deleted.map((r: any) => `${r.model}:${r.recordId}:${r.projectId}`));
   }
 

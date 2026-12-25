@@ -24,6 +24,8 @@ const SCOPE: Record<string, Scope> = {
   Dictionary: { own: 'projectId' },
   DictionaryItem: { via: 'dictionaryId', to: 'Dictionary' },
   TagTemplate: { own: 'projectId' },
+  // Общая база каталога проекта не имеет
+  CatalogProduct: { own: 'projectId' },
   // Не версионная, но родитель файла: проект папки — проект файла
   Folder: { own: 'projectId' },
 };

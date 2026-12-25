@@ -1,5 +1,5 @@
 /**
- * Запросы Каталога и Конструктора.
+ * Запросы Конструктора и справочника моделей, на котором он стоит.
  *
  * Отдельно от dataService намеренно: тот при обрыве связи молча отвечает
  * заглушкой «автономной базы», а здесь заглушка опасна — пустой каталог вместо
@@ -9,7 +9,7 @@
  * Токен сессии подставляет общая обёртка fetch (src/config/env.ts).
  */
 import { ENV_CONFIG } from '../config/env';
-import type { Catalog, Family, Component, TagRule, EquipmentClass, Manufacturer } from '../../catalog/model';
+import type { Catalog } from '../../catalog/model';
 import type { Learned } from '../../catalog/match';
 import type { BlankTemplate } from '../../catalog/blank/model';
 import type { SelectionItemData, ListHeader, IssueInfo } from '../../catalog/selection';
@@ -34,12 +34,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     err.status = res.status;
     throw err;
   }
-  if (method !== 'GET' && path.startsWith('/catalog/')) window.dispatchEvent(new Event('catalog:workspace-changed'));
   return data as T;
 }
 
 export type CatalogMeta = Record<string, { edited: boolean; seedVersion: number; updatedAt: string; deleted: boolean }>;
-export type CatalogEntity = 'family' | 'component' | 'tagRule' | 'class' | 'manufacturer';
 
 export interface SelectionList {
   id: string;
@@ -85,30 +83,17 @@ export interface TagLinkPlan {
   candidates?: Array<{ id: string; identifier: string; why: string }>;
 }
 
-/** Где модель стоит в ведомостях Конструктора: сервер отдаёт только проекты, видимые человеку */
-export interface CatalogUsage {
-  usage: Array<{ projectId: string; projectName: string; projectCode: string; items: number; qty: number; lists: Array<{ id: string; name: string; items: number; qty: number }> }>;
-  total: { projects: number; items: number; qty: number };
-}
-
 export const catalogService = {
-  usage: (familyId: string) => call<CatalogUsage>('GET', `/catalog/family/${encodeURIComponent(familyId)}/usage`),
+  /** Кому можно менять общий справочник: им пользуется и E3Flux */
+  rights: () => call<{ edit: boolean; import: boolean }>('GET', '/catalog/rights'),
   catalog: () => call<Catalog & { meta: CatalogMeta; stamp: string }>('GET', '/catalog'),
   stamp: () => call<{ stamp: string }>('GET', '/catalog/stamp'),
-  save: (entity: CatalogEntity, item: Family | Component | TagRule | EquipmentClass | Manufacturer) =>
-    call<{ ok: true; id: string; revision: string }>('PUT', `/catalog/${entity}/${encodeURIComponent(item.id)}`, item),
-  remove: (entity: CatalogEntity, id: string, revision?: string) => call<{ ok: true }>('DELETE', `/catalog/${entity}/${encodeURIComponent(id)}`, { _draftVersion: revision }),
-  revisions: (entity: CatalogEntity | 'template', id: string) =>
+  revisions: (entity: 'template', id: string) =>
     call<{ revisions: Array<{ id: string; action: string; userId: string | null; createdAt: string }> }>('GET', `/catalog/${entity}/${encodeURIComponent(id)}/revisions`),
   restore: (revisionId: string) => call<{ ok: true }>('POST', `/catalog/revisions/${revisionId}/restore`),
-  reseed: (familyId: string) => call<{ ok: true }>('POST', `/catalog/family/${encodeURIComponent(familyId)}/reseed`),
-  exportCatalog: () => call<Record<string, unknown>>('GET', '/catalog/export'),
-  importCatalog: (file: Record<string, unknown>, mode: 'plan' | 'apply') =>
-    call<{ plan: Array<{ entity: string; id: string; code: string; action: 'new' | 'update' | 'same' }>; applied: boolean; preview: string }>('POST', '/catalog/import', { ...file, mode }),
 
   learned: (classId?: string) => call<{ learned: Array<Learned & { id: string; classId: string; updatedAt: string }> }>('GET', `/catalog/learn${classId ? `?classId=${encodeURIComponent(classId)}` : ''}`),
   learn: (entry: { classId: string; signature: string; familyId: string; values: Record<string, unknown> }) => call<{ ok: true }>('POST', '/catalog/learn', entry),
-  forget: (id: string) => call<{ ok: true }>('DELETE', `/catalog/learn/${id}`),
 
   templates: () => call<{ templates: StoredTemplate[] }>('GET', '/blank-templates'),
   saveTemplate: (id: string, t: { name: string; layout: BlankTemplate; scope?: 'SHARED' | 'PERSONAL'; classId?: string | null; isDefault?: boolean }) =>

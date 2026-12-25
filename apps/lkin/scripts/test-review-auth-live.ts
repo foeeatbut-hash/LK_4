@@ -78,12 +78,11 @@ async function main() {
     const [admin, admin2, denied, granted] = [await token('rv-admin'), await token('rv-admin2'), await token('rv-denied'), await token('rv-granted')];
 
     // ── Права: маршруты записи, которых не было в таблице (44, 80, НОВОЕ-3) ──
-    const gen = { projectId: 'rv-p', prefix: 'AHU-' };
-    const noGen = await call(denied, 'POST', '/api/tags/generate', gen);
-    check('генератор тегов без права tags.manage — 403', noGen.status === 403 && noGen.body.feature === 'tags.manage', noGen);
-    const okGen = await call(granted, 'POST', '/api/tags/generate', gen);
-    check('с правом tags.manage генератор создаёт тег', okGen.status === 200 && okGen.body.tag?.identifier === 'AHU-001', okGen);
-    check('без префикса — 400, а не 500', (await call(granted, 'POST', '/api/tags/generate', { projectId: 'rv-p' })).status === 400);
+    const board = '/api/projects/rv-p/tag-board/action', mark = { action: { kind: 'mark', ids: [], act: 'none' } };
+    const noMark = await call(denied, 'POST', board, mark);
+    check('действие над тегами без права tags.manage — 403', noMark.status === 403 && noMark.body.feature === 'tags.manage', noMark);
+    check('с правом tags.manage действие принято', (await call(granted, 'POST', board, mark)).status === 200);
+    check('непонятное действие — 400, а не 500', (await call(granted, 'POST', board, { action: { kind: 'нет' } })).status === 400);
     check('снятие конфликта без права equipment.manage — 403', (await call(denied, 'POST', '/api/components/nope/resolve-conflict', {})).status === 403);
     check('с правом: несуществующий компонент — 404, а не 500', (await call(granted, 'POST', '/api/components/nope/resolve-conflict', {})).status === 404);
 

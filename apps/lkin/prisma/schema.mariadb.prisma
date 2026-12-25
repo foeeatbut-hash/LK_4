@@ -629,6 +629,18 @@ model Tag {
   /// второй такой же код в проекте. NULL — у старых повторов, найденных при заполнении.
   codeKey     String?
 
+  /// ── Программа «Теги» (server/tags). NULL — тег заведён раньше неё или другой программой ──
+  /// Постоянный номер позиции «Оборудования», которой принадлежит тег
+  positionId  String?
+  /// draft | ok | out | void
+  tagStatus   String?
+  /// Место в дереве и тег компании без кода проекта: U012-V01-M01
+  innerCode   String?
+  /// Тег проекта; пусто, если его нет. Полный тег для всех программ лежит в identifier
+  projectCode String? @db.Text
+  /// JSON: сведения о позиции и служебные поля тега (server/tags/rows.ts)
+  tagInfo     String? @db.Text
+
   project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   equipment         Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
   mainFiles         FileNode[]         @relation("FileMainTags")
@@ -636,6 +648,22 @@ model Tag {
   componentElements ComponentElement[]
 
   @@unique([projectId, codeKey])
+  @@index([projectId, positionId])
+}
+
+/// Настройки программы «Теги» и то, что она помнит о проекте: одна запись на проект
+model TagBook {
+  projectId String    @id
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version   Int       @default(1)
+  /// JSON: TagSettings (shared/tags/settings.ts)
+  settings  String    @default("{}") @db.LongText
+  /// JSON: теги убранных черновиков по номеру позиции: вернётся позиция, вернётся и тег
+  dropped   String? @db.LongText
+  /// JSON: теги до последнего пересчёта, чтобы его можно было отменить
+  undo      String? @db.LongText
+  updatedAt DateTime  @default(now()) @updatedAt
+  updatedBy String?
 }
 
 model EquipmentSystem {
@@ -3467,4 +3495,49 @@ model PositionLink {
   createdAt     DateTime @default(now())
 
   @@unique([projectId, fromKey, toKey])
+}
+
+/// «Оборудование»: установка с составом или отдельное изделие одной записью. body — JSON (equipment/units/docs.ts):
+/// что пришло из файлов и отдельно всё, что сделали люди. Позиции из неё собирает server/equipment/positions.ts
+model EquipmentRecord {
+  id            String   @id @default(uuid())
+  projectId     String
+  /// Код KKS из спецификации или свой номер программы
+  key           String
+  ord           Int      @default(0)
+  /// Новая при каждой записи: по ней видно, что строку изменили
+  rev           String
+  body          String   @default("{}") @db.LongText
+  updatedByName String   @default("") @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  @@unique([projectId, key])
+}
+
+/// Изделие «Каталога», внесённое человеком. Готовые изделия едут в самой программе
+/// (catalog/products/data.json). projectId пуст — общая база; baseId — какую общую
+/// запись заменяет в проекте. Убранная запись остаётся с deletedAt, чтобы её вернуть
+model CatalogProduct {
+  id          String    @id @default(uuid())
+  projectId   String?
+  baseId      String?
+  brand       String    @default("") @db.Text
+  title       String    @default("") @db.Text
+  maker       String    @default("") @db.Text
+  section     String    @default("") @db.Text
+  subsection  String    @default("") @db.Text
+  note        String    @default("") @db.Text
+  url         String    @default("") @db.Text
+  /// Характеристики парами «название, значение» и признак, что они перечислены целиком
+  dataJson    String    @default("{}") @db.LongText
+  version     Int       @default(1)
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([projectId, baseId])
+  @@index([projectId])
 }

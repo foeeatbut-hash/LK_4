@@ -16,7 +16,7 @@
  *
  * Модуль без React и браузера: наборы гоняют его с подставным `fetch`.
  */
-import { writeVersioned, versionToSend, type ChangedBy, type WriteResult, type OpenHolder, type OpenRecordInfo } from '../equipment/versionedWrite';
+import { writeVersioned, versionToSend, type ChangedBy, type WriteResult, type OpenHolder, type OpenRecordInfo } from '../conflict/versionedWrite';
 import type { FieldChange } from '../../lib/recordChanges';
 import { deleteGoneText } from '../../lib/refusalTexts';
 import { dictChanges, type DictNames } from './changeRules';

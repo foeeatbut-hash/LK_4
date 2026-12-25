@@ -85,7 +85,7 @@ const SPECIAL: { test: (m: string, p: string[]) => boolean; what: string; route:
 const IN_PROJECT: Record<string, { word: string; route: string }> = {
   tags: AREA.tags,
   dictionaries: AREA.dictionaries,
-  tagging: { word: 'правила и позиции тегов', route: '/tagging' },
+  'tag-board': { word: 'теги', route: '/registry' },
   systems: AREA.equipment,
   equipment: AREA.equipment,
   folders: AREA.folders,

@@ -147,7 +147,7 @@ export default function ProjectCheckView() {
                     onClick={() => go(fi.route)}
                     onSide={fi.route.startsWith('/equipment?element=')
                       ? () => openWhere('element' as UsageKind, fi.id, true)
-                      : fi.route.startsWith('/registry?focus=')
+                      : fi.route.startsWith('/registry?tag=')
                         ? () => openWhere('tag' as UsageKind, fi.id, true)
                         : fi.route.startsWith('/docflow?')
                           ? () => openWhere('vdr' as UsageKind, fi.id, true) : undefined}

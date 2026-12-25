@@ -2,9 +2,8 @@
  * Что ввоз расчёта задевает в схемах E3 (docs/e3-integration.md, 9.4).
  *
  * Позиция, стоящая в схеме КИП, — чужая работа: переподбор у ОВ её меняет, а КИП
- * об этом не знает. Поэтому предпросмотр импорта предупреждает «N позиций уже
- * в схеме КИП» (не запрет), а после записи тому, кто выгружал, уходит одно
- * уведомление на ввоз — не по уведомлению на позицию.
+ * об этом не знает. Поэтому после загрузки файла тому, кто выгружал, уходит одно
+ * уведомление на загрузку, а не на каждую позицию.
  *
  * Делегатов E3 в клиенте базы может не быть (клиент собран до моделей) —
  * тогда функции молча ничего не находят: импорт от E3 не зависит.
@@ -24,21 +23,6 @@ export async function boundElements(prisma: any, projectId: string): Promise<Bou
   return rows.filter((r) => r.state === 'PLACED' || r.state === 'REMOVED_IN_FLUX').map((r) => ({ elementId: r.elementId, e3ProjectId: r.e3ProjectId, e3Name: names.get(r.e3ProjectId) || '' }));
 }
 
-/** Предпросмотр: сколько из затрагиваемых позиций уже в схеме, и по установкам */
-export async function inSchemeOf(
-  prisma: any, projectId: string, touched: { elementId?: string; systemName?: string }[],
-): Promise<{ count: number; bySystem: Record<string, number> }> {
-  const bound = new Set((await boundElements(prisma, projectId)).map((b) => b.elementId));
-  const bySystem: Record<string, number> = {};
-  let count = 0;
-  for (const t of touched) {
-    if (!t.elementId || !bound.has(t.elementId)) continue;
-    count++;
-    if (t.systemName) bySystem[t.systemName] = (bySystem[t.systemName] || 0) + 1;
-  }
-  return { count, bySystem };
-}
-
 const plural = (n: number, one: string, few: string, many: string): string => {
   const m = n % 100; const l = n % 10;
   return m >= 11 && m <= 14 ? many : l === 1 ? one : l >= 2 && l <= 4 ? few : many;
@@ -47,15 +31,13 @@ const plural = (n: number, one: string, few: string, many: string): string => {
 /**
  * После записи ввоза: одно уведомление каждому, кто выгружал эти позиции. «Кто
  * выгружал» — автор последней завершённой выгрузки в тот проект E3. Тронутые
- * позиции берутся из истории партии, а не из разбора ввоза, поэтому сюда
- * попадают и обновлённые, и снятые, и переподобранные. Возвращает число
- * уведомлений.
+ * позиции называет «Оборудование»: обновлённые, снятые и переподобранные.
+ * Возвращает число уведомлений.
  */
-export async function notifyExporters(prisma: any, projectId: string, batchId: string, actorId?: string | null): Promise<number> {
-  if (!prisma?.notification?.create || !prisma?.equipmentHistory?.findMany || !prisma?.e3Export?.findMany) return 0;
+export async function notifyExporters(prisma: any, projectId: string, touched: Set<string>, actorId?: string | null): Promise<number> {
+  if (!prisma?.notification?.create || !prisma?.e3Export?.findMany) return 0;
   const bound = await boundElements(prisma, projectId);
   if (!bound.length) return 0;
-  const touched = new Set((await prisma.equipmentHistory.findMany({ where: { batchId }, select: { elementId: true } })).map((r: any) => r.elementId));
   const hit = bound.filter((b) => touched.has(b.elementId));
   if (!hit.length) return 0;
   const byProject = new Map<string, Bound[]>();
@@ -79,7 +61,7 @@ export async function notifyExporters(prisma: any, projectId: string, batchId: s
     await prisma.notification.create({ data: {
       userId, category: 'ОБОРУДОВАНИЕ', targetRoute: '/e3flux',
       title: `${total % 10 === 1 && total % 100 !== 11 ? 'Изменилась' : 'Изменились'} ${total} ${plural(total, 'позиция', 'позиции', 'позиций')}, выгруженн${total % 10 === 1 && total % 100 !== 11 ? 'ая' : 'ые'} в ${names}`,
-      body: 'Импорт оборудования задел позиции, которые уже стоят в схеме E3. Откройте E3Flux: они отмечены как изменившиеся после выгрузки.',
+      body: 'Загрузка файлов в «Оборудование» задела позиции, которые уже стоят в схеме E3. Откройте E3Flux: они отмечены как изменившиеся после выгрузки.',
     } });
     made++;
   }

@@ -15,13 +15,11 @@
 
 import { convert, unitInfo, unitInfoFor, unitDimensions } from '../src/import/valueGrammar';
 import { matchLabel, EQUIP_TYPES } from '../src/import/dictionary';
-import { draftToUnits } from '../src/import/recognize';
-import { planTagLinks, normalizeTag } from '../server/equipmentTags';
+import { planTagLinks, normalizeTag } from '../server/tagLinkPlan';
 import { DEFAULT_TAG_POLICY } from '../equipment/tagPolicy';
 import {
   equipmentColumns, buildEquipmentExchange, byTag, type ExchangeComponent,
 } from '../src/lib/equipmentExchange';
-import { canDelete, deleteWarning, deletedNote, tagsOf } from '../src/lib/equipmentDelete';
 
 let failed = 0;
 const ok = (name: string, cond: boolean, detail?: unknown) =>
@@ -67,23 +65,6 @@ console.log('\nG22a. Несовместимую величину не выпис
     /разные величины/.test(table.problems[0]?.why || ''), table.problems[0]);
   ok('кВт в Вт переводится', convert(1, 'квт', 'вт') === 1000);
   ok('кВА в кВт не переводится', convert(1, 'ква', 'квт') === null);
-}
-
-console.log('\nG23. Две независимые установки — два корня');
-{
-  const items: any[] = [
-    { name: 'ВЕРОСА-670 №1', title: 'Установка 1', equipType: 'ahu', fields: [], tags: ['A-001'] },
-    { name: 'Фильтр', title: 'Фильтр', equipType: 'filter', fields: [] },
-    { name: 'ВЕРОСА-670 №2', title: 'Установка 2', equipType: 'ahu', fields: [], tags: ['A-002'] },
-    { name: 'Фильтр', title: 'Фильтр', equipType: 'filter', fields: [] },
-  ];
-  const units = draftToUnits(items, 'Комплектный бланк');
-  ok('корней два, а не один', units.length === 2, units.length);
-  ok('у каждого свой тег',
-    units[0]?.tags?.[0] === 'A-001' && units[1]?.tags?.[0] === 'A-002',
-    units.map(u => u.tags));
-  const inFirst = JSON.stringify(units[0]);
-  ok('вторая установка не лежит внутри первой', !inFirst.includes('A-002'));
 }
 
 console.log('\nG24. Совпадение после приведения — неоднозначность, а не выбор');
@@ -202,32 +183,6 @@ console.log('\n§9. Величины, которые нельзя путать')
     unitInfo('квт')?.dim !== unitInfo('ква')?.dim);
   ok('Па и мм вод. ст. переводятся друг в друга',
     Math.abs((convert(1, 'мм вод ст', 'па') || 0) - 9.80665) < 1e-9);
-}
-
-console.log('\nУдаление позиции: что теряется, а что остаётся');
-{
-  const valve = { itemCode: 'бл2.1', name: 'КЕДР-С', tags: [{ identifier: '3700-D01-DS-002' }] };
-  ok('обычную позицию удалять можно', canDelete(valve));
-  // Служебные строки — не позиции: кнопка у них обещала бы то, чего не будет
-  ok('параметры установки — не позиция', !canDelete({ itemCode: '__unit__' }));
-  ok('общие параметры моноблока — не позиция', !canDelete({ itemCode: 'M1_общие' }));
-  ok('строка без кода не удаляется', !canDelete({ itemCode: '' }));
-
-  // Тег — адрес в проекте, на него ссылаются документы. Человек должен узнать,
-  // что тег останется, ДО нажатия, а не обнаружить свободный тег через неделю
-  ok('про один тег сказано в единственном числе',
-    deleteWarning(valve).includes('Тег 3700-D01-DS-002 останется'), deleteWarning(valve));
-  ok('про два — во множественном',
-    deleteWarning({ itemCode: 'x', tags: [{ identifier: 'A' }, { identifier: 'B' }] }).includes('Теги A, B останутся'));
-  ok('без тегов лишнего не обещаем',
-    !deleteWarning({ itemCode: 'x' }).includes('тег') && deleteWarning({ itemCode: 'x' }).includes('необратимо'));
-  ok('позиция в схеме E3: диалог называет число связей и «Сняты во Flux»',
-    /стоит в схеме E3 \(2 связи\)/.test(deleteWarning(valve, 2)) && deleteWarning(valve, 2).includes('Сняты во Flux'), deleteWarning(valve, 2));
-  ok('без связей E3 текст прежний', !deleteWarning(valve, 0).includes('E3') && deleteWarning(valve, 0) === deleteWarning(valve));
-  ok('пустые теги не считаются',
-    tagsOf({ itemCode: 'x', tags: [{ identifier: '  ' }, { identifier: 'A' }] }).join() === 'A');
-  ok('после удаления сказано, сколько тегов освободилось',
-    deletedNote(valve) === 'Удалено; освобождено тегов: 1', deletedNote(valve));
 }
 
 console.log(failed ? `\nПРОВАЛОВ: ${failed}` : '\nВСЕ ТЕСТЫ ПРОЙДЕНЫ');

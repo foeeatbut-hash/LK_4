@@ -29,8 +29,6 @@ import { isQuiet, untilLabel } from '../lib/notifCenter';
 import { useMailStore } from '../store/mailStore';
 import { useWindowStore, openPaths, activeWindowPath, windowsOf } from '../store/windowStore';
 import TaskbarRunMark from './TaskbarRunMark';
-import DraftsButton from './drafts/DraftsButton';
-import { useDraftsPanelStore } from '../store/draftsPanelStore';
 import { useDesktopStore } from '../store/desktopStore';
 import { buildTaskbar, clockLabel, deadlineLabel, badgeLabel, trayFit, runState, PEEK_DELAY, PEEK_GRACE } from '../lib/taskbar';
 import { snapshotWindows, useThumbKeeper } from './useWindowThumbs';
@@ -84,7 +82,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   const now = useNow();
   const [menu, setMenu] = React.useState<{ x: number; y: number; path: string } | null>(null);
   const [startOpen, setStartOpen] = React.useState(false);
-  const draftsLeft = useDraftsPanelStore((s) => s.total > 0 || s.displayId !== null);
   // «Пуск» с клавиатуры — на том мониторе, где человек сейчас работает
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -324,8 +321,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
         <LayoutGrid size={BAR_ICON} className="shrink-0" />
       </button>
 
-      {/* Новых черновиков нет: файл создаётся сразу настоящим. Кнопка нужна, пока не разобраны прежние */}
-      {draftsLeft && <DraftsButton displayId={displayId} />}
       <div className="shrink-0" style={{ width: BAR_GAP }} />
 
       {/* Полоса кнопок не прокручивается. Прокрутка здесь давала скроллбар во

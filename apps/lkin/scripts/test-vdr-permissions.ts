@@ -31,7 +31,7 @@ const check = (label: string, condition: unknown, detail?: unknown) => {
 const routes: { method: string; path: string }[] = [];
 const recorder: any = { use() {}, _router: {} };
 for (const method of ['get', 'post', 'put', 'delete', 'patch']) recorder[method] = (p: string) => { routes.push({ method: method.toUpperCase(), path: p }); };
-registerVdrRoutes(recorder, { chunkBytes: async () => 1024 });
+registerVdrRoutes(recorder);
 const concrete = (p: string) => p.replace(/:[A-Za-z]+/g, 'x1');
 check('маршруты ВДР собраны', routes.length >= 20, routes.length);
 for (const r of routes.filter(x => x.method !== 'GET')) {
@@ -78,7 +78,7 @@ async function main() {
     next();
   });
   registerProjectEntityGuard(app as any);
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   const server = createServer(app);
   try {
     await bootstrapLocalDatabase(dbPath, prisma, fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8'), () => {});

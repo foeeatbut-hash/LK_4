@@ -21,6 +21,7 @@ import { ensureTables } from '../ddl.js';
 import { isPrivilegedUser } from '../accessPolicy.js';
 import { canSeeProject } from './members.js';
 import { E3_TABLES, ExportChanged, memoryStore, prismaStore, type E3ExportRow, type E3Store } from '../e3ExportStore.js';
+import { readPositions } from '../equipment/positions.js';
 import { isComplete, type JournalEntry } from '../../e3/exportRun.js';
 import type { Binding } from '../../e3/exportTypes.js';
 
@@ -167,12 +168,8 @@ export function registerE3ExportRoutes(app: Express, can: (user: any, feature: s
     const known = new Set((await store.listBindings(p.id)).map((b) => b.elementId));
     const rest = ids.filter((id) => !known.has(id));
     if (!rest.length) return;
-    if (!db?.componentElement?.findMany) return; // хранилище в памяти без базы позиций (проверки)
-    const own = new Set<string>();
-    for (let i = 0; i < rest.length; i += 500) {
-      const rows = await db.componentElement.findMany({ where: { id: { in: rest.slice(i, i + 500) }, monoblock: { system: { projectId: p.fluxProjectId } } }, select: { id: true } });
-      for (const r of rows) own.add(String(r.id));
-    }
+    if (!db?.equipmentRecord?.findMany) return; // хранилище в памяти без базы позиций (проверки)
+    const own = new Set((await readPositions(db, p.fluxProjectId)).map((x) => x.id));
     const alien = rest.filter((id) => !own.has(id));
     if (alien.length) fail(400, `В плане выгрузки позиции не из этого проекта (${alien.length}) — обновите схему и соберите план заново`);
   };
@@ -185,8 +182,7 @@ export function registerE3ExportRoutes(app: Express, can: (user: any, feature: s
   };
 
   /**
-   * После выгрузки (8.3): строка в журнале действий и строка в истории каждой
-   * позиции — «Выгружена в E3: проект, лист, обозначение». Выгрузка уже записана,
+   * После выгрузки (8.3): строка в журнале действий. Выгрузка уже записана,
    * поэтому сбой журнала её не откатывает: он пишется в консоль сервера.
    */
   const afterExport = async (db: any, e: E3ExportRow, bindings: Binding[], user: any): Promise<void> => {
@@ -195,11 +191,6 @@ export function registerE3ExportRoutes(app: Express, can: (user: any, feature: s
     try {
       await db.actionLog?.create({ data: { userId: String(user.id), userName: String(user.name || user.symbol || 'Сотрудник'), what: 'Выгрузка в E3', target: `${project?.name || 'проект E3'} · ${e.sheet} · узлов: ${placed.length}`.slice(0, 180), route: '/e3flux' } });
     } catch (err: any) { console.error('[E3] Журнал действий не записан:', err?.message || err); }
-    for (const b of placed) {
-      try {
-        await db.equipmentHistory?.create({ data: { elementId: b.elementId, version: Number(b.sentVersion) || 1, oldSpecs: null, newSpecs: JSON.stringify({ e3: { project: project?.name || '', sheet: e.sheet, designation: b.designation, exportId: e.id } }), changeType: 'E3_EXPORT', batchId: e.id } });
-      } catch (err: any) { console.error('[E3] История позиции не записана:', err?.message || err); }
-    }
   };
 
   const P = '/api/projects/:projectId/e3';

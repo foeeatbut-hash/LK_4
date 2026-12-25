@@ -1,4 +1,6 @@
 /** Живой контракт источников Office на отдельной SQLite-базе. */
+import { posId } from '../equipment/units/ids';
+import { soloRow } from './equipmentSeed';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
@@ -8,8 +10,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import net from 'node:net';
-import { toProjectQuery } from '../src/components/office/fluxData.js';
-import { sourceTitle } from '../src/components/office/fluxTable.js';
 import { officeEntityId } from '../src/lib/officeModel.js';
 
 const require = createRequire(import.meta.url);
@@ -88,6 +88,12 @@ async function request(token: string, method: string, route: string, body?: unkn
   return { status: response.status, json, text };
 }
 
+/** Отдельный клапан строкой таблицы «Оборудования» */
+function addPosition(project: string, key: string, ord = 1) {
+  const r = soloRow(project, key, 'K', [], ord);
+  db.prepare('INSERT INTO EquipmentRecord (id, projectId, key, ord, rev, body, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(r.rev, project, key, ord, r.rev, r.body, now, now);
+}
+
 function seed() {
   const insertUser = db.prepare('INSERT INTO User (id, symbol, password, name, role, isActive, createdAt) VALUES (?, ?, ?, ?, ?, 1, ?)');
   db.transaction(() => {
@@ -95,16 +101,13 @@ function seed() {
     insertUser.run(outsider.id, outsider.symbol, hashPassword(outsider.password), 'Office Sources Outsider', 'ENGINEER_VENT', now);
     db.prepare('INSERT INTO Project (id, name, createdAt) VALUES (?, ?, ?)').run(projectId, 'Office Sources Fixture', now);
     db.prepare('INSERT INTO ProjectMember (id, projectId, userId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?)').run(`membership_${stamp}`, projectId, user.id, user.id, now);
-    db.prepare('INSERT INTO EquipmentSystem (id, name, projectId, category, createdAt) VALUES (?, ?, ?, ?, ?)').run(`sys_${stamp}`, 'П1', projectId, 'AHU', now);
-    db.prepare('INSERT INTO Monoblock (id, name, systemId, createdAt) VALUES (?, ?, ?, ?)').run(`mono_${stamp}`, 'МБ-1', `sys_${stamp}`, now);
-    db.prepare('INSERT INTO ComponentElement (id, name, itemCode, monoblockId, specs, equipType, status, hasConflict, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)')
-      .run(`element_${stamp}`, 'Узел E3', 'EQ-1', `mono_${stamp}`, '{}', 'КЛАПАН', 'OK', now, now);
+    addPosition(projectId, '10AAA10AA001');
     db.prepare('INSERT INTO Tag (id, identifier, projectId, metadata, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .run(`tag_${stamp}`, 'TAG-1', projectId, JSON.stringify({ procurement: { stage: 'ordered', supplier: 'Поставщик 1', qty: '2', note: 'Срочно', stageLog: { ordered: { at: now, by: user.id } } } }), now, now);
     db.prepare('INSERT INTO E3Project (id, fluxProjectId, key, name, path, e3Version, partsDb, lastSeenAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(`e3p_${stamp}`, projectId, `key-${stamp}`, 'Схема-1', '', '', '', now, now);
     db.prepare('INSERT INTO E3Binding (id, e3ProjectId, elementId, solutionId, answersJson, manualSolution, designation, sheet, sentVersion, sentAttrsJson, overridesJson, state, lastExportId, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(`e3b_${stamp}`, `e3p_${stamp}`, `element_${stamp}`, 'SOL-1', JSON.stringify({}), 0, 'XV-1', 'Лист 1', 'v1', JSON.stringify({ '|MOTOR_POWER': '4 kW' }), JSON.stringify({ '|MOTOR_POWER': '5 kW' }), 'PLACED', '', now);
+      .run(`e3b_${stamp}`, `e3p_${stamp}`, posId(projectId, '10AAA10AA001'), 'SOL-1', JSON.stringify({}), 0, 'XV-1', 'Лист 1', 'v1', JSON.stringify({ '|MOTOR_POWER': '4 kW' }), JSON.stringify({ '|MOTOR_POWER': '5 kW' }), 'PLACED', '', now);
     db.prepare('INSERT INTO DocRegister (id, projectId, name, vendor, contractor, owner, poNumber, revision, revisions, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(`reg_${stamp}`, projectId, 'ВДР 1', 'Поставщик 1', 'Подрядчик 1', 'Владелец 1', 'PO-1', 'B', JSON.stringify([{ revision: 'A' }, { revision: 'B' }]), now, now);
     db.prepare('INSERT INTO DocRegisterItem (id, registerId, projectId, contractorNo, titleRu, titleEn, vdrCode, revision, equipmentTags, status, remarks, reviewCode, dueDate, extra, meta, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -155,12 +158,12 @@ async function main() {
   const e3Query = { entity: 'e3flux', columns: ['element.itemCode', 'element.name', 'e3.sheet', 'e3.solutionName', 'e3.designation', 'e3.attr:|MOTOR_POWER', 'e3.override:|MOTOR_POWER', 'e3.devices', 'e3.di', 'e3.do', 'e3.io:io-spring|di'], filters: [], sort: [], limit: 20 };
   const e3 = await request(token, 'POST', '/api/project-data/office/query', { projectId, query: e3Query });
   const position = e3.json?.rows?.[0];
-  pass('E3 row is joined by element ID and returns stored attributes plus calculated recipe IO', e3.status === 200 && position?.entityType === 'e3' && position?.values?.['element.itemCode']?.value === 'EQ-1' && position?.values?.['e3.solutionName']?.value === 'Клапан с приводом' && position?.values?.['e3.attr:|MOTOR_POWER']?.value === '4 kW' && position?.values?.['e3.override:|MOTOR_POWER']?.value === '5 kW' && position?.values?.['e3.di']?.value === 2 && position?.values?.['e3.do']?.value === 4 && position?.values?.['e3.io:io-spring|di']?.value === 2, position);
+  pass('E3 row is joined by element ID and returns stored attributes plus calculated recipe IO', e3.status === 200 && position?.entityType === 'e3' && position?.values?.['element.itemCode']?.value === '10AAA10AA001' && position?.values?.['e3.solutionName']?.value === 'Клапан с приводом' && position?.values?.['e3.attr:|MOTOR_POWER']?.value === '4 kW' && position?.values?.['e3.override:|MOTOR_POWER']?.value === '5 kW' && position?.values?.['e3.di']?.value === 2 && position?.values?.['e3.do']?.value === 4 && position?.values?.['e3.io:io-spring|di']?.value === 2, position);
   const e3Revision = e3.json?.revision;
   db.prepare('UPDATE E3Binding SET sheet = ?, updatedAt = ? WHERE id = ?').run('Лист 2', new Date(Date.now() + 1000).toISOString(), `e3b_${stamp}`);
   const changedBinding = await request(token, 'POST', '/api/project-data/office/query', { projectId, query: e3Query });
   pass('E3 revision changes when binding sheet changes', changedBinding.status === 200 && changedBinding.json?.revision !== e3Revision && changedBinding.json?.rows?.[0]?.values?.['e3.sheet']?.value === 'Лист 2', changedBinding.json);
-  db.prepare('UPDATE ComponentElement SET name = ?, updatedAt = ? WHERE id = ?').run('Узел переименован', new Date(Date.now() + 2000).toISOString(), `element_${stamp}`);
+  db.prepare('UPDATE EquipmentRecord SET rev = ?, body = ? WHERE projectId = ?').run(`renamed_${stamp}`, soloRow(projectId, '10AAA10AA001', 'K').body.replace('"name":"10AAA10AA001"', '"name":"Узел переименован"'), projectId);
   const changedElement = await request(token, 'POST', '/api/project-data/office/query', { projectId, query: e3Query });
   pass('E3 revision changes when Flux element name changes', changedElement.status === 200 && changedElement.json?.revision !== changedBinding.json?.revision && changedElement.json?.rows?.[0]?.values?.['element.name']?.value === 'Узел переименован', changedElement.json);
   const solutionSettingId = `setting-solution-${stamp}`;
@@ -171,9 +174,6 @@ async function main() {
   const ambiguousSolution = await request(token, 'POST', '/api/project-data/office/query', { projectId, query: e3Query });
   pass('duplicate E3 solution IDs return an explicit conflict', ambiguousSolution.status === 409 && /неоднозначный ID типового решения/i.test(ambiguousSolution.json?.error || ''), ambiguousSolution.json);
   db.prepare('UPDATE AppSetting SET value = ? WHERE id = ?').run(originalSolutionBook, solutionSettingId);
-  const adapter = toProjectQuery({ projectId, sources: ['e3flux'], types: ['e3'], filters: [], sort: [{ fieldKey: 'element.name', direction: 'desc' }], excludedEntityIds: ['skip-me'], limit: 17, columns: ['element.name'] });
-  pass('client adapter forwards source types and query options for E3Flux', adapter.entity === 'e3flux' && JSON.stringify(adapter.types) === JSON.stringify(['e3']) && adapter.limit === 17 && Array.isArray(adapter.excludedEntityIds) && (adapter.excludedEntityIds as string[])[0] === 'skip-me', adapter);
-  pass('source labels accept canonical e3flux and legacy e3 binding IDs', sourceTitle('e3flux') === 'E3Flux' && sourceTitle('e3') === 'E3Flux', [sourceTitle('e3flux'), sourceTitle('e3')]);
 
   console.log('3. Filters, ordering, empty and ambiguous source data');
   const before = Date.now();
@@ -208,7 +208,7 @@ async function main() {
   pass('source revision is checked on reads', (await request(token, 'POST', '/api/project-data/office/query', { projectId, sourceRevision: 'stale', query: mgmtQuery })).status === 409);
   db.prepare('INSERT INTO E3Project (id, fluxProjectId, key, name, path, e3Version, partsDb, lastSeenAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(`e3p2_${stamp}`, projectId, `key2-${stamp}`, 'Схема-2', '', '', '', now, now);
   db.prepare('INSERT INTO E3Binding (id, e3ProjectId, elementId, solutionId, answersJson, manualSolution, designation, sheet, sentVersion, sentAttrsJson, overridesJson, state, lastExportId, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(`e3b2_${stamp}`, `e3p2_${stamp}`, `element_${stamp}`, 'SOL-1', '{}', 0, 'XV-1', 'Лист 2', 'v1', '{}', '{}', 'PLACED', '', now);
+    .run(`e3b2_${stamp}`, `e3p2_${stamp}`, posId(projectId, '10AAA10AA001'), 'SOL-1', '{}', 0, 'XV-1', 'Лист 2', 'v1', '{}', '{}', 'PLACED', '', now);
   const duplicateE3 = await request(token, 'POST', '/api/project-data/office/query', { projectId, query: e3Query });
   pass('two E3 project bindings for one Flux element fail explicitly', duplicateE3.status === 409 && /несколько привязок E3/i.test(duplicateE3.json?.error || ''), duplicateE3.json);
 
@@ -217,14 +217,11 @@ async function main() {
   db.transaction(() => {
     db.prepare('INSERT INTO Project (id, name, createdAt) VALUES (?, ?, ?)').run(bigProject, 'Office big E3', now);
     db.prepare('INSERT INTO ProjectMember (id, projectId, userId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?)').run(`membership_big_${stamp}`, bigProject, user.id, user.id, now);
-    db.prepare('INSERT INTO EquipmentSystem (id, name, projectId, category, createdAt) VALUES (?, ?, ?, ?, ?)').run(`bsys_${stamp}`, 'П2', bigProject, 'AHU', now);
-    db.prepare('INSERT INTO Monoblock (id, name, systemId, createdAt) VALUES (?, ?, ?, ?)').run(`bmono_${stamp}`, 'МБ-2', `bsys_${stamp}`, now);
     db.prepare('INSERT INTO E3Project (id, fluxProjectId, key, name, path, e3Version, partsDb, lastSeenAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(`bige3_${stamp}`, bigProject, `bigkey-${stamp}`, 'Большая схема', '', '', '', now, now);
-    const addElement = db.prepare('INSERT INTO ComponentElement (id, name, itemCode, monoblockId, specs, equipType, status, hasConflict, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)');
     const addBinding = db.prepare('INSERT INTO E3Binding (id, e3ProjectId, elementId, solutionId, answersJson, manualSolution, designation, sheet, sentVersion, sentAttrsJson, overridesJson, state, lastExportId, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (let i = 0; i < bigCount; i++) {
-      addElement.run(`bel_${stamp}_${i}`, `Узел ${i}`, `BE-${i}`, `bmono_${stamp}`, '{}', 'КЛАПАН', 'OK', now, now);
-      addBinding.run(`bbind_${stamp}_${i}`, `bige3_${stamp}`, `bel_${stamp}_${i}`, 'SOL-1', '{}', 0, `XV-${i}`, 'Лист 1', 'v1', JSON.stringify({ 'Двигатель|MOTOR_POWER': `${i} kW` }), '{}', 'PLACED', '', now);
+      addPosition(bigProject, `10AAA10AA${String(i).padStart(4, '0')}`, i);
+      addBinding.run(`bbind_${stamp}_${i}`, `bige3_${stamp}`, posId(bigProject, `10AAA10AA${String(i).padStart(4, '0')}`), 'SOL-1', '{}', 0, `XV-${i}`, 'Лист 1', 'v1', JSON.stringify({ 'Двигатель|MOTOR_POWER': `${i} kW` }), '{}', 'PLACED', '', now);
     }
   })();
   const bigQuery = { entity: 'e3flux', columns: ['element.itemCode', 'e3.di', 'e3.attr:|MOTOR_POWER'], filters: [], sort: [], limit: 5000 };
@@ -233,7 +230,7 @@ async function main() {
   const bigElapsed = Date.now() - bigStart;
   pass(`E3 with ${bigCount} bound elements is read in linear time`, big.status === 200 && big.json?.total === bigCount && bigElapsed < 3000, { status: big.status, elapsed: bigElapsed, total: big.json?.total });
   console.log(`    (${bigCount} E3 rows in ${bigElapsed} ms)`);
-  const bigRow = big.json?.rows?.find((row: any) => row.values?.['element.itemCode']?.value === 'BE-7');
+  const bigRow = big.json?.rows?.find((row: any) => row.values?.['element.itemCode']?.value === '10AAA10AA0007');
   pass('configured E3 column resolves a value stored under an owner key', bigRow?.values?.['e3.attr:|MOTOR_POWER']?.value === '7 kW' && bigRow?.values?.['e3.di']?.value === 2, bigRow);
 
   const attrSettingId = `setting-attr-${stamp}`, stageSettingId = `setting-stage-${stamp}`;

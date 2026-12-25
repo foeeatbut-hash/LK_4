@@ -14,7 +14,6 @@ import {
 } from '../src/lib/equipmentExchange';
 import { pickColumns, toCsv } from '../src/lib/exchange';
 import { rowsOfSystem } from '../src/lib/equipmentRows';
-import { layoutPositions } from '../src/components/equipment/PositionTree';
 
 let f = 0;
 const ok = (n: string, c: boolean, d?: any) =>
@@ -170,34 +169,6 @@ console.log('\nСостав: роль, тег родителя, тег уста�
   const sensors = buildEquipmentExchange(rows.filter((r) => r.role === 'ДАТЧИК'), cols as any);
   ok('срез по роли оставляет одну строку', sensors.rows.length === 1, sensors.rows);
   ok('и в ней тег датчика', sensors.rows[0][0] === '3700-B01-TE-001A', sensors.rows[0]);
-}
-
-console.log('\nДерево позиций: отступ по составу, алфавит внутри уровня');
-{
-  const comps = [
-    { id: 'b', itemCode: '3', name: 'Блок', equipType: 'ВЕНТИЛЯТОР', role: 'БЛОК', sourceOrder: 0 },
-    { id: 'f2', itemCode: '3/в2', name: 'Вентилятор №2', equipType: 'ВЕНТИЛЯТОР', role: 'ВЕНТИЛЯТОР', parentElementId: 'b', sourceOrder: 3, tags: [{ id: 't2', identifier: 'BL-002A' }] },
-    { id: 'f1', itemCode: '3/в1', name: 'Вентилятор №1', equipType: 'ВЕНТИЛЯТОР', role: 'ВЕНТИЛЯТОР', parentElementId: 'b', sourceOrder: 1, tags: [{ id: 't1', identifier: 'BL-001A' }] },
-    { id: 'm1', itemCode: '3/в1/д1', name: 'Двигатель', equipType: 'ДВИГАТЕЛЬ', role: 'ДВИГАТЕЛЬ', parentElementId: 'f1', sourceOrder: 2 },
-    // Владелец потерялся: позиция должна остаться видимой, а не пропасть
-    { id: 'x', itemCode: '3/сирота', name: 'Сирота', equipType: 'ПРОЧЕЕ', role: 'ДАТЧИК', parentElementId: 'нет-такого', sourceOrder: 7 },
-  ];
-  const out = layoutPositions(comps as any);
-  ok('все позиции остались', out.length === comps.length, out.map((o) => o.c.itemCode));
-  ok('двигатель стоит глубже своего вентилятора',
-    out.find((o) => o.c.id === 'm1')!.depth === out.find((o) => o.c.id === 'f1')!.depth + 1, out.map((o) => [o.c.id, o.depth]));
-  ok('вентиляторы идут по алфавиту тега',
-    out.filter((o) => o.c.role === 'ВЕНТИЛЯТОР').map((o) => o.c.id).join(',') === 'f1,f2',
-    out.map((o) => o.c.id));
-  ok('позиция с потерянным владельцем видна на верхнем уровне',
-    out.find((o) => o.c.id === 'x')!.depth === 0, out.map((o) => [o.c.id, o.depth]));
-
-  // Кольцо в данных не должно вешать окно
-  const ring = [
-    { id: 'a', itemCode: 'a', name: 'A', equipType: '', role: 'БЛОК', parentElementId: 'b' },
-    { id: 'b', itemCode: 'b', name: 'B', equipType: '', role: 'БЛОК', parentElementId: 'a' },
-  ];
-  ok('кольцо не зацикливает раскладку', layoutPositions(ring as any).length >= 0);
 }
 
 console.log('\nЧисла и единицы при выгрузке (R2E-2, R2E-3, R2E-4)');

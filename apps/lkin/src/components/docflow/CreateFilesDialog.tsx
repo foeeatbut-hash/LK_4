@@ -11,7 +11,7 @@ import { prepareCreateFiles, publishCreateFiles, removeCreatedFiles, prepareUndo
  */
 export default function CreateFilesDialog({ projectId, itemIds, onClose, onDone, fromRevision: fromRevisionAtStart = false }: {
   projectId: string; itemIds: string[]; onClose: () => void; onDone: () => void;
-  /** Сразу выбрать «из прежней ревизии» (панель «Офис» после «Начать ревизию …»). */
+  /** Сразу выбрать «из прежней ревизии». */
   fromRevision?: boolean;
 }) {
   const [format, setFormat] = React.useState('docx');

@@ -411,22 +411,6 @@ export function StoreAppIcon(props: FluxAppIconProps) {
   );
 }
 
-/** Тегирование (`/tagging`): ярлык с тегом из трёх сегментов */
-export function TaggingAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <path d="M3.4 10.6a2.2 2.2 0 0 1 2.2-2.2h20.8a2.2 2.2 0 0 1 2.2 2.2v10.8a2.2 2.2 0 0 1-2.2 2.2H5.6a2.2 2.2 0 0 1-2.2-2.2z" fill="#e9f1f7" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-      <path d="M16 8.4h10.4a2.2 2.2 0 0 1 2.2 2.2v10.8a2.2 2.2 0 0 1-2.2 2.2H16z" fill="#d8e3ee" />
-      <rect x="6.2" y="12.2" width="6.2" height="7.6" rx="1.1" fill="#10b981" stroke="#475569" strokeWidth="1.05" />
-      <rect x="14.2" y="12.2" width="4.6" height="7.6" rx="1.1" fill="#ffffff" stroke="#475569" strokeWidth="1.05" />
-      <rect x="20.6" y="12.2" width="5.4" height="7.6" rx="1.1" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.05" />
-      <path d="M12.9 16h0.8M19.3 16h0.8" stroke="#475569" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M6 26.4h8M17 26.4h4" stroke="#64748b" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M3.4 10.6a2.2 2.2 0 0 1 2.2-2.2h20.8a2.2 2.2 0 0 1 2.2 2.2v10.8a2.2 2.2 0 0 1-2.2 2.2H5.6a2.2 2.2 0 0 1-2.2-2.2z" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-    </SvgBox>
-  );
-}
-
 /** «Бланки» — лист, на котором часть строк уже текст, а часть — цветные места под данные */
 export function BlanksAppIcon(props: FluxAppIconProps) {
   return (
@@ -444,7 +428,6 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/': HomeAppIcon,
   '/projects': ProjectsAppIcon,
   '/registry': RegistryAppIcon,
-  '/tagging': TaggingAppIcon,
   '/equipment': EquipmentAppIcon,
   '/windows-file': DocAppIcon,
   '/directory': DirectoryAppIcon,

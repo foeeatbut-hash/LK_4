@@ -24,7 +24,7 @@ assert.equal(resolveSectionHref('/management'), '/management');
 assert.equal(resolveSectionHref('/management?tab=procurement'), '/management?tab=procurement');
 
 // Новые ссылки на строку ВДР ведут прямо в ДО, а не через перенаправление
-for (const file of ['server/routes/vdr.ts', 'server/insight.ts', 'server/insightRules.ts', 'src/components/registry/TagVdrDocs.tsx', 'src/lib/notifCenter.ts', 'server/actionWords.ts', 'src/screens/Dashboard.tsx']) {
+for (const file of ['server/routes/vdr.ts', 'server/insight.ts', 'server/insightRules.ts', 'src/lib/notifCenter.ts', 'server/actionWords.ts', 'src/screens/Dashboard.tsx']) {
   const text = readFileSync(file, 'utf8');
   assert.ok(!/['`"]\/management\?vdr=/.test(text), `${file}: ссылка на строку ВДР через Менеджмент`);
   assert.ok(!/vdr: \{[^}]*'\/management'/.test(text) && !/ДОКУМЕНТЫ'\) return '\/management'/.test(text) && !/Открыть ВДР', go: \(\) => open\('\/management'\)/.test(text), `${file}: ВДР открывается через Менеджмент`);

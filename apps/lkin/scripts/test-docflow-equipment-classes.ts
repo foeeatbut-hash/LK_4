@@ -1,4 +1,6 @@
 /** Классификация проектных тегов: HTTP, изолированная SQLite и конкурентные планы. */
+import { posId } from '../equipment/units/ids';
+import { soloRow } from './equipmentSeed';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,14 +40,13 @@ async function main() {
     for (const id of ['a', 'b']) await db.project.create({ data: { id, name: id } });
     await db.projectMember.createMany({ data: [{ projectId: 'a', userId: 'member' }, { projectId: 'a', userId: 'denied' }, { projectId: 'b', userId: 'other' }] });
     await db.catalogClass.createMany({ data: [{ id: 'class-a', code: 'A' }, { id: 'class-b', code: 'B' }] });
-    await db.docflowSettings.create({ data: { projectId: 'a', config: JSON.stringify({ equipmentClasses: [{ type: 'FAN', classId: 'class-a' }] }) } });
+    await db.docflowSettings.create({ data: { projectId: 'a', config: JSON.stringify({ equipmentClasses: [{ type: 'FAN', classId: 'class-a' }, { type: 'ВЕНТИЛЯТОР', classId: 'class-b' }] }) } });
     await db.equipment.create({ data: { id: 'shared', type: 'FAN', description: 'Общее' } });
     for (const [id, projectId, equipmentId] of [['local', 'a', 'shared'], ['foreign', 'b', 'shared'], ['manual', 'a', null], ['snapshot', 'a', null]] as const)
       await db.tag.create({ data: { id, identifier: id, projectId, equipmentId } });
-    await db.equipmentSystem.create({ data: { id: 'sys', name: 'sys', projectId: 'a' } });
-    await db.monoblock.create({ data: { id: 'mono', name: 'mono', systemId: 'sys' } });
-    await db.componentElement.create({ data: { id: 'el', name: 'el', itemCode: 'el', monoblockId: 'mono', equipType: 'FAN', tags: { connect: { id: 'snapshot' } } } });
-    await db.appSetting.create({ data: { key: 'equipment_catalog_binding:el', value: JSON.stringify({ mode: 'catalog', sourceType: 'family', snapshot: { classId: 'class-b' } }) } });
+    // Тип берётся у позиции «Оборудования», на которой стоит тег
+    await db.equipmentRecord.create({ data: soloRow('a', '10AAA10AN001', 'V') });
+    await db.tag.update({ where: { id: 'snapshot' }, data: { positionId: posId('a', '10AAA10AN001'), tagStatus: 'ok' } });
     for (const action of ['plan', 'apply', 'undo', 'last']) {
       check(`нет права: ${action} — 403`, (await call('a', action, { planId: 'x' }, 'denied')).status === 403);
       check(`чужой проект: ${action} — 403`, (await call('b', action, { planId: 'x' }, 'member')).status === 403);
@@ -58,7 +59,7 @@ async function main() {
     const plan = await call('a', 'plan', { tagIds: ['local', 'manual', 'snapshot'], overrides: [{ tagId: 'manual', type: 'FAN', classId: 'class-b' }] });
     check('план создан', plan.status === 200);
     const rows = Object.fromEntries(plan.body.rows.map((r: any) => [r.tagId, r]));
-    check('соответствие типа, ручной и семейство', (rows.local as any).classId === 'class-a' && (rows.manual as any).classId === 'class-b' && (rows.snapshot as any).classId === 'class-b');
+    check('соответствие типа, ручной и по виду позиции', (rows.local as any).classId === 'class-a' && (rows.manual as any).classId === 'class-b' && (rows.snapshot as any).classId === 'class-b');
     check('предпросмотр не меняет оборудование и привязки', await db.equipment.count() === 1 && (await db.tag.findUnique({ where: { id: 'local' } })).equipmentId === 'shared' && (await db.tag.findUnique({ where: { id: 'manual' } })).equipmentId === null);
     check('чужой автор не применяет план', (await call('a', 'apply', { planId: plan.body.id }, 'member')).status === 403);
     check('чужой проект не применяет план', (await call('b', 'apply', { planId: plan.body.id })).status === 403);

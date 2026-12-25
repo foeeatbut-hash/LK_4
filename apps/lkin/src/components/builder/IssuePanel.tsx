@@ -8,7 +8,7 @@
  *
  * Своего счётчика ревизий больше нет (решение владельца 20.12.2026, п. 9):
  * ревизия у документа одна и ведётся в Документообороте. Номер берётся из
- * строки ДО, привязанной к спецификации (панель «Офис» справа), выпуск идёт
+ * строки ДО, привязанной к спецификации, выпуск идёт
  * окном выпуска ДО — с проверкой файла, имени по маске и отпечатка. Снимок
  * позиций для «Что изменилось» записывается после выпуска под тем же номером.
  */
@@ -28,8 +28,8 @@ import { catalogService, type SelectionList, type StoredIssue } from '../../serv
 import { useCatalogStore } from '../../store/catalogStore';
 import { useToastStore } from '../../store/toastStore';
 import { useStore } from '../../store/store';
-import { gridsToXlsx, bytesToExplorer } from '../../lib/blankXlsx';
-import { editorHref } from '../../lib/officeFiles';
+import { gridsToXlsx } from '../../lib/blankXlsx';
+import { saveNewFile } from '../../lib/officeFiles';
 import { documentHtml, footerTemplate } from '../../lib/blankHtml';
 import { reportSaveError, saveBytes } from '../../lib/saveToWindows';
 import { base64ToBytes } from '../../lib/windowsFiles';
@@ -131,9 +131,9 @@ export default function IssuePanel({ catalog, list, items, canIssue, onUpdateLis
         // Куда легло, говорит сама выгрузка
         reportSaveError(await saveBytes(`${fileBase}.xlsx`, bytes, { server: true }), 'Не сохранилось');
       } else {
-        const made = await bytesToExplorer(`${fileBase}.xlsx`, bytes, 'XLSX', issue.rev);
-        addToast(`Бланк положен в Проводник: ${made.name}`, 'success');
-        navigate(editorHref(made));
+        const made = await saveNewFile(bytes, `${fileBase}.xlsx`);
+        addToast(made.said, 'success');
+        if (made.href) navigate(made.href);
       }
     } catch (e: any) { addToast(`Excel не собрался: ${e?.message || e}`, 'error'); } finally { setBusy(''); }
   };
@@ -277,9 +277,9 @@ export default function IssuePanel({ catalog, list, items, canIssue, onUpdateLis
         </label>
         <p data-builder-doc className="text-xs text-slate-600 dark:text-slate-300">
           {!doc.loaded ? 'Читаю документ спецификации…'
-            : !doc.item ? 'Ревизию ведёт Документооборот. Создайте документ спецификации кнопкой «Документ» справа: появится строка реестра с ревизией A.'
-            : !doc.file ? `Документ ${doc.item.cipher || doc.item.title}, ревизия ${docRevision}: у ревизии ещё нет файла. Создайте его по шаблону в панели «Офис» (кнопка «Документ»).`
-            : docIssued ? `Ревизия ${docRevision} выпущена в Документообороте. Следующую начинают в панели «Офис» (кнопка «Документ»).`
+            : !doc.item ? 'Ревизию ведёт Документооборот. У этой спецификации ещё нет документа в реестре, поэтому выпустить её пока нельзя.'
+            : !doc.file ? `Документ ${doc.item.cipher || doc.item.title}, ревизия ${docRevision}: у ревизии ещё нет файла. Создайте его в Документообороте: колонка «Файл», кнопка «Создать…».`
+            : docIssued ? `Ревизия ${docRevision} выпущена в Документообороте. Следующую начинают там же, в карточке строки.`
             : `Документ ${doc.item.cipher || doc.item.title}: выпуск ревизии ${docRevision} проверит файл, имя по маске и отпечаток.`}
         </p>
 

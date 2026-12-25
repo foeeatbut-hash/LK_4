@@ -15,6 +15,7 @@
 import { toLatinRevision } from '../shared/docflow/revisions.js';
 import { readSettings } from './docflowSettings.js';
 import { issuesOf, toDto } from './docflowLinks.js';
+import { readSystems } from './equipment/tree.js';
 
 export const BINDING_PROGRAMS = ['builder', 'tags', 'docflow'] as const;
 export type BindingProgram = typeof BINDING_PROGRAMS[number];
@@ -37,11 +38,8 @@ async function assertObject(db: any, projectId: string, program: BindingProgram,
   else if (program === 'docflow') owner = (await db.docRegisterItem.findUnique({ where: { id: objectId }, select: { projectId: true } }))?.projectId ?? null;
   else if (objectId === `project:${projectId}`) owner = projectId;
   else {
-    const [system, mono] = await Promise.all([
-      db.equipmentSystem.findUnique({ where: { id: objectId }, select: { projectId: true } }).catch(() => null),
-      db.monoblock.findUnique({ where: { id: objectId }, select: { projectId: true } }).catch(() => null),
-    ]);
-    owner = system?.projectId ?? mono?.projectId ?? null;
+    // Установка или её блок: `<установка>#<блок>`
+    if ((await readSystems(db, projectId)).some((s) => s.id === objectId || s.monoblocks.some((m) => m.id === objectId))) owner = projectId;
   }
   if (owner !== projectId) throw new BindingError('Объект не найден в этом проекте', 404);
 }
@@ -124,7 +122,7 @@ export async function createBinding(prisma: any, input: BindingInput, actorId: s
     return { binding: (await describe(prisma, [made]))[0] };
   } catch (e: any) {
     if (e?.code === 'P2002' || /unique|duplicate/i.test(String(e?.message || ''))) {
-      throw new BindingError(`У этого объекта уже есть документ${docType ? ` типа ${docType}` : ''}. Откройте его в панели «Офис».`, 409);
+      throw new BindingError(`У этого объекта уже есть документ${docType ? ` типа ${docType}` : ''}. Откройте его в Документообороте.`, 409);
     }
     throw e;
   }

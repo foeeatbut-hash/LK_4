@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { docflowRedirect } from '../lib/docflowNavigation';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { saveNewFile } from '../lib/officeFiles';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 import { dataService } from '../services/dataService';
@@ -21,9 +21,11 @@ import NoProject from '../components/NoProject';
 import { saveProcurement } from '../components/registry/tagWrite';
 import { runBulkWrite } from '../components/registry/bulkWrite';
 import { useTagRefusalDialog } from '../components/registry/TagRefusalView';
-import { TAG_MODEL } from '../components/registry/useRegistryOpenRecords';
 import { useOpenRecords } from '../components/useOpenRecords';
 import type { TagNames } from '../components/registry/changeRules';
+
+/** Название модели в списке открытых записей */
+const TAG_MODEL = 'Tag';
 
 import { useShallow } from 'zustand/react/shallow';
 // ── Раздел «Менеджмент» ────────────────────────────────────────────────────────
@@ -53,6 +55,7 @@ const ACTUALITY_LABELS: Record<string, { label: string; tone: Tone }> = {
   critical: { label: 'Критично', tone: 'rose' },
   info: { label: 'В работе', tone: 'sky' },
   draft: { label: 'Устарело', tone: 'slate' },
+  none: { label: 'Без отметки', tone: 'slate' },
 };
 
 function parseMeta(tag: any): any {
@@ -68,14 +71,12 @@ function parseMeta(tag: any): any {
   }
 }
 
+// Отметку ставит программа «Теги». Новый тег без отметки не считается устаревшим
 function tagActuality(meta: any): string {
-  const descriptions = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
-  if (descriptions.length === 0) return 'draft';
-  if (descriptions.some((d: any) => d.status === 'critical')) return 'critical';
-  if (descriptions.some((d: any) => d.status === 'warning')) return 'warning';
-  if (descriptions.some((d: any) => d.status === 'info')) return 'info';
-  if (descriptions.some((d: any) => d.status === 'actual')) return 'actual';
-  return 'draft';
+  const levels = ['critical', 'warning', 'info', 'actual', 'draft'];
+  if (levels.includes(meta?.actuality)) return meta.actuality;
+  const d = Array.isArray(meta?.descriptions) ? meta.descriptions : [];
+  return levels.find((level) => d.some((x: any) => x?.status === level)) || 'none';
 }
 
 // Перенос отметок старого формата (orderedAt/approvedAt/purchasedAt) в stageLog
@@ -211,7 +212,7 @@ function ProcurementTab() {
       const template = resolveTemplate({
         identifier: t.identifier || '',
         department: t.department || '',
-        equipTypes: links.map((c: any) => String(c.equipType || '')).filter(Boolean),
+        equipTypes: [t.equipType, ...links.map((c: any) => c.equipType)].map((x) => String(x || '')).filter(Boolean),
         categories: links.map((c: any) => String(c?.monoblock?.system?.category || '')).filter(Boolean),
         explicitTemplateId: proc.templateId,
       }, templates);
@@ -527,13 +528,12 @@ function ProcurementTab() {
     XLSX.utils.book_append_sheet(book, sheet, 'Закупки');
     const stamp = new Date().toISOString().slice(0, 10);
     const projectPart = String(activeProject?.name || 'проект').replace(/[\\/:*?"<>|]/g, '-').slice(0, 40);
-    // Файлом во Flux — в «Выгрузки» на своём столе — и сразу Таблицей: отчёт
-    // остаётся рядом с проектом, а в Windows его отдаёт «Сохранить в Windows»
+    // Настоящим файлом на компьютер и сразу Таблицей
     const bytes = new Uint8Array(XLSX.write(book, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
     try {
-      const made = await saveNewFile(bytes, `Закупки — ${projectPart} — ${stamp}.xlsx`, 'exports');
-      addToast(`Выгружено строк: ${filtered.length} — файл «${made.name}» в «Выгрузках»`, 'success');
-      navigate(editorHref(made));
+      const made = await saveNewFile(bytes, `Закупки — ${projectPart} — ${stamp}.xlsx`);
+      addToast(`Выгружено строк: ${filtered.length} · ${made.said}`, 'success');
+      if (made.href) navigate(made.href);
     } catch (e: any) {
       addToast(`Не удалось выгрузить: ${e?.message || e}`, 'error');
     }
@@ -566,7 +566,7 @@ function ProcurementTab() {
 
   // ── Строка позиции (общая для списка и дерева) ──────────────────────────────
   const renderRow = (row: Row, treeLevel: number | null, treeHasChildren?: boolean, treeExpanded?: boolean, onTreeToggle?: () => void, measureRef?: (el: HTMLElement | null) => void, vIndex?: number) => {
-    const act = ACTUALITY_LABELS[row.actuality] || ACTUALITY_LABELS.draft;
+    const act = ACTUALITY_LABELS[row.actuality] || ACTUALITY_LABELS.none;
     const isSelected = selectedIds.has(row.tag.id);
     return (
       <tr

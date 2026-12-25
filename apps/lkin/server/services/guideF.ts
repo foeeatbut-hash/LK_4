@@ -23,6 +23,7 @@ import {
   flattenSpecs, findSpecExact, findSpecFuzzy, enrichTags, procurementStages, flatComponents,
 } from '../routes/guide.js';
 import { matchNumeric, matchNumericRange } from '../routes/guide.js';
+import { placeTags, readElements, readSystems } from '../equipment/tree.js';
 
 export const SERVICE_USER_ID = 'flux-guide-service';
 const FOLD = (s: string): string => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
@@ -117,10 +118,7 @@ async function answerProjectIntent(intent: string, question: string, projectId: 
 
   if (intent === 'tag_lookup' && p.codes.length) {
     const code = p.codes[0];
-    const rows = await prisma.tag.findMany({
-      where: { projectId },
-      include: { componentElements: { include: { monoblock: { include: { system: true } } } } },
-    });
+    const rows = placeTags(await prisma.tag.findMany({ where: { projectId } }), await readElements(prisma, projectId));
     const match = (rows as any[]).find((t) => String(t.identifier).trim() === code);
     if (!match) return { status: 'no-match', text: `Тега «${code}» в проекте нет. Проверьте раскладку (латинская B и кириллическая В выглядят одинаково), лишние пробелы и выбранный проект.` };
     const place = (match.componentElements || [])[0];
@@ -163,7 +161,7 @@ async function answerProjectIntent(intent: string, question: string, projectId: 
     if (intent === 'project_count') {
       if (p.normalized.includes('систем')) {
         if (p.numeric) return { status: 'no-match', text: 'Уточните поле для числового фильтра: сейчас фильтр можно применить к характеристике оборудования, но не к числу систем.' };
-        const systems = await prisma.equipmentSystem.findMany({ where: { projectId }, select: { name: true } });
+        const systems = await readSystems(prisma, projectId);
         const matches = p.systemNames.length ? systems.filter((system: any) => p.systemNames.some((name) => FOLD(system.name) === FOLD(name))) : systems;
         return { status: 'ok', text: p.systemNames.length ? `Система ${p.systemNames[0]} найдена: ${matches.length ? 1 : 0}. Источник: Системы проекта · ${at}` : `Систем в проекте: ${matches.length}. Источник: Системы проекта · ${at}` };
       }
@@ -209,7 +207,7 @@ async function answerProjectIntent(intent: string, question: string, projectId: 
   if (intent === 'project_summary') {
     const components = await flatComponents(projectId);
     const tags = await prisma.tag.count({ where: { projectId } });
-    const systems = await prisma.equipmentSystem.count({ where: { projectId } });
+    const systems = (await readSystems(prisma, projectId)).length;
     return { status: 'ok', text: `Проект: тегов ${tags}, систем ${systems}, позиций оборудования ${components.length}. Источник: Сводка проекта · ${at}` };
   }
 
@@ -226,19 +224,7 @@ async function answerProjectIntent(intent: string, question: string, projectId: 
   }
 
   if (intent === 'equipment_revision') {
-    const components = await flatComponents(projectId);
-    const targets = p.codes[0]
-      ? components.filter((c) => c.tags.some((t) => t.identifier === p.codes[0]))
-      : components.filter((c) => c.hasConflict);
-    if (!targets.length) return { status: 'no-match', text: 'Изменений характеристик и конфликтов ревизий по этому запросу в журнале нет.' };
-    const ids = targets.slice(0, 5).map((c) => c.id);
-    const history = await prisma.equipmentHistory.findMany({ where: { elementId: { in: ids } }, orderBy: { changedAt: 'desc' }, take: 10 });
-    if (!history.length) return { status: 'no-match', text: 'Ревизий в журнале для этих позиций нет.' };
-    const lines = history.slice(0, 3).map((h: any) => {
-      const c = targets.find((x) => x.id === h.elementId);
-      return `· ${c?.name || 'позиция'} (v${h.version}): ${diffText(h.oldSpecs, h.newSpecs)}`;
-    });
-    return { status: 'ok', text: `Последние изменения характеристик:\n${lines.join('\n')}\nПринять или отклонить ревизию может только человек. Источник: Журнал оборудования · ${at}` };
+    return { status: 'no-match', text: 'История изменений оборудования не ведётся: в программе «Оборудование» видны текущие данные, а у исправленного значения показано, что было в файле.' };
   }
 
   if (intent === 'document_search') {
@@ -255,22 +241,6 @@ async function answerProjectIntent(intent: string, question: string, projectId: 
   }
 
   return { status: 'no-match', text: 'Такой проектный запрос Guide в разговоре пока не обрабатывает.' };
-}
-
-function diffText(oldRaw: string | null, newRaw: string | null): string {
-  try {
-    const oldList: any[] = flattenSpecs(oldRaw).list;
-    const newList: any[] = flattenSpecs(newRaw).list;
-    const keyOf = (x: any) => FOLD(x.group) + '|' + FOLD(x.key);
-    const oldMap = new Map(oldList.map((x) => [keyOf(x), x]));
-    const out: string[] = [];
-    for (const [k, p] of new Map(newList.map((x) => [keyOf(x), x]))) {
-      const before = oldMap.get(k);
-      if (!before) out.push(`${p.key}: — → ${p.value}`);
-      else if (before.value !== p.value) out.push(`${p.key}: ${before.value} → ${p.value}`);
-    }
-    return out.slice(0, 3).join('; ') || 'без изменений значений';
-  } catch { return 'без изменений значений'; }
 }
 
 const REFUSAL = 'Не могу опубликовать эти сведения в этом разговоре: не у всех участников есть доступ к проекту. Откройте Помощник — там ответ можно получить лично.';

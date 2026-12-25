@@ -18,7 +18,7 @@
 
 import { mentions, projectSnapshot, whereUsed, type NoteLite, type StageLite, type UsageGroup } from './insight.js';
 import { parseMetadata } from './tagHistory.js';
-import { normCode } from '../src/capture/recognize.js';
+import { normCode } from '../src/lib/normCode.js';
 
 /** Откуда примечание: по этому полю окно рисует подпись и фильтр. */
 export type NoteSource = 'tags' | 'procurement' | 'notebook' | 'cad';
@@ -268,7 +268,7 @@ export async function buildPassport(prisma: any, tagRow: any, opts: PassportOpti
     tag: {
       id: tagRow.id, projectId, projectName: snap.projectName, identifier: str(tagRow.identifier), brand: str(tagRow.brand),
       department: str(tagRow.department), wbs: str(tagRow.wbs), fluid: str(tagRow.fluid),
-      mainName: str(meta.mainName), actuality: snap.tags.find((t) => t.id === tagRow.id)?.actuality || 'draft',
+      mainName: str(meta.mainName), actuality: snap.tags.find((t) => t.id === tagRow.id)?.actuality || 'none',
       createdAt: iso(tagRow.createdAt), updatedAt: iso(tagRow.updatedAt),
     },
     notes: passportNotes({

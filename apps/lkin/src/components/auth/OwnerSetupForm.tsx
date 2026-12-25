@@ -7,7 +7,7 @@ import { MessageSlot, PasswordField, SubmitButton, TextField, type AuthMessage }
 
 /**
  * Первый запуск: в базе ещё нет владельца — первого администратора, который заведёт
- * остальных. На сервере компании нужен код запуска из его журнала: иначе владельцем
+ * остальных. На общем сервере нужен код запуска из его журнала: иначе владельцем
  * стал бы первый, кто открыл адрес. На своём компьютере код не спрашивается.
  */
 export default function OwnerSetupForm({ codeRequired, onDone, onExists }: { codeRequired: boolean; onDone: (user: User) => void; onExists: (text: string) => void }) {

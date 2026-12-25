@@ -103,7 +103,11 @@ export default function ChatManagement() {
     openInProject({
       what: t.l ? `«${t.l}»` : 'Ссылка из чата',
       projectId: t.p || null,
-      open: () => { setFocusTarget(t); navigate(t.r); },
+      open: () => {
+        // Тег показывает само поле «Тегов», подсвечивать на нём нечего
+        if (t.r === '/registry' && t.f?.startsWith('tag:')) { navigate(`/registry?tag=${encodeURIComponent(t.f.slice(4))}`); return; }
+        setFocusTarget(t); navigate(t.r);
+      },
     });
   };
 
