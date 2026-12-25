@@ -20,7 +20,7 @@ import {
   ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3FluxAppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, CalendarAppIcon,
   ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon, TaggingAppIcon,
-  RequestsAppIcon, SelectionAppIcon,
+  RequestsAppIcon, SelectionAppIcon, BlanksAppIcon,
 } from '../components/icons/AppIcons';
 
 const ModuleHost = lazy(() => import('../screens/ModuleHost'));
@@ -43,6 +43,8 @@ function NotesEntry() {
   return params.get('file') ? <MdFileHost /> : <NotesManagement />;
 }
 const ProjectsManagement = lazy(() => import('../screens/ProjectsManagement'));
+const BlanksScreen = lazy(() => import('../screens/BlanksScreen'));
+const BlankTemplateHost = lazy(() => import('../screens/BlankTemplateHost'));
 const RequestsScreen = lazy(() => import('../screens/requests/RequestsScreen'));
 const SelectionScreen = lazy(() => import('../screens/selection/SelectionScreen'));
 const ChatManagement = lazy(() => import('../screens/ChatManagement'));
@@ -170,6 +172,10 @@ export const SECTIONS: SectionDef[] = [
   // «/constructor»: так назывался прежний редактор книг, и старые окна людей
   // по этому адресу уводятся в «Таблицу» (lib/sectionAliases)
   { path: '/builder', title: 'Конструктор', icon: BuilderAppIcon, scope: 'project', scroll: 'fixed', pad: true, multi: true, Component: BuilderScreen },
+  // Бланки — документы по шаблонам с данными проекта. Шаблон правят в Документе или Таблице
+  // с панелью параметров; файл шаблона лежит в базе, поэтому окно у него своё
+  { path: '/blanks', title: 'Бланки', icon: BlanksAppIcon, scope: 'project', scroll: 'fixed', pad: false, Component: BlanksScreen },
+  { path: '/blank-template', title: 'Шаблон бланка', icon: BlanksAppIcon, scope: 'global', scroll: 'fixed', pad: false, fileOnly: true, multi: true, Component: BlankTemplateHost },
   // Каталог — справочник оборудования программы, а не проекта
   { path: '/catalog', title: 'Каталог', icon: CatalogAppIcon, scope: 'global', scroll: 'fixed', pad: false, Component: CatalogScreen },
   // E3Flux — всё про E3.series: атрибуты проекта, справочник атрибутов, дальше

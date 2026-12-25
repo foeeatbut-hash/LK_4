@@ -3376,3 +3376,95 @@ model TagRegistryMask {
 
   @@unique([projectId, version])
 }
+
+/// Шаблон программы «Бланки»: файл Word или Excel с параметрами. Живёт в проекте,
+/// в другой проект копируется. Сам файл — BlankDocBody, по редакциям
+model BlankDocTemplate {
+  id            String    @id @default(uuid())
+  projectId     String
+  name          String
+  note          String    @default("")
+  /// Полка галереи
+  shelf         String    @default("")
+  format        String    @default("word") // word | excel
+  /// JSON: на что делается, один документ или на каждую позицию, отбор, имя файла (office/blank/types.ts)
+  rules         String    @default("{}")
+  /// Код, из которого шаблон собран внешним ИИ; пусто — сделан руками
+  script        String    @default("")
+  rulesRev      Int       @default(1)
+  /// Действующая редакция файла
+  rev           Int       @default(0)
+  sha           String    @default("")
+  size          Int       @default(0)
+  createdById   String?
+  createdByName String    @default("")
+  updatedByName String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now())
+  archivedAt    DateTime?
+
+  @@index([projectId])
+}
+
+/// Содержимое шаблона кусками: пакет MySQL ограничен. Прежние редакции остаются для отката
+model BlankDocBody {
+  id         String   @id @default(uuid())
+  templateId String
+  rev        Int
+  idx        Int
+  data       Bytes
+  sha        String   @default("")
+  size       Int      @default(0)
+  byName     String   @default("")
+  at         DateTime @default(now())
+
+  @@unique([templateId, rev, idx])
+}
+
+/// Сделанный документ: откуда он и какие значения в него легли. Сам файл лежит
+/// на компьютере человека, поэтому путь записан вместе с именем компьютера
+model BlankMade {
+  id           String    @id @default(uuid())
+  projectId    String
+  templateId   String
+  templateName String    @default("")
+  templateSha  String    @default("")
+  itemKey      String    @default("")
+  itemTitle    String    @default("")
+  /// JSON: ключи позиций, если документ один на всех
+  itemKeys     String    @default("[]")
+  name         String    @default("")
+  host         String    @default("")
+  path         String    @default("")
+  /// JSON: адрес файла для Проводника этого компьютера
+  ref          String    @default("{}")
+  /// Хеш компьютера и пути: сам путь для ключа слишком длинный
+  pathHash     String    @default("")
+  fileSha      String    @default("")
+  answers      String    @default("{}")
+  values       String    @default("[]")
+  onEmpty      String    @default("stop")
+  issuedAt     DateTime?
+  createdById  String?
+  createdByName String   @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([pathHash])
+}
+
+/// «Чем управляет»: связь шкафа с тем, что к нему подключено, отмеченная руками.
+/// off — связь, которую программа нашла сама, человек убрал
+model PositionLink {
+  id            String   @id @default(uuid())
+  projectId     String
+  /// el:<id позиции оборудования> или tag:<id тега>
+  fromKey       String
+  toKey         String
+  off           Boolean  @default(false)
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@unique([projectId, fromKey, toKey])
+}

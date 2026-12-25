@@ -5,7 +5,7 @@
  * версии. Растёт на единицу в выпуске, который меняет prisma/schema.*.prisma.
  * Схема только дополняется, поэтому база новее программы работе не мешает.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Строка AppSetting с userId = NULL: какой номер схемы у базы сейчас */
 export const SCHEMA_VERSION_KEY = 'lk.schema.version';

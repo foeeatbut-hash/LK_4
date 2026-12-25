@@ -2957,6 +2957,91 @@ CREATE TABLE `TagRegistryMask` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `BlankDocTemplate` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `name` TEXT NOT NULL,
+    `note` TEXT NOT NULL DEFAULT (''),
+    `shelf` TEXT NOT NULL DEFAULT (''),
+    `format` VARCHAR(191) NOT NULL DEFAULT 'word',
+    `rules` TEXT NOT NULL DEFAULT ('{}'),
+    `script` LONGTEXT NOT NULL DEFAULT (''),
+    `rulesRev` INTEGER NOT NULL DEFAULT 1,
+    `rev` INTEGER NOT NULL DEFAULT 0,
+    `sha` VARCHAR(191) NOT NULL DEFAULT '',
+    `size` INTEGER NOT NULL DEFAULT 0,
+    `createdById` VARCHAR(191) NULL,
+    `createdByName` TEXT NOT NULL DEFAULT (''),
+    `updatedByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `archivedAt` DATETIME(3) NULL,
+
+    INDEX `BlankDocTemplate_projectId_idx`(`projectId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `BlankDocBody` (
+    `id` VARCHAR(191) NOT NULL,
+    `templateId` VARCHAR(191) NOT NULL,
+    `rev` INTEGER NOT NULL,
+    `idx` INTEGER NOT NULL,
+    `data` LONGBLOB NOT NULL,
+    `sha` VARCHAR(191) NOT NULL DEFAULT '',
+    `size` INTEGER NOT NULL DEFAULT 0,
+    `byName` TEXT NOT NULL DEFAULT (''),
+    `at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `BlankDocBody_templateId_rev_idx_key`(`templateId`, `rev`, `idx`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `BlankMade` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `templateId` VARCHAR(191) NOT NULL,
+    `templateName` TEXT NOT NULL DEFAULT (''),
+    `templateSha` VARCHAR(191) NOT NULL DEFAULT '',
+    `itemKey` VARCHAR(191) NOT NULL DEFAULT '',
+    `itemTitle` TEXT NOT NULL DEFAULT (''),
+    `itemKeys` LONGTEXT NOT NULL DEFAULT ('[]'),
+    `name` TEXT NOT NULL DEFAULT (''),
+    `host` VARCHAR(191) NOT NULL DEFAULT '',
+    `path` TEXT NOT NULL DEFAULT (''),
+    `ref` TEXT NOT NULL DEFAULT ('{}'),
+    `pathHash` VARCHAR(191) NOT NULL DEFAULT '',
+    `fileSha` VARCHAR(191) NOT NULL DEFAULT '',
+    `answers` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `values` LONGTEXT NOT NULL DEFAULT ('[]'),
+    `onEmpty` VARCHAR(191) NOT NULL DEFAULT 'stop',
+    `issuedAt` DATETIME(3) NULL,
+    `createdById` VARCHAR(191) NULL,
+    `createdByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `BlankMade_projectId_createdAt_idx`(`projectId`, `createdAt`),
+    INDEX `BlankMade_pathHash_idx`(`pathHash`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `PositionLink` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `fromKey` VARCHAR(191) NOT NULL,
+    `toKey` VARCHAR(191) NOT NULL,
+    `off` BOOLEAN NOT NULL DEFAULT false,
+    `createdByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `PositionLink_projectId_fromKey_toKey_key`(`projectId`, `fromKey`, `toKey`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `_FileMainTags` (
     `A` VARCHAR(191) NOT NULL,
     `B` VARCHAR(191) NOT NULL,

@@ -14,6 +14,7 @@ import { guardedWrite } from './versionGuard.js';
 import { isDesignerProject, DESIGNER_PROJECT_READONLY_MESSAGE } from './portalProjects.js';
 import { issuedPositionsCount } from './tagRegistry.js';
 import { personName } from './personName.js';
+import { templatesUsing } from './blank/usage.js';
 import {
   PERSON_PREFIX, PROJECT_CARD, PROJECT_FIELD_TYPE_TITLES, cleanProjectValue, isProjectColumn, ownCodeFrom, projectValueText,
   type ProjectCardChanges, type ProjectCardField, type ProjectFieldConflict, type ProjectFieldSpec, type ProjectFieldType,
@@ -286,6 +287,10 @@ export async function updateParam(prisma: any, projectId: string, id: string, re
   assertTitleFree(params, clean.title, id);
   if (input.value) await assertValueFits(prisma, { code: '', type: current.type, ...clean }, input.value.value);
   const archived = input.archived === undefined ? current.archived : !!input.archived;
+  if (archived && !current.archived) {
+    const where = await templatesUsing(prisma, projectId, current);
+    if (where.length) throw new CardRefusal(409, 'PARAM_USED', `«${current.title}» стоит в шаблонах бланков: ${where.slice(0, 5).join(', ')}${where.length > 5 ? ` и ещё ${where.length - 5}` : ''}. Сначала уберите его оттуда.`);
+  }
   const { count } = await prisma.projectParam.updateMany({
     where: { id, projectId, rev },
     data: { title: clean.title, unit: clean.unit, options: JSON.stringify(clean.options), rev: { increment: 1 },

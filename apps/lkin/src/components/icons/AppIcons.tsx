@@ -427,6 +427,19 @@ export function TaggingAppIcon(props: FluxAppIconProps) {
   );
 }
 
+/** «Бланки» — лист, на котором часть строк уже текст, а часть — цветные места под данные */
+export function BlanksAppIcon(props: FluxAppIconProps) {
+  return (
+    <SvgBox {...props}>
+      <path d="M7 3.6h12.400L26 10.200v16a2.200 2.200 0 0 1-2.200 2.200H7a2.200 2.200 0 0 1-2.200-2.200V5.800A2.200 2.200 0 0 1 7 3.600z" fill="#e9f1f7" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
+      <path d="M19.400 3.600V8a2.200 2.200 0 0 0 2.200 2.200H26z" fill="#c3d2df" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
+      <path d="M8.600 9.600h6.400M8.600 15.400h3.200M20 15.400h2.400M8.600 21.200h6.200" stroke="#64748b" strokeWidth="1.3" strokeLinecap="round" />
+      <rect x="13" y="13.200" width="5.600" height="4.400" rx="1.300" fill="#10b981" stroke="#0b7a56" strokeWidth="1" />
+      <rect x="16.200" y="19" width="6.200" height="4.400" rx="1.300" fill="#f5d06f" stroke="#a6761b" strokeWidth="1" />
+    </SvgBox>
+  );
+}
+
 export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconProps>> = {
   '/': HomeAppIcon,
   '/projects': ProjectsAppIcon,
@@ -439,6 +452,8 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/docflow': DocflowAppIcon,
   '/requests': RequestsAppIcon,
   '/selection': SelectionAppIcon,
+  '/blanks': BlanksAppIcon,
+  '/blank-template': BlanksAppIcon,
   '/builder': BuilderAppIcon,
   '/catalog': CatalogAppIcon,
   '/e3flux': E3FluxAppIcon,

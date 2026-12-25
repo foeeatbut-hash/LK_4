@@ -17,7 +17,7 @@ import { getPrisma, onDatabaseSwapped } from './context.js';
 
 /** Новое событие впишите сюда, иначе его увидят только окна того же компьютера */
 export const RELAYED_EVENTS: ReadonlySet<string> = new Set([
-  'builder:list', 'capabilities:changed', 'catalog:changed', 'departments:changed', 'e3:changed',
+  'blanks:changed', 'builder:list', 'capabilities:changed', 'catalog:changed', 'departments:changed', 'e3:changed',
   'entity:changed', 'entity:ids:migrated', 'explorer:changed', 'feedback:changed', 'feedback:unread',
   'file-sharing:changed', 'notify:new', 'project:changed', 'shell:changed', 'vdr:changed',
 ]);
