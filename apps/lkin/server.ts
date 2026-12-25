@@ -1301,7 +1301,7 @@ registerEquipmentEditRoutes(app);
 registerOpenRecordRoutes(app);
 // «Кто создал запись и когда» — из журнала изменений (server/changeFeedRead.ts)
 registerRecordOriginRoutes(app);
-registerVdrRoutes(app, { chunkBytes: limits.chunkBytes });
+registerVdrRoutes(app);
 registerDocflowRoutes(app);
 registerEquipmentClassRoutes(app);
 registerDocflowKitRoutes(app);

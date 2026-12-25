@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { docflowRedirect } from '../lib/docflowNavigation';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { saveNewFile } from '../lib/officeFiles';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
 import { dataService } from '../services/dataService';
@@ -527,13 +527,12 @@ function ProcurementTab() {
     XLSX.utils.book_append_sheet(book, sheet, 'Закупки');
     const stamp = new Date().toISOString().slice(0, 10);
     const projectPart = String(activeProject?.name || 'проект').replace(/[\\/:*?"<>|]/g, '-').slice(0, 40);
-    // Файлом во Flux — в «Выгрузки» на своём столе — и сразу Таблицей: отчёт
-    // остаётся рядом с проектом, а в Windows его отдаёт «Сохранить в Windows»
+    // Настоящим файлом на компьютер и сразу Таблицей
     const bytes = new Uint8Array(XLSX.write(book, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
     try {
-      const made = await saveNewFile(bytes, `Закупки — ${projectPart} — ${stamp}.xlsx`, 'exports');
-      addToast(`Выгружено строк: ${filtered.length} — файл «${made.name}» в «Выгрузках»`, 'success');
-      navigate(editorHref(made));
+      const made = await saveNewFile(bytes, `Закупки — ${projectPart} — ${stamp}.xlsx`);
+      addToast(`Выгружено строк: ${filtered.length} · ${made.said}`, 'success');
+      if (made.href) navigate(made.href);
     } catch (e: any) {
       addToast(`Не удалось выгрузить: ${e?.message || e}`, 'error');
     }

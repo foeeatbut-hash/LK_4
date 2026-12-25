@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { countOf } from '../../lib/plural';
 import ImportFileChooser from '../ImportFileChooser';
-import { editorHref } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
 import { appsFor, openHref } from '../../lib/fileTypes';
 import { openInWindowsSaid } from '../../lib/saveToWindows';
 import { useModalStore } from '../../store/modalStore';
@@ -346,13 +346,14 @@ export default function VdrPanel({ onOffice }: { onOffice?: (row: { id: string; 
 
   const exportXlsx = async () => {
     if (!register) return;
-    const r = await fetch(`/api/vdr/registers/${register.id}/export`, { method: 'POST' });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d?.id) { addToast(d?.error || 'Ошибка экспорта', 'error'); return; }
-    // Книгу собирает сервер и сам кладёт её файлом во Flux (officeStore) —
-    // окну остаётся только открыть то, что получилось
-    navigate(editorHref(d));
-    addToast(`Выгружен «${d.name}»`, 'success');
+    try {
+      const r = await fetch(`/api/vdr/registers/${register.id}/export`, { method: 'POST' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error || `сервер ответил ${r.status}`);
+      // Книгу собирает сервер, а на компьютер она ложится как любая выгрузка
+      const made = await saveNewFile(await r.arrayBuffer(), decodeURIComponent(r.headers.get('X-File-Name') || 'ВДР.xlsx'));
+      addToast(made.said, 'success');
+      if (made.href) navigate(made.href);
+    } catch (e: any) { addToast(`Не удалось выгрузить: ${e?.message || e}`, 'error'); }
   };
 
   const registerRevisionUp = async () => {

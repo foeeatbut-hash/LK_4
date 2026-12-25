@@ -28,8 +28,8 @@ import { catalogService, type SelectionList, type StoredIssue } from '../../serv
 import { useCatalogStore } from '../../store/catalogStore';
 import { useToastStore } from '../../store/toastStore';
 import { useStore } from '../../store/store';
-import { gridsToXlsx, bytesToExplorer } from '../../lib/blankXlsx';
-import { editorHref } from '../../lib/officeFiles';
+import { gridsToXlsx } from '../../lib/blankXlsx';
+import { saveNewFile } from '../../lib/officeFiles';
 import { documentHtml, footerTemplate } from '../../lib/blankHtml';
 import { reportSaveError, saveBytes } from '../../lib/saveToWindows';
 import { base64ToBytes } from '../../lib/windowsFiles';
@@ -131,9 +131,9 @@ export default function IssuePanel({ catalog, list, items, canIssue, onUpdateLis
         // Куда легло, говорит сама выгрузка
         reportSaveError(await saveBytes(`${fileBase}.xlsx`, bytes, { server: true }), 'Не сохранилось');
       } else {
-        const made = await bytesToExplorer(`${fileBase}.xlsx`, bytes, 'XLSX', issue.rev);
-        addToast(`Бланк положен в Проводник: ${made.name}`, 'success');
-        navigate(editorHref(made));
+        const made = await saveNewFile(bytes, `${fileBase}.xlsx`);
+        addToast(made.said, 'success');
+        if (made.href) navigate(made.href);
       }
     } catch (e: any) { addToast(`Excel не собрался: ${e?.message || e}`, 'error'); } finally { setBusy(''); }
   };

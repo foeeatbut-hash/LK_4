@@ -15,7 +15,7 @@ import { useToastStore } from '../../store/toastStore';
 import { useModalStore } from '../../store/modalStore';
 import { copyAsTable } from '../../lib/copyTable';
 import { toXlsx, fileName } from '../../lib/exchange';
-import { saveNewFile, editorHref } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
 import { buildSegmentTable } from '../../lib/tagExchange';
 import { parseTagMetadata } from './tagMeta';
 
@@ -188,7 +188,7 @@ export function useSegmentCollector({
   };
 
   // Раньше здесь был CSV под видом Excel: без форматов и с вопросом про
-  // кодировку. Теперь — книга .xlsx в «Выгрузках», сразу открытая Таблицей
+  // кодировку. Теперь — книга .xlsx на компьютере, сразу открытая Таблицей
   const handleExportSelectedToExcel = async () => {
     const table = buildExportTable();
     if (!table) {
@@ -196,9 +196,9 @@ export function useSegmentCollector({
       return;
     }
     try {
-      const made = await saveNewFile(await toXlsx(table.headers, table.rows, 'Подбор'), fileName('Теги — подбор', 'xlsx'), 'exports');
-      addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
-      navigate(editorHref(made));
+      const made = await saveNewFile(await toXlsx(table.headers, table.rows, 'Подбор'), fileName('Теги — подбор', 'xlsx'));
+      addToast(made.said, 'success');
+      if (made.href) navigate(made.href);
     } catch (e: any) {
       addToast(`Не удалось выгрузить: ${e?.message || e}`, 'error');
     }

@@ -91,7 +91,7 @@ async function main() {
     res.json({ n, bytes: Buffer.isBuffer(req.body) ? req.body.length : -1 });
   });
   app.get('/api/test/counter', (_req, res) => { hit('get'); res.json({ ok: true }); });
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   const server = createServer(app);
 
   try {

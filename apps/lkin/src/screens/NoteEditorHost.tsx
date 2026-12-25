@@ -21,7 +21,7 @@ import { useToastStore } from '../store/toastStore';
 import { usePaneId } from '../lib/paneTitle';
 import { guardClose } from '../lib/closeGuard';
 import { isOfficeMsg, targetOrigin, fromOwnFrame, isOfficeFrameTitle } from '../lib/officeBridge';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
+import { saveNewFile } from '../lib/officeFiles';
 import { OFFICE_LINKS, hideOfficeLinks } from '../lib/officeLinks';
 import { printHtml } from '../lib/officePrint';
 import { dataService } from '../services/dataService';
@@ -213,9 +213,9 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
           const bytes = b64ToBytes(String(m.payload?.base64 || ''));
           const wanted = `${fileName(io.current.name)}.docx`;
           const own = io.current.exportFile;
-          const made = own ? await own(bytes, wanted) : await saveNewFile(bytes, wanted, 'exports').then((f) => ({ name: f.name, href: editorHref(f) }));
-          addToast(own ? `Выгружено рядом: ${made.name}` : `Выгружено в «Выгрузки»: ${made.name}`, 'success');
-          navigate(made.href);
+          const made = own ? await own(bytes, wanted).then((f) => ({ ...f, said: `Выгружено рядом: ${f.name}` })) : await saveNewFile(bytes, wanted);
+          addToast(made.said, 'success');
+          if (made.href) navigate(made.href);
           reply({ ok: true, path: made.name });
         } else if (m.op === 'print') {
           // «Выгрузить в PDF» редактора: страница печати — в системную печать,

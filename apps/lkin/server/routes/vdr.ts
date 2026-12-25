@@ -2,7 +2,6 @@ import type { Express, Request, Response } from 'express';
 import { dateParam } from '../queryParams.js';
 import * as XLSX from 'xlsx';
 import { getPrisma, resolveProjectId, sendError, notifyUser, broadcast } from '../context.js';
-import { createFileFromBytes, exportsHome } from '../officeStore.js';
 import { syncItemTags, linksOfItems, unmatchedCodesOf, planTagLinks, applyTagLinks, undoTagLinks, codesOfItem, isGenericTagCode } from '../vdrTags.js';
 import { tagCodeKey } from '../tagWrite.js';
 import { projectConfig } from '../docflowSettings.js';
@@ -173,7 +172,7 @@ function announceVdrChange(projectId?: string | null, registerId?: string): void
 // Статусы строки — из настроек ДО проекта; без них — статусы по умолчанию (раздел 13)
 const STATUSES = DEFAULT_STATUSES.map((s) => s.code);
 
-export function registerVdrRoutes(app: Express, deps: { chunkBytes: () => Promise<number> }): void {
+export function registerVdrRoutes(app: Express): void {
   const authUserOf = (req: Request): any => (req as any).authUser || null;
 
   app.use('/api/vdr', async (_req, _res, next) => {
@@ -1105,15 +1104,12 @@ export function registerVdrRoutes(app: Express, deps: { chunkBytes: () => Promis
 
       const buf: Buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 
-      // Настоящий файл во Flux вместо скачивания в браузер: ложится в «Выгрузки»
-      // того, кто нажал «Выгрузить», и сразу открывается в Flux Office
-      const me = authUserOf(req);
-      if (!me) return res.status(401).json({ error: 'Не авторизован' });
-      const home = await exportsHome(me.id, register.projectId);
-      const file = await createFileFromBytes({
-        name: fileName, body: buf, home, userId: me.id, chunkBytes: await deps.chunkBytes(),
-      });
-      res.json({ id: file.id, name: file.name });
+      // Отдаём саму книгу: окно кладёт её настоящим файлом на компьютер
+      // (saveNewFile), туда же, куда и остальные выгрузки
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-File-Name', encodeURIComponent(fileName));
+      res.end(buf);
     } catch (err: any) { sendError(res, err); }
   });
 }

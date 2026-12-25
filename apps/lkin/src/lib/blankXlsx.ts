@@ -8,18 +8,6 @@
  * колонтитулы. Грузится лениво: он нужен только в момент выгрузки.
  */
 import type { SheetGrid, CellStyle } from '../../catalog/blank/model';
-import { saveNewFile, type SavedFile } from './officeFiles';
-
-/**
- * Готовый файл → общий Проводник (корень раздела «Общий», как и раньше).
- * Ревизия пишется в карточку файла: по ней видно, какой выпуск комплекта
- * лежит, не открывая книгу. Раньше содержимое уходило одним JSON-полем на
- * старый эндпоинт `/files` (предел 50 МБ, без кусков) — теперь тем же общим
- * путём, что и остальные выгрузки Flux
- */
-export async function bytesToExplorer(name: string, bytes: Uint8Array, _type: 'XLSX' | 'PDF', revision?: string): Promise<SavedFile> {
-  return saveNewFile(bytes, name, { section: 'SHARED' }, revision);
-}
 
 const PAPER: Record<string, number> = { A4: 9, A3: 8 };
 const MM_PER_INCH = 25.4;

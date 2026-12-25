@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Btn, Dialog, Empty } from '../ui';
-import { editorHref, saveNewFile } from '../../lib/officeFiles';
+import { saveNewFile } from '../../lib/officeFiles';
 import { officeDataApi, type OfficeQuery, type OfficeQueryResult } from './fluxData';
 import { csvText, exportFile, exportMessage, sourceTitle, tableRows, xlsxBytes, type ExportFormat, type TableColumn } from './fluxTable';
 import { saveBlob } from '../../lib/saveToWindows';
@@ -52,7 +52,7 @@ export default function FluxExportDialog({ sourceId, columns, result, selectedId
       if (format === 'csv') { if (!await downloadBlob(new Blob([csvText(file)], { type: 'text/csv;charset=utf-8;' }), file.name)) return; }
       else {
         const bytes = await xlsxBytes(file);
-        if (format === 'office') navigate(editorHref(await saveNewFile(bytes, file.name, 'exports')));
+        if (format === 'office') { const made = await saveNewFile(bytes, file.name); if (made.href) navigate(made.href); }
         else if (!await downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), file.name)) return;
       }
       setMessage(exportMessage(format, rows.length));

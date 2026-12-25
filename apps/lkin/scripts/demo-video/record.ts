@@ -409,10 +409,10 @@ async function scenario(files: { valves: string }) {
   await caption('7', 'Подбор и выгрузка', 'Любую подборку тегов можно выгрузить в Excel: отбор по частям кода и марки, выбор колонок');
   await clickOn(win().locator('button').filter({ hasText: /^\s*Подбор/ }), { after: 1200 });
   await typeIn(page.locator('input[placeholder="Значение..."]').nth(1), 'B02');
-  // Выгрузка кладёт файл в «Выгрузки» Проводника и открывает его в редакторе таблиц;
+  // Выгрузка кладёт файл на компьютер и открывает его в редакторе таблиц;
   // в этой сборке редактора нет, поэтому окно-пустышку закрываем — файл виден в Проводнике
   await clickOn(btn('Экспортировать подборку в Excel'), { after: 600 });
-  await ev('toast', 'Файл подборки сохранён в «Выгрузки» Проводника', 5000);
+  await ev('toast', 'Файл подборки сохранён на рабочий стол', 5000);
   await sleep(2600 * F);
   await closeTopIf('Таблица');
 
@@ -456,7 +456,7 @@ async function scenario(files: { valves: string }) {
   await endChapter();
   await clickOn(win().locator('button').filter({ hasText: /^\s*Закупки/ }).first(), { after: 1800 });
   await clickOn(btn('В Excel'), { after: 600 });
-  await ev('toast', 'Ведомость закупок сохранена в «Выгрузки»', 5000);
+  await ev('toast', 'Ведомость закупок сохранена на рабочий стол', 5000);
   await sleep(2600 * F);
   await closeTopIf('Таблица');
 
