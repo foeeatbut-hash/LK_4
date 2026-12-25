@@ -3984,29 +3984,6 @@
       ]
     },
     {
-      "id": "files-office.catalog",
-      "from": "catalog",
-      "to": "spreadsheet",
-      "status": "implemented",
-      "sources": [
-        "src/components/catalog/CatalogSpreadsheetPanel.tsx"
-      ],
-      "expected": [
-        "Экспорт каталога открывается Таблицей без изменения каталогной записи"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Экспортировать тестовый каталог в synthetic workbook и открыть в Flux Таблице",
-          "expected": [
-            "Значения и заголовки соответствуют выбранной версии каталога"
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
       "id": "files-office.builder",
       "from": "builder",
       "to": "explorer",

@@ -2,7 +2,8 @@
  * «Каталог»: записи общей базы и базы проекта (server/products.ts).
  *
  * Читать может каждый, кто видит проект. База проекта меняется по праву «Каталог
- * проекта», общая — по праву «Черновики каталога» или «Правка Каталога».
+ * проекта», общая — по праву «Пополнение общей базы» или «Общая база
+ * каталога».
  * Ответ любой записи — свежий список, чтобы окно не собирало его само.
  */
 import type { Express, Request, Response } from 'express';
@@ -36,22 +37,22 @@ export function registerProductRoutes(app: Express) {
   });
 
   /** projectId — проект, в котором открыт каталог; base — какую базу меняют */
-  const write = (path: string, needs: 'one' | 'both', fn: (body: any, target: string | null, actorId: string) => Promise<string[] | void>) =>
-    app.post(`/api/catalog/products/${path}`, async (req: Request, res: Response) => {
+  const write = (needs: 'one' | 'both', fn: (body: any, target: string | null, actorId: string) => Promise<string[] | void>) =>
+    async (req: Request, res: Response) => {
       try {
         const actor = (req as any).authUser, projectId = await projectOf(actor, req.body?.projectId), base = req.body?.base, can = await rightsOf(actor);
         if (base !== 'common' && base !== 'project') throw new AppError(400, 'Не указано, какую базу менять');
         if (base === 'project' && !projectId) throw new AppError(400, 'Выберите проект');
         if ((base === 'project' || needs === 'both') && !can.project) throw new AppError(403, 'Нужно право «Каталог проекта». Его выдаёт администратор.');
-        if ((base === 'common' || needs === 'both') && !can.common) throw new AppError(403, 'Менять общую базу каталога может тот, у кого есть право «Правка Каталога». Его выдаёт администратор.');
+        if ((base === 'common' || needs === 'both') && !can.common) throw new AppError(403, 'Менять общую базу каталога может тот, у кого есть право «Пополнение общей базы». Его выдаёт администратор.');
         const ids = await fn(req.body, base === 'project' ? projectId : null, actor.id) || [];
         broadcast('catalog:changed', { projectId: base === 'project' && needs === 'one' ? projectId : null });
         res.json({ ...await view(actor, projectId), ids });
       } catch (err: any) { if (!sendGuardRefusal(res, err)) sendError(res, err); }
-    });
+    };
 
-  write('save', 'one', (body, target, actorId) => saveProducts(getPrisma(), target, parseInputs(body.records), actorId));
-  write('remove', 'one', (body, target, actorId) => removeProducts(getPrisma(), target, parseRefs(body.records), actorId));
-  write('restore', 'one', (body, target, actorId) => restoreProducts(getPrisma(), target, parseRefs(body.records), actorId));
-  write('to-common', 'both', (body, target, actorId) => moveToCommon(getPrisma(), target!, parseRefs(body.records)[0], actorId));
+  app.post('/api/catalog/products/save', write('one', (body, target, actorId) => saveProducts(getPrisma(), target, parseInputs(body.records), actorId)));
+  app.post('/api/catalog/products/remove', write('one', (body, target, actorId) => removeProducts(getPrisma(), target, parseRefs(body.records), actorId)));
+  app.post('/api/catalog/products/restore', write('one', (body, target, actorId) => restoreProducts(getPrisma(), target, parseRefs(body.records), actorId)));
+  app.post('/api/catalog/products/to-common', write('both', (body, target, actorId) => moveToCommon(getPrisma(), target!, parseRefs(body.records)[0], actorId)));
 }

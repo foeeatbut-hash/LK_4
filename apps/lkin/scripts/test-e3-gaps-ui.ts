@@ -44,7 +44,7 @@ const systems = [{
       // Решение без названия схемы: оно же имя блока в E3, вставлять нечего
       book = { ...book, solutions: [...book.solutions, { ...book.solutions[0], id: '99.99.99', mainClass: 'Воздуховод', name: '', features: {} }] };
       let solutionReads = 0;
-      await page.route('**/api/catalog/workspace', (r) => r.fulfill({ json: { rights: { edit: true, import: true } } }));
+      await page.route('**/api/catalog/rights', (r) => r.fulfill({ json: { edit: true, import: true } }));
       await page.route('**/api/catalog/e3-attributes', (r) => r.fulfill({ json: attrs }));
       await page.route('**/api/catalog/e3-solutions', (r) => { solutionReads++; return r.fulfill({ json: book }); });
       await page.route('**/api/catalog/e3-solutions/io-row', (r) => {

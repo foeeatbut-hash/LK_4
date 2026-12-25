@@ -5,13 +5,9 @@ import { seedCatalog, SEED_VERSION } from '../../catalog/seed.js';
 import { defaultBlankTemplate } from '../../catalog/blank/defaults.js';
 import type { Catalog, Family } from '../../catalog/model.js';
 import { SIGNATURE_MAX } from '../../catalog/text.js';
-import { registerCatalogSpreadsheetRoutes } from './catalogSpreadsheet.js';
 import { templateProblem } from '../../catalog/blank/safe.js';
 import { oncePerDatabase } from '../schemaRuntime.js';
-import { registerCatalogAssetRoutes } from './catalogAssets.js';
-import { registerCatalogUsageRoutes } from './catalogUsage.js';
 import { registerCatalogWorkspaceRoutes } from './catalogWorkspace.js';
-import { registerProjectCatalogRoutes } from './projectCatalog.js';
 import { catalogSetting, assertGlobalFamily } from '../catalogWorkspace.js';
 import { syncCatalogSeed } from '../catalogSeed.js';
 
@@ -133,11 +129,7 @@ async function snapshot(prisma: any, entity: string, entityId: string, action: s
 }
 
 export function registerCatalogRoutes(app: Express, can: (user: any, feature: string) => boolean): void {
-  registerProjectCatalogRoutes(app);
-  registerCatalogAssetRoutes(app, { ensure: ensureCatalog, read: readCatalog, can });
   registerCatalogWorkspaceRoutes(app, { ensure: ensureCatalog, read: readCatalog, can });
-  registerCatalogSpreadsheetRoutes(app, { ensure: ensureCatalog, readCatalog, can });
-  registerCatalogUsageRoutes(app);
   app.get('/api/catalog', async (req: Request, res: Response) => {
     try {
       const prisma = getPrisma();
@@ -166,16 +158,6 @@ export function registerCatalogRoutes(app: Express, can: (user: any, feature: st
       });
       res.json({ revisions: rows.map((r: any) => ({ id: r.id, action: r.action, userId: r.userId, createdAt: r.createdAt })) });
     } catch (err: any) { sendError(res, err, err.status || 500); }
-  });
-
-  // Экспорт всегда содержит только опубликованные данные.
-  app.get('/api/catalog/export', async (_req: Request, res: Response) => {
-    try {
-      const prisma = getPrisma();
-      await ensureCatalog(prisma);
-      const cat = await readCatalog(prisma);
-      res.json({ format: 'flux-catalog', version: 1, exportedAt: new Date().toISOString(), ...cat, meta: undefined });
-    } catch (err: any) { sendError(res, err); }
   });
 
   // ── Обучение подбора ─────────────────────────────────────────────────────
@@ -217,15 +199,6 @@ export function registerCatalogRoutes(app: Express, can: (user: any, feature: st
       } else {
         await prisma.catalogLearn.create({ data: { classId: String(b.classId), signature, familyId: String(b.familyId), valuesJson: JSON.stringify(values), createdById: me(req)?.id || null } });
       }
-      res.json({ ok: true });
-    } catch (err: any) { sendError(res, err); }
-  });
-
-  app.delete('/api/catalog/learn/:id', async (req: Request, res: Response) => {
-    try {
-      const prisma = getPrisma();
-      await ensureCatalog(prisma);
-      await prisma.catalogLearn.deleteMany({ where: { id: String(req.params.id) } });
       res.json({ ok: true });
     } catch (err: any) { sendError(res, err); }
   });

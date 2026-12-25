@@ -3,6 +3,8 @@ import { ENV_CONFIG } from '../config/env';
 import { WriteRefusal } from './dataService';
 import type { Base, ProductRecord } from '../../catalog/products/library';
 
+/** Предел одной записи на сервере (server/products.ts, MAX_RECORDS) */
+export const MAX_IMPORT = 1000;
 export interface ProductRights { common: boolean; project: boolean }
 export interface ProductsView { records: ProductRecord[]; can: ProductRights }
 /** Без id запись новая */
