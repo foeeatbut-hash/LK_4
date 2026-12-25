@@ -106,7 +106,6 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
     const src = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
     for (const [file, model] of [
       ['src/screens/ProjectsManagement.tsx', 'Project'],
-      ['src/components/registry/TagCardModal.tsx', 'Tag'],
       ['src/components/vdr/VdrPanel.tsx', 'DocRegisterItem'],
       ['src/screens/DictionaryEditor.tsx', 'DictionaryItem'],
     ] as const) {

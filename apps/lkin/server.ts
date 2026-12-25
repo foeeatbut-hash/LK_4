@@ -73,7 +73,6 @@ import { registerTagPassportRoutes } from './server/routes/tagPassport.js';
 import { registerTagProcurementRoutes } from './server/routes/tagProcurement.js';
 import { registerProjectRoutes } from './server/routes/projects.js';
 import { registerNotificationRoutes } from './server/routes/notifications.js';
-import { registerTableTemplateRoutes } from './server/routes/tableTemplates.js';
 import { registerCatalogRoutes } from './server/routes/catalog.js';
 import { registerProductRoutes } from './server/routes/products.js';
 import { registerE3AttributeRoutes } from './server/routes/e3Attributes.js';
@@ -1249,7 +1248,6 @@ registerMailRoutes(app, { userDataPath, enforce, mayFeature });
 registerMailSharedRoutes(app);
 registerMailComposeRoutes(app, { userDataPath });
 registerMailLinkRoutes(app, { userDataPath, mayFeature });
-registerTableTemplateRoutes(app);
 // До каталога: его общий PUT /api/catalog/:entity/:id перехватил бы
 // /api/catalog/e3-attributes/item как правку записи «e3-attributes»;
 // то же для /api/catalog/e3-solutions/*

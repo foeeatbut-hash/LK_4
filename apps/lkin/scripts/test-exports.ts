@@ -65,13 +65,13 @@ async function realFiles() {
 console.log('Каждая выгрузка идёт общим путём');
 for (const [p, from] of [
   ['src/components/vdr/VdrPanel.tsx', 'const exportXlsx'], ['src/screens/BuilderScreen.tsx', 'const exportList'],
-  ['src/components/builder/IssuePanel.tsx', 'const excel'], ['src/components/ExchangeDialog.tsx', "target === 'office'"],
+  ['src/components/builder/IssuePanel.tsx', 'const excel'], ['src/components/tags/Dialogs.tsx', 'const file = await saveNewFile'],
   ['src/screens/ProcurementManagement.tsx', "'Закупки')"], ['src/screens/NotesManagement.tsx', 'const handleExportNote'],
 ] as const) {
   const text = src(p);
   const at = text.indexOf(from);
   const body = text.slice(at, at + 1400);
-  check(`${p}: saveNewFile и место словами`, at >= 0 && /saveNewFile\(/.test(body) && /made\.said/.test(body));
+  check(`${p}: saveNewFile и место словами`, at >= 0 && /saveNewFile\(/.test(body) && /(made|file)\.said/.test(body));
 }
 {
   const vdr = src('server/routes/vdr.ts');

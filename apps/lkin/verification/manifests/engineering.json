@@ -177,15 +177,6 @@
       "timeoutMs": 900000
     },
     {
-      "id": "eng-registry-tree",
-      "path": "scripts/test-tag-tree.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
       "id": "eng-equipment-model",
       "path": "scripts/test-equipment-model.ts",
       "layer": "unit",
