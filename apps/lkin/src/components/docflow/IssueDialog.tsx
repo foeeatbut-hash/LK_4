@@ -21,7 +21,7 @@ export default function IssueDialog({ projectId, docs, bindings, itemIds, onClos
   projectId: string; docs: ProjectDocs; bindings: ProjectFolderBinding[]; itemIds: string[]; onClose: () => void;
   /** Выпуск записан (`result`) или отменён (без него). */
   onDone: (result?: IssueResultView) => void;
-  /** Несвежие данные документа (панель «Офис»): строка → сколько значений изменилось. Предупреждение, не запрет. */
+  /** Несвежие данные документа: строка → сколько значений изменилось. Предупреждение, не запрет. */
   stale?: Record<string, number>;
 }) {
   const { config } = docs;

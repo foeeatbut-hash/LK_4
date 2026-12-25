@@ -68,7 +68,7 @@ import { writeLayoutBatch } from '../components/registry/bulkWrite';
 import { splitSegments } from '../lib/tagExtract';
 import { belongsToProject } from '../lib/coalescedRefresh';
 import TagSearchPanel from '../components/registry/TagSearchPanel';
-import { Status, Empty } from '../components/ui'; import TagsOfficeDock from '../components/office/TagsOfficeDock'; // панель «Офис» справа (ДО)
+import { Status, Empty } from '../components/ui';
 import { useWindowHotkeys } from '../lib/useWindowHotkeys';
 import { parseTagMetadata, getTagOverallStatus, statusConfig, type DescriptionItem, type ParsedMetadata } from '../components/registry/tagMeta';
 
@@ -2039,7 +2039,7 @@ export default function Registry() {
   }
 
   return (
-    <div id="registry-screen-root" className="fx-page @container fx-fade-in"><TagsOfficeDock projectId={activeProject?.id} projectName={activeProject?.name} />
+    <div id="registry-screen-root" className="fx-page @container fx-fade-in">
       <RegistryHeader
         tagCount={tags.length}
         activeTab={activeTab}

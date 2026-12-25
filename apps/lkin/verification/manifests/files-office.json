@@ -58,12 +58,6 @@
         "src/screens/OfficeAppHost.tsx",
         "src/screens/OfficeHost.tsx",
         "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/FluxOfficePanel.tsx",
-        "src/components/office/FluxFieldsPanel.tsx",
-        "src/components/office/FluxSelectionPanel.tsx",
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/fluxData.ts",
-        "src/components/office/LocalOfficeEditor.tsx",
         "tools/genoffice/inject/docs-collab.ts",
         "server/routes/officeFiles.ts",
         "server/routes/projectOffice.ts",
@@ -84,12 +78,6 @@
         "src/screens/OfficeHost.tsx",
         "src/screens/SheetCopyEntry.tsx",
         "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/FluxOfficePanel.tsx",
-        "src/components/office/FluxFieldsPanel.tsx",
-        "src/components/office/FluxSelectionPanel.tsx",
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/fluxData.ts",
-        "src/components/office/LocalOfficeEditor.tsx",
         "tools/genoffice/inject/sheets-host.ts",
         "tools/genoffice/inject/sheets-collab.ts",
         "server/routes/officeFiles.ts",
@@ -198,100 +186,6 @@
       "platform": "any",
       "resources": [],
       "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-template-mapping",
-      "path": "scripts/test-office-template-mapping.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-header-editor",
-      "path": "scripts/test-office-header-editor.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-native-schema",
-      "path": "scripts/test-office-native-schema.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-ui-contract",
-      "path": "scripts/test-office-ui-contract.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-addon-ui",
-      "path": "scripts/test-office-addon-ui.ts",
-      "layer": "component",
-      "platform": "any",
-      "resources": [
-        "browser:chromium",
-        "vite-port:dynamic"
-      ],
-      "prerequisites": [
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-flux-panel-ui/index.html"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-flux-panel-ui/main.tsx"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-flux-panel-ui/fixture.css"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-flux-panel-ui/check.mjs"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-flux-panel-ui/vite.config.ts"
-        }
-      ],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-cell-actions-ui",
-      "path": "scripts/test-office-cell-actions-ui.ts",
-      "layer": "component",
-      "platform": "any",
-      "resources": [
-        "browser:chromium",
-        "vite-port:dynamic"
-      ],
-      "prerequisites": [
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-cell-actions-ui/index.html"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-cell-actions-ui/main.tsx"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/fixtures/office-cell-actions-ui/check.mjs"
-        }
-      ],
       "timeoutMs": 900000
     },
     {
@@ -800,15 +694,6 @@
       "timeoutMs": 120000
     },
     {
-      "id": "files-office-cell-actions",
-      "path": "scripts/test-office-cell-actions.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 120000
-    },
-    {
       "id": "files-office-reply-queue",
       "path": "scripts/test-office-reply-queue.ts",
       "layer": "unit",
@@ -1015,11 +900,9 @@
     {
       "id": "document.insert-tools",
       "program": "document",
-      "label": "Форматирование, вставка таблиц/ссылок/изображений, перевод и панель данных проекта",
+      "label": "Форматирование, вставка таблиц/ссылок/изображений",
       "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/TextTranslationPanel.tsx"
+        "src/components/office/OfficeAppEditor.tsx"
       ],
       "triggers": [
         "toolbar",
@@ -2066,8 +1949,7 @@
       "program": "pdf",
       "label": "Сохранить копию PDF",
       "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/LocalOfficeEditor.tsx"
+        "src/components/office/OfficeAppEditor.tsx"
       ],
       "triggers": [
         "editor-button",
@@ -2102,8 +1984,7 @@
       "program": "pdf",
       "label": "Закрыть PDF с несохранённой пометкой",
       "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/LocalOfficeEditor.tsx"
+        "src/components/office/OfficeAppEditor.tsx"
       ],
       "triggers": [
         "window-close"
@@ -4032,8 +3913,7 @@
       "program": "document",
       "label": "Вставить таблицу в позицию курсора",
       "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/FluxPanel.tsx"
+        "src/components/office/OfficeAppEditor.tsx"
       ],
       "triggers": [
         "editor-panel",
@@ -4054,220 +3934,6 @@
           "status": "NOT_RUN"
         }
       ]
-    },
-    {
-      "id": "document.insert-project-field",
-      "program": "document",
-      "label": "Вставить поле проекта/оборудования в документ",
-      "sources": [
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/OfficeAppEditor.tsx"
-      ],
-      "triggers": [
-        "editor-panel",
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Вставленное значение соответствует текущему проекту и выбранному полю; сохранение требуется отдельно."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Вставить поле проекта/оборудования в документ",
-          "expected": [
-            "Вставленное значение соответствует текущему проекту и выбранному полю; сохранение требуется отдельно."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "document.project-data-template-addon",
-      "program": "document",
-      "label": "Загрузить проектные данные в привязанные поля документа",
-      "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/FluxOfficePanel.tsx",
-        "src/components/office/FluxFieldsPanel.tsx",
-        "src/components/office/ProjectDataPanel.tsx",
-        "server/routes/projectOffice.ts",
-        "server/officeBindings.ts",
-        "server/officeTemplates.ts"
-      ],
-      "triggers": [
-        "editor-panel",
-        "query",
-        "selection",
-        "preview",
-        "confirm"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Значения привязываются к выбранным проектным строкам и записываются только после подтверждения проверенного предпросмотра"
-      ],
-      "checks": [
-        {
-          "suite": "files-office-addon-ui",
-          "layer": "component",
-          "claims": [
-            "Дополнение восстанавливает шаблон, позволяет выбрать строки и поля, показывает предпросмотр и передаёт согласованные preview/confirm",
-            "Выбор строк, смена условий и смена источника во время запроса выборки снимают блокировку «Обновить выборку», а запоздавший ответ не подменяет результат"
-          ]
-        },
-        {
-          "suite": "files-office-addon-api-live",
-          "layer": "api-db",
-          "claims": [
-            "API проверяет область проекта, привязки, источник и хеш документа при preview/confirm"
-          ]
-        },
-        {
-          "suite": "files-office-addon-browser-live",
-          "layer": "browser-live",
-          "claims": [
-            "Редакторы Word и Excel в полном приложении сохраняют привязанные поля и метаданные после записи и повторного открытия"
-          ]
-        }
-      ],
-      "manual": []
-    },
-    {
-      "id": "document.translate-selection",
-      "program": "document",
-      "label": "Перевести выделенный текст в панели перевода",
-      "sources": [
-        "src/components/office/TextTranslationPanel.tsx",
-        "src/components/office/OfficeAppEditor.tsx"
-      ],
-      "triggers": [
-        "editor-panel",
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Перевод показывается отдельно до вставки и не меняет выделение/файл автоматически."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Перевести выделенный текст в панели перевода",
-          "expected": [
-            "Перевод показывается отдельно до вставки и не меняет выделение/файл автоматически."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "spreadsheet.insert-project-field",
-      "program": "spreadsheet",
-      "label": "Вставить значение проекта в выбранную ячейку",
-      "sources": [
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/OfficeAppEditor.tsx"
-      ],
-      "triggers": [
-        "editor-panel",
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Значение помещено в выделенную ячейку с именованным полем; книга меняется только явно."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Вставить значение проекта в выбранную ячейку",
-          "expected": [
-            "Значение помещено в выделенную ячейку с именованным полем; книга меняется только явно."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "spreadsheet.update-project-fields",
-      "program": "spreadsheet",
-      "label": "Обновить значения полей проекта в книге",
-      "sources": [
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/OfficeAppEditor.tsx",
-        "server/routes/projectData.ts"
-      ],
-      "triggers": [
-        "editor-panel",
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Текущая книга сохраняется перед подстановкой; отчёт показывает изменённые/пропущенные поля."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "На disposable workbook проверить обновление одного существующего и одного отсутствующего поля.",
-          "expected": [
-            "Текущая книга сохраняется перед подстановкой; отчёт показывает изменённые/пропущенные поля."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "spreadsheet.project-data-template-addon",
-      "program": "spreadsheet",
-      "label": "Заполнить Excel-книгу из выбранных данных проекта",
-      "sources": [
-        "src/components/office/OfficeAppEditor.tsx",
-        "src/components/office/FluxOfficePanel.tsx",
-        "src/components/office/FluxFieldsPanel.tsx",
-        "src/components/office/FluxSelectionPanel.tsx",
-        "src/components/office/ProjectDataPanel.tsx",
-        "src/components/office/fluxData.ts",
-        "server/routes/projectOffice.ts",
-        "server/officeBindings.ts",
-        "server/officeTemplates.ts"
-      ],
-      "triggers": [
-        "editor-panel",
-        "query",
-        "selection",
-        "preview",
-        "confirm"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Excel получает выбранные строки только после явного подтверждения проверки; адреса ячеек и проектные привязки сохраняются в книге"
-      ],
-      "checks": [
-        {
-          "suite": "files-office-addon-ui",
-          "layer": "component",
-          "claims": [
-            "Таблица проекта и сохранённые фильтры/порядок строк отображаются в дополнении, выбор и предпросмотр работают"
-          ]
-        },
-        {
-          "suite": "files-office-addon-api-live",
-          "layer": "api-db",
-          "claims": [
-            "Сервер отвергает устаревшие версии проекта и документа, подтверждая только тот же план"
-          ]
-        },
-        {
-          "suite": "files-office-addon-browser-live",
-          "layer": "browser-live",
-          "claims": [
-            "Созданные данные читаются в книге, повторно открытой в приложении, ручные строки и правки сохранены"
-          ]
-        }
-      ],
-      "manual": []
     }
   ],
   "connections": [
