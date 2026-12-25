@@ -109,7 +109,8 @@ async function main() {
     await page.waitForTimeout(800); await shot('04-editor');
     const chips = () => doc.locator('.flux-parameter-chip').count();
     const before = await chips();
-    await doc.locator('p', { hasText: 'Место' }).first().click(); await page.keyboard.press('End');
+    // Редактор узнаёт о щелчке шагом позже: End через 10 мс после него уводит курсор не туда
+    await doc.locator('p', { hasText: 'Место' }).first().click(); await page.waitForTimeout(150); await page.keyboard.press('End');
     await panel.getByRole('tab', { name: 'Вставить' }).click();
     await panel.locator('[data-param="it.[Напряжение]"]').click();
     check('щелчок по параметру ставит его в документ', await until(async () => await chips() === before + 1), [before, await chips()]);
