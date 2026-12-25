@@ -5,6 +5,8 @@ name: Проверка архива
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -63,11 +65,29 @@ jobs:
           if (-not $after -or $after -eq $before) { throw 'LKOUT was not restarted' }
           if ((Get-Content -Raw "$root\updates-lkin\active.txt").Trim() -ne $ready.slot) { throw 'New build is not active' }
           powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 stop
+      # LKIN работает на MySQL. База временная, поднимается здесь же
+      - name: Временная база
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '11.4.4'
+          Invoke-WebRequest "https://archive.mariadb.org/mariadb-$v/winx64-packages/mariadb-$v-winx64.zip" -OutFile "$env:RUNNER_TEMP\db.zip"
+          Expand-Archive "$env:RUNNER_TEMP\db.zip" "$env:RUNNER_TEMP\db"
+          $bin = "$env:RUNNER_TEMP\db\mariadb-$v-winx64\bin"
+          & "$bin\mariadb-install-db.exe" "--datadir=$env:RUNNER_TEMP\dbdata" --password=test-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$bin\mariadbd.exe" -ArgumentList "--datadir=$env:RUNNER_TEMP\dbdata", '--port=33306', '--bind-address=127.0.0.1', '--max-allowed-packet=4M', '--character-set-server=utf8mb4'
+          foreach ($i in 1..60) { & "$bin\mariadb-admin.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only ping 2>$null; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
+          & "$bin\mariadb.exe" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only -e 'CREATE DATABASE Flux CHARACTER SET utf8mb4'
+          cmd /c "`"$bin\mariadb.exe`" --host=localhost --protocol=tcp --port=33306 --user=root --password=test-only --default-character-set=utf8mb4 Flux < deploy\mariadb\lk4-new.sql"
+          exit $LASTEXITCODE
       # Обычный запуск на рабочем компьютере: LKIN из исходников, кнопка «Обновить» только переносит файлы и перезапускает
       - name: Запуск и обновление без сборки
         shell: powershell
         env:
           LK_LOCAL_ROOT: ${{ runner.temp }}\LK_Cache
+          DATABASE_URL: mysql://root:test-only@127.0.0.1:33306/Flux
+          LKIN_TEST_PROFILES: '1'
         run: |
           $ErrorActionPreference = 'Stop'
           powershell -NoProfile -ExecutionPolicy Bypass -File local\lk.ps1 start
