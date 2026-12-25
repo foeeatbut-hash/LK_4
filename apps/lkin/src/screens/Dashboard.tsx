@@ -87,7 +87,7 @@ export default function Dashboard() {
   const [attention, setAttention] = useState<Attention | null>(null);
   const chatUnread = useNotificationStore((s) => s.chatUnread);
   const unreadNotifications = useNotificationStore((s) => s.unread);
-  const { openCheck, openChanges, setCheckCounts } = useInsightStore();
+  const { openCheck, setCheckCounts } = useInsightStore();
   const checkTotal = useInsightStore((s) => s.checkTotal);
   const checkCritical = useInsightStore((s) => s.checkCritical);
 
@@ -581,12 +581,7 @@ export default function Dashboard() {
         {/* Последние изменения */}
         <section className="rounded-lg flux-surface overflow-hidden flex flex-col min-h-[240px]">
           <CardHead icon={History} title="Последние изменения"
-            action={<>
-              {/* Журнал говорит «кто-то что-то менял», лист изменений — что
-                  именно стало другим. Второе нужнее перед выпуском ревизии. */}
-              <CardLink onClick={openChanges}>Что изменилось</CardLink>
-              <CardLink onClick={() => open('/logs')}>Все</CardLink>
-            </>} />
+            action={<CardLink onClick={() => open('/logs')}>Все</CardLink>} />
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-black/[0.05] dark:divide-white/[0.06]">
             {loading && <p className="px-4 py-5 text-[13px] text-slate-400">Загружаю…</p>}
             {!loading && logs.length === 0 && <CardEmpty>Пока ничего не менялось.</CardEmpty>}

@@ -15,7 +15,6 @@ import { journalRequest, traceRequest, traceDatabase, traceSockets, recordServer
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { PrismaClient } from '@prisma/client-sqlite';
-import { parseEquipmentExcel, parseEquipmentXML } from './server/equipmentParser.js';
 import { createServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import fs from 'fs';
@@ -74,12 +73,6 @@ import { registerTagPassportRoutes } from './server/routes/tagPassport.js';
 import { registerTagProcurementRoutes } from './server/routes/tagProcurement.js';
 import { registerProjectRoutes } from './server/routes/projects.js';
 import { registerNotificationRoutes } from './server/routes/notifications.js';
-import { registerEquipmentCatalogRoutes } from './server/routes/equipmentCatalog.js';
-import { registerEquipmentCoreRoutes } from './server/routes/equipmentCore.js';
-import { registerEquipmentXmlSourceRoutes } from './server/routes/equipmentXmlSources.js';
-import { registerEquipmentDocumentBindingRoutes } from './server/routes/equipmentDocumentBindings.js';
-import { registerEquipmentSourceImportRoutes } from './server/routes/equipmentSourceImport.js';
-import { registerTableTemplateRoutes } from './server/routes/tableTemplates.js';
 import { registerCatalogRoutes } from './server/routes/catalog.js';
 import { registerProductRoutes } from './server/routes/products.js';
 import { registerE3AttributeRoutes } from './server/routes/e3Attributes.js';
@@ -88,10 +81,6 @@ import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUplo
 import { registerE3ExportRoutes } from './server/routes/e3Exports.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
 import { registerBuilderRoutes } from './server/routes/builder.js';
-import { registerEquipmentViewRoutes } from './server/routes/equipmentViews.js';
-import { registerImportJobRoutes } from './server/routes/importJobs.js';
-import { startImportJobs } from './server/importJobs.js';
-import { registerEquipmentEditRoutes } from './server/routes/equipmentEdit.js';
 import { registerOpenRecordRoutes } from './server/routes/openRecords.js';
 import { registerRecordOriginRoutes } from './server/routes/recordOrigin.js';
 import { registerVdrRoutes } from './server/routes/vdr.js';
@@ -104,8 +93,6 @@ import { registerDocflowIssueRoutes } from './server/routes/docflowIssue.js';
 import { registerLogRoutes } from './server/routes/logs.js';
 import { registerSettingsRoutes } from './server/routes/settings.js';
 import { registerEntityIdMigrationRoutes } from './server/routes/entityIdMigration.js';
-import { registerImportDictRoutes } from './server/routes/importDict.js';
-import { registerEquipmentDraftRoutes } from './server/routes/equipmentDraft.js';
 import { registerExplorerRoutes } from './server/routes/explorer.js';
 import { registerExplorerRpcRoutes } from './server/routes/explorerRpc.js';
 import { registerDiskRoutes } from './server/disk/routes.js';
@@ -133,7 +120,6 @@ import { registerTranslateRoutes } from './server/routes/translate.js';
 import { registerCalendarRoutes } from './server/routes/calendar.js';
 import { registerMemberRoutes } from './server/routes/members.js';
 import { registerDepartmentRoutes } from './server/routes/departments.js';
-import { registerEquipmentUndoRoutes } from './server/routes/equipmentUndo.js';
 import { registerUserRoutes, seedRoles, backfillNameParts } from './server/routes/users.js';
 import { positionPermissions } from './server/positionPermissions.js';
 import { extraPositionCodes, mergePositionPermissions, primaryPositionCode } from './shared/positions.js';
@@ -147,7 +133,7 @@ import { readFirstAdmins, seedFirstAdmins } from './server/firstAdmins.js';
 import { initBackups } from './server/backup.js';
 import { assertHealthySqlite } from './server/sqliteSafety.js';
 import { bootstrapLocalDatabase, createEmptyLocalDatabase } from './server/databaseBootstrap.js';
-import { requiresOwner, requiresAdministrator, isPrivilegedUser, administratorPermission } from './server/accessPolicy.js';
+import { requiresOwner, requiresAdministrator, isPrivilegedUser } from './server/accessPolicy.js';
 import { createAuthSessions, mustChangePasswordFirst, PASSWORD_CHANGE_REQUIRED, registerSessionRoutes } from './server/authSessions.js';
 import { registerOwnerRoutes } from './server/routes/owner.js';
 import { registerTestProfileRoutes, seedTestProfiles, testProfilesEnabled, isTestProfileSymbol } from './server/testProfiles.js';
@@ -709,7 +695,6 @@ const liveRelay = createLiveRelay({
   custom: {
     'tag:linked': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:linked', p),
     'tag:updated': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'tag:updated', p),
-    'equipment:conflict': (p) => emitProjectEvent(io, String(p?.projectId || ''), 'equipment:conflict', p),
     'portal:changed': (p) => portalEvents.showChanged(p),
   },
 });
@@ -990,9 +975,6 @@ registerTestProfileRoutes(app, TEST_PROFILES_ON, () => prisma);
 const ownerSetup = registerOwnerRoutes(app, { issueOwnerAuthToken: authSessions.issueOwner, hashPassword, invalidateAuthUser, dataDir: ventAppDataPath, log: logInit });
 registerSessionRoutes(app, authSessions, cookieAuth);
 
-// Словари импорта (выученные подписи и условные обозначения) вынесены
-// в server/routes/importDict.ts
-registerImportDictRoutes(app);
 
 // Сотрудники, роли и личные настройки уведомлений вынесены
 // в server/routes/users.ts
@@ -1247,12 +1229,11 @@ registerTranslateRoutes(app, { mayFeature });
 registerCalendarRoutes(app);
 registerMemberRoutes(app);
 
-registerEquipmentUndoRoutes(app);
 
 // Правила тегов проекта: чтение, изменение и проверка на примере
 
 registerDictionaryRoutes(app);
-registerTagRoutes(app, { io, notifyAll });
+registerTagRoutes(app);
 registerTagPassportRoutes(app);
 registerTagProcurementRoutes(app);
 
@@ -1267,7 +1248,6 @@ registerMailRoutes(app, { userDataPath, enforce, mayFeature });
 registerMailSharedRoutes(app);
 registerMailComposeRoutes(app, { userDataPath });
 registerMailLinkRoutes(app, { userDataPath, mayFeature });
-registerTableTemplateRoutes(app);
 // До каталога: его общий PUT /api/catalog/:entity/:id перехватил бы
 // /api/catalog/e3-attributes/item как правку записи «e3-attributes»;
 // то же для /api/catalog/e3-solutions/*
@@ -1280,11 +1260,6 @@ registerE3BridgeRoutes(app, e3BridgeHub);
 registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
 registerBuilderRoutes(app);
-registerEquipmentViewRoutes(app);
-registerImportJobRoutes(app);
-// Фоновый ввоз расчётов: очередь живёт в базе и переживает закрытое окно
-startImportJobs();
-registerEquipmentEditRoutes(app);
 // Отметки «эти записи у меня открыты» — защита открытой записи от удаления (server/openRecords.ts)
 registerOpenRecordRoutes(app);
 // «Кто создал запись и когда» — из журнала изменений (server/changeFeedRead.ts)
@@ -1312,19 +1287,6 @@ initBackups({
 
 
 registerChatRoutes(app, { io, chunkBytes: limits.chunkBytes });
-
-
-
-registerEquipmentCoreRoutes(app);
-registerEquipmentXmlSourceRoutes(app);
-registerEquipmentDocumentBindingRoutes(app);
-registerEquipmentSourceImportRoutes(app);
-registerEquipmentCatalogRoutes(app);
-
-
-// Ввоз распознанного документа (план и запись) вынесен
-// в server/routes/equipmentDraft.ts
-registerEquipmentDraftRoutes(app);
 
 // ── Настройки (глобальные/админ и персональные) ──
 // Настройки приложения (/api/settings) — вынесены в server/routes/settings.ts;

@@ -544,38 +544,9 @@ export const dataService = {
     });
   },
 
-  async deleteSystem(systemId: string): Promise<{ success: boolean; error?: string }> {
-    return request<{ success: boolean; error?: string }>(`/systems/${systemId}`, {
-      method: 'DELETE',
-    });
-  },
-
-  async resolveConflict(componentId: string, specs?: any): Promise<ComponentElement> {
-    return request<ComponentElement>(`/components/${componentId}/resolve-conflict`, {
-      method: 'POST',
-      body: JSON.stringify({ specs }),
-    });
-  },
-
-  async getComponentHistory(componentId: string): Promise<EquipmentHistory[]> {
-    return request<EquipmentHistory[]>(`/components/${componentId}/history`);
-  },
-
   // --- TAGS ---
   async getTags(projectId: string): Promise<any> {
     return request<any>(`/projects/${projectId}/tags`);
-  },
-
-  async linkTagToComponent(componentId: string, tagId: string): Promise<any> {
-    return request(`/components/${componentId}/tags/${tagId}`, {
-      method: 'POST',
-    });
-  },
-
-  async unlinkTagFromComponent(componentId: string, tagId: string): Promise<any> {
-    return request(`/components/${componentId}/tags/${tagId}`, {
-      method: 'DELETE',
-    });
   },
 
   async getTagTemplate(projectId: string): Promise<any> {

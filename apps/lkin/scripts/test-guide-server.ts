@@ -1,4 +1,5 @@
 /** Disposable live contracts for Guide history, F replies, and Messenger ACL. */
+import { emptyDoc } from '../equipment/units/docs';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -163,7 +164,6 @@ async function main() {
   ];
   const projectId = `guide_project_${stamp}`;
   const systemId = `guide_system_${stamp}`;
-  const monoblockId = `guide_mono_${stamp}`;
   const now = new Date().toISOString();
   const insertUser = db.prepare('INSERT INTO User (id, symbol, password, name, role, isActive, createdAt) VALUES (?, ?, ?, ?, ?, 1, ?)');
   const tx = db.transaction(() => {
@@ -172,14 +172,11 @@ async function main() {
     const addMember = db.prepare('INSERT INTO ProjectMember (id, projectId, userId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?)');
     addMember.run(`m_admin_${stamp}`, projectId, users[0].id, users[0].id, now);
     addMember.run(`m_peer_${stamp}`, projectId, users[1].id, users[0].id, now);
-    db.prepare('INSERT INTO EquipmentSystem (id, name, projectId, category, createdAt) VALUES (?, ?, ?, ?, ?)')
-      .run(systemId, 'П1', projectId, 'AHU', now);
-    db.prepare('INSERT INTO Monoblock (id, name, systemId, createdAt) VALUES (?, ?, ?, ?)')
-      .run(monoblockId, 'МБ-1', systemId, now);
-    const insertComponent = db.prepare('INSERT INTO ComponentElement (id, name, itemCode, monoblockId, specs, equipType, status, hasConflict, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)');
-    const specs = (airflow: number) => JSON.stringify({ groups: [{ title: 'Аэродинамика', params: [{ key: 'Расход воздуха', value: String(airflow), unit: 'м³/ч' }] }] });
-    insertComponent.run(`fan_low_${stamp}`, 'FAN_LOW', 'FAN_LOW', monoblockId, specs(900), 'ВЕНТИЛЯТОР', 'OK', now, now);
-    insertComponent.run(`fan_high_${stamp}`, 'FAN_HIGH', 'FAN_HIGH', monoblockId, specs(1200), 'ВЕНТИЛЯТОР', 'OK', now, now);
+    // Установка П1 с двумя вентиляторами: строка таблицы «Оборудования»
+    const fan = (name: string, airflow: number) => ({ t: `П1_${name}`, row: '1.1', file: 'Проверка', name, brand: '', l: 'V', own: '', dis: '', g: [['Аэродинамика', [['Расход воздуха', String(airflow), 'м³/ч']]]] });
+    const unit = { t: 'П1', row: '1', file: 'Проверка', name: 'Приточная установка', brand: '', l: 'U', own: 'U', dis: '', g: [], els: [fan('FAN_LOW', 900), fan('FAN_HIGH', 1200)] };
+    db.prepare('INSERT INTO EquipmentRecord (id, projectId, key, ord, rev, body, createdAt, updatedAt) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
+      .run(systemId, projectId, 'П1', `rev_${stamp}`, JSON.stringify(emptyDoc('unit', { o: unit })), now, now);
   });
   tx();
   if (officeFilesMode) {
@@ -274,36 +271,14 @@ async function main() {
     const fixturePath = await writeFixtureMetadata(users, projectId, systemId);
     const explorerOnly = process.env.FLUX_NATIVE_ONLY === 'local-panel' || process.env.FLUX_NATIVE_ONLY === 'field-refresh';
     const restoreExplorerFixture = !process.env.FLUX_NATIVE_ONLY;
-    let fanHighBaseline: any = null;
-    if (restoreExplorerFixture) {
-      const baselineRows = db.prepare(`
-        SELECT ce.id, ce.specs, ce.overrides
-        FROM ComponentElement ce
-        JOIN Monoblock mb ON mb.id = ce.monoblockId
-        JOIN EquipmentSystem es ON es.id = mb.systemId
-        WHERE es.projectId = ? AND ce.name = ?
-      `).all(projectId, 'FAN_HIGH');
-      if (baselineRows.length !== 1) throw new Error(`Expected one FAN_HIGH in disposable project ${projectId}, found ${baselineRows.length}`);
-      fanHighBaseline = baselineRows[0];
-    }
+    const unitBaseline: any = restoreExplorerFixture ? db.prepare('SELECT body FROM EquipmentRecord WHERE id = ? AND projectId = ?').get(systemId, projectId) : null;
     const office = explorerOnly ? null : spawn(process.execPath, ['--import', 'tsx', 'scripts/test-office-addon-native-live.ts', fixturePath], {
       cwd,
       env: { ...process.env, FLUX_OFFICE_NATIVE_READY: '1' },
       stdio: 'inherit',
     });
     const [code] = office ? await once(office, 'exit') : [0];
-    if (code === 0 && restoreExplorerFixture && fanHighBaseline) {
-      const restored = db.prepare(`
-        UPDATE ComponentElement
-        SET specs = ?, overrides = ?, version = version + 1, updatedAt = ?
-        WHERE id = ? AND EXISTS (
-          SELECT 1 FROM Monoblock mb
-          JOIN EquipmentSystem es ON es.id = mb.systemId
-          WHERE mb.id = ComponentElement.monoblockId AND es.projectId = ?
-        )
-      `).run(fanHighBaseline.specs, fanHighBaseline.overrides, new Date().toISOString(), fanHighBaseline.id, projectId);
-      if (restored.changes !== 1) throw new Error(`Could not restore FAN_HIGH baseline for disposable project ${projectId}`);
-    }
+    if (code === 0 && unitBaseline) db.prepare('UPDATE EquipmentRecord SET body = ?, rev = ? WHERE id = ?').run(unitBaseline.body, `restored_${stamp}`, systemId);
     let explorerCode = 0;
     if (code === 0 && (!process.env.FLUX_NATIVE_ONLY || explorerOnly)) {
       const explorer = spawn(process.execPath, ['--import', 'tsx', 'scripts/test-office-explorer-live.ts', fixturePath], {
@@ -454,13 +429,13 @@ async function main() {
 
     const numericParams = new URLSearchParams({ field: 'Расход воздуха', min: '1000', max: '1200', unit: 'м³/ч' });
     const boundedSpec = await api(adminToken, 'GET', `/api/guide/project/${projectId}/spec?${numericParams}`);
-    pass('Guide spec API includes values on both interval endpoints', boundedSpec.json?.total === 1 && boundedSpec.json?.items?.[0]?.itemCode === `FAN_HIGH`, boundedSpec.json);
+    pass('Guide spec API includes values on both interval endpoints', boundedSpec.json?.total === 1 && boundedSpec.json?.items?.[0]?.name === 'FAN_HIGH', boundedSpec.json);
     const endpointParams = new URLSearchParams({ field: 'Расход воздуха', min: '900', max: '900', unit: 'м³/ч' });
     const endpointSpec = await api(adminToken, 'GET', `/api/guide/project/${projectId}/spec?${endpointParams}`);
-    pass('Guide spec interval includes an exact value shared by both endpoints', endpointSpec.json?.total === 1 && endpointSpec.json?.items?.[0]?.itemCode === 'FAN_LOW', endpointSpec.json);
+    pass('Guide spec interval includes an exact value shared by both endpoints', endpointSpec.json?.total === 1 && endpointSpec.json?.items?.[0]?.name === 'FAN_LOW', endpointSpec.json);
     const convertedParams = new URLSearchParams({ field: 'Расход воздуха', min: '300', max: '333.34', unit: 'л/с' });
     const convertedSpec = await api(adminToken, 'GET', `/api/guide/project/${projectId}/spec?${convertedParams}`);
-    pass('Guide spec interval converts both bounds from litres per second', convertedSpec.json?.total === 1 && convertedSpec.json?.items?.[0]?.itemCode === 'FAN_HIGH', convertedSpec.json);
+    pass('Guide spec interval converts both bounds from litres per second', convertedSpec.json?.total === 1 && convertedSpec.json?.items?.[0]?.name === 'FAN_HIGH', convertedSpec.json);
     const reversedParams = new URLSearchParams({ field: 'Расход воздуха', min: '1200', max: '1000', unit: 'м³/ч' });
     const reversedSpec = await api(adminToken, 'GET', `/api/guide/project/${projectId}/spec?${reversedParams}`);
     pass('Guide spec API rejects a reversed interval instead of returning a misleading selection', reversedSpec.status === 400 && reversedSpec.json?.code === 'invalid_range', reversedSpec.json);

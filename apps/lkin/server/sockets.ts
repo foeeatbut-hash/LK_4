@@ -107,7 +107,7 @@ export function registerSockets(io: SocketIOServer, deps: SocketDeps): void {
 
     // Только подсказка о записанной сущности. Присланные текст, details и
     // projectId не транслируются: их могли подделать или взять из чужого проекта.
-    for (const event of ['tag:linked', 'tag:updated', 'equipment:conflict'] as const) {
+    for (const event of ['tag:linked', 'tag:updated'] as const) {
       socket.on(event, (data) => {
         void (async () => {
           const actor = uid ? await getAuthUser(uid) : null;

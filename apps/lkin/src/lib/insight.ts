@@ -38,15 +38,6 @@ export interface CheckResult {
   hidden: { id: string; title: string; count: number }[];
 }
 
-export interface ParamChange { group: string; key: string; was: string; now: string; kind: 'added' | 'removed' | 'changed' }
-
-export interface ChangeEntry {
-  id: string; at: string; elementId: string; itemCode: string; where: string;
-  version: number; changeType: string; changes: ParamChange[]; route: string;
-}
-
-export interface ChangeList { since: string | null; until: string; total: number; entries: ChangeEntry[] }
-
 export interface SearchHit {
   kind: string; id: string; title: string; subtitle: string; route: string; score: number;
 }
@@ -80,16 +71,12 @@ async function getJson<T>(url: string, fallback: T): Promise<T> {
 
 export const EMPTY_USAGE: UsageResult = { found: false, kind: 'tag', id: '', title: '', subtitle: '', total: 0, groups: [] };
 export const EMPTY_CHECK: CheckResult = { projectId: '', projectName: '', at: '', total: 0, critical: 0, warning: 0, info: 0, groups: [], hidden: [] };
-export const EMPTY_CHANGES: ChangeList = { since: null, until: '', total: 0, entries: [] };
 
 export const fetchWhereUsed = (kind: UsageKind, id: string, projectId?: string) =>
   getJson<UsageResult>(`/api/insight/where-used?${qs({ kind, id, projectId })}`, EMPTY_USAGE);
 
 export const fetchCheck = (projectId?: string) =>
   getJson<CheckResult>(`/api/insight/check?${qs({ projectId })}`, EMPTY_CHECK);
-
-export const fetchChanges = (projectId?: string, days = 14) =>
-  getJson<ChangeList>(`/api/insight/changes?${qs({ projectId, days })}`, EMPTY_CHANGES);
 
 export const fetchSearch = (q: string, projectId?: string) =>
   getJson<{ hits: SearchHit[] }>(`/api/insight/search?${qs({ q, projectId })}`, { hits: [] }).then(r => r.hits || []);

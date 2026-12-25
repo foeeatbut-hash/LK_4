@@ -93,7 +93,7 @@ async function main() {
     const app = express();
     app.use(express.json({ limit: '10mb' }));
     app.use((req, _res, next) => { (req as any).authUser = { id: req.header('x-test-user') || 'fixture-user', name: 'Инженер', role: 'ADMIN', isActive: true }; next(); });
-    registerTagRoutes(app, { io: {} as any, notifyAll: async () => {} });
+    registerTagRoutes(app);
     registerTagProcurementRoutes(app);
     server = await new Promise<any>((resolve) => { const l = app.listen(0, '127.0.0.1', () => resolve(l)); });
     const origin = `http://127.0.0.1:${server.address().port}`;

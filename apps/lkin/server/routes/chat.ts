@@ -19,6 +19,7 @@ import { resolveNewAttachments, releaseChatFiles, checkMessageText, uploaderPath
 import { registerChatUploadRoutes, streamChatChunks } from './chatUploads.js';
 import { registerChatStateRoutes } from './chatState.js';
 import { EDIT_WINDOW_MS, FEED_ONLY, canSeeMessageTopic, checkSendExtras, decorateMessages, isMuted, recordMentions, visibleTopics, whoSeesTopic } from '../services/chatState.js';
+import { readElements, UNIT_CODE } from '../equipment/tree.js';
 
 // Корпоративный мессенджер: личные и групповые чаты, вложения, реакции,
 // закрепы, пересылка и подсказки по тегам.
@@ -564,26 +565,14 @@ export function registerChatRoutes(app: Express, deps: ChatDeps): void {
       const cleanTag = String(tag);
       const hidden = await hiddenProjectsOf(actorId(req), isPrivilegedUser((req as any).authUser));
       const visible = { notIn: hidden };
-      const element = await prisma.componentElement.findFirst({
-        where: {
-          monoblock: { system: { projectId: projectId ? String(projectId) : visible } },
-          OR: [
-            { itemCode: cleanTag },
-            { name: cleanTag },
-            { id: cleanTag },
-            { tags: { some: { identifier: containsInsensitive(cleanTag) } } }
-          ]
-        },
-        include: {
-          tags: true,
-          monoblock: { include: { system: true } }
-        }
-      });
+      const pid = projectId ? String(projectId) : '';
+      // Без проекта позицию не ищем: одинаковые коды есть в каждом
+      const found = pid ? (await readElements(prisma, pid)).find((c) => c.id === cleanTag || c.itemCode === cleanTag || c.name === cleanTag || c.tags.some((t) => t.identifier.toLowerCase() === cleanTag.toLowerCase())) : undefined;
+      const element = found ? { id: found.id, name: found.name, itemCode: found.itemCode, tags: found.tags } : null;
 
       // Тег реестра ищем и в текущем проекте, и вне его: тег из соседнего
       // проекта — это не «не найден», это другой разговор, и сказать о нём надо
       // прямо, а не отправлять человека искать самому
-      const pid = projectId ? String(projectId) : '';
       const tagRow = await prisma.tag.findFirst({
         where: { identifier: cleanTag, projectId: pid || visible },
         select: { id: true, identifier: true, projectId: true },
@@ -608,7 +597,7 @@ export function registerChatRoutes(app: Express, deps: ChatDeps): void {
       const cleanProjId = projectId ? String(projectId) : undefined;
       const hidden = await hiddenProjectsOf(actorId(req), isPrivilegedUser((req as any).authUser));
 
-      const suggestions: Array<{ text: string; description: string; elementId?: string }> = [];
+      const suggestions: Array<{ text: string; description: string }> = [];
 
       // 1. Fetch tags matching cleanQuery
       const tags = await prisma.tag.findMany({
@@ -626,33 +615,11 @@ export function registerChatRoutes(app: Express, deps: ChatDeps): void {
         });
       }
 
-      // 2. Fetch component elements matching cleanQuery
-      const elements = await prisma.componentElement.findMany({
-        where: {
-          monoblock: { system: { projectId: cleanProjId || { notIn: hidden } } },
-          OR: [
-            { itemCode: containsInsensitive(cleanQuery) },
-            { name: containsInsensitive(cleanQuery) }
-          ]
-        },
-        include: {
-          monoblock: {
-            include: {
-              system: true
-            }
-          }
-        },
-        take: 20
-      });
-
+      // 2. Позиции «Оборудования» выбранного проекта
+      const elements = cleanProjId ? (await readElements(prisma, cleanProjId)).filter((c) => c.itemCode !== UNIT_CODE && `${c.itemCode}\n${c.name}`.toLowerCase().includes(cleanQuery)).slice(0, 20) : [];
       for (const el of elements) {
-        const systemName = el.monoblock?.system?.name || '';
-        const monoName = el.monoblock?.name || '';
-        suggestions.push({
-          text: el.itemCode || el.name,
-          description: `Оборудование: ${el.name} | [${systemName} > ${monoName}]`,
-          elementId: el.id
-        });
+        const { name, system } = el.monoblock;
+        suggestions.push({ text: el.tags[0]?.identifier || el.itemCode || el.name, description: `Оборудование: ${el.name} | ${[system.name, name].filter(Boolean).join(' > ')}` });
       }
 
       // Deduplicate suggestions by text

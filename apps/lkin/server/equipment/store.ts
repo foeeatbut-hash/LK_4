@@ -4,6 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { applyChanges, Clash, joinState, stamp, type Change, type OwnerRow, type ProjectState } from '../../equipment/units/docs.js';
+import { positionsOf } from '../../equipment/units/positions.js';
+import { boundElements, notifyExporters } from '../e3Impact.js';
 import { AppError, broadcast, getPrisma, onDatabaseSwapped } from '../context.js';
 import { withDbLock } from '../dbLock.js';
 import { dropTags, giveTags, syncTags } from '../tags/service.js';
@@ -75,6 +77,15 @@ export function cleanChanges(raw: unknown): Change[] {
 /** Принесены ли данные из файлов: на это отдельное право «Импорт из бланков» */
 export const fromFiles = (list: Change[]): boolean => list.some((c) => (c.op === 'new' ? !!(c.doc.src.o || c.doc.src.m) : c.op === 'src' && !!(c.src.o || c.src.m)));
 
+/** Загрузка файла задела позиции, стоящие в схеме E3: об этом узнаёт тот, кто их выгружал */
+async function tellExporters(projectId: string, before: ProjectState, after: ProjectState, actorId: string | null): Promise<void> {
+  const db = getPrisma();
+  if (!(await boundElements(db, projectId)).length) return;
+  const marks = (S: ProjectState) => new Map(positionsOf(projectId, S).map((p) => [p.id, stamp([p.name, p.brand, p.groups, p.insideId])]));
+  const a = marks(before), b = marks(after);
+  await notifyExporters(db, projectId, new Set([...a].filter(([id, m]) => b.get(id) !== m).map(([id]) => id)), actorId);
+}
+
 export interface SaveInput { changes: Change[]; give: string[]; drop: string[]; /** Номер правки: своё окно узнаёт по нему себя */ op?: string }
 
 /**
@@ -83,6 +94,7 @@ export interface SaveInput { changes: Change[]; give: string[]; drop: string[]; 
  */
 export async function saveChanges(projectId: string, input: SaveInput, actor: Actor): Promise<{ revs: Record<string, string> }> {
   // Замок общий с «Тегами»: номера тегов считаются по составу, и двое сразу дали бы один номер дважды
+  let notify: () => Promise<unknown> = async () => 0;
   const revs = await withDbLock<Record<string, string>>(`tags:${projectId}`, () => getPrisma().$transaction(async (tx: any) => {
     const rows = new Map((await readRows(tx, projectId)).map((r) => [r.key, r]));
     let next: Map<string, OwnerRow | null>;
@@ -107,13 +119,15 @@ export async function saveChanges(projectId: string, input: SaveInput, actor: Ac
     const flush = async () => { if (!batch.length) return; try { await tx.equipmentRecord.createMany({ data: batch }); } catch (e: any) { if (e?.code === 'P2002') throw lost(); throw e; } batch = []; size = 0; };
     for (const m of made) { if (batch.length >= CHUNK || size + m.body.length * 2 > PACK_BYTES) await flush(); batch.push(m); size += m.body.length * 2; }
     await flush();
-    const same = joinState([...rows.values()].map((r) => (next.has(r.key) ? next.get(r.key)! : r)).filter(Boolean).concat([...next.values()].filter((r): r is OwnerRow => !!r && !rows.has(r.key)))).same;
+    const after = joinState([...new Map<string, OwnerRow | null>([...rows, ...next]).values()].filter((r): r is OwnerRow => !!r)), same = after.same;
+    if (fromFiles(input.changes)) notify = () => tellExporters(projectId, joinState([...rows.values()]), after, actor.id);
     const ids = (keys: string[]) => keys.map((k) => posId(projectId, same[k] || k));
     if (input.drop.length) await dropTags(tx, projectId, ids(input.drop), actor);
     await syncTags(tx, projectId, actor);
     if (input.give.length) await giveTags(tx, projectId, ids(input.give), actor);
     return revs;
   }, { timeout: 120_000, maxWait: 20_000 }));
+  void notify().catch((e) => console.error('[E3] Уведомление о загрузке не отправлено:', e?.message || e));
   const keys = [...new Set(input.changes.map((c) => c.key))];
   broadcast('equipment:changed', { projectId, by: actor.name, op: input.op || '', keys: keys.length <= 60 ? keys : [] });
   broadcast('tags:changed', { projectId });

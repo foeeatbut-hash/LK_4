@@ -30,12 +30,3 @@ export async function catalogForProject(prisma: any, projectId?: string, source:
   };
   return { ...common, components: source === 'project' ? [] : common.components, families: [...families, ...rows.map(familyDocument)], meta, projectId, hasProjectCatalog: rows.length > 0 };
 }
-
-export async function elementProjectId(prisma: any, el: any): Promise<string> {
-  const projectId = el.monoblock?.system?.projectId || (await prisma.monoblock.findUnique({ where: { id: el.monoblockId }, include: { system: true } }))?.system?.projectId;
-  if (!projectId || !await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } })) throw new DocflowPlanError('Проект оборудования не найден', 404);
-  return projectId;
-}
-export async function catalogForElement(prisma: any, el: any, source: ProjectCatalogSource = 'effective') {
-  return catalogForProject(prisma, await elementProjectId(prisma, el), source);
-}

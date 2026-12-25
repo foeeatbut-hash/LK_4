@@ -9,7 +9,7 @@ import type { UsageKind } from '../lib/insight';
  * связи объекта, из связей в историю его правок. Отдельные окна пришлось бы
  * закрывать по одному.
  */
-export type InsightMode = 'where' | 'check' | 'changes';
+export type InsightMode = 'where' | 'check';
 
 interface Target { kind: UsageKind; id: string }
 
@@ -26,7 +26,6 @@ interface InsightState {
 
   openWhere: (kind: UsageKind, id: string, fromCurrent?: boolean) => void;
   openCheck: () => void;
-  openChanges: () => void;
   goBack: () => void;
   close: () => void;
 
@@ -56,7 +55,6 @@ export const useInsightStore = create<InsightState>((set, get) => ({
     });
   },
   openCheck: () => set({ mode: 'check', target: null, back: null, paletteOpen: false }),
-  openChanges: () => set({ mode: 'changes', target: null, back: null, paletteOpen: false }),
   goBack: () => {
     const b = get().back;
     if (b) set({ mode: b.mode, target: b.target, back: null });

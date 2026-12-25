@@ -6,8 +6,8 @@
  *    исключение. Маршрут, которого нет нигде, после перехода на «закрыто по
  *    умолчанию» отвечает 403 всем, кроме администратора — набор это ловит,
  *    пока ни один сотрудник на это не наткнулся.
- * 2. Новые правила (E1, E2, E4, E6, E11, E-new1, E-new2, R2S-1, R2S-2, R2S-4,
- *    R2S-5, R2S-6, R2S-9, M6): без права — отказ, с правом — проходит. Право
+ * 2. Новые правила (E4, E6, E11, E-new, R2S-1, R2S-4,
+ *    R2S-5, R2S-9, M6): без права — отказ, с правом — проходит. Право
  *    считается так же, как в окне (can из src/lib/permissions.ts): от должности
  *    и лично. Так проверяется и то, что кнопка у человека с правом проходит шлюз.
  * 3. Неизвестная запись закрыта, чтение открыто.
@@ -100,22 +100,8 @@ const passes = (user: PermUser, method: string, route: string, body?: unknown): 
   return [v.rule, ...(v.rule.also || [])].every(r => can(user, r.perm));
 };
 const cases: Array<{ id: string; method: string; route: string; perms: string[]; body?: unknown }> = [
-  { id: 'E1', method: 'DELETE', route: '/api/systems/s1', perms: ['equipment.manage'] },
-  { id: 'E2', method: 'DELETE', route: '/api/equipment/component/c1', perms: ['equipment.manage'] },
-  { id: 'E2', method: 'POST', route: '/api/equipment/component/c1/position', perms: ['equipment.manage'] },
-  { id: 'E2', method: 'POST', route: '/api/equipment/monoblock/m1/position', perms: ['equipment.manage', 'tags.manage'], body: { tag: 'V01' } },
-  { id: 'E2', method: 'POST', route: '/api/equipment/component/c1/tag', perms: ['equipment.manage', 'tags.manage'] },
-  { id: 'E2', method: 'POST', route: '/api/components/c1/tags/t1', perms: ['equipment.manage', 'tags.manage'] },
-  { id: 'E2', method: 'DELETE', route: '/api/components/c1/tags/t1', perms: ['equipment.manage', 'tags.manage'] },
-  { id: 'E-new1', method: 'POST', route: '/api/equipment/component/c1/resolve', perms: ['equipment.manage'] },
-  { id: 'E-new1', method: 'POST', route: '/api/equipment/component/c1/override', perms: ['equipment.manage'] },
-  { id: 'E-new1', method: 'POST', route: '/api/components/c1/accept-field', perms: ['equipment.manage'] },
-  { id: 'E-new1', method: 'POST', route: '/api/components/c1/manual-edit-field', perms: ['equipment.manage'] },
-  { id: 'E-new2', method: 'POST', route: '/api/equipment/categories', perms: ['equipment.manage'] },
-  { id: 'R2S-2', method: 'POST', route: '/api/import-jobs', perms: ['equipment.import'] },
+  { id: 'E-new', method: 'POST', route: '/api/projects/p1/equipment/changes', perms: ['equipment.manage'] },
   { id: 'R2S-4', method: 'POST', route: '/api/projects/p1/e3-attribute-upload/apply', perms: ['equipment.manage'] },
-  { id: 'R2S-6', method: 'PUT', route: '/api/import/symbols', perms: ['equipment.import'] },
-  { id: 'R2S-6', method: 'DELETE', route: '/api/import/symbols', perms: ['equipment.import'] },
   { id: 'R2S-1', method: 'DELETE', route: '/api/projects/null/trash', perms: ['files.delete'] },
   { id: 'R2S-5', method: 'POST', route: '/api/desktop/move', perms: ['files.upload'] },
   { id: 'R2S-5', method: 'POST', route: '/api/desktop/folder', perms: ['files.upload'] },
@@ -136,14 +122,10 @@ for (const c of cases) {
   check(`${label} — с правом лично проходит`, passes(userWith(c.perms, 'personal'), c.method, c.route, c.body));
   check(`${label} — с правом от должности проходит`, passes(userWith(c.perms, 'role'), c.method, c.route, c.body));
 }
-// Ручная позиция без тега требует только правки оборудования
-check('E2: позиция без тега — хватает правки оборудования', passes(userWith(['equipment.manage'], 'role'), 'POST', '/api/equipment/component/c1/position', { name: 'x' }));
 // Хвостовой слеш и регистр шлюз убирает сам, но правило не должно на этом ломаться
-check('правило с хвостовым слешем', permRuleFor('DELETE', '/api/systems/s1/')?.perm === 'equipment.manage');
+check('правило с хвостовым слешем', permRuleFor('POST', '/api/projects/p1/equipment/changes/')?.perm === 'equipment.manage');
 // Предпросмотры ничего не пишут и права не требуют
 check('R2S-4: план книги E3 без права', passes(userWith([], 'role'), 'POST', '/api/projects/p1/e3-attribute-upload/plan'));
-// Отмена партии: решает обработчик (автор или право импорта)
-check('R2S-2: отмена партии — исключение для обработчика', gateVerdict('POST', '/api/import-jobs/b1/cancel').kind === 'exempt');
 // C6 и R2S-8 — вопросы к владельцу: поведение прежнее
 check('C6: распаковка архива пока без «Загрузки файлов»', writeExemptionFor('POST', '/api/archives/a1/extract')?.kind === 'вопрос');
 check('C6: «Вложение → в Проводник» пока без «Загрузки файлов»', writeExemptionFor('POST', '/api/mail/attachments/a1/to-explorer')?.kind === 'вопрос');

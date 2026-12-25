@@ -4,8 +4,8 @@
  * Тот же порядок, что у загрузки справочника атрибутов (E3AttributesImport):
  * сервер ничего не пишет, пока человек не увидел план. Здесь в плане главное —
  * ошибки ключей (строка без ID, чужой ID, чужой тег): они названы с листом и
- * номером строки, а такие строки не записываются. Отмена идёт тем же маршрутом,
- * что у импорта расчёта: данные КИП пишутся в характеристики позиции.
+ * номером строки, а такие строки не записываются. Отмена отправляет
+ * обратные правки в «Оборудование»: данные КИП лежат в характеристиках позиции.
  */
 import React from 'react';
 import { Dialog, Btn } from '../ui';
@@ -42,30 +42,28 @@ export const planUploadRequest = async (projectId: string, file: File): Promise<
   return { plan: r.plan, issues: r.issues || [], sheets };
 };
 export const applyUploadRequest = (projectId: string, sheets: UploadPreview['sheets']) =>
-  post(`${base(projectId)}/apply`, { sheets }) as Promise<{ batchId: string; written: number; values: number; errors: unknown[] }>;
+  post(`${base(projectId)}/apply`, { sheets }) as Promise<{ undo: unknown[]; written: number; values: number; errors: unknown[] }>;
 
-// ── Последняя загрузка: помнится в браузере, как последний импорт расчёта ──
+// ── Последняя загрузка: помнится в браузере, обратные правки к ней прислал сервер ──
 const KEY = (projectId: string) => `flux_e3_upload_${projectId}`;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-export function rememberUpload(projectId: string, batchId: string, written: number): void {
-  try { localStorage.setItem(KEY(projectId), JSON.stringify({ batchId, written, at: Date.now() })); } catch (_) { /* приватный режим */ }
+export interface LastUpload { undo: unknown[]; written: number; at: number }
+export function rememberUpload(projectId: string, undo: unknown[], written: number): void {
+  try { localStorage.setItem(KEY(projectId), JSON.stringify({ undo, written, at: Date.now() })); } catch (_) { forgetUpload(projectId); /* приватный режим или не поместилось */ }
 }
-export function lastUpload(projectId: string): { batchId: string; written: number; at: number } | null {
+export function lastUpload(projectId: string): LastUpload | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY(projectId)) || 'null');
-    return v?.batchId && Date.now() - v.at < WEEK ? v : null;
+    return v?.undo?.length && Date.now() - v.at < WEEK ? v : null;
   } catch (_) { return null; }
 }
 export const forgetUpload = (projectId: string) => { try { localStorage.removeItem(KEY(projectId)); } catch (_) { /* приватный режим */ } };
 
-/** Отмена загрузки: сначала план, потом подтверждение, потом запись */
-export async function undoUpload(batchId: string): Promise<{ restored: number; skipped: number }> {
-  const plan = await (await fetch(`/api/equipment/import-undo/${encodeURIComponent(batchId)}`)).json();
-  const n = (plan.restore || []).length;
-  if (!n) throw new Error(plan.skip?.length ? 'Позиции уже правили после загрузки — отменять нечего' : 'Отменять нечего');
-  const ok = await useModalStore.getState().openConfirm('Отменить загрузку книги?', `Значения КИП вернутся к прежним у ${count(n, 'позиция', 'позиции', 'позиций')}.${plan.skip?.length ? ` Пропустим (правили после загрузки): ${plan.skip.length}.` : ''}`, { confirmLabel: 'Отменить загрузку', tone: 'danger' });
+/** Отмена загрузки: после подтверждения. Если те же значения правили после загрузки, сервер не меняет ничего и говорит об этом */
+export async function undoUpload(projectId: string, last: LastUpload): Promise<void> {
+  const ok = await useModalStore.getState().openConfirm('Отменить загрузку книги?', `Значения КИП вернутся к прежним: ${count(last.written, 'позиция', 'позиции', 'позиций')}.`, { confirmLabel: 'Отменить загрузку', tone: 'danger' });
   if (!ok) throw new Error('');
-  return post('/api/equipment/import-undo', { batchId });
+  await post(`/api/projects/${encodeURIComponent(projectId)}/equipment/changes`, { changes: last.undo });
 }
 
 const Names = ({ names, label }: { names: string[]; label: string }) => (

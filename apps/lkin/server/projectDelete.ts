@@ -268,7 +268,7 @@ export async function deleteProjectData(
   await tx.chatMessage.updateMany({ where: { linkedProjectId: projectId }, data: { linkedProjectId: null } });
 
   // ── Настройки, привязанные к проекту или его позициям (AppSetting.key) ──
-  await e.where('appSetting', { key: { in: [`e3_profile:${projectId}`, `e3_layout:${projectId}`] } });
+  await e.where('appSetting', { key: { in: [`e3_profile:${projectId}`, `e3_layout:${projectId}`, `equipment_document_bindings:project:v2:${encodeURIComponent(projectId)}`] } });
   await e.within('appSetting', 'key', elementIds.map(id => `equipment_catalog_binding:${id}`));
   for (const part of chunks(elementIds, 100)) {
     await e.where('appSetting', { OR: part.map(id => ({ key: { startsWith: `equipment_catalog_history:${id}:` } })) });

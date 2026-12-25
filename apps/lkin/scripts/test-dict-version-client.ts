@@ -22,7 +22,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { dictChanges, dictNamesOf, orderOf } from '../src/components/dictionary/changeRules';
 import { putItem, deleteItem, createItem, refusalOf, needsReread, settleWrite, versionOf, withItem, findItem } from '../src/components/dictionary/dictWrite';
-import { writeVersioned } from '../src/components/equipment/versionedWrite';
+import { writeVersioned } from '../src/components/conflict/versionedWrite';
 import { dataService } from '../src/services/dataService';
 import { RECORD_GONE, RECORD_OPEN, VERSION_CONFLICT } from '../src/lib/refusalTexts';
 

@@ -11,7 +11,7 @@ import {
   type ProjectSnapshot, type ElementLite, type TagLite,
 } from '../server/insight.js';
 import {
-  projectCheck, missingKeyParams, hasParam, diffSpecs, flatten, changeList, plural,
+  projectCheck, missingKeyParams, hasParam, plural,
 } from '../server/insightRules.js';
 import { overrideKey } from '../server/specUtils.js';
 
@@ -31,12 +31,12 @@ const tag = (over: Partial<TagLite> = {}): TagLite => ({
 const el = (over: Partial<ElementLite> = {}): ElementLite => ({
   id: 'e1', name: 'бл2.1', itemCode: 'бл2.1', equipType: 'ВЕНТИЛЯТОР',
   systemId: 's1', systemName: 'у1', monoblockName: 'мн1',
-  status: 'OK', hasConflict: false, conflictType: '', paramConflicts: [],
+  status: 'OK',
   params: [
     { group: 'Аэродинамика', key: 'Расход воздуха', value: '5000', unit: 'м3/ч' },
     { group: 'Аэродинамика', key: 'Полное давление', value: '850', unit: 'Па' },
   ],
-  tagIds: ['t1'], tagCodes: ['AHU-2'], version: 1, updatedAt: null, ...over,
+  tagIds: ['t1'], tagCodes: ['AHU-2'], ...over,
 });
 
 const snap = (over: Partial<ProjectSnapshot> = {}): ProjectSnapshot => ({
@@ -78,7 +78,7 @@ ok('одинарная черта правкой не считается (ина
 ok('мусор вместо JSON не роняет разбор', paramsOf('{кривой', null).length === 0);
 ok('актуальность берёт худшее',
   actualityOf({ descriptions: [{ status: 'actual' }, { status: 'critical' }] }) === 'critical');
-ok('без описаний — черновик', actualityOf({}) === 'draft');
+ok('без описаний — без отметки', actualityOf({}) === 'none');
 ok('разметка из заметки убирается', plainText('<p>Проверить <b>AHU-2</b></p>') === 'Проверить AHU-2');
 
 // ── 3. Где используется ─────────────────────────────────────────────────────
@@ -143,17 +143,6 @@ ok('на здоровом проекте пусто по критичным', cl
 ok('и группы без замечаний не показываются', clean.groups.every(g => g.count > 0));
 
 const ids = (r: any) => r.groups.map((g: any) => g.id);
-const conflict = projectCheck(snap({ elements: [el({ hasConflict: true, conflictType: 'ORPHANED_TAG' })] }));
-ok('конфликт импорта замечен', ids(conflict).includes('element-conflict'));
-ok('и он критический', conflict.groups.find((g: any) => g.id === 'element-conflict')?.severity === 'critical');
-ok('причина конфликта по-русски',
-  /без своего элемента/.test(conflict.groups.find((g: any) => g.id === 'element-conflict')!.findings[0].subtitle));
-
-const pconf = projectCheck(snap({
-  elements: [el({ paramConflicts: [{ group: 'Аэродинамика', key: 'Расход', oldValue: '5000', newValue: '5600' }] })],
-}));
-ok('расхождение значений замечено', ids(pconf).includes('param-conflict'));
-
 const dup = projectCheck(snap({ tags: [tag(), tag({ id: 't2' })], elements: [el({ tagIds: ['t1', 't2'] })] }));
 ok('дубль обозначения замечен', ids(dup).includes('duplicate-tag'));
 ok('дубль ведёт на панель дублей',
@@ -199,34 +188,6 @@ ok('отключённое правило не показывается', !ids(m
 ok('а включённое — показывается', ids(projectCheck(snap({ tags: [tag({ brand: '' })] }))).includes('tag-without-brand'));
 ok('счётчики считают только показанные группы',
   muted.total === muted.groups.reduce((s: number, g: any) => s + g.count, 0));
-
-// ── 8. Лист изменений ───────────────────────────────────────────────────────
-
-console.log('8. Лист изменений');
-const before = JSON.stringify({ groups: [{ title: 'Аэродинамика', params: [{ key: 'Расход', value: '5000' }, { key: 'Давление', value: '800' }] }] });
-const after = JSON.stringify({ groups: [{ title: 'Аэродинамика', params: [{ key: 'Давление', value: '850' }, { key: 'Расход', value: '5000' }, { key: 'Мощность', value: '3' }] }] });
-const d = diffSpecs(before, after);
-ok('изменённое значение найдено', d.some(x => x.key === 'Давление' && x.was === '800' && x.now === '850'));
-ok('добавленное найдено', d.some(x => x.key === 'Мощность' && x.kind === 'added'));
-ok('неизменное не попало в лист', !d.some(x => x.key === 'Расход'), d.map(x => x.key));
-// Порядок параметров при импорте меняется — сравнение по позиции показало бы
-// изменённым весь список
-ok('перестановка сама по себе не изменение', d.length === 2, d.map(x => x.key));
-ok('удалённое помечено', diffSpecs(before, JSON.stringify({ groups: [{ title: 'Аэродинамика', params: [{ key: 'Расход', value: '5000' }] }] }))
-  .some(x => x.key === 'Давление' && x.kind === 'removed'));
-ok('одинаковые группы с разными названиями не путаются',
-  flatten(JSON.stringify({ groups: [{ title: 'А', params: [{ key: 'X', value: '1' }] }, { title: 'Б', params: [{ key: 'X', value: '2' }] }] }))['Б|X'].value === '2');
-
-const byId = new Map([['e1', el()]]);
-const list = changeList([
-  { id: 'h1', elementId: 'e1', version: 2, changedAt: new Date().toISOString(), oldSpecs: before, newSpecs: after, changeType: 'UPDATE' },
-  { id: 'h2', elementId: 'e1', version: 3, changedAt: new Date().toISOString(), oldSpecs: before, newSpecs: before, changeType: 'UPDATE' },
-], null, byId as any);
-ok('запись с изменениями попала в лист', list.entries.length === 1, list.entries.map(e => e.id));
-ok('пустая запись выброшена', !list.entries.some(e => e.id === 'h2'));
-ok('в листе видно, где элемент', list.entries[0].where === 'у1 · мн1');
-ok('заведение элемента остаётся даже без разницы',
-  changeList([{ id: 'h3', elementId: 'e1', version: 1, changedAt: '', oldSpecs: null, newSpecs: before, changeType: 'CREATE' }], null, byId as any).entries.length === 1);
 
 // ── 9. Общий поиск ──────────────────────────────────────────────────────────
 

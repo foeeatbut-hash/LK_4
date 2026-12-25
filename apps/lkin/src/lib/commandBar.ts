@@ -23,7 +23,6 @@ export type BarRun =
   | { kind: 'ask'; query: string }
   | { kind: 'where'; usageKind: string; id: string }
   | { kind: 'check' }
-  | { kind: 'changes' }
   | { kind: 'remind'; at: number; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'fill'; text: string }
@@ -65,7 +64,6 @@ export const SLASH: SlashCmd[] = [
   { name: 'заметка', hint: 'текст', about: 'Новая заметка в Блокноте', icon: 'note', needsRest: true },
   { name: 'переведи', hint: 'текст', about: 'Перевести в Переводчике', icon: 'translate', needsRest: true },
   { name: 'проверка', hint: '', about: 'Проверка проекта перед выпуском', icon: 'check', needsRest: false },
-  { name: 'изменения', hint: '', about: 'Что изменилось в оборудовании', icon: 'history', needsRest: false },
 ];
 
 /** Разбор строки на команду и остаток. Не команда — null */
@@ -288,7 +286,6 @@ export function suggest(text: string, src: BarSource, now = Date.now()): BarItem
 function runOf(cmd: SlashCmd, rest: string, src: BarSource, now: number): BarRun {
   switch (cmd.name) {
     case 'проверка': return { kind: 'check' };
-    case 'изменения': return { kind: 'changes' };
     case 'найди': return { kind: 'ask', query: rest };
     case 'заметка': return { kind: 'note', text: rest };
     case 'переведи': return { kind: 'translate', text: rest };

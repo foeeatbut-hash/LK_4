@@ -12,7 +12,7 @@
  * Модуль без React: его использует экран Guide и вызов F в Мессенджере.
  */
 import {
-  guideSummary, guideTags, guideComponents, guideTagLookup, guideSpec, guideRevisions, guideFiles,
+  guideSummary, guideTags, guideComponents, guideTagLookup, guideSpec, guideFiles,
   type GuideTag, type GuideComponent, type GuideSpecRow,
 } from './projects';
 import { parseQuestion, FIELDS, EQUIPMENT_TYPES, type ParsedQuestion, type FieldType } from './questionParser';
@@ -72,6 +72,7 @@ const openComponentAction = (c: { id: string; name: string }): GuideAction =>
 // ── Классификация актуальности ──
 
 const ACTUALITY_RU: Record<string, string> = {
+  none: 'без отметки',
   actual: 'актуален', warning: 'есть предупреждение', critical: 'критично устарел',
   info: 'есть заметка', draft: 'черновик — данные не подтверждены',
 };
@@ -87,7 +88,7 @@ const STAGE_WORDS: Array<{ re: RegExp; stage: string }> = [
 
 const GLOSSARY: Array<{ keys: string[]; term: string; text: string }> = [
   { keys: ['тег'], term: 'Тег', text: 'Тег — буквенно-цифровое обозначение объекта на проекте, например 3700-B08-DW-002B. По нему позицию узнают чертежи, спецификации и закупки. Латинская B и кириллическая В выглядят одинаково, но это разные символы — код копируют без изменений.' },
-  { keys: ['ревизия', 'версия'], term: 'Ревизия', text: 'Ревизия документа — его выпущенный вариант. Ревизии пишутся латиницей: A, B, C … без I и O, после букв — цифры 0, 1, 2 …; ведутся в «Документообороте». Новая ревизия расчёта в «Оборудовании» сравнивается с записанными значениями: принять изменение или оставить своё решает только человек (✓ или ✎).' },
+  { keys: ['ревизия', 'версия'], term: 'Ревизия', text: 'Ревизия документа — его выпущенный вариант. Ревизии пишутся латиницей: A, B, C … без I и O, после букв — цифры 0, 1, 2 …; ведутся в «Документообороте». Новая ревизия расчёта в «Оборудовании» сравнивается с записанными значениями: что принять, решает человек.' },
   { keys: ['моноблок'], term: 'Моноблок', text: 'Моноблок — сборка внутри системы (например, приточная установка), состоящая из компонентов: вентилятора, клапана, фильтра. Структура проекта: проект → система → моноблок → компонент → характеристики.' },
   { keys: ['система'], term: 'Система', text: 'Система — часть проекта (например, П1 — венткамера), которая объединяет оборудование одного назначения. Категории по умолчанию: центральные кондиционеры, радиальные вентиляторы, клапаны, воздушные завесы.' },
   { keys: ['компонент', 'позиция'], term: 'Компонент', text: 'Компонент — отдельная позиция оборудования внутри моноблока: вентилятор, клапан, фильтр. У него свои характеристики и свои теги, отличные от главного тега установки.' },
@@ -145,11 +146,11 @@ const DIAGNOSTICS: Diagnostic[] = [
     keys: ['конфликт ревиз', 'ревизия конфликт', 'было стало'],
     title: 'Конфликт ревизии',
     happened: 'Новый расчёт отличается от сохранённых характеристик.',
-    means: 'Flux показывает старое и новое значение и ждёт решения человека. Сам он значения не меняет, если в настройках оборудования не выбрано «Изменять сразу».',
+    means: 'Программа показывает старое и новое значение и ждёт решения человека. Сама она значения не меняет.',
     check: [
-      'Откройте позицию с надписью «Данные изменились в N параметрах».',
-      'Сравните параметры построчно: старое и новое значение с единицами.',
-      'Если новое верно — нажмите ✓ «Принять значение из расчёта»; если нет — ✎ «Изменить вручную» и сверьтесь с расчётом.',
+      'Загрузите новый расчёт в «Оборудование» и посмотрите список изменений.',
+      'Сравните значения построчно: было и станет.',
+      'Снимите отметку с неверного и нажмите «Принять отмеченное».',
     ],
     action: { kind: 'open-article', label: 'Статья: Оборудование', route: '/guide?article=equipment' },
   },
@@ -469,53 +470,12 @@ async function clarifySystemAnswer(p: ParsedQuestion, ctx: AskContext): Promise<
   });
 }
 
-async function revisionsAnswer(p: ParsedQuestion, ctx: AskContext): Promise<GuideMessage> {
-  const params: Record<string, string | number> = { limit: 10 };
-  if (p.codes[0]) params.tag = p.codes[0];
-  else if (p.systemNames[0]) params.q = p.systemNames[0];
-  else {
-    const word = p.normalized.match(/у\s+([а-яa-z0-9\-]+)/i);
-    if (word) params.q = word[1];
-  }
-  if (inc(p.normalized, 'конфликт')) params.conflicts = 1;
-  const res = await guideRevisions(ctx.userId, ctx.projectId!, params);
-  if (!res.items.length) {
-    return say('Изменений характеристик для этого запроса в журнале нет.', {
-      text: 'Ревизии записываются при загрузке новых расчётов и правках. Если изменений не было, журнал пуст — придумывать историю помощник не будет.',
-      source: sourceOf(ctx, 'Журнал оборудования'),
-    });
-  }
-  const withConflicts = res.items.filter((r) => r.hasConflict);
-  const table = {
-    title: 'Ревизии позиций',
-    columns: ['Позиция', 'Тег', 'Система', 'Изменения (Было → Стало)', 'Когда'],
-    rows: res.items.flatMap((r) => {
-      const rev = r.revisions[0];
-      if (!rev) return [[r.name, r.tags.join(', ') || '—', r.system, r.hasConflict ? '⚠ конфликт ревизии' : '—', '—']];
-      const diff = rev.changes.length
-        ? rev.changes.slice(0, 3).map((c) => `${c.key}: ${c.old} → ${c.new}`).join('; ') + (rev.changes.length > 3 ? ` (+${rev.changes.length - 3})` : '')
-        : 'без изменений значений';
-      return [[`${r.name} (v${rev.version})`, r.tags.join(', ') || '—', r.system, diff, new Date(rev.changedAt).toLocaleDateString('ru-RU')]];
-    }),
-    total: res.total,
-  };
-  return say(
-    withConflicts.length
-      ? `Найдено позиций: ${res.total}, из них с конфликтом ревизии: ${withConflicts.length}.`
-      : `Последние изменения характеристик: ${res.total} поз.`,
-    {
-      outcome: `Ревизии: ${res.total} поз.${withConflicts.length ? ` Конфликтов: ${withConflicts.length}` : ''}`,
-      text: withConflicts.length
-        ? 'Есть позиции с конфликтом ревизии: новая поставка отличается от сохранённых характеристик. Принять или отклонить ревизию может только человек — в карточке позиции.'
-        : 'Ревизии записываются при загрузке новых расчётов и правках характеристик.',
-      table,
-      actions: [
-        { kind: 'navigate', label: 'Открыть Оборудование', route: '/equipment' },
-        { kind: 'open-article', label: 'Что делать при конфликте', route: '/guide?article=equipment' },
-      ],
-      source: sourceOf(ctx, 'Журнал оборудования'),
-    },
-  );
+function revisionsAnswer(ctx: AskContext): GuideMessage {
+  return say('История изменений оборудования не ведётся.', {
+    text: 'В «Оборудовании» видны текущие данные. У исправленного значения показано, что было в файле.',
+    actions: [{ kind: 'navigate', label: 'Открыть Оборудование', route: '/equipment' }],
+    source: sourceOf(ctx, 'Оборудование'),
+  });
 }
 
 async function filesAnswer(p: ParsedQuestion, ctx: AskContext): Promise<GuideMessage> {
@@ -673,7 +633,6 @@ async function summaryAnswer(ctx: AskContext, summary?: Awaited<ReturnType<typeo
         { label: 'Позиции оборудования', value: String(s.counts.components) },
         { label: 'Позиции без тега', value: String(s.counts.componentsNoTag) },
         { label: 'Дубликаты тегов', value: String(s.counts.duplicates) },
-        { label: 'Конфликты ревизий', value: String(s.counts.conflicts) },
       ],
     }],
     table: s.categories.length ? {
@@ -785,7 +744,7 @@ export async function answerQuestion(question: string, ctx: AskContext): Promise
         if (a) return [a];
         break;
       }
-      case 'equipment_revision': return [await revisionsAnswer(p, ctx)];
+      case 'equipment_revision': return [revisionsAnswer(ctx)];
       case 'document_search': return [await filesAnswer(p, ctx)];
       case 'open_export': {
         const tour = findBestTour(text, allowEntitlement);

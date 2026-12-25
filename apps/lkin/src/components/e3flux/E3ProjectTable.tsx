@@ -113,7 +113,7 @@ export default function E3ProjectTable({ projectId, projectName, onOpenBook, say
     setBusy(true); setUploadError('');
     try {
       const r = await applyUploadRequest(projectId, preview.sheets);
-      rememberUpload(projectId, r.batchId, r.written); setUndoable(lastUpload(projectId));
+      rememberUpload(projectId, r.undo, r.written); setUndoable(lastUpload(projectId));
       setPreview(null); setReload((n) => n + 1);
       say(`Книга загружена: ${count(r.written, 'позиция', 'позиции', 'позиций')}, значений ${r.values}. Загрузку можно отменить.`, 'success');
     } catch (e: any) { setUploadError(e.message); }
@@ -123,9 +123,9 @@ export default function E3ProjectTable({ projectId, projectName, onOpenBook, say
     if (!undoable) return;
     setBusy(true);
     try {
-      const r = await undoUpload(undoable.batchId);
+      await undoUpload(projectId, undoable);
       forgetUpload(projectId); setUndoable(null); setReload((n) => n + 1);
-      say(`Загрузка отменена: вернулось ${count(r.restored, 'позиция', 'позиции', 'позиций')}`, 'success');
+      say(`Загрузка отменена: вернулось ${count(undoable.written, 'позиция', 'позиции', 'позиций')}`, 'success');
     } catch (e: any) { if (e.message) say(e.message, 'error'); }
     finally { setBusy(false); }
   };

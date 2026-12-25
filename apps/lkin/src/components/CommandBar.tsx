@@ -67,7 +67,6 @@ export default function CommandBar() {
   const close = useInsightStore((s) => s.closePalette);
   const toggle = useInsightStore((s) => s.togglePalette);
   const openCheck = useInsightStore((s) => s.openCheck);
-  const openChanges = useInsightStore((s) => s.openChanges);
   const activeProject = useStore((s) => s.activeProject);
   const user = useStore((s) => s.user);
   const ctx = useAppContext();
@@ -173,7 +172,6 @@ export default function CommandBar() {
       case 'handbook': close(); navigate(`/guide?article=${encodeURIComponent(r.articleId)}`); return;
       case 'ask': close(); openGuideAsk(r.query); return;
       case 'check': close(); openCheck(); return;
-      case 'changes': close(); openChanges(); return;
       case 'note': close(); navigate(`/notes?new=${encodeURIComponent(r.text || 'Новая заметка')}`); return;
       case 'translate': {
         // Строка отдаёт текст Переводчику, а не переводит сама: перевод нужен

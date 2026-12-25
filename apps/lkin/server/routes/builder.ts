@@ -3,7 +3,7 @@ import { getPrisma, onDatabaseSwapped, sendError, broadcast } from '../context.j
 import { nextProjectEntityId } from '../entityIds.js';
 import { emitProjectDataChanged } from '../entityChanged.js';
 import { ensureTables, type TableSpec, type Col } from '../ddl.js';
-import { planTagLinks, type TagLink } from '../equipmentTags.js';
+import { planTagLinks, type TagLink } from '../tagLinkPlan.js';
 import { importPolicyOfProject } from './tagPolicy.js';
 import { validateTag } from '../../equipment/tagPolicy.js';
 import { TAG_SOURCE, tagChangeContext, recordChangeSets, inTagTransaction, createdSet, deletedSet, type TagChangeSet } from '../tagHistory.js';
@@ -381,11 +381,11 @@ export function registerBuilderRoutes(app: Express): void {
         for (const tagId of snap.createdTags || []) {
           const tag = await tx.tag.findUnique({
             where: { id: tagId },
-            include: { componentElements: { select: { id: true } }, mainFiles: { select: { id: true } }, additionalFiles: { select: { id: true } } },
+            include: { mainFiles: { select: { id: true } }, additionalFiles: { select: { id: true } } },
           });
           if (!tag) continue;
           const usedElsewhere = await tx.selectionItem.count({ where: { deletedAt: null, dataJson: { contains: tagId }, id: { notIn: snap.rows.map((r) => r.id) } } });
-          if (tag.componentElements.length || tag.mainFiles.length || tag.additionalFiles.length || tag.equipmentId || usedElsewhere) { keptTags.push(tag.identifier); continue; }
+          if (tag.positionId || tag.mainFiles.length || tag.additionalFiles.length || tag.equipmentId || usedElsewhere) { keptTags.push(tag.identifier); continue; }
           await tx.tag.delete({ where: { id: tagId } });
           gone.push(deletedSet(tag));
           removedTags++;
@@ -512,7 +512,7 @@ export function registerBuilderRoutes(app: Express): void {
           /**
            * План строился в окне, а запрос мог прийти мимо него, и правила
            * тегов проекта с тех пор могли поменять. Поэтому здесь всё то же,
-           * что в applyTagLinks импорта оборудования: правило проверяется ещё
+           * что в плане связей: правило проверяется ещё
            * раз, неоднозначное без выбора не пишется, чужой тег не берётся
            */
           const check = validateTag(l.identifier, policy);
