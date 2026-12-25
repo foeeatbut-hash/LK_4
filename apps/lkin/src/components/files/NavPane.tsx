@@ -15,8 +15,6 @@ import NetworkFolderDialog from './NetworkFolderDialog';
 import { isDiskRoot, type WindowsFileRef } from '../../lib/windowsFiles';
 import { usePlacesStore } from '../../store/placesStore';
 import { useToastStore } from '../../store/toastStore';
-import { DRAFT_MIME, isDraftDrag, parseDraftDrag } from '../../lib/draftsActions';
-import { offerDraftDrop } from '../../store/draftsPublishStore';
 import { FONT_STACK, SIZE, X as T } from './explorerTheme';
 
 /**
@@ -30,9 +28,6 @@ import { FONT_STACK, SIZE, X as T } from './explorerTheme';
  */
 
 const INDENT = 8;
-
-/** Принимают черновик только настоящие папки Windows: у папки-черновика Flux публиковать некуда. */
-const takesDraft = (row: NavRow) => !!row.place?.ref && !row.place.ref.draftId && row.place.kind === 'folder';
 
 /** Куда можно положить: настоящая папка, не «Этот компьютер» и не строка «Каталога ВЕЗА» */
 const takesFiles = (row: NavRow) => row.place?.kind === 'folder' && !!row.place.ref && !row.place.ref.draftId && !row.flux;
@@ -136,9 +131,8 @@ function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: {
           : (
             <div key={row.key} role="treeitem" data-nav-key={row.key} aria-level={row.depth + 1} aria-selected={!net?.path && row.selected}
               aria-current={!net?.path && row.selected ? 'page' : undefined} aria-expanded={row.expandable ? row.expanded : undefined}
-              tabIndex={row.key === focusKey ? 0 : -1} title={row.label} data-draft-target={takesDraft(row) ? 'true' : undefined}
+              tabIndex={row.key === focusKey ? 0 : -1} title={row.label}
               onDragOver={(event) => {
-                if (takesDraft(row) && isDraftDrag(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; return; }
                 const outside = event.dataTransfer.types.includes('Files');
                 if (!onDropFiles || !(outside || event.dataTransfer.types.includes(ENTRIES_MIME))) return;
                 hover(row);
@@ -147,9 +141,7 @@ function NavPane({ place, onOpen, onOpenInNewTab, onDropFiles }: {
               onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) leave(); }}
               onDrop={(event) => {
                 leave();
-                const items = takesDraft(row) ? parseDraftDrag(event.dataTransfer.getData(DRAFT_MIME)) : null;
-                if (items) { event.preventDefault(); offerDraftDrop(items, row.place!.ref!, event.ctrlKey || event.metaKey); }
-                else if (takesFiles(row) && onDropFiles) { event.preventDefault(); event.stopPropagation(); onDropFiles(event, row.place!.ref!); }
+                if (takesFiles(row) && onDropFiles) { event.preventDefault(); event.stopPropagation(); onDropFiles(event, row.place!.ref!); }
               }}
               onClick={() => row.place && onOpen(row.place)}
               onContextMenu={(event) => { if (!row.place) return; event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, row }); }}
