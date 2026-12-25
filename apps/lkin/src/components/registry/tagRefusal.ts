@@ -56,13 +56,6 @@ export async function outcomeOf(send: () => Promise<Response>): Promise<TagOutco
   return { kind: 'ok', data };
 }
 
-/** Целая версия записи в адресе удаления (`?expectedVersion=`): нет версии — адрес прежний. */
-export function deleteUrl(id: string, version: unknown): string {
-  const n = typeof version === 'string' && version.trim() !== '' ? Number(version) : version;
-  const v = typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : undefined;
-  return `/api/tags/${encodeURIComponent(id)}${v === undefined ? '' : `?expectedVersion=${v}`}`;
-}
-
 /** Отказ → что показать; принятая запись — `null`. `shown` — тег, какой его видел экран в момент действия (до подмены). */
 export function refusalOf(outcome: TagOutcome, shown: unknown, names: TagNames, fallback: string): TagRefusal | null {
   switch (outcome.kind) {

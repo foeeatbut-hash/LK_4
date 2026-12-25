@@ -71,22 +71,6 @@ const check = (name: string, condition: unknown) => { if (!condition) throw new 
       check(`Настройки помещаются и непрозрачны: ${width}, ${dark ? 'dark' : 'light'}`, geometry.width > 0 && geometry.scroll <= geometry.client + 1 && geometry.opacity === '1');
       await page.screenshot({ path: `${shots}/docflow-classes-${width}-${dark ? 'dark' : 'light'}.png` });
     }
-    await page.goto(`${base}/scripts/fixtures/windows-explorer-ui.html?docflow=1&screen=tagclass`);
-    await page.getByLabel('Класс Каталога тега').selectOption('class-ahu');
-    await page.getByRole('button', { name: 'Предпросмотр класса…' }).click();
-    const tagDialog = page.getByRole('dialog', { name: 'Классы оборудования — предпросмотр' });
-    await tagDialog.getByRole('row', { name: /П1.*AHU/ }).waitFor();
-    check('Ручной выбор тега сначала показывает план', await page.evaluate(() => (window as any).__classStand.value === ''));
-    for (const dark of [false, true]) {
-      await page.setViewportSize({ width: 1024, height: 900 });
-      await page.evaluate(enabled => { document.documentElement.classList.toggle('dark', enabled); document.documentElement.classList.remove('flux-glass'); }, dark);
-      await tagDialog.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => undefined))); });
-      check('Окно ручного выбора непрозрачно', await tagDialog.evaluate(el => getComputedStyle(el).opacity === '1'));
-      await page.screenshot({ path: `${shots}/docflow-classes-tag-1024-${dark ? 'dark' : 'light'}.png` });
-    }
-    await tagDialog.getByRole('button', { name: 'Применить (1)' }).click();
-    await tagDialog.getByText('Классы назначены по подтверждённому плану.').waitFor();
-    check('Ручной выбор применяется только после подтверждения', await page.evaluate(() => (window as any).__classStand.value === 'class-ahu'));
     check('Ошибок страницы нет', errors.length === 0);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

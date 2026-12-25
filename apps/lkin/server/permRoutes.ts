@@ -14,7 +14,6 @@
  */
 import { VDR_PERM_RULES } from './vdrPermissions.js';
 import { involvesServer, isDiskRoot } from './disk/refs.js';
-import { TAGGING_PERM_RULES } from './taggingPermissions.js';
 
 export type PermRequirement = { perm: string; title: string };
 export type PermRule = PermRequirement & {
@@ -47,11 +46,6 @@ const bodyHasTag = (body: unknown): boolean => !!String((body as { tag?: unknown
 export const PERM_ROUTES: PermRule[] = [
   { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/projects\/?$|^\/api\/projects\/[^/]+(?:\/card|\/params(?:\/[^/]+)?)?$/,
     perm: 'project.manage', title: 'Управление проектами' },
-  // E4: «Отмена захвата» удаляет созданные захватом теги — это удаление, а не правка.
-  // Стоит выше общего правила тегов проекта.
-  { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/tags\/capture-undo\/?$/,
-    perm: 'tags.delete', title: 'Удаление тегов', also: [TAGS] },
-  { method: /^(POST|PUT|PATCH)$/, path: /^\/api\/projects\/[^/]+\/tags(?:\/|$)/, ...TAGS },
   // «Теги»: правила проекта меняет администратор, работают с тегами все, у кого есть право
   { method: /^PUT$/, path: /^\/api\/projects\/[^/]+\/tag-board\/settings\/?$/, perm: 'tags.rules', title: 'Настройки тегирования' },
   { method: /^(POST|DELETE)$/, path: /^\/api\/projects\/[^/]+\/tag-board(?:\/|$)/, ...TAGS },
@@ -65,18 +59,9 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^PATCH$/, path: /^\/api\/tags\/[^/]+\/procurement\/?$/, perm: 'procurement.manage', title: 'Этапы закупки' },
   { method: /^PUT$/, path: /^\/api\/tags\/bulk-metadata\/?$/, perm: 'procurement.manage', title: 'Этапы закупки',
     when: (body) => (body as { source?: unknown } | null | undefined)?.source === 'Закупки' },
-  { method: /^(PUT|PATCH)$/, path: /^\/api\/tags\//, ...TAGS },
-  // Генератор создаёт тег, и право то же, что у правки: раньше POST сюда не доходил ни одно правило
-  { method: /^POST$/, path: /^\/api\/tags\/generate\/?$/, ...TAGS },
-  { method: /^DELETE$/, path: /^\/api\/tags\//, perm: 'tags.delete', title: 'Удаление тегов' },
+  { method: /^PUT$/, path: /^\/api\/tags\/bulk-metadata\/?$/, ...TAGS },
   { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/dictionaries|^\/api\/projects\/[^/]+\/(dictionaries|tag-template)/,
     perm: 'dictionaries.manage', title: 'Справочники и шаблоны' },
-  // E11: правила тегов проекта — тот же справочник, что шаблон тега. Предпросмотр ничего не пишет.
-  { method: /^(PUT|PATCH|DELETE)$/, path: /^\/api\/projects\/[^/]+\/tag-policy\/?$/,
-    perm: 'dictionaries.manage', title: 'Справочники и шаблоны' },
-  // E6: «четыре глаза» и другие настройки Тегирования проекта — работа того, кто публикует схемы
-  { method: /^(PUT|PATCH)$/, path: /^\/api\/projects\/[^/]+\/tagging\/settings\/?$/,
-    perm: 'tagging.publish', title: 'Публикация схем' },
   // R2S-6: справочник обозначений импорта меняют и PUT, и DELETE, а не только POST
   { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/(equipment\/import|import\/)/,
     perm: 'equipment.import', title: 'Импорт из бланков' },
@@ -126,7 +111,6 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^POST$/, path: /^\/api\/insight\/mute\/?$/, perm: 'project.manage', title: 'Управление проектами' },
   // R2S-9: общий профиль разметки столбцов таблицы пишет мастер ввоза Конструктора — тем же правом
   { method: /^POST$/, path: /^\/api\/import-profiles\/?$/, perm: 'builder.edit', title: 'Ведомости Конструктора' },
-  ...TAGGING_PERM_RULES, // Тегирование: таблица в server/taggingPermissions.ts
   ...VDR_PERM_RULES, // ВДР: таблица в server/vdrPermissions.ts — её же читает проверка прав
   // Каталог правят немногие, а учится он у всех: запомненный выбор подбора —
   // побочный продукт работы в Конструкторе, а не правка справочника
@@ -204,8 +188,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   // ── только чтение, хоть и POST ──
   { method: /^POST$/, path: /^\/api\/archives\/[^/]+\/(list|test|edit-preview|extract-preview)$/, kind: 'чтение', why: 'Содержимое архива и предпросмотр правки или распаковки' },
   { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/tag-plan$/, kind: 'чтение', why: 'План тегов ведомости' },
-  { method: /^POST$/, path: re(`${P}\\/tagging\\/calc\\/`), kind: 'чтение', why: 'Расчёт и проверка правил тегов' },
-  { method: /^POST$/, path: re(`${P}\\/(tag-check|tag-policy\\/preview|e3-attribute-upload\\/plan)$`), kind: 'чтение', why: 'Проверка тегов, предпросмотр правил тегов и плана книги E3' },
+  { method: /^POST$/, path: re(`${P}\\/(tag-check|e3-attribute-upload\\/plan)$`), kind: 'чтение', why: 'Проверка тегов, предпросмотр плана книги E3' },
   { method: /^POST$/, path: /^\/api\/(excel\/sheets|equipment\/parse-calc|explorer\/zip-ticket)$/, kind: 'чтение', why: 'Листы книги, разбор расчёта, билет на скачивание архивом' },
   { method: /^POST$/, path: /^\/api\/equipment\/(component\/[^/]+\/catalog-source\/preview|source-import\/preview|projects\/[^/]+\/source-targets\/preview)$/, kind: 'чтение', why: 'Предпросмотр привязки к каталогу и ввоза из источника' },
   { method: /^POST$/, path: /^\/api\/project-data\/(query|fn|resolve|office\/query|office-local\/(changes|state|preview|update-fields)|files\/[^/]+\/preview)$/, kind: 'чтение',

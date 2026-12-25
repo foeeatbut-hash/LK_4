@@ -118,7 +118,7 @@ export function projectCheck(snap: ProjectSnapshot, opts: CheckOptions = {}): Ch
   };
 
   const elRoute = (e: ElementLite) => `/equipment?element=${encodeURIComponent(e.id)}`;
-  const tagRoute = (t: TagLite) => `/registry?focus=${encodeURIComponent(t.id)}`;
+  const tagRoute = (t: TagLite) => `/registry?tag=${encodeURIComponent(t.id)}`;
   const elWhere = (e: ElementLite) => `${e.systemName} · ${e.monoblockName}`;
 
   // 1. Конфликты после импорта расчёта — это уже посчитано программой при

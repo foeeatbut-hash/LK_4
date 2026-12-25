@@ -17,9 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { tagChanges, descriptionRows, metaOf } from '../src/components/registry/changeRules';
-import { outcomeOf, refusalOf, bulkRefusalOf, deleteUrl, needsReread } from '../src/components/registry/tagRefusal';
-import { runBulkWrite, writeLayoutBatch } from '../src/components/registry/bulkWrite';
-import { saveTagMetadataPatch, saveProcurement, deleteTagRequest, bulkMetadataRequest, lastWriteKeptInput } from '../src/components/registry/tagWrite';
+import { outcomeOf, refusalOf, bulkRefusalOf, needsReread } from '../src/components/registry/tagRefusal';
+import { runBulkWrite } from '../src/components/registry/bulkWrite';
+import { saveProcurement, bulkMetadataRequest } from '../src/components/registry/tagWrite';
 import { RECORD_GONE, RECORD_OPEN, VERSION_CONFLICT } from '../src/lib/refusalTexts';
 
 const root = path.resolve(__dirname, '..');
@@ -143,14 +143,14 @@ function deps() {
     ok('тело без перечней не роняет разбор', bulkRefusalOf({}, shown, {}).groups?.length === 0);
   }
 
-  console.log('3. Запись: версия, отказ, подмена после снимка');
+  console.log('3. Запись закупки: версия, отказ, подмена после снимка');
   {
     const f = stubFetch({ status: 200, body: { tag: { id: 't1', updatedAt: '2026-01-02T00:00:00.000Z' } } });
     const { d, log } = deps();
-    const saved = await saveTagMetadataPatch(tag(), meta({ x: 10, y: 20, mainName: 'Новое', connections: [], descriptions: [] }), d, { brand: 'Z' });
+    const saved = await saveProcurement(tag(), { stage: 'ordered' }, d);
     f.restore();
     ok('принятая запись — true', saved === true);
-    same('в теле — поля, только изменившиеся ключи и версия, которую читал экран', bodyOf(f.calls[0]), { brand: 'Z', metadata: { mainName: 'Новое' }, version: '2026-01-01T10:00:00.000Z' });
+    same('в теле — только закупка и версия, которую читал экран', bodyOf(f.calls[0]), { procurement: { stage: 'ordered' }, version: '2026-01-01T10:00:00.000Z' });
     same('отказов и тостов нет', [log.refusals.length, log.toasts.length], [0, 0]);
   }
   {
@@ -158,51 +158,26 @@ function deps() {
     const current = tag({ version: 4, brand: 'Beta', updatedAt: '2026-01-03T00:00:00.000Z' }, { mainName: 'Приточная установка', descriptions: [{ id: 'd1', text: 'Течь', status: 'critical', comment: '' }] });
     const f = stubFetch({ status: 409, body: { error: 'Тег «AHU-1» изменили, пока вы его правили.', code: VERSION_CONFLICT, current } });
     const { d, log } = deps();
-    const saved = await saveTagMetadataPatch(shown, meta({ x: 10, y: 20, mainName: 'Моё имя', connections: [], descriptions: [] }), d);
+    const saved = await saveProcurement(shown, { stage: 'ordered' }, d);
     f.restore();
     ok('отказ — false', saved === false);
-    ok('набранное осталось нужным: экран узнаёт об отказе по версии', lastWriteKeptInput() === true);
     same('перечень сравнивает с копией ДО подмены', log.refusals[0].r.changes, [{ label: 'Марка', was: 'Acme', now: 'Beta' }, { label: 'Замечание «Течь»', was: '—', now: 'критично' }]);
     ok('в окно уходит показанная копия, а не свежая', log.refusals[0].shown === shown);
     ok('список получил свежую копию', log.tags[0].brand === 'Beta');
-    ok('карточка получила свежую копию', log.fresh.length === 1 && log.fresh[0].brand === 'Beta');
     same('теги перечитаны', log.reloads, 1);
     same('тоста вместо перечня нет', log.toasts, []);
-  }
-  {
-    // Следующая запись после отказа идёт с версией из ответа, а не с протухшей
-    const f = stubFetch({ status: 200, body: {} });
-    const { d } = deps();
-    await saveTagMetadataPatch(tag({ updatedAt: '2026-01-01T10:00:00.000Z' }), meta({ x: 1, y: 2, mainName: 'Ещё' }), d);
-    f.restore();
-    ok('версия уходит строкой updatedAt', typeof bodyOf(f.calls[0]).version === 'string');
-  }
-  {
-    const f = stubFetch({ status: 409, body: { error: 'Такой код тега уже есть', duplicate: true } });
-    const { d, log } = deps();
-    const saved = await saveTagMetadataPatch(tag({ id: 't9' }), meta({ x: 10, y: 20, mainName: 'a' }), d, { identifier: 'AHU-2' });
-    f.restore();
-    ok('занятый код — тост с текстом сервера, без перечня и без подмены', !saved && log.toasts[0] === 'Такой код тега уже есть' && log.refusals.length === 0 && log.fresh.length === 0);
-    ok('при занятом коде набранное можно сбросить', lastWriteKeptInput() === false);
   }
   {
     const f = stubFetch({ status: 404, body: { error: 'Тег уже удалили. Ваша правка не записана.', code: RECORD_GONE } });
     const { d, log } = deps();
     const saved = await saveProcurement(tag({ id: 't8' }), { stage: 'ordered' }, d);
     f.restore();
-    ok('закупка: тег удалён — отказ gone, теги перечитаны', !saved && log.refusals[0].r.kind === 'gone' && log.reloads === 1 && f.calls[0].url === '/api/tags/t8/procurement');
-  }
-  {
-    const f = stubFetch({ status: 500, body: {} });
-    const { d, log } = deps();
-    const saved = await saveTagMetadataPatch(tag({ id: 't7' }), meta({ mainName: 'z' }), d);
-    f.restore();
-    ok('сбой сервера — тост с запасным текстом, а не тишина', !saved && log.toasts[0] === 'Не удалось сохранить изменения');
+    ok('тег удалён — отказ gone, теги перечитаны', !saved && log.refusals[0].r.kind === 'gone' && log.reloads === 1 && f.calls[0].url === '/api/tags/t8/procurement');
   }
   {
     const f = stubFetch({ status: 0, throws: true });
     const { d, log } = deps();
-    const saved = await saveTagMetadataPatch(tag({ id: 't6' }), meta({ mainName: 'z' }), d);
+    const saved = await saveProcurement(tag({ id: 't6' }), {}, d);
     f.restore();
     ok('сеть не ответила — тост «Сервер не ответил»', !saved && log.toasts[0] === 'Сервер не ответил');
   }
@@ -210,26 +185,12 @@ function deps() {
     const f = stubFetch({ status: 409, body: { error: 'Тег изменили', code: VERSION_CONFLICT, current: tag({ brand: 'B' }) } });
     const { d, log } = deps();
     delete (d as any).onRefusal;
-    await saveTagMetadataPatch(tag({ id: 't5' }), meta({ mainName: 'z' }), d);
+    await saveProcurement(tag({ id: 't5' }), {}, d);
     f.restore();
     same('без окна для отказа текст сервера всё равно доходит тостом', log.toasts, ['Тег изменили']);
   }
 
-  console.log('3б. Удаление и массовая запись');
-  {
-    same('адрес удаления с целой версией', deleteUrl('t1', 5), '/api/tags/t1?expectedVersion=5');
-    same('версия строкой читается', deleteUrl('t1', '7'), '/api/tags/t1?expectedVersion=7');
-    same('нет версии — адрес прежний', [deleteUrl('t1', undefined), deleteUrl('t1', 0), deleteUrl('t1', 1.5)], ['/api/tags/t1', '/api/tags/t1', '/api/tags/t1']);
-    const f = stubFetch({ status: 200, body: { success: true } });
-    const o = await deleteTagRequest(tag({ version: 6 }));
-    f.restore();
-    same('DELETE: версия в строке запроса, тела нет', [f.calls[0].url, f.calls[0].init?.method, f.calls[0].init?.body], ['/api/tags/t1?expectedVersion=6', 'DELETE', undefined]);
-    ok('ответ возвращается разобранным', o.kind === 'ok');
-    const g = stubFetch({ status: 409, body: { error: 'открыт', code: RECORD_OPEN, holders: [{ userId: 'u', name: 'Пётр' }] } });
-    const o2 = await deleteTagRequest(tag({ version: 6 }));
-    g.restore();
-    ok('отказ удаления не бросает и не теряется', o2.kind === 'open');
-  }
+  console.log('3б. Массовая запись');
   {
     const shown = new Map([['a', tag({ id: 'a' })], ['b', tag({ id: 'b', updatedAt: '2026-02-02T00:00:00.000Z' })]]);
     const f = stubFetch({ status: 200, body: { versions: [] } });
@@ -262,15 +223,6 @@ function deps() {
   }
 
   {
-    const f = stubFetch(
-      { status: 409, body: { error: 'x', code: VERSION_CONFLICT, changed: [], gone: ['b'] } },
-      { status: 200, body: { versions: [] } });
-    const done = await writeLayoutBatch([{ id: 'a', metadata: { x: 1, y: 2 } }, { id: 'b', metadata: { x: 3, y: 4 } }], () => {});
-    f.restore();
-    same('раскладка: удалённый тег убран из пачки, остальные записаны повтором', [done, bodyOf(f.calls[1]).updates.map((u: any) => u.id), 'version' in bodyOf(f.calls[1]).updates[0]], [{ ok: true, gone: 1 }, ['a'], false]);
-    const g = stubFetch({ status: 500, body: {} });
-    same('раскладка: сбой — не записано, без исключения', await writeLayoutBatch([{ id: 'a', metadata: {} }], () => {}), { ok: false, gone: 0 });
-    g.restore();
     const h = stubFetch({ status: 409, body: { error: 'Такой код', duplicate: true, code: 'VERSION_CONFLICT' } });
     ok('занятый код с чужим code: duplicate проверяется раньше code', (await outcomeOf(() => fetch('/x'))).kind === 'refused');
     h.restore();
@@ -283,7 +235,7 @@ function deps() {
   let tagWriteCalls = 0;
   for (const file of SRC) {
     const text = fs.readFileSync(file, 'utf8');
-    if (!/fetch|bulkMetadataRequest|runBulkWrite|deleteTagRequest|saveTagMetadataPatch|saveProcurement|putTagLinks/.test(text)) continue;
+    if (!/fetch|bulkMetadataRequest|runBulkWrite|saveProcurement/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const rel = path.relative(root, file);
     const visit = (node: ts.Node) => {
@@ -296,19 +248,17 @@ function deps() {
           if (/\/api\/tags\b/.test(url) && /method:\s*['"](POST|PUT|PATCH|DELETE)['"]/.test(options) && !/\/projects\/|\/generate|bulk-import/.test(url)) raw.push(`${rel}:${line} ${url.slice(0, 60)}`);
         }
         if (callee === 'bulkMetadataRequest' || callee === 'runBulkWrite') bulkCalls.push({ file: rel, line, second: node.arguments[1]?.getText(source) || '', name: callee });
-        if (/^(deleteTagRequest|saveTagMetadataPatch|saveProcurement|putTagLinks)$/.test(callee)) tagWriteCalls++;
+        if (/^(saveProcurement)$/.test(callee)) tagWriteCalls++;
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
   }
   same('запись тега мимо tagWrite.ts не идёт нигде в src/', raw, []);
-  ok('экраны зовут общее место', tagWriteCalls >= 6);
+  ok('экраны зовут общее место', tagWriteCalls >= 1);
   const procurementBulk = bulkCalls.filter((c) => c.file.endsWith('ProcurementManagement.tsx') && c.name === 'runBulkWrite');
   ok('«Закупки»: массовый этап и шаблон идут через runBulkWrite с картой показанных тегов', procurementBulk.length === 2 && procurementBulk.every((c) => c.second === 'shown'));
   ok('runBulkWrite шлёт версии сквозь bulkMetadataRequest', /bulkMetadataRequest\(updates, shown/.test(fs.readFileSync(path.join(root, 'src/components/registry/bulkWrite.ts'), 'utf8')));
-  const registryBulk = bulkCalls.filter((c) => c.file.endsWith('bulkWrite.ts') && c.name === 'bulkMetadataRequest' && /new Map\(\)/.test(c.second));
-  ok('«Реестр»: раскладка идёт общим местом (writeLayoutBatch), без версий', registryBulk.length === 1 && /writeLayoutBatch\(/.test(fs.readFileSync(path.join(root, 'src/screens/Registry.tsx'), 'utf8')));
   {
     const guard = fs.readFileSync(path.join(root, 'src/components/registry/tagWrite.ts'), 'utf8');
     ok('отказ узнаётся по коду, а не по тексту сервера', !/includes\(['"`]изменил|\.error\s*===|startsWith\(['"`]Тег/.test(guard));

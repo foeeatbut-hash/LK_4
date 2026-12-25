@@ -6,6 +6,7 @@ import { ACT_NAMES } from '../../../shared/tags/model';
 import { canRename, maxDigits, nextFree, numberOf, planRename } from '../../../shared/tags/rename';
 import type { Actuality, TagRow } from '../../../shared/tags/types';
 import type { TagComment, TagLogLine, WireRow } from '../../../shared/tags/wire';
+import ModuleLaunchActions from '../modules/ModuleLaunchActions';
 import { putRow, tagCall, tagUrl } from '../../store/projectTags';
 import { useToastStore } from '../../store/toastStore';
 import { one, type Prop } from './filter';
@@ -78,6 +79,7 @@ export function TagCard({ scroller }: { scroller: React.RefObject<HTMLDivElement
         {seen('cm') && <button type="button" className="c" aria-pressed={s.tab === 'cm'} onClick={() => set({ tab: s.tab === 'cm' ? '' : 'cm' })}>Комментарии {r.comments}</button>}
         {seen('log') && <button type="button" className="c" aria-pressed={s.tab === 'log'} onClick={() => set({ tab: s.tab === 'log' ? '' : 'log' })}>История</button>}
       </div>}
+      <ModuleLaunchActions entry="tag" entityId={r.id} projectId={t.projectId} />
       {s.tab === 'cm' && <Comments key={r.id} r={r} />}
       {s.tab === 'log' && <History key={r.id} r={r} />}
     </Beside>

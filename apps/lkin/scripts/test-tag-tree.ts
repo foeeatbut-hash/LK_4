@@ -171,28 +171,6 @@ console.log('«+ родительский тег» вешает тег под в
     !!whyNotLink(AHU, 'drive', 'valve') && whyNotLink(AHU, 'fan', 'valve') === '');
 }
 
-console.log('Неправильная логика убрана из программы');
-{
-  // Карточка доски вынесена из Registry в BoardCard: кнопки «+ родительский
-  // тег» и «+ дочерний тег» теперь живут там, а проверка должна видеть обе
-  // половины, иначе она стережёт файл, в котором этих строк больше нет.
-  // Загрузка тегов (и выправление дерева в ней) — в useRegistryTags
-  const reg = readFileSync(new URL('../src/screens/Registry.tsx', import.meta.url), 'utf8')
-    + readFileSync(new URL('../src/components/registry/BoardCard.tsx', import.meta.url), 'utf8')
-    + readFileSync(new URL('../src/components/registry/useRegistryTags.ts', import.meta.url), 'utf8');
-  // Родитель — ПЕРВЫЙ довод. Если вызов перевернут, эта строка исчезнет
-  check('в карточке родителя ставят первым доводом',
-    reg.includes('await handleAddConnection(t.id, tag.id)'));
-  check('а ребёнка — вторым', reg.includes('await handleAddConnection(tag.id, t.id)'));
-  check('кандидаты в родители отбираются по потомкам', reg.includes('descendantsOf(treeNodes(), tagId)'));
-  // Строка писала родителя в собственные дети тега — из-за неё всё и поехало
-  check('строки «Родительский тег» в карточке нет',
-    !/>Родительский тег</.test(reg) && !reg.includes('Нет родительского тега'));
-  check('и её обработчика тоже нет', !reg.includes('handleUpdateParent'));
-  check('связи заводятся общими правилами', reg.includes("from '../lib/tagTree'"));
-  check('испорченное дерево выправляется при загрузке', reg.includes('repairTagTree'));
-}
-
 if (failed) {
   console.error(`\nПровалено проверок: ${failed}`);
   process.exit(1);

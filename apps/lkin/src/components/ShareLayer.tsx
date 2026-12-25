@@ -27,8 +27,6 @@ export default function ShareLayer() {
   useEffect(() => {
     if (!focusTarget) return;
     if (location.pathname !== focusTarget.r) return; // ждём перехода на нужный маршрут
-    // Карточки на холсте тегов центрирует сам раздел «Теги» (scrollIntoView не работает на холсте)
-    if (focusTarget.r === '/registry' && (focusTarget.f || '').startsWith('tag:')) return;
     const timer = setTimeout(() => {
       let el: HTMLElement | null = null;
       if (focusTarget.f) el = document.querySelector(`[data-share-focus="${CSS.escape(focusTarget.f)}"]`);

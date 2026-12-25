@@ -1,23 +1,12 @@
 /**
- * Запись metadata тега из экранов: только изменившиеся ключи и версия, которую
- * экран читал.
+ * Запись этапов закупки в тег: только ключ `procurement` и версия, которую экран читал.
  *
- * Зачем. Экран держит копию тега, прочитанную при открытии. Раньше любая правка
- * отправляла `metadata` целиком, и копия, устаревшая за время работы, стирала
- * то, что за это время записали коллеги: комментарий в «Тегах», этап в
- * «Закупках». Теперь экран отправляет
- *   - только те верхние ключи, которые сам изменил (убранный ключ — `null`:
- *     пропущенный ключ сервер понимает как «не трогать»);
- *   - версию (`updatedAt`), которую читал. Тег с тех пор изменился — сервер
- *     отвечает 409 (`code: VERSION_CONFLICT`) и присылает текущий тег (`current`):
- *     экран заменяет им свою копию и показывает перечень «было → стало»
- *     (changeRules.ts, tagRefusal.ts), а набранное остаётся для повтора.
- *     Тега уже нет (`RECORD_GONE`) и тег открыт у коллеги (`RECORD_OPEN`, у удаления)
- *     узнаются по тому же полю `code`.
- * Слияние и сверка — на сервере (`server/tagWrite.ts`).
+ * Тег с тех пор изменился: сервер отвечает 409 (`VERSION_CONFLICT`) и присылает текущий тег, экран заменяет им свою
+ * копию и показывает перечень «было → стало» (changeRules.ts, tagRefusal.ts). Слияние и сверка — server/tagWrite.ts.
+ * Сами теги создаёт и меняет программа «Теги» (store/projectTags.ts).
  */
 import type { Dispatch, SetStateAction } from 'react';
-import { outcomeOf, refusalOf, needsReread, deleteUrl, type TagOutcome, type TagRefusal } from './tagRefusal';
+import { outcomeOf, refusalOf, needsReread, type TagOutcome, type TagRefusal } from './tagRefusal';
 import type { TagNames } from './changeRules';
 
 export interface TagWriteDeps {
@@ -39,29 +28,6 @@ export const lastWriteKeptInput = (): boolean => lastKept;
 /** Последняя запись принята: «Сохранено» после отказа было бы неправдой */
 let lastSaved = true;
 export const lastWriteSaved = (): boolean => lastSaved;
-
-/** Служебное окна («_noPos», разобранный кэш) в базу не едет и правкой не считается. */
-const isService = (key: string): boolean => key.startsWith('_') || key === 'parsedMetadata' || key === '__procMeta';
-
-const parse = (raw: unknown): Record<string, any> => {
-  if (raw && typeof raw === 'object') return raw as Record<string, any>;
-  try { const v = JSON.parse(String(raw || '{}')); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
-};
-
-/** Что изменилось: новые значения изменившихся ключей, `null` у убранных. */
-export function metadataPatch(was: unknown, now: unknown): Record<string, unknown> {
-  const a = parse(was);
-  const b = parse(now);
-  const patch: Record<string, unknown> = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (isService(k)) continue;
-    const had = k in a && a[k] !== undefined;
-    const has = k in b && b[k] !== undefined;
-    if (!has) { if (had) patch[k] = null; continue; }
-    if (!had || JSON.stringify(a[k]) !== JSON.stringify(b[k])) patch[k] = b[k];
-  }
-  return patch;
-}
 
 /**
  * Версии, полученные от сервера после собственных записей этого окна. Копия
@@ -141,18 +107,6 @@ async function send(tag: any, url: string, method: 'PUT' | 'PATCH', payload: Rec
 }
 
 /**
- * Записать изменения metadata (и, если нужно, полей тега) одним запросом.
- * `now` — полная metadata, какой она должна стать; из неё выбирается разница с
- * тем, что экран читал (`tag.metadata`). Возвращает, записано ли.
- */
-export async function saveTagMetadataPatch(tag: any, now: unknown, deps: TagWriteDeps, fields: Record<string, unknown> = {}): Promise<boolean> {
-  const id = String(tag?.id || '');
-  const patch = metadataPatch(tag?.metadata, now);
-  if (!id || (!Object.keys(patch).length && !Object.keys(fields).length)) { lastSaved = true; return true; }
-  return send(tag, `/api/tags/${id}`, 'PUT', { ...fields, metadata: patch }, deps);
-}
-
-/**
  * Закупка тега — отдельным запросом, который меняет только ключ `procurement`
  * (server/routes/tagProcurement.ts): комментарии и связи, добавленные коллегой
  * за время работы экрана, остаются.
@@ -161,24 +115,6 @@ export async function saveProcurement(tag: any, procurement: unknown, deps: TagW
   const id = String(tag?.id || '');
   if (!id) return true;
   return send(tag, `/api/tags/${id}/procurement`, 'PATCH', { procurement }, deps);
-}
-
-/**
- * Удалить тег: целая версия записи — в строке запроса (у DELETE тела нет). Сервер
- * отвечает отказом, если тег изменили или он открыт у коллеги; ответ разбирает
- * вызывающий (`refusalOf`), чтобы человек увидел причину, а не тишину.
- */
-export function deleteTagRequest(tag: any): Promise<TagOutcome> {
-  return outcomeOf(() => fetch(deleteUrl(String(tag?.id || ''), tag?.version), { method: 'DELETE' }));
-}
-
-/** Связи тега без окна и без отказа на экран (выправление дерева при загрузке): версия та, что прочитана; отказ — выправим на следующей загрузке. */
-export function putTagLinks(tag: any, metadata: Record<string, unknown>): Promise<TagOutcome> {
-  const version = versionOf(tag);
-  return outcomeOf(() => fetch(`/api/tags/${tag.id}`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ metadata, ...(version !== undefined ? { version } : {}) }),
-  }));
 }
 
 /**

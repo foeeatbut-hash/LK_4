@@ -95,12 +95,13 @@ function Screen({ projectId, board }: { projectId: string; board: BoardState }) 
 
   // Соседние программы открывают «Теги» на нужной позиции или теге
   React.useEffect(() => {
-    const pos = params.get('pos'), tag = params.get('tag') || params.get('focus');
-    if (!pos && !tag) return;
-    const r = pos ? m.byPos.get(pos) : m.byId.get(tag!) ?? m.rows.find((x) => m.main(x) === tag || m.own(x.code) === tag || x.old === tag);
-    if (r) goTo(r); else useToastStore.getState().addToast('Такого тега в этом проекте нет', 'info');
+    const pos = params.get('pos'), tag = params.get('tag'), dup = params.get('dup');
+    if (!pos && !tag && !dup) return;
+    if (dup) set({ ...CLEAR, query: dup });
+    const r = pos ? m.byPos.get(pos) : !tag ? undefined : m.byId.get(tag) ?? m.rows.find((x) => m.main(x) === tag || m.own(x.code) === tag || x.old === tag);
+    if (r) goTo(r); else if (!dup) useToastStore.getState().addToast('Такого тега в этом проекте нет', 'info');
     const next = new URLSearchParams(params);
-    for (const k of ['pos', 'tag', 'focus']) next.delete(k);
+    for (const k of ['pos', 'tag', 'dup']) next.delete(k);
     setParams(next, { replace: true });
   }, [params]);
   // Тег исчез, пока был открыт или взят
