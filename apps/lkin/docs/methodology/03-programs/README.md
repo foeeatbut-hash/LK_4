@@ -48,8 +48,7 @@
 | Проекты | [projects.md](projects.md) | 1.14 |
 | Настройки | [settings.md](settings.md) | 1.14 |
 | Flux Guide | [guide.md](guide.md) | 1.20 |
-| Теги | [registry.md](registry.md) | 1.14 |
-| Тегирование: внутренние теги и правила тегов | [tagging.md](tagging.md) | LK_4 |
+| Теги | [tags.md](tags.md) | LK_4, с чистого листа |
 | Оборудование | [equipment.md](equipment.md) | 1.14 |
 | Справочник | [directory.md](directory.md) | 1.14 |
 | Менеджмент | [management.md](management.md) | 1.14 |

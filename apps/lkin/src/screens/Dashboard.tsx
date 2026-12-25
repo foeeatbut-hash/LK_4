@@ -12,6 +12,7 @@
  */
 import { Status } from '../components/ui';
 import { noteText } from '../lib/htmlToMarkdown';
+import { useNavigate } from 'react-router-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { useToastStore } from '../store/toastStore';
@@ -22,7 +23,6 @@ import { useInsightStore } from '../store/insightStore';
 import { fetchCheck, fetchSearch, type SearchHit } from '../lib/insight';
 import { rememberSectionUse, sectionUses, recentSections } from '../store/workspaceStore';
 import { useWindowStore } from '../store/windowStore';
-import { useShareStore } from '../store/shareStore';
 import { useNotificationStore } from '../store/notificationStore';
 import { SECTIONS } from '../workspace/sections';
 import { visibleSections } from '../lib/appPolicy';
@@ -74,14 +74,10 @@ export default function Dashboard() {
   const { addToast } = useToastStore();
   // Разделы открываются окнами: панелей больше нет
   const open = (path: string) => { rememberSectionUse(path); useWindowStore.getState().open(path); };
-  const setFocusTarget = useShareStore((s) => s.setFocusTarget);
 
-  // Открыть найденный тег не «где-то в реестре», а прямо на нём: раздел
-  // «Теги» сам центрирует холст на карточке с такой меткой.
-  const openTag = (tagId: string, identifier: string) => {
-    setFocusTarget({ r: '/registry', f: `tag:${tagId}`, l: identifier, ty: 'el' });
-    open('/registry');
-  };
+  const navigate = useNavigate();
+  // Найденный тег открывается прямо на поле «Тегов»
+  const openTag = (tagId: string) => { rememberSectionUse('/registry'); navigate(`/registry?tag=${encodeURIComponent(tagId)}`); };
 
   const [logs, setLogs] = useState<SystemChangeLog[]>([]);
   const [notes, setNotes] = useState<UserNote[]>([]);
@@ -223,7 +219,7 @@ export default function Dashboard() {
       const ident = (t.identifier || '').toLowerCase();
       const brand = (t.brand || '').toLowerCase();
       if (ident.includes(q) || brand.includes(q)) {
-        out.push({ kind: 'tag', id: t.id, title: t.identifier, hint: t.brand || undefined, open: () => openTag(t.id, t.identifier) });
+        out.push({ kind: 'tag', id: t.id, title: t.identifier, hint: t.brand || undefined, open: () => openTag(t.id) });
       }
     }
     // Виды, которых на главном экране нет: их приносит сервер. Теги, заметки,

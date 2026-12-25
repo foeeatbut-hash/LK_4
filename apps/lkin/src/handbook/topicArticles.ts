@@ -131,10 +131,9 @@ export const TOPIC_ARTICLES: HandbookArticle[] = [
     ],
     stores: ['Role', 'User'],
     perms: [
-      'project.manage', 'tags.manage', 'tags.delete', 'dictionaries.manage',
+      'project.manage', 'tags.manage', 'tags.rules', 'dictionaries.manage',
       'equipment.import', 'equipment.manage', 'files.upload', 'files.delete',
       'procurement.manage', 'procurement.setup', 'docflow.edit', 'docflow.files', 'docflow.issue', 'docflow.delete', 'docflow.settings',
-      'tagging.view', 'tagging.edit', 'tagging.scheme', 'tagging.publish',
       'mail.shared.manage',
     ],
     pitfalls: [
@@ -201,7 +200,7 @@ export const TOPIC_ARTICLES: HandbookArticle[] = [
     lead: 'Вид программы, ваша подпись и пароль, настройки разделов, уведомления, база данных и резервные копии.',
     why:
       'Настройки делятся на две группы. «Общее» одинаково во всей программе: тема, подпись, этапы закупки, уведомления. ' +
-      '«Проект» своё в каждом проекте: например, «Правила тегов» — алфавит и приставки тегов.',
+      '«Проект» своё в каждом проекте: например, «Параметры проектов».',
     tasks: [
       {
         title: 'Настроить вид',
@@ -221,9 +220,8 @@ export const TOPIC_ARTICLES: HandbookArticle[] = [
         title: 'Настроить разделы',
         steps: [
           '«Менеджмент» — этапы закупки и шаблоны этапов.',
-          '«Теги» — как соединять теги на Схеме.',
           '«Уведомления» — какие события показывать и со звуком ли.',
-          '«Правила тегов» (в группе «Проект») — алфавит и приставки тегов этого проекта.',
+          'Правила тегов настраивают в самих «Тегах»: «Ещё» → «Настройки тегирования».',
         ],
       },
       {

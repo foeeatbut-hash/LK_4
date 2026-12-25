@@ -161,13 +161,13 @@ async function main() {
 
       await startTour('add-tag');
       await page.waitForTimeout(1200);
-      check('демонстрация тега открывает реальный маршрут и видимую цель', /registry/.test(await page.evaluate(() => location.hash)) && await page.locator('[data-tour="tag-code-input"]').isVisible());
+      check('рассказ о тегах начинается с «Оборудования»', /equipment/.test(await page.evaluate(() => location.hash)) && await page.locator('[data-tour="nav-/equipment"]').first().isVisible());
       const skip = page.getByTitle('Пропустить шаг');
       await skip.click();
       await page.waitForTimeout(500);
-      check('пропуск шага приводит к полю тега, не к записи', await page.locator('[data-tour="tag-code-input"]').isVisible() && await page.getByRole('button', { name: 'Создать', exact: true }).count() > 0);
+      check('следующий шаг ведёт в «Теги», ничего не записывая', await page.locator('[data-tour="nav-/registry"]').first().isVisible());
       await page.getByTitle('Назад').click();
-      check('Назад возвращает шаг и маршрут без записи', (await activeStep().innerText()).includes('шаг 1/4'));
+      check('Назад возвращает шаг и маршрут без записи', (await activeStep().innerText()).includes('шаг 1/3'));
       await page.getByTitle('Пауза').click();
       check('пауза видна в самой подсказке', await page.getByText('Демонстрация приостановлена.').isVisible());
       await page.getByTitle('Продолжить').click();

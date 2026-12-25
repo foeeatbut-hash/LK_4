@@ -82,11 +82,6 @@ import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUplo
 import { registerE3ExportRoutes } from './server/routes/e3Exports.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
 import { registerBuilderRoutes } from './server/routes/builder.js';
-import { registerTaggingRoutes } from './server/routes/tagging.js';
-import { registerTaggingExtraRoutes } from './server/routes/taggingExtra.js';
-import { registerTaggingItemRoutes } from './server/routes/taggingItems.js';
-import { registerTaggingMigrationRoutes } from './server/routes/taggingMigrations.js';
-import { seedTaggingDemoOnce } from './server/taggingSeed.js';
 import { registerOpenRecordRoutes } from './server/routes/openRecords.js';
 import { registerRecordOriginRoutes } from './server/routes/recordOrigin.js';
 import { registerVdrRoutes } from './server/routes/vdr.js';
@@ -126,7 +121,6 @@ import { registerTranslateRoutes } from './server/routes/translate.js';
 import { registerCalendarRoutes } from './server/routes/calendar.js';
 import { registerMemberRoutes } from './server/routes/members.js';
 import { registerDepartmentRoutes } from './server/routes/departments.js';
-import { registerTagPolicyRoutes } from './server/routes/tagPolicy.js';
 import { registerUserRoutes, seedRoles, backfillNameParts } from './server/routes/users.js';
 import { positionPermissions } from './server/positionPermissions.js';
 import { extraPositionCodes, mergePositionPermissions, primaryPositionCode } from './shared/positions.js';
@@ -140,7 +134,7 @@ import { readFirstAdmins, seedFirstAdmins } from './server/firstAdmins.js';
 import { initBackups } from './server/backup.js';
 import { assertHealthySqlite } from './server/sqliteSafety.js';
 import { bootstrapLocalDatabase, createEmptyLocalDatabase } from './server/databaseBootstrap.js';
-import { requiresOwner, requiresAdministrator, isPrivilegedUser, administratorPermission } from './server/accessPolicy.js';
+import { requiresOwner, requiresAdministrator, isPrivilegedUser } from './server/accessPolicy.js';
 import { createAuthSessions, mustChangePasswordFirst, PASSWORD_CHANGE_REQUIRED, registerSessionRoutes } from './server/authSessions.js';
 import { registerOwnerRoutes } from './server/routes/owner.js';
 import { registerTestProfileRoutes, seedTestProfiles, testProfilesEnabled, isTestProfileSymbol } from './server/testProfiles.js';
@@ -1238,10 +1232,9 @@ registerMemberRoutes(app);
 
 
 // Правила тегов проекта: чтение, изменение и проверка на примере
-registerTagPolicyRoutes(app);
 
 registerDictionaryRoutes(app);
-registerTagRoutes(app, { io, notifyAll });
+registerTagRoutes(app);
 registerTagPassportRoutes(app);
 registerTagProcurementRoutes(app);
 
@@ -1269,11 +1262,6 @@ registerE3BridgeRoutes(app, e3BridgeHub);
 registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
 registerBuilderRoutes(app);
-// Тегирование: правила присвоения тегов (docs/lkin/tagging.md)
-registerTaggingRoutes(app);
-registerTaggingExtraRoutes(app);
-registerTaggingItemRoutes(app);
-registerTaggingMigrationRoutes(app);
 // Отметки «эти записи у меня открыты» — защита открытой записи от удаления (server/openRecords.ts)
 registerOpenRecordRoutes(app);
 // «Кто создал запись и когда» — из журнала изменений (server/changeFeedRead.ts)
@@ -1324,7 +1312,6 @@ async function prepareReadyDatabase(): Promise<void> {
       }
     } else await ownerSetup.prepareOwnerSetup();
     await seedRoles(logInit).then(backfillNameParts).catch((e) => logInit(`[Права] запуск: ${e?.message || e}`));
-    await seedTaggingDemoOnce(logInit).catch((e) => logInit(`[Тегирование] демо не заведено: ${e?.message || e}`));
   }, 120_000);
   runDatabaseReady();
   liveRelay.start();

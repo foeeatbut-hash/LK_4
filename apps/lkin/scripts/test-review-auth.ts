@@ -21,21 +21,20 @@ let passed = 0;
 const check = (label: string, condition: unknown, detail?: unknown) => { assert.ok(condition, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail)}`}`); passed++; console.log('✓', label); };
 
 // ── 44, 80, НОВОЕ-3: маршруты записи, которые обходили таблицу прав ──
-check('POST /api/tags/generate требует tags.manage', permRuleFor('POST', '/api/tags/generate')?.perm === 'tags.manage');
-check('то же с хвостовым слешем', permRuleFor('POST', '/api/tags/generate/')?.perm === 'tags.manage');
+check('действие над тегами требует tags.manage', permRuleFor('POST', '/api/projects/p1/tag-board/action')?.perm === 'tags.manage');
+check('то же с хвостовым слешем', permRuleFor('POST', '/api/projects/p1/tag-board/action/')?.perm === 'tags.manage');
 check('правка «Оборудования» требует equipment.manage', permRuleFor('POST', '/api/projects/p-1/equipment/changes')?.perm === 'equipment.manage');
-check('чтение тегов права не требует', permRuleFor('GET', '/api/tags/generate') === null);
-check('PUT тега по-прежнему tags.manage', permRuleFor('PUT', '/api/tags/t1')?.perm === 'tags.manage');
+check('чтение тегов права не требует', permRuleFor('GET', '/api/projects/p1/tag-board') === null);
+check('настройки тегирования — отдельное право', permRuleFor('PUT', '/api/projects/p1/tag-board/settings')?.perm === 'tags.rules');
 // 45: границы префиксов
 check('/api/filesystem/… не принимается за /api/files', permRuleFor('POST', '/api/filesystem/scan') === null);
 check('/api/files и /api/files/x — загрузка файлов', permRuleFor('POST', '/api/files')?.perm === 'files.upload' && permRuleFor('POST', '/api/files/x')?.perm === 'files.upload');
-check('/api/projects/p1/tagsx не принимается за теги проекта', permRuleFor('POST', '/api/projects/p1/tagsx') === null && permRuleFor('POST', '/api/projects/p1/tags/import')?.perm === 'tags.manage');
+check('/api/projects/p1/tag-boardx не принимается за теги проекта', permRuleFor('POST', '/api/projects/p1/tag-boardx') === null);
 check('сброс якоря времени доступен только владельцу', requiresOwner('/api/admin/time-anchor/reset', 'POST'));
 // Закупки пишут под своим правом, а не под правом правки тегов
 check('PATCH закупки тега требует procurement.manage, а не tags.manage', permRuleFor('PATCH', '/api/tags/t1/procurement')?.perm === 'procurement.manage' && permRuleFor('PATCH', '/api/tags/t1/procurement/')?.perm === 'procurement.manage');
 check('массовая запись с источником «Закупки» требует procurement.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Закупки', updates: [] })?.perm === 'procurement.manage');
 check('массовая запись без источника и с другим источником — tags.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { updates: [] })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Теги' })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata')?.perm === 'tags.manage');
-check('закупочное правило не перехватывает правку самого тега и чужие пути', permRuleFor('PUT', '/api/tags/t1', { source: 'Закупки' })?.perm === 'tags.manage' && permRuleFor('PATCH', '/api/tags/t1')?.perm === 'tags.manage' && permRuleFor('PATCH', '/api/tags/t1/procurement/x')?.perm === 'tags.manage');
 
 // ── 67: второй ответ после начала первого ──
 {

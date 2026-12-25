@@ -83,8 +83,8 @@ check('у каждого исключения есть причина', WRITE_EX
 check('у каждого правила есть название права для отказа', PERM_ROUTES.every(r => r.perm && r.title));
 
 // ── 2. Новые правила: без права — отказ, с правом — проходит ──
-const ALL_OFF = ['equipment.manage', 'equipment.import', 'tags.manage', 'tags.delete', 'dictionaries.manage', 'files.upload',
-  'files.delete', 'tagging.publish', 'project.manage', 'builder.edit'];
+const ALL_OFF = ['equipment.manage', 'equipment.import', 'tags.manage', 'dictionaries.manage', 'files.upload',
+  'files.delete', 'tags.rules', 'project.manage', 'builder.edit'];
 const offMap = Object.fromEntries(ALL_OFF.map(f => [f, { enabled: false, until: null }]));
 const userWith = (perms: string[], from: 'role' | 'personal'): PermUser => {
   const on = Object.fromEntries(perms.map(f => [f, { enabled: true, until: null }]));
@@ -108,9 +108,7 @@ const cases: Array<{ id: string; method: string; route: string; perms: string[];
   { id: 'M6', method: 'POST', route: '/api/modules/attach', perms: ['files.upload'] },
   { id: 'R2S (переименование)', method: 'PATCH', route: '/api/files/f1', perms: ['files.upload'] },
   { id: 'R2S (переименование)', method: 'PATCH', route: '/api/folders/f1', perms: ['files.upload'] },
-  { id: 'E4', method: 'POST', route: '/api/projects/p1/tags/capture-undo', perms: ['tags.delete', 'tags.manage'] },
-  { id: 'E6', method: 'PUT', route: '/api/projects/p1/tagging/settings', perms: ['tagging.publish'] },
-  { id: 'E11', method: 'PUT', route: '/api/projects/p1/tag-policy', perms: ['dictionaries.manage'] },
+  { id: 'E6', method: 'PUT', route: '/api/projects/p1/tag-board/settings', perms: ['tags.rules'] },
   { id: 'R2S-9', method: 'POST', route: '/api/insight/mute', perms: ['project.manage'] },
   { id: 'R2S-9', method: 'POST', route: '/api/import-profiles', perms: ['builder.edit'] },
 ];
@@ -127,7 +125,6 @@ for (const c of cases) {
 // Хвостовой слеш и регистр шлюз убирает сам, но правило не должно на этом ломаться
 check('правило с хвостовым слешем', permRuleFor('POST', '/api/projects/p1/equipment/changes/')?.perm === 'equipment.manage');
 // Предпросмотры ничего не пишут и права не требуют
-check('E11: предпросмотр правил тегов без права', passes(userWith([], 'role'), 'POST', '/api/projects/p1/tag-policy/preview'));
 check('R2S-4: план книги E3 без права', passes(userWith([], 'role'), 'POST', '/api/projects/p1/e3-attribute-upload/plan'));
 // C6 и R2S-8 — вопросы к владельцу: поведение прежнее
 check('C6: распаковка архива пока без «Загрузки файлов»', writeExemptionFor('POST', '/api/archives/a1/extract')?.kind === 'вопрос');

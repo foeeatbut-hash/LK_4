@@ -97,6 +97,7 @@ export const THING_RU: Record<string, string> = {
   Role: 'роль сотрудника',
   SystemChangeLog: 'запись журнала изменений',
   Tag: 'тег',
+  TagBook: 'правила тегов проекта',
   TagTemplate: 'шаблон обозначения',
   TagPosition: 'внутренний тег позиции',
   TagClassCode: 'код класса',

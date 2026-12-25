@@ -97,7 +97,7 @@ export function elementParamValue(el: any, group: string, key: string): string {
 export async function loadProjectSlice(projectId: string) {
   const prisma = getPrisma();
   const [rows, systems] = await Promise.all([
-    prisma.tag.findMany({ where: { projectId }, orderBy: { identifier: 'asc' } }),
+    prisma.tag.findMany({ where: { projectId, OR: [{ tagStatus: null }, { tagStatus: { not: 'void' } }] }, orderBy: { identifier: 'asc' } }),
     readSystems(prisma, projectId),
   ]);
   const tags: any[] = placeTags(rows, elementsOf(systems));

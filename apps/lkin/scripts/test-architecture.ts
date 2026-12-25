@@ -184,7 +184,6 @@ const LEGACY: Record<string, number> = {
   // разбор текста и операции над деревом — в хуки useRegistryTags,
   // useTagExtractor, useTagTreeOps: планка ниже.
   // Дальше — docs/refactor/registry.md
-  'src/screens/Registry.tsx': 2719,
   // Чат, теги со словарями, ядро оборудования, проекты, уведомления, база с
   // лицензией и вход уехали в server/routes/*, сокеты — в server/sockets.ts,
   // догоняющая миграция SQLite — в server/localSchema.ts
@@ -448,7 +447,7 @@ console.log('\n9. Храповик дизайна (docs/methodology/01-design.md
     'цветная полоса слева (border-l-2/4)': 11,
     'значок в зелёном квадратике': 1,
     'крупная тень (shadow-lg/xl/2xl)': 18,
-    'половинные оттенки (slate-503, emerald-995…)': 301,
+    'половинные оттенки (slate-503, emerald-995…)': 254,
   };
   const STD = new Set([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
   const PATTERNS: Record<string, RegExp> = {
@@ -524,6 +523,7 @@ console.log('\n10. Запись в версионные модели не обх
   const RAW = /UPDATE\s+(?:\$\{[^}]+\}|["`\[]?[A-Za-z_]+["`\]]?)\s+SET\b|REPLACE\s+INTO\b|ON\s+CONFLICT[^;]{0,200}DO\s+UPDATE\b|ON\s+DUPLICATE\s+KEY\s+UPDATE\b/g;
   compare('сырой SQL-запись', tally((_rel, src) => [...src.matchAll(RAW)].length), {
     'server/tagCodeKey.ts': { n: 1, why: 'служебное заполнение codeKey у тегов, где его нет: данные тега не меняются' },
+    'server/tags/rows.ts': { n: 1, why: 'теги правятся пачкой под замком проекта; версия растёт в том же запросе' },
     'server/entityIdMigration.ts': { n: 2, why: 'миграция идентификаторов переписывает ключи и ссылки; содержимое записей то же, версия записи не растёт намеренно' },
     'server/mysqlSchema.ts': { n: 1, why: 'AppSetting: номер схемы базы, пишется под замком до выдачи клиента программе' },
     'server/fileSharing.ts': { n: 1, why: 'FileShare — не версионная модель' },
@@ -573,9 +573,9 @@ console.log('\n10. Запись в версионные модели не обх
     return out;
   };
   const guarded = tally((_rel, src) => callsOf(src).filter((c) => /\bopenCheck\s*:/.test(c)).length);
-  // Тег; реестр ВДР и его строка. Убрали защиту у одного из них — число упадёт
-  ok('guardedDelete: защита открытой записи стоит у удаления тега, реестра и строки ВДР, проекта и пункта справочника',
-    guarded['server/routes/tags.ts'] === 1 && guarded['server/routes/vdr.ts'] === 2
+  // Реестр ВДР и его строка. Убрали защиту у одного из них — число упадёт
+  ok('guardedDelete: защита открытой записи стоит у удаления реестра и строки ВДР, проекта и пункта справочника',
+    guarded['server/routes/vdr.ts'] === 2
       && guarded['server/routes/projects.ts'] === 1 && guarded['server/routes/dictionaries.ts'] === 1, guarded);
   compare('guardedDelete без openCheck', tally((_rel, src) => callsOf(src).filter((c) => !/\bopenCheck\s*:/.test(c)).length), {
     // 'server/routes/…': { n: 1, why: 'строки 2–4 очерёдности: … (удаление вне оборудования)' },

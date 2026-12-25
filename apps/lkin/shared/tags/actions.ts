@@ -5,7 +5,7 @@ import { shownCode } from './projectTags.js';
 import { planRename } from './rename.js';
 import { renumberUnit } from './renumber.js';
 import type { TagSettings } from './settings.js';
-import type { TagRow } from './types.js';
+import type { Actuality, TagRow } from './types.js';
 
 export type TagAction =
   | { kind: 'approve' | 'draft' | 'issue'; ids: string[]; /** Вместе с выдачей утвердить черновики */ drafts?: boolean }
@@ -13,6 +13,8 @@ export type TagAction =
   | { kind: 'answer'; id: string; answer: 'keep' | 'void' | 'other' }
   | { kind: 'rename'; id: string; number: number }
   | { kind: 'renumber'; units: string[] }
+  /** Отметка актуальности сразу многим тегам */
+  | { kind: 'mark'; ids: string[]; act: Actuality }
   | { kind: 'undo' }
   | { kind: 'match'; pairs: Array<{ id: string; tag: string }> };
 export interface ActionResult {
@@ -89,6 +91,10 @@ export function applyAction(rows: TagRow[], a: Exclude<TagAction, { kind: 'undo'
       }
       if (!units) refuse('Номера уже стоят по порядку или закреплены выдачей.');
       return { rows: swap(next), undo, note: `Перетегировано: ${count(units, 'установка', 'установки', 'установок')}. Остальные не менялись` };
+    }
+    case 'mark': {
+      const take = new Set(a.ids), next = rows.filter((r) => take.has(r.id) && r.state !== 'void' && r.act !== a.act).map((r): TagRow => ({ ...r, act: a.act }));
+      return { rows: swap(next), note: `Отмечено: ${tagsWord(next.length)}` };
     }
     case 'match': {
       const used = new Map(rows.filter((r) => r.proj).map((r) => [r.proj, r.id])), next: TagRow[] = [];

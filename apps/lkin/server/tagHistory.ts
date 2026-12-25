@@ -353,10 +353,10 @@ export async function recordChangeSets(prisma: any, ctx: TagChangeContext, sets:
     // Связи пишутся кодами: по идентификатору человек не поймёт, кого с кем связали
     const linkIds = live.flatMap((s) => s.entries).filter((e) => e.link).flatMap((e) => [e.before, e.after]).filter((v): v is string => !!v);
     const codes = await codesOf(prisma, [...new Set(linkIds)]);
+    // Миллисекунда разводит поля одного тега. Между тегами её не прибавляют: операция над тысячами ушла бы на секунды в будущее
     const base = Date.now();
-    let n = 0;
-    const rows = live.flatMap((s) => s.entries.map((e) => [
-      randomUUID(), s.tagId, s.projectId || ctx.projectId, new Date(base + n++), ctx.userId || null, ctx.source, e.kind, e.field,
+    const rows = live.flatMap((s) => s.entries.map((e, n) => [
+      randomUUID(), s.tagId, s.projectId || ctx.projectId, new Date(base + n), ctx.userId || null, ctx.source, e.kind, e.field,
       e.link && e.before ? (codes.get(e.before) || e.before) : e.before,
       e.link && e.after ? (codes.get(e.after) || e.after) : e.after,
     ]));

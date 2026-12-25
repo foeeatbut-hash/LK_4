@@ -21,9 +21,11 @@ import NoProject from '../components/NoProject';
 import { saveProcurement } from '../components/registry/tagWrite';
 import { runBulkWrite } from '../components/registry/bulkWrite';
 import { useTagRefusalDialog } from '../components/registry/TagRefusalView';
-import { TAG_MODEL } from '../components/registry/useRegistryOpenRecords';
 import { useOpenRecords } from '../components/useOpenRecords';
 import type { TagNames } from '../components/registry/changeRules';
+
+/** Название модели в списке открытых записей */
+const TAG_MODEL = 'Tag';
 
 import { useShallow } from 'zustand/react/shallow';
 // ── Раздел «Менеджмент» ────────────────────────────────────────────────────────
@@ -211,7 +213,7 @@ function ProcurementTab() {
       const template = resolveTemplate({
         identifier: t.identifier || '',
         department: t.department || '',
-        equipTypes: links.map((c: any) => String(c.equipType || '')).filter(Boolean),
+        equipTypes: [t.equipType, ...links.map((c: any) => c.equipType)].map((x) => String(x || '')).filter(Boolean),
         categories: links.map((c: any) => String(c?.monoblock?.system?.category || '')).filter(Boolean),
         explicitTemplateId: proc.templateId,
       }, templates);
