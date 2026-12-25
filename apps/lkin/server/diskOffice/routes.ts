@@ -11,7 +11,7 @@ import type { WindowsFileRef } from '../../filesystem/contracts';
 import { blankBytes } from '../../src/lib/blankFiles.js';
 import { DISK_DENIED, isLocalRequest } from '../disk/guard.js';
 import { officeHub } from '../officeRooms.js';
-import { DiskError, resolveDisk, type DiskPlace } from './resolve.js';
+import { DiskError, isKept, resolveDisk, type DiskPlace } from './resolve.js';
 import {
   MAX_BYTES, busyText, createDisk, damageOf, diskFailure, dropRescue, kindOf, outsideLock, putRescue, readDisk,
   rescueBytes, rescueOf, roomKey, saveDisk, sha256, shaOf, versionBytes, versionsOf,
@@ -35,6 +35,8 @@ export async function createInFolder(folder: WindowsFileRef, name: string, bytes
   };
   const desktop: WindowsFileRef = { rootId: 'desktop', relativePath: '' };
   if (!folder.rootId) return put(desktop, '');
+  // Рядом с шаблоном бланка папки нет: копия — обычный файл
+  if (isKept(folder)) return put(desktop, 'Копия сохранена на рабочем столе обычным файлом');
   try { return await put(folder, ''); }
   catch (e) {
     const err = diskFailure(e);
@@ -54,14 +56,21 @@ export async function bytesForEditor(place: DiskPlace): Promise<{ bytes: Buffer;
   return { bytes, sha256: sha256(bytes) };
 }
 
+/** Комната «кто правит»: у файла из базы она одна на все компьютеры */
+export const roomOfPlace = async (place: DiskPlace): Promise<string> => place.keeper?.room ?? roomKey(place.absolutePath, !!place.network);
+
 /** Записать правки; не вышло — уберечь их и сказать, что с ними */
 export async function saveOrRescue(place: DiskPlace, bytes: Buffer, baseSha: string, o: { auto?: boolean; clientId?: string } = {}) {
   const path = place.absolutePath;
   try {
     if (!place.writable) throw new DiskError(403, 'DENIED', place.reason || 'Файл только для чтения');
-    const room = await roomKey(path, !!place.network).catch(() => '');
+    const room = await roomOfPlace(place).catch(() => '');
     const holder = room ? await officeHub.holderOf(room).catch(() => null) : null;
     if (holder && o.clientId && holder.clientId !== o.clientId) throw new DiskError(423, 'HELD', `Файл сейчас правит ${holder.name}`);
+    if (place.keeper) {
+      if (!bytes.length || damageOf(place.name, bytes)) throw new DiskError(400, 'BAD_RESULT', 'Редактор вернул неполный файл. Запись остановлена, прежнее содержимое на месте');
+      await place.keeper.save(bytes, baseSha);
+    }
     const r = await saveDisk(path, bytes, baseSha, { auto: o.auto, owner: o.clientId });
     if (room && !r.unchanged) await officeHub.announceSaved(room, r.sha256, null).catch(() => undefined);
     return r;
@@ -89,6 +98,7 @@ export function registerDiskOfficeRoutes(app: Express): void {
       await fn(req, res);
     } catch (e) { if (!res.headersSent) sendDiskError(res, e); }
   };
+  const placeOf = (req: Request) => resolveDisk(refOf(req), (req as any).authUser);
   const body = (req: Request): Buffer => (Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
   const sendBytes = (res: Response, name: string, bytes: Buffer, sha: string) => {
     res.setHeader('Content-Type', 'application/octet-stream');
@@ -99,15 +109,15 @@ export function registerDiskOfficeRoutes(app: Express): void {
   };
 
   app.get(`${at}/open`, route(async (req, res) => {
-    const place = await resolveDisk(refOf(req));
+    const place = await placeOf(req);
     const { bytes, sha256: sha } = await bytesForEditor(place);
     sendBytes(res, place.name, bytes, sha);
   }));
 
   app.get(`${at}/meta`, route(async (req, res) => {
-    const place = await resolveDisk(refOf(req));
+    const place = await placeOf(req);
     const [now, lock, room, rescue] = await Promise.all([
-      shaOf(place.absolutePath), outsideLock(place.absolutePath), roomKey(place.absolutePath, !!place.network), rescueOf(place.absolutePath),
+      shaOf(place.absolutePath), outsideLock(place.absolutePath), roomOfPlace(place), rescueOf(place.absolutePath),
     ]);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -120,7 +130,7 @@ export function registerDiskOfficeRoutes(app: Express): void {
   }));
 
   app.put(`${at}/content`, raw, route(async (req, res) => {
-    const place = await resolveDisk(refOf(req));
+    const place = await placeOf(req);
     res.json(await saveOrRescue(place, body(req), String(req.headers['x-base-sha256'] || ''), {
       auto: req.headers['x-autosave'] === '1', clientId: String(req.headers['x-client-id'] || ''),
     }));
@@ -144,18 +154,18 @@ export function registerDiskOfficeRoutes(app: Express): void {
   }));
 
   app.put(`${at}/rescue`, raw, route(async (req, res) => {
-    const place = await resolveDisk(refOf(req));
+    const place = await placeOf(req);
     const bytes = body(req);
     if (!bytes.length || damageOf(place.name, bytes)) throw new DiskError(400, 'BAD_RESULT', 'Правки пришли не полностью');
     await putRescue(place.absolutePath, bytes, 'Программа закрылась до сохранения', String(req.headers['x-client-id'] || ''));
     res.json({ ok: true });
   }));
   app.delete(`${at}/rescue`, route(async (req, res) => {
-    await dropRescue((await resolveDisk(refOf(req))).absolutePath);
+    await dropRescue((await placeOf(req)).absolutePath);
     res.json({ ok: true });
   }));
 
-  app.get(`${at}/versions`, route(async (req, res) => { res.json({ versions: await versionsOf((await resolveDisk(refOf(req))).absolutePath) }); }));
+  app.get(`${at}/versions`, route(async (req, res) => { res.json({ versions: await versionsOf((await placeOf(req)).absolutePath) }); }));
 
   /**
    * Вернуть содержимое: прежнюю версию (?version=…) или уберечённые правки
@@ -164,7 +174,7 @@ export function registerDiskOfficeRoutes(app: Express): void {
    */
   app.post(`${at}/restore`, route(async (req, res) => {
     const ref = refOf(req);
-    const place = await resolveDisk(ref);
+    const place = await resolveDisk(ref, (req as any).authUser);
     const path = place.absolutePath;
     const id = String(req.query.version || '');
     const bytes = id === 'rescue' ? await rescueBytes(path) : await versionBytes(path, id);
@@ -175,7 +185,7 @@ export function registerDiskOfficeRoutes(app: Express): void {
       return;
     }
     if (!place.writable) throw new DiskError(403, 'DENIED', place.reason || 'Файл только для чтения');
-    const r = await saveDisk(path, bytes, (await shaOf(path)).sha256);
+    const r = place.keeper ? await saveOrRescue(place, bytes, (await shaOf(path)).sha256) : await saveDisk(path, bytes, (await shaOf(path)).sha256);
     if (id === 'rescue') await dropRescue(path);
     res.json(r);
   }));

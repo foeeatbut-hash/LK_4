@@ -52,6 +52,9 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/tags\/capture-undo\/?$/,
     perm: 'tags.delete', title: 'Удаление тегов', also: [TAGS] },
   { method: /^(POST|PUT|PATCH)$/, path: /^\/api\/projects\/[^/]+\/tags(?:\/|$)/, ...TAGS },
+  // «Бланки»: шаблоны проекта меняет тот, кому дано право; заполнять их может каждый участник (исключения ниже)
+  { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/projects\/[^/]+\/blanks(?:\/import|\/(?!links$|prompt$|script$|made$)[^/]+(?:\/restore|\/revisions\/[^/]+)?)?\/?$/, perm: 'blanks.manage', title: 'Шаблоны бланков' },
+  { method: /^PUT$/, path: /^\/api\/projects\/[^/]+\/blanks\/links\/?$/, ...TAGS },
   // «Закупки» пишут в тег только свой ключ `procurement`, и право у них своё: правка тегов
   // здесь не нужна, а одного права на закупки хватает. Правила стоят выше общего правила тегов.
   { method: /^PATCH$/, path: /^\/api\/tags\/[^/]+\/procurement\/?$/, perm: 'procurement.manage', title: 'Этапы закупки' },
@@ -202,7 +205,9 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/equipment\/(component\/[^/]+\/catalog-source\/preview|source-import\/preview|projects\/[^/]+\/source-targets\/preview)$/, kind: 'чтение', why: 'Предпросмотр привязки к каталогу и ввоза из источника' },
   { method: /^POST$/, path: /^\/api\/project-data\/(query|fn|resolve|office\/query|office-local\/(changes|state|preview|update-fields)|files\/[^/]+\/preview)$/, kind: 'чтение',
     why: 'Данные проекта для документа Офиса: чтение и расчёт без записи' },
+  { method: /^POST$/, path: re(`${P}\\/blanks\\/(prompt|script|script\\/file|made\\/check|[^/]+\\/(inspect|sample|plan))$`), kind: 'чтение', why: 'Бланки: задание для чата, проверка кода и шаблона, просмотр без записи, сверка сделанных документов' },
   // ── право проверяет обработчик ──
+  { method: ANY, path: re(`${P}\\/blanks\\/(made\\/[^/]+(\\/(update|beside|issued))?|[^/]+\\/make)$`), kind: 'обработчик', why: 'Бланки: документы по шаблону делает любой участник проекта, файлы ложатся только на его компьютер (routes/blanks.ts)' },
   { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Правка Каталога», «Черновики», «Импорт», «Публикация», «Каталог проекта» (catalogAllowed)' },
   { method: ANY, path: re(`^\\/api\\/e3-exports\\/|${P}\\/(e3\\/|e3-profile$|e3-layout$)`), kind: 'обработчик', why: 'Выгрузка в E3.series: право «Выгрузка в E3.series» и доступ к проекту' },
   { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/(catalog-classes|document-bindings|sources)(?:\/|$)/, kind: 'обработчик', why: 'Классы, привязки документов и источники XML: «Правка характеристик оборудования» в обработчике' },

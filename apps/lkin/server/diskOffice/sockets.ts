@@ -22,8 +22,8 @@ import { roomOf } from '../officeIo.js';
 import { officeHub } from '../officeRooms.js';
 import { presenceColor } from '../presenceColor.js';
 import { DiskError, resolveDisk } from './resolve.js';
-import { bytesForEditor, createInFolder, parentOf, saveOrRescue, type MadeFile } from './routes.js';
-import { diskFailure, inTurn, kindOf, putRescue, roomKey, workDir } from './store.js';
+import { bytesForEditor, createInFolder, parentOf, roomOfPlace, saveOrRescue, type MadeFile } from './routes.js';
+import { diskFailure, inTurn, kindOf, putRescue, workDir } from './store.js';
 
 interface Session {
   app: HostApp; ref: WindowsFileRef; name: string; clientId: string; userId: string; socketId: string;
@@ -86,9 +86,9 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
   };
 
   on('disk-office:join', async ({ ref, clientId, app }) => {
-    const place = await resolveDisk(ref);
-    const room = await roomKey(place.absolutePath, !!place.network);
     const user = await deps.getAuthUser(userId());
+    const place = await resolveDisk(ref, user);
+    const room = await roomOfPlace(place);
     socket.join(roomOf(room));
     rooms.add(room);
     const roster = await officeHub.join(room, {
@@ -105,7 +105,7 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
   on('disk-office:take', async ({ room }) => (rooms.has(String(room)) ? { error: await officeHub.take(String(room), socket.id) } : { error: 'Файл не открыт в этом окне' }));
 
   on('disk-office:open', async ({ ref, clientId }) => {
-    const place = await resolveDisk(ref);
+    const place = await resolveDisk(ref, await deps.getAuthUser(userId()));
     const app = kindOf(place.name);
     if (app !== 'pdf' && app !== 'sheets') throw new DiskError(400, 'BAD_KIND', 'Этот файл открывает другая программа');
     const { bytes, sha256 } = await bytesForEditor(place);
@@ -151,7 +151,7 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
       return inTurn(`session:${id}`, async () => {
         const target = join(s.dir, `recovery${extname(s.path)}`);
         await run([{ ...(list[0] as object), mode: 'save-as', targetPath: undefined }], target, undefined, 'workbook:save');
-        await putRescue((await resolveDisk(s.ref)).absolutePath, await readFile(target), 'Программа закрылась до сохранения', s.clientId);
+        await putRescue((await resolveDisk(s.ref, await deps.getAuthUser(s.userId))).absolutePath, await readFile(target), 'Программа закрылась до сохранения', s.clientId);
         await rm(target, { force: true });
         return { result: { ok: true } };
       });
@@ -179,7 +179,7 @@ export function setupDiskOffice(server: Server, socket: Socket, deps: DiskSocket
       let wrote = '';
       const persist = async () => {
         const bytes = await readFile(s.path);
-        const r = await saveOrRescue(await resolveDisk(s.ref), bytes, s.sha, { auto: auto === true, clientId: s.clientId });
+        const r = await saveOrRescue(await resolveDisk(s.ref, await deps.getAuthUser(s.userId)), bytes, s.sha, { auto: auto === true, clientId: s.clientId });
         s.sha = r.sha256;
         wrote = r.sha256;
         await copyFile(s.path, s.baseline);

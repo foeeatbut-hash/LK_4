@@ -175,6 +175,12 @@ export async function deleteProjectData(
   await e.whereIfTable('projectParam', { projectId });
   await e.whereIfTable('projectFieldChange', { projectId });
 
+  // ── Бланки: шаблоны, записи о сделанных документах, связи «чем управляет». Сами файлы людей не трогаем ──
+  for (const id of await e.idsIfTable('blankDocTemplate', { projectId })) await e.whereIfTable('blankDocBody', { templateId: id });
+  await e.whereIfTable('blankDocTemplate', { projectId });
+  await e.whereIfTable('blankMade', { projectId });
+  await e.whereIfTable('positionLink', { projectId });
+
   // ── Оборудование: источники XML, позиции, моноблоки, установки ──
   await e.within('equipmentXmlApplication', 'sourceId', xmlSourceIds);
   await e.within('equipmentXmlApplication', 'elementId', elementIds);
