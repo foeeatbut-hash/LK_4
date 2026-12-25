@@ -1,4 +1,4 @@
-/** Журнал «Тегов»: последние изменения по всему проекту словами. Одно действие над многими тегами сворачивается в строку. */
+/** Журнал «Тегов»: последние изменения по всему проекту или по одному тегу словами. Одно действие над многими тегами сворачивается в строку. */
 import { ACT_NAMES } from '../../shared/tags/model.js';
 import { tagsWord } from '../../shared/tags/classes.js';
 import type { TagLogLine } from '../../shared/tags/wire.js';
@@ -17,9 +17,9 @@ const say = (kind: string, field: string, before: string | null, after: string |
   return `${tagFieldLabel(field)}: ${before || 'пусто'} → ${after || 'пусто'}`;
 };
 
-export async function projectLog(db: any, projectId: string, limit: number): Promise<TagLogLine[]> {
+export async function projectLog(db: any, projectId: string, limit: number, tagId = ''): Promise<TagLogLine[]> {
   await prepareTagHistory(db);
-  const rows: any[] = await db.tagChange.findMany({ where: { projectId, source: TAG_SOURCE.tags }, orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 4000 });
+  const rows: any[] = await db.tagChange.findMany({ where: { projectId, source: TAG_SOURCE.tags, ...(tagId ? { tagId } : {}) }, orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 4000 });
   const [users, tags] = await Promise.all([
     db.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.userId).filter(Boolean))] } }, select: { id: true, name: true, lastName: true, firstName: true, middleName: true } }),
     db.tag.findMany({ where: { projectId, positionId: { not: null } }, select: { id: true, identifier: true } }),
@@ -29,7 +29,7 @@ export async function projectLog(db: any, projectId: string, limit: number): Pro
   for (const r of rows) {
     const what = say(r.kind, r.field, r.before, r.after), time = new Date(r.at).getTime(), short = what.split(':')[0], last = out[out.length - 1];
     // Записи одной операции идут подряд, миллисекунда за миллисекундой
-    if (last && last.key === `${r.userId}|${short}` && last.time - time < 2000) { last.time = time; last.n++; continue; }
+    if (!tagId && last && last.key === `${r.userId}|${short}` && last.time - time < 2000) { last.time = time; last.n++; continue; }
     if (out.length >= limit) break;
     out.push({ id: r.id, at: new Date(r.at).toISOString(), who: who.get(r.userId) || 'Программа', tagId: tag.has(r.tagId) ? r.tagId : '', tag: tag.get(r.tagId) || (r.field === 'identifier' ? r.before || r.after || '' : ''), what, n: 1, key: `${r.userId}|${short}`, time });
   }

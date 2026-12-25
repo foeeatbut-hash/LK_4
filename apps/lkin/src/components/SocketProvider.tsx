@@ -245,6 +245,11 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('socket:equipment:changed', { detail: data }));
     };
 
+    // Теги проекта изменили здесь или на другом компьютере; by — номер действия, своё окно его уже показало
+    const handleTagsChanged = (data: { projectId?: string; by?: string }) => {
+      window.dispatchEvent(new CustomEvent('socket:tags:changed', { detail: data }));
+    };
+
     const handleBlanksChanged = (data: { projectId?: string; templateId?: string }) => {
       window.dispatchEvent(new CustomEvent('socket:blanks:changed', { detail: data }));
     };
@@ -332,6 +337,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('project:changed', handleProjectChanged);
     activeSocket.on('blanks:changed', handleBlanksChanged);
     activeSocket.on('equipment:changed', handleEquipmentChanged);
+    activeSocket.on('tags:changed', handleTagsChanged);
     activeSocket.on('catalog:changed', handleCatalogChanged);
     activeSocket.on('entity:ids:migrated', handleEntityIdsMigrated);
     activeSocket.on('e3:changed', handleE3Changed);
@@ -384,6 +390,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('project:changed', handleProjectChanged);
       activeSocket.off('blanks:changed', handleBlanksChanged);
       activeSocket.off('equipment:changed', handleEquipmentChanged);
+      activeSocket.off('tags:changed', handleTagsChanged);
       activeSocket.off('catalog:changed', handleCatalogChanged);
       activeSocket.off('entity:ids:migrated', handleEntityIdsMigrated);
       activeSocket.off('e3:changed', handleE3Changed);

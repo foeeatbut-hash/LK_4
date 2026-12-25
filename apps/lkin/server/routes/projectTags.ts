@@ -8,6 +8,7 @@ import { emitProjectDataChanged } from '../entityChanged.js';
 import { readPositions } from '../equipment/positions.js';
 import { can, type PermUser } from '../../src/lib/permissions.js';
 import type { TagAction } from '../../shared/tags/actions.js';
+import { ACT_NAMES } from '../../shared/tags/model.js';
 import { packRow, type TagBoard, type TagLogLine, type TagReply } from '../../shared/tags/wire.js';
 import { changeComments, commentsOf } from '../tags/comments.js';
 import { projectLog } from '../tags/log.js';
@@ -26,6 +27,7 @@ function actionOf(b: any): TagAction {
     case 'answer': return id && ['keep', 'void', 'other'].includes(b.answer) ? { kind: 'answer', id, answer: b.answer } : bad();
     case 'rename': return id && Number.isInteger(b.number) ? { kind: 'rename', id, number: b.number } : bad();
     case 'renumber': return { kind: 'renumber', units: strings(b.units, 5000) };
+    case 'mark': return Object.hasOwn(ACT_NAMES, String(b.act)) ? { kind: 'mark', ids: strings(b.ids), act: b.act } : bad();
     case 'undo': return { kind: 'undo' };
     case 'match': return { kind: 'match', pairs: (Array.isArray(b.pairs) ? b.pairs : []).slice(0, 5000).map((p: any) => (typeof p?.id === 'string' && typeof p?.tag === 'string' ? { id: p.id, tag: p.tag.trim().slice(0, 120) } : bad())) };
     default: return bad();
@@ -63,7 +65,7 @@ export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): vo
   app.post(`${base}/action`, route(async (req, res, projectId) => reply(req, res, projectId, await act(getPrisma(), projectId, actor(req), actionOf(req.body?.action))), EDIT));
   app.put(`${base}/settings`, route(async (req, res, projectId) => reply(req, res, projectId, await saveSettings(getPrisma(), projectId, actor(req), req.body?.settings, Number(req.body?.version) || 0), true), RULES));
 
-  app.get(`${base}/log`, route(async (_req, res, projectId) => { const lines: TagLogLine[] = await projectLog(getPrisma(), projectId, 300); res.json({ lines }); }));
+  app.get(`${base}/log`, route(async (req, res, projectId) => { const lines: TagLogLine[] = await projectLog(getPrisma(), projectId, 300, String(req.query.tag || '')); res.json({ lines }); }));
 
   const comments = async (req: Request, res: Response, projectId: string) => {
     const tag = await getPrisma().tag.findUnique({ where: { id: req.params.tagId } });
