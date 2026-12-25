@@ -35,7 +35,8 @@ const query = (ref: WindowsFileRef): string => `root=${encodeURIComponent(ref.ro
 
 /** Адрес окна редактора для файла на диске. null — в LK-in его открыть нечем, пусть открывает Windows */
 export function diskHref(file: DiskFile): string | null {
-  const program = PROGRAMS[extOf(file.name)];
+  // Шаблон бланка открывается тем же редактором, но с панелью параметров
+  const program = file.ref.rootId === 'lk-templates' ? '/blank-template' : PROGRAMS[extOf(file.name)];
   return program ? `${program}?${query(file.ref)}` : null;
 }
 

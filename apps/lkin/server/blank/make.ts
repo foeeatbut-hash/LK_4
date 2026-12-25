@@ -11,10 +11,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
-import { checkExpr, fileNameOf, knownNames, labelOf, parse, questionsOf, readChip, toneOf, type Ctx, type OnEmpty } from '../../office/blank/lang.js';
+import { checkExpr, fileNameOf, knownNames, labelOf, listOf, parse, questionsOf, readChip, test, toneOf, valueOf, type Ctx, type OnEmpty } from '../../office/blank/lang.js';
 import { chipsOfText } from '../../office/blank/script.js';
 import type {
-  BlankChange, BlankCheck, BlankDocRef, BlankInspect, BlankMadeRow, BlankMadeView, BlankMissing, BlankPlanRow, BlankPosition, BlankProblem, BlankQuestion, BlankValue, BlankWorld,
+  BlankChange, BlankCheck, BlankDocRef, BlankInspect, BlankMadeRow, BlankMadeView, BlankMissing, BlankPlanRow, BlankPosition, BlankProblem, BlankQuestion, BlankTried, BlankValue, BlankWorld,
 } from '../../office/blank/types.js';
 import { AppError, getPrisma } from '../context.js';
 import { listDocxFields, updateDocxFields } from '../officeFields.js';
@@ -130,6 +130,32 @@ export async function inspect(job: Job, keys: string[]): Promise<BlankInspect> {
     chips: list, broken: found.broken, questions: [...questions.values()], missing: filled?.missing || [], fileName: filled?.fileName || '',
     problems: found.broken.length + list.filter((c) => c.problems.some((p) => p.level === 'error')).length,
   };
+}
+
+/**
+ * Посчитать выражения на примере, не сохраняя шаблон. row — отметка повтора строки, где стоит
+ * курсор: берётся первая её позиция. Внутри повтора «позиция» — та, что повторяется
+ */
+export function tryExprs(world: BlankWorld, by: Actor, b: { keys: string[]; exprs: string[]; rowMark: string; mode: 'each' | 'one' }): BlankTried[] {
+  const items = b.keys.map((k) => world.positions.get(k)).filter((p): p is BlankPosition => !!p);
+  const job = { world, view: { name: 'Название шаблона' }, answers: {}, actor: by } as unknown as Job;
+  const ctx = ctxOf(job, items[0] || null, items, 0, 1);
+  const mark = readChip(b.rowMark);
+  if (mark.dir === 'row' || mark.dir === 'each') { ctx.row = listOf(mark, ctx, 'row')[0] || null; ctx.n = 1; if (mark.dir === 'each') ctx.it = ctx.row; }
+  const known = knownNames(world);
+  const at = { mode: b.mode, inRow: mark.dir === 'row', inEach: true };
+  return b.exprs.map((raw) => {
+    const c = readChip(raw);
+    const problems = checkExpr(c.expr, at, known);
+    // Повтор: сколько получится строк и для чего
+    if (c.dir === 'row' || c.dir === 'each') {
+      const list = listOf(c, ctx, c.dir === 'row' ? 'row' : 'it');
+      return { text: list.length ? `${list.length}: ${list.slice(0, 6).map((p) => p.tag || p.name).join(', ')}${list.length > 6 ? '…' : ''}` : '', empty: !list.length, problems };
+    }
+    if (c.dir) return { text: test(c.expr, ctx) ? 'да' : 'нет', empty: false, problems };
+    const v = parse(c.expr).ast ? valueOf(c, ctx, 'stop') : { text: '', empty: true };
+    return { text: v.text, empty: v.empty, problems };
+  });
 }
 
 export async function questionsIn(view: TemplateView, bytes: Buffer): Promise<BlankQuestion[]> {

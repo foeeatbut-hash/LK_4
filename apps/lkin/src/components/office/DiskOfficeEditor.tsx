@@ -33,6 +33,18 @@ import { useDiskFile } from './useDiskFile';
 
 export type DiskEditorKind = 'docs' | 'sheets' | 'pdf';
 
+/**
+ * Связь экрана с редактором внутри: «Бланки» кладут поверх Документа и Таблицы свою
+ * панель и просят вставить параметр. Сам редактор файла об этом ничего не знает.
+ */
+export interface OfficeLink {
+  kind: DiskEditorKind;
+  tell: (event: string, payload?: unknown) => void;
+  /** Записать файл сейчас. false — записать не удалось, почему — видно в полоске окна */
+  save: () => Promise<boolean>;
+}
+export interface OfficeOverlay { onLink: (link: OfficeLink | null) => void; onTell: (what: string, payload: any) => void }
+
 const TITLE: Record<DiskEditorKind, string> = { docs: 'Офис — Документ', sheets: 'Офис — Таблица', pdf: 'Офис — PDF' };
 const RECENT = { docs: 'text', sheets: 'sheet', pdf: 'pdf' } as const;
 const READY_MS = 45_000;
@@ -42,8 +54,10 @@ const MAX_UNSAVED_MS = 20_000;
 const SAVE_MS = 180_000;
 
 
-export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKind; fileRef: WindowsFileRef }) {
+export default function DiskOfficeEditor({ kind, fileRef, overlay }: { kind: DiskEditorKind; fileRef: WindowsFileRef; overlay?: OfficeOverlay }) {
   const paneId = usePaneId();
+  const over = useRef(overlay);
+  over.current = overlay;
   const theme = useStore((s) => s.theme);
   const addToast = useToastStore((s) => s.addToast);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -164,6 +178,12 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
     return (await ask<boolean>(kind === 'pdf' ? 'pdf:close-save-request' : 'workbook:close-save-request', kind === 'pdf' ? 'pdf:close-save-result' : 'workbook:close-save-result', SAVE_MS)) === true;
   }, [kind, ask, setDirty]);
 
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    over.current?.onLink({ kind, save: saveNow, tell: (event, payload) => { if (kind === 'docs') send({ event, payload }); else sendIpc(event, payload); } });
+    return () => over.current?.onLink(null);
+  }, [phase, kind, frameKey, saveNow, send, sendIpc]);
+
   // ── Документ: байты отдаёт редактор, пишет окно ──
   const docsRequest = useCallback(async (op: string, p: any): Promise<unknown> => {
     if (op === 'isBlank') return false;
@@ -271,6 +291,7 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
       const reply = (msg: object) => { if (from === frame.current?.contentWindow) send({ reply: m.id, ...msg }); };
       if (isOfficeEditorReadyMessage(kind, m)) { setPhase((p) => (p === 'failed' ? p : 'ready')); return; }
       if (kind === 'docs') {
+        if (String(m.op).startsWith('blank:')) { over.current?.onTell(m.op, m.payload); return; }
         const wait = waits.current.get(m.op);
         if (wait) { wait(m.payload); return; }
         if (m.op === 'openFailed') {
@@ -288,11 +309,14 @@ export default function DiskOfficeEditor({ kind, fileRef }: { kind: DiskEditorKi
         catch (err: any) { reply({ result: { ok: false, error: String(err?.message || err) } }); }
         return;
       }
+      // Лента «Шаблон» одна на оба редактора и говорит без вызова главного процесса
+      if (String(m.op).startsWith('blank:')) { over.current?.onTell(m.op, m.payload); return; }
       if (m.op === 'flux:save-as') { void savePdfCopy(); return; }
       const channel = String(m.payload?.channel || '');
       const args = Array.isArray(m.payload?.args) ? m.payload.args : [];
       if (m.op === 'ipc-send') {
         if (channel.startsWith('flux:')) return;
+        if (channel.startsWith('blank:')) { over.current?.onTell(channel, args[0]); return; }
         if (/dirty-changed$/.test(channel)) setDirty(args[0] === true);
         if (channel === 'workbook:pending-edits') setDirty(Number(args[0]) > 0);
         const wait = waits.current.get(channel);

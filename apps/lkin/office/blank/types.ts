@@ -66,6 +66,9 @@ export interface BlankData {
 export interface BlankChipView { raw: string; label: string; tone: string; where: string; count: number; value: string | null; missing: string; problems: BlankProblem[] }
 export interface BlankInspect { chips: BlankChipView[]; broken: Array<{ src: string; text: string }>; questions: BlankQuestion[]; missing: BlankMissing[]; fileName: string; problems: number }
 
+/** Что даёт одно выражение для позиции-примера: панель показывает это рядом с названием параметра */
+export interface BlankTried { text: string; empty: boolean; problems: BlankProblem[] }
+
 export interface BlankPlanRow { key: string; title: string; name: string; fileName: string; missing: BlankMissing[]; count: number }
 export interface BlankMadeRow { key: string; title: string; status: 'made' | 'skipped' | 'failed'; name: string; note: string; missing: BlankMissing[]; id: string; ref: BlankDocRef | null }
 
@@ -79,3 +82,10 @@ export interface BlankCheck { id: string; state: BlankState; changes: BlankChang
 export type BlankLinkOrigin = 'hand' | 'canvas' | 'inside';
 /** Какие файлы можно взять за шаблон */
 export const MASTER_FORMATS: Record<string, BlankFormat | undefined> = { '.docx': 'word', '.xlsx': 'excel' };
+
+/** Вид первой страницы для карточки галереи: текст и таблицы без картинок. chip — это квадратик */
+export type SketchText = Array<{ s: string; chip?: boolean; bold?: boolean }>;
+export type SketchBlock =
+  | { t: 'p'; text: SketchText; size: number; align: 'left' | 'center' | 'right' }
+  | { t: 'table'; rows: SketchText[][]; widths: number[] };
+export interface BlankSketch { landscape: boolean; header: SketchBlock[]; body: SketchBlock[]; footer: SketchBlock[] }

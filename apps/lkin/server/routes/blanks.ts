@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import express, { type Express, type Request, type Response } from 'express';
 import { AppError, getPrisma, sendError } from '../context.js';
 import { CLASSES } from '../../equipment/classes.js';
@@ -6,8 +7,10 @@ import { checkScript, problemsText, promptText, readScript } from '../../office/
 import { blankBytes } from '../../src/lib/blankFiles.js';
 import { buildTemplate } from '../blank/build.js';
 import { loadWorld } from '../blank/data.js';
-import { inspect, madeView, makeBeside, makeRows, openTemplate, planRows, questionsIn, Rechecker, targetsOf, fill, updateMade, type Answers, type Job } from '../blank/make.js';
+import { inspect, madeView, makeBeside, makeRows, openTemplate, planRows, questionsIn, Rechecker, targetsOf, tryExprs, fill, updateMade, type Answers, type Job } from '../blank/make.js';
 import { announce, archiveTemplate, bodyOf, cleanRules, createTemplate, listTemplates, MAX_TEMPLATE, revisions, saveBody, saveRules, templateRow, viewOf } from '../blank/store.js';
+import { putSample } from '../blank/place.js';
+import { sketchOf } from '../blank/sketch.js';
 import { scanDocx } from '../blank/docx.js';
 import { scanXlsx } from '../blank/xlsx.js';
 import { damageOf } from '../diskOffice/store.js';
@@ -119,15 +122,25 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
   }));
   app.post(`${base}/script`, route(async (req, res, projectId) => {
     const read = readScript(String(req.body?.text || ''));
-    if (!read.script) { res.json({ error: read.error, cut: read.cut, notes: read.notes, problems: [], script: null, feedback: '' }); return; }
-    const problems = checkScript(read.script, await loadWorld(projectId));
-    res.json({ error: '', cut: false, notes: read.notes, problems, script: read.script, feedback: problems.length ? problemsText(problems) : '' });
+    if (!read.script) { res.json({ error: read.error, cut: read.cut, notes: read.notes, problems: [], script: null, feedback: '', sketch: null }); return; }
+    const world = await loadWorld(projectId);
+    const problems = checkScript(read.script, world);
+    // Вид страницы показывают и при ошибках: видно, что собралось и где не так
+    const bytes = await buildTemplate(read.script, world).catch(() => null);
+    const sketch = bytes ? await sketchOf(createHash('sha256').update(bytes).digest('hex'), read.script.format, async () => bytes) : null;
+    res.json({ error: '', cut: false, notes: read.notes, problems, script: read.script, feedback: problems.length ? problemsText(problems) : '', sketch });
   }));
   // Черновик файла по коду: окно показывает его в настоящем редакторе, пока человек решает
   app.post(`${base}/script/file`, route(async (req, res, projectId) => {
     const read = readScript(String(req.body?.text || ''));
     if (!read.script) throw new AppError(400, read.error);
-    sendFile(res, `${read.script.name}${read.script.format === 'excel' ? '.xlsx' : '.docx'}`, await buildTemplate(read.script, await loadWorld(projectId)));
+    await give(req, res, projectId, `${read.script.name}${read.script.format === 'excel' ? '.xlsx' : '.docx'}`, await buildTemplate(read.script, await loadWorld(projectId)));
+  }));
+
+  // Панель параметров спрашивает значения для позиции-примера. Ничего не пишет
+  app.post(`${base}/try`, route(async (req, res, projectId) => {
+    const b = req.body || {};
+    res.json({ tried: tryExprs(await loadWorld(projectId), cardActor(req), { keys: strings(b.keys).slice(0, 2000), exprs: strings(b.exprs).slice(0, 600).map((x) => x.slice(0, 4000)), rowMark: String(b.rowMark || ''), mode: b.mode === 'one' ? 'one' : 'each' }) });
   }));
 
   // ── Связи «чем управляет» ──
@@ -148,13 +161,17 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
     const by = cardActor(req).name;
     const db = getPrisma();
     await db.$transaction(async (tx: any) => {
+      const before = await tx.positionLink.findMany({ where: { projectId, fromKey: from, off: true }, select: { toKey: true } });
       await tx.positionLink.deleteMany({ where: { projectId, fromKey: from } });
-      const mine = p.links.filter((k) => world.origins.get(`${from}\n${k}`) === 'canvas');
-      // Что программа находит сама, а человек убрал, запоминаем отдельно: иначе связь вернулась бы
-      const off = mine.filter((k) => !want.has(k));
+      // Связь с холста приходит сама. Внутри установки программа гадает, только пока человек
+      // ничего не отметил, поэтому оставленное из её догадки становится отметкой человека
+      const drawn = (k: string) => world.origins.get(`${from}\n${k}`) === 'canvas';
+      // Что программа находит сама, а человек убрал, запоминаем отдельно: иначе связь вернулась бы.
+      // Убранное раньше остаётся убранным, пока его не отметят снова
+      const off = new Set([...before.map((r: any) => String(r.toKey)), ...p.links].filter((k) => !want.has(k)));
       await tx.positionLink.createMany({ data: [
-        ...[...want].map((toKey) => ({ projectId, fromKey: from, toKey, off: false, createdByName: by, createdAt: now })),
-        ...off.map((toKey) => ({ projectId, fromKey: from, toKey, off: true, createdByName: by, createdAt: now })),
+        ...[...want].filter((k) => !drawn(k)).map((toKey) => ({ projectId, fromKey: from, toKey, off: false, createdByName: by, createdAt: now })),
+        ...[...off].map((toKey) => ({ projectId, fromKey: from, toKey, off: true, createdByName: by, createdAt: now })),
       ] });
     });
     announce(projectId);
@@ -215,6 +232,12 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
     const row = await templateRow(projectId, req.params.id);
     sendFile(res, `${row.name}${row.format === 'excel' ? '.xlsx' : '.docx'}`, await bodyOf(row.id, Number(req.query.rev) || row.rev));
   }));
+  // Вид страницы для карточки галереи: по редакции, поэтому окно может его хранить
+  app.get(`${base}/:id/sketch`, route(async (req, res, projectId) => {
+    const row = await templateRow(projectId, req.params.id);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.json(await sketchOf(row.sha, row.format === 'excel' ? 'excel' : 'word', () => bodyOf(row.id, row.rev)));
+  }));
   app.get(`${base}/:id/revisions`, route(async (req, res, projectId) => res.json({ revisions: await revisions(projectId, req.params.id) })));
   app.post(`${base}/:id/revisions/:rev`, editor(async (req, res, projectId) => {
     const row = await templateRow(projectId, req.params.id);
@@ -229,7 +252,7 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
     const target = targetsOf(job, strings(req.body?.keys))[0];
     if (!target) throw new AppError(400, 'Выберите, для чего показать документ');
     const r = await fill({ ...job, onEmpty: job.onEmpty === 'stop' ? 'dash' : job.onEmpty }, target, 0, 1);
-    sendFile(res, r.fileName, r.bytes);
+    await give(req, res, projectId, r.fileName, r.bytes);
   }));
   app.post(`${base}/:id/plan`, route(async (req, res, projectId) => {
     const job = await jobOf(req, projectId);
@@ -241,6 +264,13 @@ export function registerBlankRoutes(app: Express, deps: BlankDeps): void {
     if (job.view.archived) throw new AppError(409, 'Шаблон в корзине: сначала верните его');
     res.json({ rows: await makeRows(job, strings(req.body?.keys), folderOf(req.body?.folder), Number(req.body?.from) || 0, Number(req.body?.total) || strings(req.body?.keys).length, job.answers) });
   }));
+}
+
+/** Файл для просмотра: окну с редактором — адресом, остальным — самим файлом */
+async function give(req: Request, res: Response, projectId: string, name: string, bytes: Buffer): Promise<void> {
+  if (!req.body?.show) { sendFile(res, name, bytes); return; }
+  if (!isLocalRequest(req)) throw new AppError(403, DISK_DENIED);
+  res.json({ ref: await putSample(projectId, cardActor(req).id, name, bytes), name });
 }
 
 function sendFile(res: Response, name: string, bytes: Buffer): void {

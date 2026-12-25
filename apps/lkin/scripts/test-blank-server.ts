@@ -70,6 +70,11 @@ async function suite(label: string, raw: any) {
     say('подвешенное на холсте тегов', JSON.stringify(await links('tag:t-far')) === JSON.stringify([{ key: 'el:e-fan2', origin: 'canvas' }]), await links('tag:t-far'));
     await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan', 'el:e-fan2'] });
     say('отмечено руками', (await links('el:e-cab')).map((l: any) => `${l.key} ${l.origin}`).join() === 'el:e-fan hand,el:e-fan2 hand', await links('el:e-cab'));
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan'] });
+    say('снятая связь внутри установки не возвращается после следующей правки', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan', await links('el:e-cab'));
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: [] });
+    say('можно убрать все связи', (await links('el:e-cab')).length === 0, await links('el:e-cab'));
+    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan', 'el:e-fan2'] });
     await call('PUT', `${B}/links`, { from: 'tag:t-far', to: [] });
     say('убранная связь с холста не возвращается', (await links('tag:t-far')).length === 0);
 
@@ -96,6 +101,19 @@ async function suite(label: string, raw: any) {
     r = await call('POST', `${B}/${tpl.id}/plan`, { keys: ['el:e-cab', 'el:e-cab2', 'el:нет'] });
     say('план: у второго шкафа не хватает тока', r.body.rows.length === 2 && r.body.rows[0].missing.length === 0 && r.body.rows[1].missing[0].text === 'ШУ-02, номинальный ток: не заполнено', r.body.rows);
     say('просмотр на диск не пишет', (await textOf((await call('POST', `${B}/${tpl.id}/sample`, { keys: ['el:e-cab2'] })).bytes)).includes('ШУ-02') && fs.readdirSync(desk).length === 0);
+
+    r = await call('POST', `${B}/${tpl.id}/sample`, { keys: ['el:e-cab2'], show: true });
+    const shown = r.body.ref && `root=${r.body.ref.rootId}&path=${encodeURIComponent(r.body.ref.relativePath)}`;
+    say('просмотр открывается в окне Офиса и только для чтения', r.body.name?.endsWith('.docx') && (await textOf((await call('GET', `/api/office/disk/open?${shown}`)).bytes)).includes('ШУ-02') && (await call('GET', `/api/office/disk/meta?${shown}`)).body.writable === false, r.body);
+    say('чужой просмотр не открыть', (await call('GET', `/api/office/disk/open?${shown}`, undefined, { 'x-who': 'reader' })).status >= 400);
+    r = await call('GET', `${B}/${tpl.id}/sketch`);
+    say('вид страницы для галереи', r.body.body?.length > 2 && JSON.stringify(r.body).includes('"chip":true'), r.body);
+    r = await call('POST', `${B}/try`, { keys: ['el:e-cab'], mode: 'each', rowMark: '#row it.links.КЛАПАН', exprs: ['it.tag', 'row.tag', '#row it.links', "#show it.[Номинальный ток] > 60", 'it.[Нет такой]', 'items.tag'] });
+    const [a1, a2, a3, a4, a5, a6] = r.body.tried || [];
+    say('значения для панели: позиция, строка, список, условие, ошибки', a1?.text === 'ШУ-01' && a2 && /^\d+: /.test(a3?.text) && a4?.text === 'да' && a5?.empty && a5.problems[0]?.level === 'warn' && a6?.problems[0]?.level === 'error', r.body);
+    say('читать значения можно без права на шаблоны', (await call('POST', `${B}/try`, { keys: [], exprs: [] }, { 'x-who': 'reader' })).status === 200);
+    const { templatesUsing } = await import('../server/blank/usage.js');
+    say('параметр проекта знает свои шаблоны', (await templatesUsing(raw, 'P1', { code: 'code', title: 'Код проекта' })).includes(tpl.name) && !(await templatesUsing(raw, 'P1', { code: 'own.none', title: 'Нигде' })).length, await templatesUsing(raw, 'P1', { code: 'code', title: 'Код проекта' }));
 
     // ── Сделать документы ──
     fs.mkdirSync(path.join(desk, 'Бланки'));
@@ -167,6 +185,8 @@ async function suite(label: string, raw: any) {
     await call('DELETE', `${B}/${tpl.id}`);
     say('шаблон в корзине не заполняется', (await call('POST', `${B}/${tpl.id}/make`, { keys: ['el:e-cab'], folder })).status === 409 && (await call('POST', `${B}/${tpl.id}/restore`, {})).status === 200);
     say('окна узнают об изменениях', events.includes('blanks:changed'));
+    r = await call('POST', `${B}/script`, { text: PASSPORT });
+    say('код из чата сразу показывает страницу', !!r.body.script && r.body.sketch?.body.length > 2, r.body.error);
     say('задание для чата без значений проекта', (() => true)() && !(await call('POST', `${B}/prompt`, {})).body.text.match(/ШУ-01|ПР-07|600×400/));
 
     await deleteProjectData(raw, 'P1', async () => {});
