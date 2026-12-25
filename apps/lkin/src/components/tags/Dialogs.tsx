@@ -7,8 +7,9 @@ import { renumberUnit } from '../../../shared/tags/renumber';
 import type { TagRow } from '../../../shared/tags/types';
 import type { TagLogLine } from '../../../shared/tags/wire';
 import { copyAsTable } from '../../lib/copyTable';
-import { createDiskFile, currentDiskFolder } from '../../lib/diskOffice';
+import { saveNewFile } from '../../lib/officeFiles';
 import { tagCall, tagUrl } from '../../store/projectTags';
+import { useWindowStore } from '../../store/windowStore';
 import { Btn, Dialog } from '../ui';
 import { columnsOf } from './look';
 import { useTags } from './state';
@@ -35,16 +36,17 @@ export function ExportDialog() {
       if (approve) { const up = new Set(ready.map((r) => r.id)); out = rows.map((r) => (up.has(r.id) ? { ...r, state: 'ok' as const } : r)); }
       if (kit) out = out.filter((r) => r.state !== 'draft').map((r) => ({ ...r, state: 'out' as const }));
       const table = out.map((r) => Object.fromEntries(use.map((c) => [c[1], m.value(r, c[0])]))), heads = use.map((c) => c[1]);
-      let note = `Готово: ${tagsWord(out.length)}`;
+      let note = '', href = '';
       if (kind === 'copy') { if (!await copyAsTable(table, heads)) throw new Error('Не удалось скопировать. Нажмите ещё раз.'); note = `Скопировано: ${tagsWord(out.length)}`; } else {
         // Файл пишется до выдачи: если место недоступно, номера не закрепятся зря
         const name = `Теги${m.prefix ? ` ${m.prefix.slice(0, -1)}` : ''}${kit ? ' выдача' : ''}`;
         const bytes = kind === 'json' ? new TextEncoder().encode(JSON.stringify(out.map((r) => ({ tag: m.main(r), companyTag: m.solo ? null : m.own(r.code), parent: m.value(r, 'parent') || null, name: m.name(r), type: m.value(r, 'type'), brand: r.brand, spec: r.spec, draft: r.state === 'draft' })), null, 2)) : await sheet(table, heads);
-        const file = await createDiskFile(bytes, `${name}.${kind === 'json' ? 'json' : 'xlsx'}`, currentDiskFolder());
-        note = `Сохранено: «${file.name}», ${tagsWord(out.length)}${file.note ? `. ${file.note}` : ''}`;
+        const file = await saveNewFile(bytes, `${name}.${kind === 'json' ? 'json' : 'xlsx'}`);
+        note = `${file.said}. Внутри ${tagsWord(out.length)}`; if (kind !== 'json') href = file.href ?? '';
       }
       if (kit && !await t.run({ kind: 'issue', ids, drafts: approve })) return;
       set({ panel: '', hand: [], note: kit ? `Выдано проектировщику. ${note}` : note });
+      if (href) useWindowStore.getState().open(href);
     } catch (e) { setBad((e as Error).message); } finally { setBusy(false); }
   };
   const warn = drafts.length > 0 && kind !== 'json' && !(kit && asks);

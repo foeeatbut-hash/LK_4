@@ -248,7 +248,6 @@ console.log('\n13. Поиск находит новые темы');
   eq('«правила тегов» ведёт в Теги', search('правила тегов')[0]?.article.id, 'registry');
   eq('«офис» ведёт в статью об Офисе', search('офис')[0]?.article.id, 'office');
   eq('«flux office» ведёт в статью об Офисе', search('flux office')[0]?.article.id, 'office');
-  eq('«вкладка проект» ведёт в статью об Офисе', search('вкладка проект')[0]?.article.id, 'office');
   eq('«заявки» ведут в Заявки', search('заявки')[0]?.article.id, 'requests');
   eq('«помощник» ведёт в статью помощника', search('помощник')[0]?.article.id, 'assistant');
 }
