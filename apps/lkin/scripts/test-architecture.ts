@@ -497,7 +497,7 @@ console.log('\n10. Запись в версионные модели не обх
 {
   const bumpSrc = read('server/versionBump.ts');
   const models = [...(bumpSrc.match(/VERSIONED_MODELS[^=]*=\s*\[([\s\S]*?)\]/)?.[1] || '').matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  ok(`перечень версионных моделей прочитан (${models.length})`, models.length === 12, models);
+  ok(`перечень версионных моделей прочитан (${models.length})`, models.length === 13, models);
   const delegates = models.map((m) => m[0].toLowerCase() + m.slice(1));
   const writeCall = new RegExp(`\\b(${delegates.join('|')})\\.(update|updateMany|upsert)\\(`);
 
