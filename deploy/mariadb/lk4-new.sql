@@ -535,9 +535,28 @@ CREATE TABLE `Tag` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NULL,
     `codeKey` VARCHAR(191) NULL,
+    `positionId` VARCHAR(191) NULL,
+    `tagStatus` VARCHAR(191) NULL,
+    `innerCode` VARCHAR(191) NULL,
+    `projectCode` TEXT NULL,
+    `tagInfo` TEXT NULL,
 
+    INDEX `Tag_projectId_positionId_idx`(`projectId`, `positionId`),
     UNIQUE INDEX `Tag_projectId_codeKey_key`(`projectId`, `codeKey`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `TagBook` (
+    `projectId` VARCHAR(191) NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `settings` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `dropped` LONGTEXT NULL,
+    `undo` LONGTEXT NULL,
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedBy` VARCHAR(191) NULL,
+
+    PRIMARY KEY (`projectId`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
@@ -3038,6 +3057,22 @@ CREATE TABLE `PositionLink` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `PositionLink_projectId_fromKey_toKey_key`(`projectId`, `fromKey`, `toKey`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `EquipmentRecord` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
+    `ord` INTEGER NOT NULL DEFAULT 0,
+    `rev` VARCHAR(191) NOT NULL,
+    `body` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `updatedByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `EquipmentRecord_projectId_key_key`(`projectId`, `key`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

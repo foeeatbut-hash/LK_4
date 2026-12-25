@@ -57,6 +57,8 @@ import { projectWriteRefusal } from './server/fileWriteGuard.js';
 import { registerActionLog } from './server/actionLog.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
+import { registerEquipmentRoutes } from './server/routes/equipment.js';
+import { registerProjectTagRoutes } from './server/routes/projectTags.js';
 import { registerBlankRoutes } from './server/routes/blanks.js';
 import { setupTemplatePlaces } from './server/blank/place.js';
 import { registerDiskOfficeRoutes } from './server/diskOffice/routes.js';
@@ -1161,6 +1163,8 @@ async function enforce(req: Request, res: Response, feature: string): Promise<bo
 }
 
 registerProjectRoutes(app, { enforce, notifyAll });
+registerEquipmentRoutes(app, { enforce }); // «Оборудование»: состав проекта
+registerProjectTagRoutes(app, { enforce }); // «Теги»: теги позиций и настройки тегирования
 registerBlankRoutes(app, { enforce }); // «Бланки»: шаблоны документов и заполнение
 setupTemplatePlaces((user) => userCan(user, 'blanks.manage'));
 

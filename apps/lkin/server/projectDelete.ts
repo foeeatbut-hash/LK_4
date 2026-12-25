@@ -183,6 +183,9 @@ export async function deleteProjectData(
   // Общая база каталога (projectId пуст) остаётся
   await e.whereIfTable('catalogProduct', { projectId });
 
+  await e.whereIfTable('equipmentRecord', { projectId });
+  await e.whereIfTable('tagBook', { projectId });
+
   // ── Оборудование: источники XML, позиции, моноблоки, установки ──
   await e.within('equipmentXmlApplication', 'sourceId', xmlSourceIds);
   await e.within('equipmentXmlApplication', 'elementId', elementIds);

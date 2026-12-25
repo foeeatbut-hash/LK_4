@@ -52,6 +52,11 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/tags\/capture-undo\/?$/,
     perm: 'tags.delete', title: 'Удаление тегов', also: [TAGS] },
   { method: /^(POST|PUT|PATCH)$/, path: /^\/api\/projects\/[^/]+\/tags(?:\/|$)/, ...TAGS },
+  // «Теги»: правила проекта меняет администратор, работают с тегами все, у кого есть право
+  { method: /^PUT$/, path: /^\/api\/projects\/[^/]+\/tag-board\/settings\/?$/, perm: 'tags.rules', title: 'Настройки тегирования' },
+  { method: /^(POST|DELETE)$/, path: /^\/api\/projects\/[^/]+\/tag-board(?:\/|$)/, ...TAGS },
+  // «Оборудование»: любая правка состава. Загрузка файлов дополнительно требует «Импорт из бланков» (в обработчике)
+  { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/equipment\/changes\/?$/, ...EQUIPMENT },
   // «Бланки»: шаблоны проекта меняет тот, кому дано право; заполнять их может каждый участник (исключения ниже)
   { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/projects\/[^/]+\/blanks(?:\/import|\/(?!links$|prompt$|script$|try$|made$)[^/]+(?:\/restore|\/revisions\/[^/]+)?)?\/?$/, perm: 'blanks.manage', title: 'Шаблоны бланков' },
   { method: /^PUT$/, path: /^\/api\/projects\/[^/]+\/blanks\/links\/?$/, ...TAGS },

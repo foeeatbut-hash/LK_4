@@ -15,6 +15,7 @@ import { projectOpenCascade } from '../projectOpenCascade.js';
 import { ensureProjectFolders, moveProjectFolderToTrash } from '../projectFolders.js';
 import { ensureDiskProject, ensureDiskRoot } from '../systemFolders.js';
 import { editChangedText, deleteChangedText } from '../../src/lib/refusalTexts.js';
+import { CODE_CHANGE_TIME, projectCodeChanged, withCodeChange } from '../tags/service.js';
 import { assertCodeMayChange, projectWithCode, recordFieldChanges } from '../projectCard.js';
 import { announceProject, cardActor, codeTakenText, registerProjectCardRoutes, sendCardRefusal } from './projectCard.js';
 
@@ -106,20 +107,24 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
       if (name !== undefined) data.name = String(name).trim() || 'Без названия';
       if (code !== undefined) data.code = code;
       // Код проекта входит в полный внутренний тег (25017-U001-V01): после первой выдачи тегов наружу
-      // он не меняется (specs/tagging-design.md, «Правила записи»). Регистр и пробелы по краям тег не меняют
+      // он не меняется. Регистр и пробелы по краям тег не меняют
       if (code !== undefined && currentProject) await assertCodeMayChange(prisma, currentProject, String(code ?? ''));
       if (customer !== undefined) data.customer = customer;
       if (contractor !== undefined) data.contractor = contractor;
       if (description !== undefined) data.description = description;
       if (info !== undefined) data.info = info;
       if (status !== undefined) data.status = status;
-      const done = await guardedWrite(prisma, {
+      const done = await withCodeChange(id, code !== undefined, () => guardedWrite(prisma, {
+        transaction: CODE_CHANGE_TIME,
         model: 'project', id, expectedVersion, goneNoun: 'project',
         staleMessage: (current) => editChangedText('project', current?.name),
         build: () => ({ data }),
-        after: (db, before, after) => recordFieldChanges(db, id, cardActor(req), Object.keys(data)
-          .map((field) => ({ code: field, was: String(before[field] ?? ''), became: String(after[field] ?? '') }))),
-      });
+        after: async (db, before, after) => {
+          await recordFieldChanges(db, id, cardActor(req), Object.keys(data)
+            .map((field) => ({ code: field, was: String(before[field] ?? ''), became: String(after[field] ?? '') })));
+          await projectCodeChanged(db, id, cardActor(req), String(before.code ?? ''), String(after.code ?? ''));
+        },
+      }));
       if (!done) return sendRecordGone(res, 'project');
       announceProject(id);
       res.json({ project: done.after });
