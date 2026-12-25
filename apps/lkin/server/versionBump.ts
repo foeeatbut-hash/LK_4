@@ -28,7 +28,7 @@
 export const VERSIONED_MODELS: readonly string[] = [
   'Project', 'Tag', 'EquipmentSystem', 'Monoblock', 'ComponentElement',
   'DocRegister', 'DocRegisterItem', 'ConstructorDoc', 'FileNode',
-  'Dictionary', 'DictionaryItem', 'TagTemplate',
+  'Dictionary', 'DictionaryItem', 'TagTemplate', 'CatalogProduct',
 ];
 
 /**

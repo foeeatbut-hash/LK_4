@@ -55,6 +55,7 @@ const SPECS: Spec[] = [
   { model: 'Dictionary', delegate: 'dictionary', create: { id: 'dc1', projectId: 'p1', name: 'Словарь' }, field: 'name' },
   { model: 'DictionaryItem', delegate: 'dictionaryItem', create: { id: 'di1', dictionaryId: 'dc1', code: 'K', nameRu: 'Ключ' }, field: 'nameRu' },
   { model: 'TagTemplate', delegate: 'tagTemplate', create: { id: 'tt1', projectId: 'p1', schemaJson: '{}' }, field: 'schemaJson' },
+  { model: 'CatalogProduct', delegate: 'catalogProduct', create: { id: 'cp1', projectId: 'p1', brand: 'К-1' }, field: 'brand' },
 ];
 
 async function main() {
@@ -79,7 +80,7 @@ async function main() {
       .map((m) => m[1]).sort();
     check('перечень моделей расширения — модели схемы с колонкой version Int @default(1), кроме исключений',
       JSON.stringify([...VERSIONED_MODELS].sort()) === JSON.stringify(schemaModels), { VERSIONED_MODELS, schemaModels });
-    check('в перечне 12 моделей', VERSIONED_MODELS.length === 12 && SPECS.length === 12);
+    check('в перечне 13 моделей', VERSIONED_MODELS.length === 13 && SPECS.length === 13);
 
     const versionOf = async (s: Spec) => (await raw[s.delegate].findUnique({ where: { id: s.create.id } })).version;
 

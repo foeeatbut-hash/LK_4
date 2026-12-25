@@ -3468,3 +3468,30 @@ model PositionLink {
 
   @@unique([projectId, fromKey, toKey])
 }
+
+/// Изделие «Каталога», внесённое человеком. Готовые изделия едут в самой программе
+/// (catalog/products/data.json). projectId пуст — общая база; baseId — какую общую
+/// запись заменяет в проекте. Убранная запись остаётся с deletedAt, чтобы её вернуть
+model CatalogProduct {
+  id          String    @id @default(uuid())
+  projectId   String?
+  baseId      String?
+  brand       String    @default("") @db.Text
+  title       String    @default("") @db.Text
+  maker       String    @default("") @db.Text
+  section     String    @default("") @db.Text
+  subsection  String    @default("") @db.Text
+  note        String    @default("") @db.Text
+  url         String    @default("") @db.Text
+  /// Характеристики парами «название, значение» и признак, что они перечислены целиком
+  dataJson    String    @default("{}") @db.LongText
+  version     Int       @default(1)
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([projectId, baseId])
+  @@index([projectId])
+}
