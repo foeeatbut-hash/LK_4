@@ -424,9 +424,17 @@ export function labelOf(src: string, world: Pick<BlankWorld, 'classes' | 'projec
   if (chip.opt.name) return chip.opt.name;
   if (chip.dir) {
     const what = chip.expr && !['if', 'show'].includes(chip.dir) ? label(parse(chip.expr).ast, chip.expr, world) : '';
-    return { row: `↻ ${what}`, each: `↻ повтор: ${what}`, '/each': 'конец повтора', if: 'если …', else: 'иначе', '/if': 'конец условия', show: 'строка по условию' }[chip.dir].toString();
+    return { row: `↻ ${what}`, each: `↻ повтор: ${what}`, '/each': 'конец повтора', if: `если ${said(parse(chip.expr).ast, chip.expr, world)}`, else: 'иначе', '/if': 'конец условия', show: `строка, если ${said(parse(chip.expr).ast, chip.expr, world)}` }[chip.dir].toString();
   }
   return label(parse(chip.expr).ast, chip.expr, world);
+}
+/** Условие словами: «Управляет: клапан > 0». Длинное обрывается: целиком оно видно в панели */
+function said(a: Ast | null, src: string, world: Pick<BlankWorld, 'classes' | 'project'>): string {
+  const go = (x: Ast): string => (x.t === 'op' ? `${go(x.l)} ${({ '!=': '≠', '>=': '≥', '<=': '≤' } as Record<string, string>)[x.o] || x.o} ${go(x.r)}`
+    : x.t === 'fn' && (x.f === 'and' || x.f === 'or') ? x.a.map(go).join(x.f === 'and' ? ' и ' : ' или ')
+    : x.t === 'fn' && x.f === 'not' && x.a[0] ? `не ${go(x.a[0])}` : x.t === 'str' ? `«${x.v}»` : label(x, src, world));
+  const out = a ? go(a) : '…';
+  return out.length > 60 ? `${out.slice(0, 58)}…` : out;
 }
 const low = (s: string) => (/^[A-ZА-Я]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 function label(a: Ast | null, src: string, world: Pick<BlankWorld, 'classes' | 'project'>): string {

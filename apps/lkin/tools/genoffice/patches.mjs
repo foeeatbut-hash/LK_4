@@ -32,14 +32,14 @@ export const PATCHES = [
     id: 'flux-docs-parameter-hint',
     file: 'apps/docs/src/renderer/editor/marks.ts',
     find: "        title: t('editorFieldHint', { instr: instruction }),\n",
-    replace: "        title: /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'Параметр Flux. Действия доступны по правой кнопке мыши.' : t('editorFieldHint', { instr: instruction }),\n",
+    replace: "        title: /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'Параметр шаблона' : t('editorFieldHint', { instr: instruction }),\n",
   },
   {
     // Метки параметров Flux выделены внутри ячейки; остальные поля Word сохраняют оформление.
     id: 'flux-docs-inline-parameter-chip',
     file: 'apps/docs/src/renderer/editor/marks.ts',
     find: "        'data-instr-field': instruction,\n        class: `doc-ref-field${zoteroClass}`,\n",
-    replace: "        'data-instr-field': instruction,\n        'data-flux-parameter': /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'true' : undefined,\n        contenteditable: /^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? 'false' : undefined,\n        class: `doc-ref-field${zoteroClass}${/^\\s*DOCPROPERTY\\s+\"flux:[^\"]+\"\\s*$/i.test(instruction) ? ' flux-parameter-chip' : ''}`,\n",
+    replace: "        'data-instr-field': instruction,\n        'data-flux-parameter': /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'true' : undefined,\n        contenteditable: /^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? 'false' : undefined,\n        class: `doc-ref-field${zoteroClass}${/^\\s*DOCPROPERTY\\s+\"flux:[^@\"]+\"\\s*$/i.test(instruction) ? ' flux-parameter-chip' : ''}`,\n",
   },
   {
     // Цвет берётся из темы бумаги; рамка и отступ ограничены только токенами дополнения.
@@ -198,7 +198,7 @@ export const PATCHES = [
     file: 'apps/sheets/src/renderer/App.tsx',
     find: "import { focusWorksheet } from './sheet-focus'\n",
     replace: "import { focusWorksheet } from './sheet-focus'\n" +
-      "import './flux/sheets-collab'\n",
+      "import './flux/sheets-collab'\nimport './flux/blank-sheets'\n",
   },
   {
     // Модулю совместной правки нужны Univer (мутации) и состояние книги
@@ -218,41 +218,43 @@ export const PATCHES = [
     id: 'flux-ribbon-docs-import',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: "} from './ribbon-tabs'\n",
-    replace: "} from './ribbon-tabs'\nimport { FluxRibbonTab } from '../flux/flux-ribbon'\n",
+    replace: "} from './ribbon-tabs'\nimport { FluxRibbonTab } from '../flux/flux-ribbon'\nimport { BlankRibbonTab } from '../flux/blank-ribbon'\n",
   },
   {
     id: 'flux-ribbon-docs',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: '        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">',
     prior: FLUX_TAB_BUTTON_OLD_DOCS,
-    replace: '        <button type="button" className={`ribbon-tab ${(tab as string) === \'flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((tab as string) === \'flux\'); setTab(\'flux\' as never); setDropdown(null) }}>Flux</button>\n' +
+    replace: '        <button type="button" data-blank-tab="" className={`ribbon-tab ${(tab as string) === \'lk-blank\' ? \'active\' : \'\'}`} aria-label="Шаблон" title="Шаблон" onClick={() => { collapse.onTabPress((tab as string) === \'lk-blank\'); setTab(\'lk-blank\' as never); setDropdown(null) }}>Шаблон</button>\n' +
+      '        <button type="button" className={`ribbon-tab ${(tab as string) === \'flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((tab as string) === \'flux\'); setTab(\'flux\' as never); setDropdown(null) }}>Flux</button>\n' +
       '        <span className="ribbon-tabs-spacer" />\n        <div className="ribbon-mode-cluster">',
   },
   {
     id: 'flux-ribbon-docs-body',
     file: 'apps/docs/src/renderer/components/Ribbon.tsx',
     find: "        {tab === 'headerFooter' && hfEditing ? (",
-    replace: "        {(tab as string) === 'flux' ? (\n          <FluxRibbonTab variant=\"docs\" />\n        ) : tab === 'headerFooter' && hfEditing ? (",
+    replace: "        {(tab as string) === 'lk-blank' ? (\n          <BlankRibbonTab variant=\"docs\" />\n        ) : (tab as string) === 'flux' ? (\n          <FluxRibbonTab variant=\"docs\" />\n        ) : tab === 'headerFooter' && hfEditing ? (",
   },
   {
     id: 'flux-ribbon-sheets-import',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: "} from './clear-selection-keyboard'\n",
-    replace: "} from './clear-selection-keyboard'\nimport { FluxRibbonTab } from './flux/flux-ribbon'\n",
+    replace: "} from './clear-selection-keyboard'\nimport { FluxRibbonTab } from './flux/flux-ribbon'\nimport { BlankRibbonTab } from './flux/blank-ribbon'\n",
   },
   {
     id: 'flux-ribbon-sheets',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: '          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"',
     prior: FLUX_TAB_BUTTON_OLD_SHEETS,
-    replace: '          <button type="button" className={`ribbon-tab ${(activeTab as string) === \'Flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((activeTab as string) === \'Flux\'); setActiveTab(\'Flux\' as never) }}>Flux</button>\n' +
+    replace: '          <button type="button" data-blank-tab="" className={`ribbon-tab ${(activeTab as string) === \'Blank\' ? \'active\' : \'\'}`} aria-label="Шаблон" title="Шаблон" onClick={() => { collapse.onTabPress((activeTab as string) === \'Blank\'); setActiveTab(\'Blank\' as never) }}>Шаблон</button>\n' +
+      '          <button type="button" className={`ribbon-tab ${(activeTab as string) === \'Flux\' ? \'active\' : \'\'}`} aria-label="Flux" title="Flux" onClick={() => { collapse.onTabPress((activeTab as string) === \'Flux\'); setActiveTab(\'Flux\' as never) }}>Flux</button>\n' +
       '          <span className="ribbon-tabs-spacer" />\n          <span className="workbook-status"',
   },
   {
     id: 'flux-ribbon-sheets-body',
     file: 'apps/sheets/src/renderer/ExcelShell.tsx',
     find: "  if (activeTab === 'Chart Design') {\n    const canConvert",
-    replace: "  if ((activeTab as string) === 'Flux') return <FluxRibbonTab variant=\"sheets\" />\n  if (activeTab === 'Chart Design') {\n    const canConvert",
+    replace: "  if ((activeTab as string) === 'Blank') return <BlankRibbonTab variant=\"sheets\" />\n  if ((activeTab as string) === 'Flux') return <FluxRibbonTab variant=\"sheets\" />\n  if (activeTab === 'Chart Design') {\n    const canConvert",
   },
   {
     id: 'flux-ribbon-pdf',
