@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ProjectCardChanges, ProjectCardField, ProjectFieldConflict } from '../../../shared/projectCard';
 import { projectCardService, type ProjectCardData } from '../../services/projectCardService';
-import { plainRefusal, type Refusal } from '../equipment/conflictView';
+import { plainRefusal, type Refusal } from '../conflict/conflictView';
 import { acceptConflicts, conflictChanges, typeInto } from './cardDraft';
 
 export interface ProjectCardState {

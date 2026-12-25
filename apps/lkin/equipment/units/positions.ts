@@ -31,6 +31,8 @@ export interface EquipmentPosition {
   /** Где стоит на самом деле: у изделия со своим кодом это установка, хотя номера у него отдельные */
   insideId: string | null;
   systemId: string;
+  /** Блок установки: «1.2 Фильтр карманный»; пусто — не в блоке */
+  block: string;
   groups: Array<[string, Array<[string, string, string, string?]>]>;
   productId: string;
 }
@@ -46,7 +48,8 @@ export function positionsOf(projectId: string, S: ProjectState): EquipmentPositi
   const put = (e: any, more: Pick<EquipmentPosition, 'parentId' | 'unitId' | 'insideId' | 'systemId' | 'from' | 'file' | 'nick'>) => {
     out.push({
       id: id(e.id), key: e.id, letter: (e.l === 'U' ? e.own || 'U' : letterOf(e)) || '?', kind: e.l, name: e.name, brand: e.brand || '', spec: spec(e), order: out.length,
-      kks: e.kks || '', hold: !!S.hold[e.id] || (e.l !== 'U' && !AUTO(e.l) && S.hold[e.id] !== 0), groups: groupsWith(e, S.edits) as any, productId: String(e.productId || e.cat?.id || ''), ...more,
+      kks: e.kks || '', hold: !!S.hold[e.id] || (e.l !== 'U' && !AUTO(e.l) && S.hold[e.id] !== 0), groups: groupsWith(e, S.edits) as any, productId: String(e.productId || e.cat?.id || ''),
+      block: e.unit && e.bpos ? `${e.bpos} ${X.all.get(`${e.unit.id}#${e.bpos}`)?.name || ''}`.trim() : '', ...more,
     });
   };
   const unit = (U: any) => {

@@ -11,12 +11,13 @@
  *
  * Маршруты — server/routes/projectData.ts.
  */
-import { enrichEquipment } from './equipmentCatalog.js';
 import { createHash } from 'node:crypto';
 import { compositionOf } from '../equipment/composition.js';
 import { classifyAll, classTitle, modelOf } from '../equipment/classes.js';
 import { compareBy } from './constructorSort.js';
 import { getPrisma, upsertSetting } from './context.js';
+import { equipmentMark } from './equipment/store.js';
+import { elementsOf, placeTags, readSystems } from './equipment/tree.js';
 import { parseRuNumber } from './normalize.js';
 import { overrideKey } from './specUtils.js';
 
@@ -95,21 +96,11 @@ export function elementParamValue(el: any, group: string, key: string): string {
 // ── Срез проекта: теги + элементы с распарсенными specs ──
 export async function loadProjectSlice(projectId: string) {
   const prisma = getPrisma();
-  const [tags, systems] = await Promise.all([
-    prisma.tag.findMany({
-      where: { projectId, OR: [{ tagStatus: null }, { tagStatus: { not: 'void' } }] },
-      include: { componentElements: { include: { monoblock: { include: { system: true } } } } },
-      orderBy: { identifier: 'asc' },
-    }),
-    prisma.equipmentSystem.findMany({
-      where: { projectId },
-      include: { monoblocks: { include: { components: { include: { tags: true } } } } },
-    }),
+  const [rows, systems] = await Promise.all([
+    prisma.tag.findMany({ where: { projectId, OR: [{ tagStatus: null }, { tagStatus: { not: 'void' } }] }, orderBy: { identifier: 'asc' } }),
+    readSystems(prisma, projectId),
   ]);
-  await enrichEquipment(systems);
-  // Связанные с тегами позиции должны видеть тот же срез источников.
-  const enriched = new Map<string, any>(systems.flatMap(s => s.monoblocks.flatMap(m => m.components)).map(e => [e.id, e]));
-  for (const tag of tags) tag.componentElements = tag.componentElements.map(el => ({ ...el, ...(enriched.get(el.id) || {}) }));
+  const tags: any[] = placeTags(rows, elementsOf(systems));
   const elements: any[] = [];
   for (const sys of systems) {
     // Состав: тег владельца и тег установки — сразу у каждой строки. Считать
@@ -165,11 +156,7 @@ export type AliasMap = Record<string, ParamAlias>; // name → alias
 // Пути (часть II дизайна, MVP-подмножество):
 //   простые поля своей сущности; param:Группа|Ключ; param:@Алиас; meta:ключ;
 //   system.name / monoblock.name; tags (список тегов элемента)
-/**
- * Служебный блок установки (`__unit__`, server/equipmentImport.ts) — не моноблок:
- * у установки и её тега моноблока нет, и в ячейку таблицы имя блока попадать не должно.
- */
-const monoblockTitle = (name: unknown): string => (name === '__unit__' ? '' : String(name ?? ''));
+const monoblockTitle = (name: unknown): string => String(name ?? '');
 
 export function resolveValue(entity: 'tag' | 'element', row: any, path: string, aliases?: AliasMap): string {
   if (path.startsWith('param:')) {
@@ -225,7 +212,7 @@ export function resolveValue(entity: 'tag' | 'element', row: any, path: string, 
       case 'class': return String(row._class ?? '');
       case 'classTitle': return classTitle(String(row._class ?? ''));
       case 'kind': return String(row._kind ?? '');
-      case 'model': return modelOf(row.specs);
+      case 'model': return String(row.model || modelOf(row.specs));
     }
     return '';
   }
@@ -248,10 +235,9 @@ export function resolveValue(entity: 'tag' | 'element', row: any, path: string, 
 
 // Число из строки в русской записи: «1 250,5 мм» → 1250.5 (для сортировки/фильтров)
 
-/** Откуда позиция: по примечанию выгрузки, руками или из самого расчёта */
+/** Откуда позиция: из расчёта, из спецификации или добавлена из каталога */
 function originOf(row: any): string {
-  if (row.manual) return 'заведено вручную';
-  return row.sourceKind === 'note' ? 'по примечанию' : 'из расчёта';
+  return row.manual ? 'из каталога' : row.sourceKind === 'spec' ? 'из спецификации' : 'из расчёта';
 }
 
 export function applyFilter(value: string, op: string, target: any): boolean {
@@ -328,25 +314,14 @@ export async function runQuery(projectId: string, q: ProjectQuery) {
  */
 export async function projectFingerprint(projectId: string): Promise<{ tag: string; element: string }> {
   const prisma = getPrisma();
-  const [tagCount, tagMax, elementRows] = await Promise.all([
+  const [tagCount, tagMax, element] = await Promise.all([
     prisma.tag.count({ where: { projectId } }),
     prisma.tag.aggregate({ where: { projectId }, _max: { createdAt: true, updatedAt: true } }),
-    prisma.componentElement.findMany({
-      where: { monoblock: { system: { projectId } } },
-      select: { id: true, version: true, updatedAt: true },
-      orderBy: { id: 'asc' },
-    }),
+    equipmentMark(prisma, projectId),
   ]);
-  const elMaxUpdatedAt = elementRows.reduce(
-    (max: Date | null, row: any) => !max || row.updatedAt > max ? row.updatedAt : max,
-    null as Date | null,
-  );
-  const elementVersionDigest = createHash('sha256')
-    .update(JSON.stringify(elementRows.map(({ id, version }) => [id, version])))
-    .digest('hex');
   return {
     tag: `${tagCount}:${tagMax._max.createdAt?.toISOString?.() || ''}:${tagMax._max.updatedAt?.toISOString?.() || ''}`,
-    element: `${elementRows.length}:${elMaxUpdatedAt?.toISOString?.() || ''}:${elementVersionDigest}`,
+    element,
   };
 }
 

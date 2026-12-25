@@ -4,6 +4,7 @@ import { officeEntityId } from '../src/lib/officeModel.js';
 import { isPlainNumber, parseRuNumber } from './normalize.js';
 import { buildRecipeFor } from '../e3/recipe.js';
 import type { E3Position, E3SolutionBook } from '../e3/solutionTypes.js';
+import { readElements } from './equipment/tree.js';
 
 export interface OfficeSourceField {
   path: string;
@@ -333,7 +334,7 @@ export async function queryOfficeSource(projectId: string, sourceId: 'management
   }
   const [projects, elements, attrSetting, solutionSetting] = await Promise.all([
     soft(db.e3Project.findMany({ where: { fluxProjectId: projectId }, orderBy: { id: 'asc' } }), [] as any[]),
-    db.componentElement.findMany({ where: { monoblock: { system: { projectId } } }, include: { tags: { select: { identifier: true } } }, orderBy: { id: 'asc' } }),
+    readElements(db, projectId).then((list) => list.map(({ monoblock: _place, ...el }) => el).sort((a, b) => (a.id < b.id ? -1 : 1))),
     soft(db.appSetting.findFirst({ where: { key: 'e3_attributes', userId: null } }), null),
     soft(db.appSetting.findFirst({ where: { key: 'e3_solutions', userId: null } }), null),
   ]);

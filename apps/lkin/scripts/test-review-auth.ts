@@ -23,7 +23,7 @@ const check = (label: string, condition: unknown, detail?: unknown) => { assert.
 // ── 44, 80, НОВОЕ-3: маршруты записи, которые обходили таблицу прав ──
 check('действие над тегами требует tags.manage', permRuleFor('POST', '/api/projects/p1/tag-board/action')?.perm === 'tags.manage');
 check('то же с хвостовым слешем', permRuleFor('POST', '/api/projects/p1/tag-board/action/')?.perm === 'tags.manage');
-check('POST resolve-conflict требует equipment.manage', permRuleFor('POST', '/api/components/c-1/resolve-conflict')?.perm === 'equipment.manage');
+check('правка «Оборудования» требует equipment.manage', permRuleFor('POST', '/api/projects/p-1/equipment/changes')?.perm === 'equipment.manage');
 check('чтение тегов права не требует', permRuleFor('GET', '/api/projects/p1/tag-board') === null);
 check('настройки тегирования — отдельное право', permRuleFor('PUT', '/api/projects/p1/tag-board/settings')?.perm === 'tags.rules');
 // 45: границы префиксов

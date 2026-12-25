@@ -6,7 +6,7 @@ import { emitProjectDataChanged } from '../entityChanged.js';
 import {
   VersionConflict, expectedVersionOf, guardedWrite, guardedDelete, sendRecordGone, sendGuardRefusal,
 } from '../versionGuard.js';
-import { badVersion } from '../equipmentStale.js';
+import { badVersion } from '../badVersion.js';
 import { editChangedText, deleteChangedText, racedText } from '../../src/lib/refusalTexts.js';
 
 // Шаблон тегов проекта и словари (справочники значений) с их позициями.

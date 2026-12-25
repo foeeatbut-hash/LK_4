@@ -33,7 +33,7 @@ export interface GuideSummary {
   project: { name: string; code: string; status: string; customer: string };
   counts: {
     tags: number; systems: number; monoblocks: number; components: number;
-    componentsNoTag: number; duplicates: number; conflicts: number;
+    componentsNoTag: number; duplicates: number;
   };
   categories: Array<{ type: string; count: number }>;
   stages: Array<{ id: string; label: string }>;
@@ -93,18 +93,6 @@ export interface GuideSpecRow {
 export const guideSpec = (userId: string, projectId: string, field: string, params: Record<string, string | number> = {}, signal?: AbortSignal) => {
   const qs = new URLSearchParams([['field', field], ...Object.entries(params).map(([k, v]) => [k, String(v)])]);
   return get<Paged<GuideSpecRow>>(`/project/${encodeURIComponent(projectId)}/spec?${qs}`, userId, signal);
-};
-
-export interface GuideRevisionRow {
-  componentId: string; name: string; itemCode: string; equipType: string; system: string;
-  monoblock: string; tags: string[]; hasConflict: boolean;
-  conflicts: Array<{ group: string; key: string; oldValue: string; newValue: string; unit: string }>;
-  revisions: Array<{ id: string; version: number; changedAt: string; changeType: string; changes: Array<{ key: string; group: string; old: string; new: string }> }>;
-}
-
-export const guideRevisions = (userId: string, projectId: string, params: Record<string, string | number> = {}) => {
-  const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
-  return get<Paged<GuideRevisionRow>>(`/project/${encodeURIComponent(projectId)}/revisions?${qs}`, userId);
 };
 
 export interface GuideFileRow {

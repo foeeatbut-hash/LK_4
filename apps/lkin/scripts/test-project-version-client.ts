@@ -22,7 +22,7 @@ import { resultOfRefusal, runWrite, projectRefusalOf, needsReread } from '../src
 import { acceptConflicts, shownValue, typeInto } from '../src/components/projects/cardDraft';
 import { orderProjects } from '../src/components/projects/projectList';
 import type { ProjectCardField } from '../shared/projectCard';
-import { VERSION_CONFLICT, RECORD_GONE, RECORD_OPEN } from '../src/components/equipment/versionedWrite';
+import { VERSION_CONFLICT, RECORD_GONE, RECORD_OPEN } from '../src/components/conflict/versionedWrite';
 
 const root = path.resolve(__dirname, '..');
 let passed = 0;

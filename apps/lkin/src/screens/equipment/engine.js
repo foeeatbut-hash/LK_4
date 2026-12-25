@@ -84,7 +84,7 @@ function send(P, give, drop) { const op = uid(); MINE.add(op); QUE.push({ op, ch
 async function pump() {
   if (busy || !QUE.length) return; busy = true; let wait = 0;
   try { await ENV.save(QUE[0]); QUE.shift(); off = false; } catch (e) {
-    if (e.status >= 400 && e.status < 500 && e.status !== 408) { QUE = []; undo = []; off = false; DIRTY.add('*'); ENV.fail(e.message); } else { off = true; wait = 4000; }
+    if (e.status >= 400 && e.status < 500 && e.status !== 408) { QUE = []; undo = []; off = false; DIRTY.add('*'); $('#toast').hidden = true; ENV.fail(e.message); } else { off = true; wait = 4000; }
   }
   busy = false; saveMark(); if (QUE.length) { if (wait) setTimeout(pump, wait); else pump(); } else refresh();
 }
@@ -122,7 +122,7 @@ function plan(ids) {
   ids.forEach((id) => { const e = IX.get(id); if (!e) return; if (e.l === 'U') { put(e); e.els.filter((x) => AUTO(x.l)).forEach(put); } else if (e.l === '#') e.els.filter((x) => AUTO(x.l)).forEach(put); else put(e); });
   return list;
 }
-// Тег компании выключен: у позиции без кода KKS тег строится по схеме проекта, элемент 10SAD12AH001_KA40, деталь внутри него 10SAD12AH001_KN01-M01
+// Тег компании выключен: у позиции без кода KKS тег строится по схеме проекта, элемент 10AAA10AH001_KA40, деталь внутри него 10AAA10AH001_KN01-M01
 const KKL = { K: ['KA', 10], F: ['KT', 10], X: ['KC', 10], V: ['KN', 1], N: ['-E', 10] };
 function schemeTag(e) {
   if (e.kks) return e.kks; if (e.l === 'U') return e.m.name; const o = e.up || (e.unit ? e.unit.id : e.upEq), base = topT(o) || (IX.get(o) || {}).kks || ''; if (!base) return '';
@@ -310,7 +310,7 @@ function treeRow(r, i) {
   if (r.t === 'U') return `<div class="${cl}${V.fresh.has(e.id) ? ' fresh' : ''}" ${x} aria-expanded="${r.o}" title="${esc(e.brand)}">${r.kid ? chev('open', e.id, r.o, nameOf(e)) : '<s></s>'}${svg(IC[(CATS.find((c) => c[0] === catOf(e)) || [])[2]], 14)}<span>${esc(nameOf(e))}<small>${e.kks ? `${esc(e.name)}${shortT(e.id) && !S.nc ? `<i> · ${esc(shortT(e.id))}</i>` : ''}${e.m && e.m.calc ? '<i> · есть расчёт</i>' : ''}${topT(e.id) ? '' : ' · ' + no}` : ''}${e.kks ? '' : topT(e.id) ? tagM(e.id) + (projT(e.id) ? `<i> · ${esc(shortT(e.id))}</i>` : '') : no}${r.miss ? `<em title="Элементы без тега: ${r.miss}"> · без тега ${r.miss}</em>` : ''}</small></span>${acts(e.id, e.l === 'U' ? ['delunit', e.id] : ['del', e.id], nameOf(e))}</div>`;
   if (r.t === 'S') return `<div class="${cl}" ${x} aria-expanded="${r.o}" title="${esc(e.name)}">${r.kid ? chev('openb', e.id, r.o, e.name) : '<s></s>'}<i class="no">${esc(e.b.pos)}</i><span>${esc(e.name)}</span>${acts(e.id, null, e.name)}</div>`;
   const t = S.nc && !r.full ? inTag(e) : topT(e.id), s = [projT(e.id) && !S.nc ? (r.full ? shortT(e.id) : inTag(e)) : '', r.full ? nameOf(ownerOf(e)) : e.brand !== e.name ? e.brand : ''].filter(Boolean).join(' · ');
-  return `<div class="${cl} d${r.d}${V.fresh.has(e.id) ? ' fresh' : ''}" ${x} title="${esc(e.name + ', ' + e.brand)}"><u class="dot${e.cat && !catFor(e) ? ' w' : ''}"></u><span>${esc(r.full && e.brand ? mk(e) : e.name)}${CANE(e) ? `<small>${t ? (S.nc ? `<b class="m pt" title="${esc(topT(e.id))}"><bdi>${esc(t)}</bdi></b>` : tagM(e.id)) : AUTO(e.l) ? no : ''}${s ? `<i>${t || AUTO(e.l) ? ' · ' : ''}${esc(s)}</i>` : ''}</small>` : ''}</span>${acts(FIT[e.l] ? e.id : '', ['del', e.id], e.name)}</div>`;
+  return `<div class="${cl} d${r.d}${V.fresh.has(e.id) ? ' fresh' : ''}" ${x} title="${esc(e.name + ', ' + e.brand)}"><u class="dot${e.cat && !catFor(e) ? ' w' : ''}"></u><span>${esc(r.full && e.brand ? mk(e) : e.name)}${CANE(e) ? `<small>${t ? (S.nc ? `<b class="m pt" title="${esc(topT(e.id))}"><bdi>${esc(t)}</bdi></b>` : tagM(e.id)) : AUTO(e.l) ? (e.kks ? `<b class="m kk">${esc(e.unit && e.kks.startsWith(e.unit.kks + '_') ? e.kks.slice(e.unit.kks.length + 1) : e.kks)}</b> · ` : '') + no : ''}${s ? `<i>${t || AUTO(e.l) ? ' · ' : ''}${esc(s)}</i>` : ''}</small>` : ''}</span>${acts(FIT[e.l] ? e.id : '', ['del', e.id], e.name)}</div>`;
 }
 // Строки сверху могли появиться или исчезнуть: верхняя видимая остаётся на своём месте
 const rowId = (r) => r.t + '|' + (r.e ? r.e.id : r.k || r.n || r.i);
@@ -475,17 +475,24 @@ function pkRow(r, i) {
   const box = `<span class="bx" aria-hidden="true">${on ? '✓' : ''}</span>`, a = `data-a="prow" data-v="${esc(id)}" role="treeitem" aria-selected="${on}" aria-disabled="${dim}"`;
   if (r.t === 'U') {
     const same = L && L !== 'U' && L !== '+' && !FORCE ? PK.flat.filter((x) => x !== e.id && ptype(x) === L && ownerOf(IX.get(x)).id === e.id) : [], n = same.filter((x) => PK.sel.has(x)).length;
-    return `<div class="tr U${on ? ' on' : ''}${dim && !same.length ? ' dim' : ''}" ${st} data-a="popen" data-v="${e.id}" role="treeitem" aria-expanded="${r.o}">${chev('popen', e.id, r.o, nameOf(e))}<b class="m">${esc(topT(e.id) || '—')}</b><span>${esc(e.kks ? e.name : nameOf(e))}</span>${same.length ? `<button class="pa${n === same.length ? ' on' : ''}" data-a="punit" data-v="${e.id}">${n ? `${n} из ${same.length}` : `все ${same.length}`}</button>` : dim ? '' : plusB(e.id, nameOf(e))}</div>`;
+    return `<div class="tr U${on ? ' on' : ''}${dim && !same.length ? ' dim' : ''}" ${st} data-a="popen" data-v="${e.id}" role="treeitem" aria-expanded="${r.o}">${chev('popen', e.id, r.o, nameOf(e))}<b class="m">${esc(topT(e.id) || e.kks || '—')}</b><span>${esc(e.kks ? e.name : nameOf(e))}</span>${same.length ? `<button class="pa${n === same.length ? ' on' : ''}" data-a="punit" data-v="${e.id}">${n ? `${n} из ${same.length}` : `все ${same.length}`}</button>` : dim ? '' : plusB(e.id, nameOf(e))}</div>`;
   }
-  const t = r.t === 'S' ? '' : (projT(e.id) && topT(e.id)) || (PK.kind || PK.bare || PK.q ? shortT(e.id) : inTag(e));
+  const t = r.t === 'S' ? '' : (projT(e.id) && topT(e.id)) || e.kks || (PK.kind || PK.bare || PK.q ? shortT(e.id) : inTag(e));
   return `<div class="tr ${r.t} p${r.t === 'S' ? 'S' : r.d}${on ? ' on' : ''}${dim ? ' dim' : ''}${V.fresh.has(id) ? ' fresh' : ''}" ${st} ${a} title="${esc([e.name, e.brand].filter(Boolean).join(', '))}">${box}${r.t === 'S' ? `<i class="no">${esc(e.b.pos)}</i><span>${esc(e.name)}</span>` : `${t ? `<b class="m">${esc(t)}</b>` : ''}<span>${esc(e.name)}<small>${esc(e.brand && e.brand !== e.name ? mk(e) : '')}</small></span>${e.cat && !catFor(e) ? '<em>проверить</em>' : e.cat ? '<i title="Характеристики взяты из каталога">есть данные</i>' : ''}`}${dim ? '' : plusB(id, e.name)}</div>`;
 }
 function pkPaint() { const G = $('#pt'); if (!G || !G.clientHeight) return; const a = Math.max(0, Math.floor(G.scrollTop / PRT) - 8), z = Math.min(PK.rows.length, a + Math.ceil(G.clientHeight / PRT) + 18); let h = ''; for (let i = a; i < z; i++) h += pkRow(PK.rows[i], i); $('#pb').innerHTML = h; }
+// Длинный ряд отборов не отъедает место у списка: видны самые частые, остальные под кнопкой
+const FEW = new Map();
+function few(name, items) { // items: [включён, разметка]
+  if (items.length < 10) return items.map((x) => x[1]).join('');
+  const top = items.slice(0, 7), on = items.slice(7).filter((x) => x[0]), rest = items.slice(7).filter((x) => !x[0]); FEW.set(name, rest);
+  return [...top, ...on].map((x) => x[1]).join('') + `<button data-a="fmore" data-v="${name}" aria-haspopup="true">ещё ${rest.length}</button>`;
+}
 function pkTree() {
   const stay = rowKeep($('#pt'), PK.rows, PRT); pkRows(); $('#pb').style.height = PK.rows.length * PRT + 'px'; stay(PK.rows); $("#pne").hidden = PK.rows.some((r) => r.t !== 'G'); pkPaint();
   const C = new Map(); all().forEach((e) => C.set(e.l, (C.get(e.l) || 0) + 1)); const chip = (a, v, n, c, on) => `<button data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}">${esc(n)}${c === '' ? '' : `<i>${c}</i>`}</button>`;
   const pool = all().filter((e) => !PK.kind || e.l === PK.kind), subs = PK.kind ? [...new Set(pool.map((e) => e.name))] : [], nb = pool.filter(bare).length;
-  $('#pf').innerHTML = `<div>${chip('pkind', '', 'Все', '', !PK.kind)}${Object.keys(KD).filter((k) => k && C.has(k)).map((k) => chip('pkind', k, KD[k][1], C.get(k), PK.kind === k)).join('')}</div><div class="s2">${PK.kind && subs.length > 1 ? subs.map((s) => chip('psub', s, s, pool.filter((e) => e.name === s).length, PK.sub === s)).join('') : ''}${nb || PK.bare ? chip('pbare', '1', 'Без характеристик', nb, PK.bare) : ''}</div>`;
+  $('#pf').innerHTML = `<div>${chip('pkind', '', 'Все', '', !PK.kind)}${few('kind', Object.keys(KD).filter((k) => k && C.has(k)).sort((a, b) => C.get(b) - C.get(a)).map((k) => [PK.kind === k, chip('pkind', k, KD[k][1], C.get(k), PK.kind === k)]))}</div><div class="s2">${PK.kind && subs.length > 1 ? few('sub', subs.map((s) => [PK.sub === s, chip('psub', s, s, pool.filter((e) => e.name === s).length, PK.sub === s)])) : ''}${nb || PK.bare ? chip('pbare', '1', 'Без характеристик', nb, PK.bare) : ''}</div>`;
   const n = PK.sel.size, l = lock(), E = pickE(), one = tl().length === 1; if (!n) $('#ps').innerHTML = '<b>Ничего не выбрано</b>';
   if (n) { const allL = one && l !== '+' ? PK.flat.filter((x) => ptype(x) === l) : [], bs = new Set(E.map(mk)), same = l !== '#' && l !== 'U' && l !== '+' && one ? all().filter((e) => e.l === l && bs.has(mk(e)) && !PK.sel.has(e.id)).length : 0;
     $('#ps').innerHTML = `<b>Выбрано: ${esc(l === '+' ? 'новая отдельная позиция' : one ? cntOf(l, n) : pq(n))}</b><span class="sp"></span>${allL.length > n ? btn('pall', 'Выбрать все: ' + allL.length, 'sm') : ''}${same && same + n < allL.length ? btn('psame', 'Такие же: ещё ' + same, 'sm') : ''}${one && !PK.kind && KD[l] && l ? btn('ponly', 'Только их', 'sm') : ''}${btn('pclear', 'Снять', 'sm')}<button class="b p sm pgo" data-a="pgo">К каталогу</button>`; }
@@ -527,13 +534,13 @@ function pkList() {
   if (PK.brand) h += '<h3>Выберите похожее изделие</h3>';
   const l0 = PK.mode === 'data' ? PK.brand.split('|')[0] : '', test = (r) => (PK.mode === 'data' ? r.l === l0 && r.g.length : fits(r)), w1 = norm(PK.cq.trim().split(/\s+/)[0]), hit0 = KAT.filter(found), hit = w1 ? [...hit0.filter((r) => norm(r.b + r.n).includes(w1)), ...hit0.filter((r) => !norm(r.b + r.n).includes(w1))] : hit0;
   if (!n) { // ничего не выбрано: просто обзор
-    const S1 = new Map(); hit.forEach((r) => { const k = r.p[0] || 'Прочее'; S1.set(k, (S1.get(k) || 0) + 1); }); const L = PK.cq || PK.ck ? hit.filter((r) => !PK.ck || r.p[0] === PK.ck) : [];
-    h = `<p class="hint">Отметьте слева, к чему добавить. Останется только то, что подходит.</p><div class="pc">${[...S1].map(([k, c]) => `<button data-a="pck" data-v="${esc(k)}" aria-pressed="${PK.ck === k}">${esc(k)}<i>${c}</i></button>`).join('')}</div>${L.slice(0, PK.lim).map((r) => recCard(r)).join('')}${more(L.length)}`;
+    const S1 = new Map(); hit.forEach((r) => { const k = r.p[0] || 'Прочее'; S1.set(k, (S1.get(k) || 0) + 1); }); const L = PK.cq || PK.ck ? hit.filter((r) => !PK.ck || (r.p[0] || 'Прочее') === PK.ck) : [];
+    h = `<p class="hint">Отметьте слева, к чему добавить. Останется только то, что подходит.</p><div class="pc">${few('cat', [...S1].map(([k, c]) => [PK.ck === k, `<button data-a="pck" data-v="${esc(k)}" aria-pressed="${PK.ck === k}">${esc(k)}<i>${c}</i></button>`]))}</div>${L.slice(0, PK.lim).map((r) => recCard(r)).join('')}${more(L.length)}`;
   } else {
     const W = inProject(), sig = PK.mode + [...PK.sel].join(), cnt = new Map(W.map((x) => [x.r.id, x])); if (PK.sig !== sig) { PK.sig = sig; PK.own = W.map((x) => x.r.id); }
-    const own = PK.own.map((id) => cnt.get(id)).filter((x) => x && found(x.r)), oi = new Set(own.map((x) => x.r.id)), ok = hit.filter((r) => test(r) && !oi.has(r.id) && !(r.g.length === 0 && own.some((x) => norm(x.r.b).startsWith(norm(r.b))))), rest = hit.length - hit.filter(test).length, ks = [...new Set([...own.map((x) => x.r.l), ...ok.map((r) => r.l)])]; if (PK.ck && !ks.includes(PK.ck)) PK.ck = '';
-    const L = ok.filter((r) => !PK.ck || r.l === PK.ck), O = own.filter((x) => !PK.ck || x.r.l === PK.ck);
-    h += `${ks.length > 1 ? `<div class="pc"><button data-a="pck" data-v="" aria-pressed="${!PK.ck}">Всё подходящее</button>${ks.map((k) => `<button data-a="pck" data-v="${esc(k)}" aria-pressed="${PK.ck === k}">${esc(many(k))}</button>`).join('')}</div>` : ''}${O.length ? `<h3>Уже есть в проекте</h3>${O.slice(0, 6).map((x) => recCard(x.r, x.c)).join('')}` : ''}${L.length ? `${O.length ? '<h3>Каталог</h3>' : ''}${L.slice(0, PK.lim).map((r) => recCard(r, (cnt.get(r.id) || {}).c)).join('')}${more(L.length)}` : ''}`;
+    const own = PK.own.map((id) => cnt.get(id)).filter((x) => x && found(x.r)), oi = new Set(own.map((x) => x.r.id)), ok = hit.filter((r) => test(r) && !oi.has(r.id) && !(r.g.length === 0 && own.some((x) => norm(x.r.b).startsWith(norm(r.b))))), rest = hit.length - hit.filter(test).length, ks = [...new Set([...own.map((x) => x.r.l || '-'), ...ok.map((r) => r.l || '-')])]; if (PK.ck && !ks.includes(PK.ck)) PK.ck = '';
+    const L = ok.filter((r) => !PK.ck || (r.l || '-') === PK.ck), O = own.filter((x) => !PK.ck || (x.r.l || '-') === PK.ck);
+    h += `${ks.length > 1 ? `<div class="pc"><button data-a="pck" data-v="" aria-pressed="${!PK.ck}">Всё подходящее</button>${few('cat', ks.map((k) => [PK.ck === k, `<button data-a="pck" data-v="${esc(k)}" aria-pressed="${PK.ck === k}">${esc(k === '-' ? 'Прочее' : many(k))}</button>`]))}</div>` : ''}${O.length ? `<h3>Уже есть в проекте</h3>${O.slice(0, 6).map((x) => recCard(x.r, x.c)).join('')}` : ''}${L.length ? `${O.length ? '<h3>Каталог</h3>' : ''}${L.slice(0, PK.lim).map((r) => recCard(r, (cnt.get(r.id) || {}).c)).join('')}${more(L.length)}` : ''}`;
     if (!L.length && !O.length) h += `<p class="hint">${PK.cq ? 'По этому запросу подходящего нет.' : 'Для таких позиций в каталоге пока ничего нет.'}</p>`;
     if (FORCE && PK.mode !== 'data') { const Z = hit.filter((r) => !test(r) && !oi.has(r.id)); if (Z.length) h += `<h3>Остальной каталог: ${Z.length}</h3>${Z.slice(0, PK.lim).map((r) => recCard(r)).join('')}${more(Z.length)}`; }
     else if (PK.cq && rest) h += `<p class="hint">Нашлось ещё ${rest}, но сюда по правилу не подходит. ${btn('pforce', 'Отключить правило', 'sm')}</p>`;
@@ -580,8 +587,9 @@ const PA = {
   punit: (v) => { const l = lock(), L = PK.flat.filter((x) => x !== v && ptype(x) === l && ownerOf(IX.get(x)).id === v), on = L.every((x) => PK.sel.has(x)); L.forEach((x) => (on ? PK.sel.delete(x) : PK.sel.add(x))); pkSel(); },
   pall: () => { const l = lock(); PK.flat.forEach((x) => { if (ptype(x) === l) PK.sel.add(x); }); pkSel(); }, psame: () => { const l = lock(), B = new Set(pickE().map(mk)); all().forEach((e) => { if (e.l === l && B.has(mk(e))) PK.sel.add(e.id); }); pkSel(); },
   ponly: () => { PK.kind = lock(); PK.sub = ''; PK.shut.clear(); pkTree(); pkShow([...PK.sel][0]); }, pclear: () => { PK.sel.clear(); PK.last = ''; PK.auto = true; pkSel(); }, pgo: () => $('.pk').classList.add('r'), ptree: () => $('.pk').classList.remove('r'),
-  pkind: (v) => { PK.kind = PK.kind === v ? '' : v; PK.sub = ''; PK.bare = false; PK.shut.clear(); if (PK.kind && !FORCE && PK.sel.size && lock() !== PK.kind) { PK.sel.clear(); PK.auto = true; pkSel(); } $('#pt').scrollTop = 0; pkTree(); }, psub: (v) => { PK.sub = PK.sub === v ? '' : v; $('#pt').scrollTop = 0; pkTree(); }, pbare: () => { PK.bare = !PK.bare; $('#pt').scrollTop = 0; pkTree(); },
-  pmode: (v) => { PK.mode = v; PK.cq = ''; PK.auto = false; PK.x = ''; PK.brand = ''; PK.ck = ''; PK.lim = 40; PK.ask = null; pickView(true); }, pck: (v) => { PK.ck = PK.ck === v ? '' : v; PK.lim = 40; pkList(); $('#pl').scrollTop = 0; }, prec: (v) => { PK.x = PK.x === v ? '' : v; pkList(); }, pmore: () => { PK.lim += 80; pkList(); }, pn: (v) => { PK.n = Math.max(1, Math.min(20, PK.n + +v)); pkHead(); },
+  fmore: (v, t) => pop(`<div class="pc pcv">${(FEW.get(v) || []).map((x) => x[1]).join('')}</div>`, t),
+  pkind: (v) => { unpop(); PK.kind = PK.kind === v ? '' : v; PK.sub = ''; PK.bare = false; PK.shut.clear(); if (PK.kind && !FORCE && PK.sel.size && lock() !== PK.kind) { PK.sel.clear(); PK.auto = true; pkSel(); } $('#pt').scrollTop = 0; pkTree(); }, psub: (v) => { unpop(); PK.sub = PK.sub === v ? '' : v; $('#pt').scrollTop = 0; pkTree(); }, pbare: () => { PK.bare = !PK.bare; $('#pt').scrollTop = 0; pkTree(); },
+  pmode: (v) => { PK.mode = v; PK.cq = ''; PK.auto = false; PK.x = ''; PK.brand = ''; PK.ck = ''; PK.lim = 40; PK.ask = null; pickView(true); }, pck: (v) => { unpop(); PK.ck = PK.ck === v ? '' : v; PK.lim = 40; pkList(); $('#pl').scrollTop = 0; }, prec: (v) => { PK.x = PK.x === v ? '' : v; pkList(); }, pmore: () => { PK.lim += 80; pkList(); }, pn: (v) => { PK.n = Math.max(1, Math.min(20, PK.n + +v)); pkHead(); },
   pforce: () => { setForce(!FORCE); }, settings: () => { V.modal = { t: 'set' }; modal(); },
   padd: (v, b) => {
     const r = RECS.get(v), T = [...PK.sel].filter((id) => b.dataset.w === 'all' || !kidsOf(id, r.l).length), ids = []; if (!r || !T.length) return; $('#toast').hidden = true;

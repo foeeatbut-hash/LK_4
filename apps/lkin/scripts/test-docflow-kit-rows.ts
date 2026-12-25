@@ -1,4 +1,8 @@
 /** Строки комплектов: настоящий HTTP и одноразовая SQLite. */
+import { emptyDoc } from '../equipment/units/docs';
+import { posId } from '../equipment/units/ids';
+import { readElements } from '../server/equipment/tree';
+import { specUnit } from './equipmentSeed';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -152,9 +156,11 @@ async function main() {
     await db.role.create({ data: { code: 'KIT_ENGINEER', name: 'Исполнитель' } });
     await db.user.create({ data: { id: 'assigned', symbol: 'assigned', name: 'Исполнитель', password: 'fixture', role: 'KIT_ENGINEER' } });
     await db.projectMember.create({ data: { projectId: 'a', userId: 'assigned' } });
-    await db.equipmentSystem.create({ data: { id: 'group-a', name: 'U1', projectId: 'a' } });
-    await db.monoblock.create({ data: { id: 'mono-a', name: 'M1', systemId: 'group-a' } });
-    for (const id of ['a1', 'a2']) await db.componentElement.create({ data: { id: `component-${id}`, name: id, itemCode: id, monoblockId: 'mono-a', equipType: 'FAN', specs: JSON.stringify({ groups: [{ title: 'Двигатель', params: [{ key: 'Мощность', value: '1' }] }] }), tags: { connect: { id } } } });
+    const unit = specUnit('10AAA10AH001');
+    for (const e of unit.els) if (e.l === 'V') e.g = [['Двигатель', [['Мощность', '1', '']]]] as any;
+    await db.equipmentRecord.create({ data: { projectId: 'a', key: unit.t, ord: 1, rev: 'r1', body: JSON.stringify(emptyDoc('unit', { o: unit })) } });
+    const fans = (await readElements(db, 'a')).filter((e) => e.equipClass === 'ВЕНТИЛЯТОР'), unitId = posId('a', unit.t);
+    for (const [i, id] of ['a1', 'a2'].entries()) await db.tag.update({ where: { id }, data: { positionId: fans[i].id, tagStatus: 'ok' } });
     const config = normalizeDocflowConfig({
       vdrTypes: [{ code: 'E02', titleRu: 'Общий вид', titleEn: '', stage: 'Р' }, { code: 'C32', titleRu: 'Опросный лист', titleEn: '', stage: 'Р' }, { code: 'E03', titleRu: 'Группа', titleEn: '', stage: 'Р' }, { code: 'E04', titleRu: 'Проект', titleEn: '', stage: 'Р' }],
       kits: [{ classId: 'fan-class', items: [item('E02'), { ...item('C32'), stage: 'П' }, { ...item('E03', 'group'), condition: { parameter: 'Двигатель||Мощность', operator: 'equals', value: '1' }, responsibleRole: 'KIT_ENGINEER', milestone: 'M', workdays: 2 }, item('E04', 'project')] }],
@@ -166,7 +172,7 @@ async function main() {
     check('стадия Р исключает документы стадии П', groupPlan.status === 200 && !groupPlan.body.rows.some((r: any) => r.docType === 'C32'));
     const groupRow = groupPlan.body.rows.find((r: any) => r.docType === 'E03');
     const projectRow = groupPlan.body.rows.find((r: any) => r.docType === 'E04');
-    check('группа и проект дают по одной строке на два тега', groupPlan.body.rows.filter((r: any) => r.docType === 'E03').length === 1 && groupRow.scopeId === 'group-a' && groupRow.tagIds.length === 2 && groupPlan.body.rows.filter((r: any) => r.docType === 'E04').length === 1 && projectRow.scopeId === 'a' && projectRow.tagIds.length === 2);
+    check('группа и проект дают по одной строке на два тега', groupPlan.body.rows.filter((r: any) => r.docType === 'E03').length === 1 && groupRow.scopeId === unitId && groupRow.tagIds.length === 2 && groupPlan.body.rows.filter((r: any) => r.docType === 'E04').length === 1 && projectRow.scopeId === 'a' && projectRow.tagIds.length === 2);
     check('условие, ответственный и два рабочих дня', groupRow.action === 'create' && groupRow.assigneeId === 'assigned' && groupRow.dueDate === '2026-11-10T00:00:00.000Z');
     const groupApply = await send('POST', '/api/docflow/kits/apply', { projectId: 'a', planId: groupPlan.body.id }, 'editor');
     check('групповые и проектные строки связываются с обоими тегами', groupApply.status === 200 && await db.docRegisterItemTag.count() === 6 && await db.docflowKitRow.count() === 4);

@@ -13,7 +13,7 @@
  */
 import type { ConflictGroup } from '../ui/ConflictNotice';
 import type { FieldChange } from '../../lib/recordChanges';
-import { conflictOf, goneOf, openOf, type ChangedBy, type OpenHolder, type OpenRecordInfo } from '../equipment/versionedWrite';
+import { conflictOf, goneOf, openOf, type ChangedBy, type OpenHolder, type OpenRecordInfo } from '../conflict/versionedWrite';
 import { tagChanges, type TagNames } from './changeRules';
 
 export type TagRefusalKind = 'conflict' | 'gone' | 'open' | 'plain';

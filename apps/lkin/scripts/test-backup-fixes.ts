@@ -3,6 +3,7 @@
  * одинаковые названия проектов, остатки .pending-*, чтение настроек.
  * База подменена объектом: проверяется только логика архива.
  */
+import { recordTable, soloRow } from './equipmentSeed';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -62,7 +63,7 @@ const Database = require('better-sqlite3');
       user: { findMany: async () => [{ id: 'u1', name: 'Иван' }, { id: 'u2', name: 'Пётр' }] },
       fileChunk: { findMany: async () => [] },
       tag: { findMany: async () => [] },
-      equipmentSystem: { findMany: async () => [] },
+      equipmentRecord: recordTable([soloRow('p1', '10AAA10AA001', 'K'), soloRow('p2', '10AAA10AA001', 'K')]),
       fileNode: {
         findMany: async (q: any) => {
           if (q?.select?.content) contentSelectedForAll = true;

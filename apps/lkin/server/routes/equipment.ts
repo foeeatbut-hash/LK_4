@@ -2,6 +2,8 @@ import type { Express, Request, Response } from 'express';
 import { pack } from '../../equipment/units/wire.js';
 import { AppError, getPrisma, sendError } from '../context.js';
 import { cleanChanges, fromFiles, readRows, saveChanges } from '../equipment/store.js';
+import { stamp } from '../../equipment/units/docs.js';
+import { readSystems, type TreeComponent } from '../equipment/tree.js';
 import { cardActor } from './projectCard.js';
 
 /**
@@ -17,6 +19,16 @@ export function registerEquipmentRoutes(app: Express, deps: EquipmentDeps): void
       const only = req.query.keys === undefined ? null : new Set(String(req.query.keys).split(','));
       const rows = await readRows(getPrisma(), req.params.projectId);
       res.json(pack(only ? rows.filter((r) => only.has(r.key)) : rows));
+    } catch (e) { sendError(res, e); }
+  });
+
+  /** Дерево с тегами для соседей: Офис, Чат, схема E3 (server/equipment/tree.ts) */
+  app.get('/api/projects/:projectId/systems', async (req, res) => {
+    try {
+      const systems = await readSystems(getPrisma(), req.params.projectId);
+      // По отпечатку схема E3 видит, что позиция изменилась после выгрузки
+      const version = (c: TreeComponent) => stamp([c.name, c.itemCode, c.equipType, c.model, c.specs, c.parentElementId, c.tags.map((t) => t.identifier)]);
+      res.json({ systems: systems.map((s) => ({ ...s, monoblocks: s.monoblocks.map((m) => ({ ...m, components: m.components.map((c) => ({ ...c, version: version(c) })) })) })) });
     } catch (e) { sendError(res, e); }
   });
 

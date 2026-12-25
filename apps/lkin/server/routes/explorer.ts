@@ -9,7 +9,7 @@ import {
 } from '../fileAccess.js';
 import { VersionConflict, expectedVersionOf, guardedWrite, sendRecordGone, sendGuardRefusal } from '../versionGuard.js';
 import { keepVersion } from '../versionBump.js';
-import { badVersion } from '../equipmentStale.js';
+import { badVersion } from '../badVersion.js';
 import { editChangedText } from '../../src/lib/refusalTexts.js';
 import { isExternalDesigner, withoutInternal } from '../explorerNames.js';
 import { DELETE_RIGHT_TEXT, hasFeature, projectWriteRefusal } from '../fileWriteGuard.js';

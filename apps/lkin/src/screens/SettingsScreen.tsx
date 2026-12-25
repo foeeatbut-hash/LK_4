@@ -12,16 +12,14 @@ import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
-  Settings, Database, Terminal, Bell, Briefcase, Fan, Archive, PenLine, Languages, KeyRound, ArrowUpCircle, FolderKanban,
+  Settings, Database, Terminal, Bell, Briefcase, Archive, PenLine, Languages, KeyRound, ArrowUpCircle, FolderKanban,
 } from 'lucide-react';
 import { isOwner } from '../lib/roles';
 import { canAdmin } from '../lib/permissions';
-import { useAppContext } from '../store/policyStore';
 import { SectionHead } from '../components/ui';
 import ManagementSection from '../components/settings/ManagementSection';
 import BackupSection from '../components/settings/BackupSection';
 import ReleaseSection from '../release/ReleaseSection';
-import EquipmentSection from '../components/settings/EquipmentSection';
 import ProjectParamsSection from '../components/settings/ProjectParamsSection';
 import DatabaseSection from '../components/settings/DatabaseSection';
 
@@ -32,7 +30,7 @@ import { canSeeSettingsSection, settingsSectionFromQuery } from '../lib/settings
 // Windows/iOS), содержимое выбранной категории справа. Сюда перенесены
 // настройки из профиля и из отдельных разделов.
 
-type SectionId = 'general' | 'signature' | 'password' | 'management' | 'equipment' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'designer-portal' | 'project-params';
+type SectionId = 'general' | 'signature' | 'password' | 'management' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'designer-portal' | 'project-params';
 
 // Настройки делятся ровно так же, как остальные данные программы (см.
 // src/lib/projectScope.ts): часть общая для всей программы, часть — своя у
@@ -57,7 +55,6 @@ const SECTIONS: Array<{
   // Свой пароль человек меняет сам; у владельца входа по паролю нет (см. settingsVisibility)
   { id: 'password', label: 'Пароль', icon: KeyRound, desc: 'Смена пароля для входа', scope: 'global' },
   { id: 'management', label: 'Менеджмент', icon: Briefcase, desc: 'Этапы закупки', scope: 'global' },
-  { id: 'equipment', label: 'Оборудование', icon: Fan, desc: 'Категории оборудования', scope: 'global' },
   { id: 'notifications', label: 'Уведомления', icon: Bell, desc: 'Какие события показывать', scope: 'global' },
   { id: 'designer-portal', label: 'Кабинет проектировщика', icon: Languages, desc: 'Проверка, лимиты, сроки', scope: 'global', adminFeature: 'designer_portal.settings' },
   { id: 'translate', label: 'Переводчик', icon: Languages, desc: 'Чем переводим', scope: 'global' },
@@ -176,7 +173,6 @@ export default function SettingsScreen() {
         {displayedSection === 'password' && <PasswordSection />}
         {displayedSection === 'management' && <ManagementSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'project-params' && <ProjectParamsSection />}
-        {displayedSection === 'equipment' && <EquipmentSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'notifications' && (
           <SectionShell title="Уведомления" desc="Какие события показывать в панели уведомлений и как оповещать.">
             <NotificationSettings />

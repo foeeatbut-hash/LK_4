@@ -1,7 +1,6 @@
 import { SectionHead, Btn } from '../components/ui';
 import RecordOrigin from '../components/ui/RecordOrigin';
 import React, { useState, useEffect } from "react";
-import SymbolsEditor from '../components/SymbolsEditor';
 import { useStore } from "../store/store";
 import { motion } from "motion/react";
 import { TRANSITION } from "../lib/motion";
@@ -391,8 +390,6 @@ export default function DictionaryEditor() {
       {refusal.dialog}
 
       <div className="flex-1 min-h-0 flex flex-col @[820px]:flex-row text-left w-full">
-        {/* Боковой список: три группы по назначению. «Обозначения» стояли в
-            «Создании тегов», хотя ими пользуется разбор бланков Оборудования */}
         <nav className="fx-side w-full @[820px]:w-56 @[1100px]:w-64 shrink-0 overflow-y-auto p-2" aria-label="Справочники">
           <div className="fx-gh">Создание тегов</div>
             <button type="button" onClick={() => setActiveDictId('tag-creation-config')} aria-current={activeDictId === 'tag-creation-config' ? 'true' : undefined} className="fx-li">
@@ -403,10 +400,6 @@ export default function DictionaryEditor() {
             </button>
             <button type="button" onClick={() => setActiveDictId('tag-presets-config')} aria-current={activeDictId === 'tag-presets-config' ? 'true' : undefined} className="fx-li" title="Готовые списки значений для отбора тегов на вкладке «Подбор»">
               <Sliders /><span className="truncate">Пресеты подбора</span>
-            </button>
-          <div className="fx-gh mt-2">Разбор бланков</div>
-            <button type="button" onClick={() => setActiveDictId('symbols-config')} aria-current={activeDictId === 'symbols-config' ? 'true' : undefined} className="fx-li" title="Условные обозначения бланков: «L, м³/ч» — расход, «N» — мощность, «n» — обороты">
-              <Sliders /><span className="truncate">Обозначения</span>
             </button>
           <div className="fx-gh mt-2">Справочники проекта</div>
           {dictionaries.filter((d) => d.name !== '__tag_creation_config__' && d.name !== '__tag_presets_config__' && d.name !== '__tag_marking_config__').length === 0 ? (
@@ -422,9 +415,7 @@ export default function DictionaryEditor() {
         </nav>
 
         <div className="flex-1 min-w-0 w-full overflow-y-auto px-6 py-4">
-          {activeDictId === 'symbols-config' ? (
-            <SymbolsEditor />
-          ) : activeDictId === 'tag-creation-config' ? (
+          {activeDictId === 'tag-creation-config' ? (
             <TagDictPanel dictionaries={dictionaries} activeCategoryTab={activeCategoryTab} setActiveCategoryTab={setActiveCategoryTab} ctl={tagCtl} />
           ) : activeDictId === 'tag-marking-config' ? (
             <MarkingDictPanel dictionaries={dictionaries} activeMarkingTab={activeMarkingTab} setActiveMarkingTab={setActiveMarkingTab} ctl={markingCtl} />

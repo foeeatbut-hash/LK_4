@@ -131,3 +131,7 @@ dialog[open]{position:fixed;inset:0;z-index:60;margin:auto}
 .logo{display:none}
 /* Правка недоступна: значения читаются, но не выглядят полем ввода */
 .ro .ra2,.ro .dash,.ro .add,.ro .pb{display:none}
+#pop:has(.pcv){width:min(440px,90cqw);max-width:none}.pcv{margin:0;padding:4px}
+/* Дерево узкое: поиск уходит на свою строку, а не сжимается до трёх букв */
+.sf{flex-wrap:wrap}#q{min-width:150px}
+#tb .kk{color:var(--mut);font-weight:400}

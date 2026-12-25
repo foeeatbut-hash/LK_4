@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { placeTags, readElements, type TreeElement } from './equipment/tree.js';
 import { readSettings } from './docflowSettings.js';
 import { DocflowPlanError, saveDocflowPlan, loadDocflowPlan, parsedPlan, finishDocflowPlan } from './docflowPlans.js';
 
@@ -26,11 +27,11 @@ function selectionOf(raw: any): ClassSelection {
 /** Предпросмотр не меняет оборудование. Старые общие Equipment остаются нетронутыми. */
 async function preview(prisma: any, projectId: string, selection: ClassSelection) {
   const settings = await readSettings(prisma, projectId);
-  const tags: any[] = await prisma.tag.findMany({
+  const tags: any[] = placeTags(await prisma.tag.findMany({
     where: { projectId, ...(selection.tagIds ? { id: { in: selection.tagIds } } : {}) },
     take: 501, orderBy: { id: 'asc' },
-    include: { equipment: true, componentElements: { orderBy: { id: 'asc' }, include: { monoblock: { include: { system: true } } } } },
-  });
+    include: { equipment: true },
+  }) as any[], await readElements(prisma, projectId));
   if (tags.length > 500) throw new DocflowPlanError('В проекте больше 500 тегов. Выберите часть тегов.', 400);
   if (selection.tagIds?.some(id => !tags.some(tag => tag.id === id)) || selection.overrides?.some(row => !tags.some(tag => tag.id === row.tagId))) {
     throw new DocflowPlanError('Тег не найден в этом проекте', 403);
@@ -40,27 +41,18 @@ async function preview(prisma: any, projectId: string, selection: ClassSelection
   const mapping = new Map(settings.config.equipmentClasses.map(row => [row.type, row.classId]));
   const rows = [];
   for (const tag of tags) {
-    const elements = tag.componentElements.filter((el: any) => el.status !== 'REMOVED');
-    if (elements.some((el: any) => el.monoblock?.system?.projectId !== projectId)) throw new DocflowPlanError('Связь оборудования ведёт в другой проект', 403);
-    const sourceBindings = [];
-    for (const el of elements) {
-      const entry = await prisma.appSetting.findFirst({ where: { key: `equipment_catalog_binding:${el.id}`, userId: null } });
-      const binding = parse(entry?.value);
-      sourceBindings.push({ elementId: el.id, version: el.version, value: entry?.value || '',
-        classId: binding.mode !== 'xml' && binding.sourceType === 'family' ? binding.snapshot?.classId || '' : '' });
-    }
+    const elements = tag.componentElements as TreeElement[];
     const selected = selection.overrides?.find(row => row.tagId === tag.id);
-    const types = [...new Set<string>(elements.map((el: any) => String(el.equipType || '').trim()).filter(Boolean))];
+    const types = [...new Set<string>(elements.map((el) => el.equipType))];
     const type = selected?.type?.trim() || tag.equipment?.type || (types.length === 1 ? types[0] : '');
-    const classIds = [...new Set<string>(sourceBindings.map(row => row.classId).filter(Boolean))];
     const previous = tag.equipment?.catalogClassId || '';
-    const classId = selected?.classId || previous || (classIds.length === 1 ? classIds[0] : classIds.length ? '' : mapping.get(type.toUpperCase()) || '');
+    const classId = selected?.classId || previous || mapping.get(type.toUpperCase()) || '';
     if (selected && !available.has(selected.classId)) throw new DocflowPlanError('Выбранный класс каталога не существует', 400);
-    const problem = !type ? 'Выберите тип оборудования' : !classId ? (classIds.length > 1 ? 'У связанных позиций разные классы — выберите вручную' : 'Класс не задан: выберите вручную или добавьте соответствие типа') : !available.has(classId) ? 'Класс удалён из Каталога: выберите другой' : '';
+    const problem = !type ? 'Выберите тип оборудования' : !classId ? 'Класс не задан: выберите вручную или добавьте соответствие типа' : !available.has(classId) ? 'Класс удалён из Каталога: выберите другой' : '';
     rows.push({ tagId: tag.id, tag: tag.identifier, type, before: previous, classId,
       classCode: available.get(classId) || '', action: problem ? 'skip' : previous === classId && tag.equipment?.type === type ? 'keep' : 'set', problem,
-      source: selected ? 'Вручную' : previous ? 'Уже назначен' : classIds.length === 1 ? 'Модель Каталога' : 'Соответствие типа',
-      expected: { equipmentId: tag.equipmentId, updatedAt: stamp(tag.updatedAt), equipment: tag.equipment, sourceBindings },
+      source: selected ? 'Вручную' : previous ? 'Уже назначен' : 'Соответствие типа',
+      expected: { equipmentId: tag.equipmentId, updatedAt: stamp(tag.updatedAt), equipment: tag.equipment },
     });
   }
   return { settingsVersion: settings.updatedAt, rows };

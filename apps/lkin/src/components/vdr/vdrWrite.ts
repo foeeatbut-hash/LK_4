@@ -16,7 +16,7 @@
  *
  * Модуль без React: наборы гоняют его на голых объектах и подставном `fetch`.
  */
-import { conflictOf, goneOf, openOf, type ChangedBy, type WriteResult } from '../equipment/versionedWrite';
+import { conflictOf, goneOf, openOf, type ChangedBy, type WriteResult } from '../conflict/versionedWrite';
 import type { FieldChange } from '../../lib/recordChanges';
 import type { ConflictGroup } from '../ui/ConflictNotice';
 import { editGoneText, nothingChangedText, bulkPartialText } from '../../lib/refusalTexts';
