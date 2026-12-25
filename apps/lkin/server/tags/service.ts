@@ -19,6 +19,7 @@ import { readRows, saveRows } from './rows.js';
 
 export interface TagActor { id: string | null }
 export interface TagBook { settings: TagSettings; prefix: string; version: number; /** Настройки уже сохраняли */ saved: boolean; dropped: Record<string, DroppedTag>; undo: TagRow[] | null; undoUnits: number }
+export interface PositionTagRow { id: string; identifier: string; brand: string | null; department: string | null; wbs: string | null; fluid: string | null; metadata: string | null }
 export interface TagChanges { changed: TagRow[]; removed: string[]; note: string }
 
 /** Код проекта впереди каждого тега: берётся из карточки проекта */
@@ -64,6 +65,17 @@ export const syncTags = async (tx: any, projectId: string, actor: TagActor, posi
 export const giveTags = async (tx: any, projectId: string, posIds: string[], actor: TagActor, positions?: Position[]): Promise<TagChanges> => settle(tx, projectId, actor, { give: posIds, positions });
 /** С позиций сняли теги: черновики исчезают, по утверждённым появляется вопрос */
 export const dropTags = async (tx: any, projectId: string, posIds: string[], actor: TagActor, positions?: Position[]): Promise<TagChanges> => settle(tx, projectId, actor, { drop: posIds, positions });
+
+/** Теги проекта, стоящие на позициях: `identifier` — полный тег, который видит человек. Снятых здесь нет. */
+export async function positionTags(db: any, projectId: string): Promise<Map<string, PositionTagRow[]>> {
+  const rows: Array<PositionTagRow & { positionId: string }> = await db.tag.findMany({
+    where: { projectId, positionId: { not: null }, tagStatus: { not: 'void' } },
+    select: { id: true, positionId: true, identifier: true, brand: true, department: true, wbs: true, fluid: true, metadata: true },
+  });
+  const out = new Map<string, PositionTagRow[]>();
+  for (const { positionId, ...t } of rows) { const a = out.get(positionId); if (a) a.push(t); else out.set(positionId, [t]); }
+  return out;
+}
 
 // ── Для окна «Тегов» ──
 const LONG = { timeout: 120_000, maxWait: 20_000 };
