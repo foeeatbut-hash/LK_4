@@ -109,11 +109,7 @@ npx vite build && npm run build:electron
 ```
 
 Проверки, которым нужен поднятый сервер (`npx tsx server.ts`):
-`test-api`, `test-flow`, `test-layout`, `test-collab-live`, `test-presence-live`,
-`test-login-db`,
-`test-update-ui`, `test-update-share`, `test-update-repair`, `test-mail-shared`,
-`test-office-open`, `test-panels-live`, `test-tours-live`, `test-walkthrough`,
-`test-labels-live`, `test-sign-live`, `test-tag-tree-live`, `test-tag-canvas-live`,
+`test-api`, `test-flow`, `test-layout`, `test-presence-live`, `test-update-repair`, `test-mail-shared`, `test-panels-live`, `test-tours-live`, `test-walkthrough`, `test-sign-live`,
 `test-notify-live`, `test-diagnostics-live`,
 `test-feedback-chunks`, `test-feedback-idempotency`, `test-feedback-privacy`,
 `test-feedback-multi-server`, `test-feedback-live`, `test-builder-live`
@@ -122,8 +118,7 @@ npx vite build && npm run build:electron
 
 Обращения проверяются и без сервера: `test-feedback-contracts` (договор и
 отпечаток), `test-feedback-transitions` (таблица переходов),
-`test-feedback-queue` (расписание повторов и потерянный ответ),
-`test-feedback-capture` (геометрия снимка и разметки), `test-feedback-summary`
+`test-feedback-queue` (расписание повторов и потерянный ответ), `test-feedback-summary`
 (медианы, дубли, выгрузка). Главные из живых — `test-feedback-privacy`, где
 внутренняя заметка проверяется на всех путях сразу, и
 `test-feedback-multi-server`, где два Express работают на одной базе.
