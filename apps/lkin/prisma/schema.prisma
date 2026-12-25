@@ -3486,3 +3486,30 @@ model EquipmentRecord {
 
   @@unique([projectId, key])
 }
+
+/// Изделие «Каталога», внесённое человеком. Готовые изделия едут в самой программе
+/// (catalog/products/data.json). projectId пуст — общая база; baseId — какую общую
+/// запись заменяет в проекте. Убранная запись остаётся с deletedAt, чтобы её вернуть
+model CatalogProduct {
+  id          String    @id @default(uuid())
+  projectId   String?
+  baseId      String?
+  brand       String    @default("")
+  title       String    @default("")
+  maker       String    @default("")
+  section     String    @default("")
+  subsection  String    @default("")
+  note        String    @default("")
+  url         String    @default("")
+  /// Характеристики парами «название, значение» и признак, что они перечислены целиком
+  dataJson    String    @default("{}")
+  version     Int       @default(1)
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([projectId, baseId])
+  @@index([projectId])
+}

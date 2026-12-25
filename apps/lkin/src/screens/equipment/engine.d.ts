@@ -1,5 +1,5 @@
 import type { Change, OwnerRow } from '../../../equipment/units/docs';
-import type { ProductLibrary } from '../../store/productStore';
+import type { ProductLibrary } from '../../../catalog/products/library';
 import type { ProjectTags } from '../../store/projectTags';
 
 export interface EquipmentJob { op: string; changes: Change[]; give: string[]; drop: string[] }

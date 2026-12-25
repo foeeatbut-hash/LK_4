@@ -3058,6 +3058,31 @@ CREATE TABLE `EquipmentRecord` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `CatalogProduct` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NULL,
+    `baseId` VARCHAR(191) NULL,
+    `brand` TEXT NOT NULL DEFAULT (''),
+    `title` TEXT NOT NULL DEFAULT (''),
+    `maker` TEXT NOT NULL DEFAULT (''),
+    `section` TEXT NOT NULL DEFAULT (''),
+    `subsection` TEXT NOT NULL DEFAULT (''),
+    `note` TEXT NOT NULL DEFAULT (''),
+    `url` TEXT NOT NULL DEFAULT (''),
+    `dataJson` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdById` VARCHAR(191) NULL,
+    `updatedById` VARCHAR(191) NULL,
+    `deletedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `CatalogProduct_projectId_idx`(`projectId`),
+    UNIQUE INDEX `CatalogProduct_projectId_baseId_key`(`projectId`, `baseId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `_FileMainTags` (
     `A` VARCHAR(191) NOT NULL,
     `B` VARCHAR(191) NOT NULL,
