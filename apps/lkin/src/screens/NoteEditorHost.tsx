@@ -21,12 +21,11 @@ import { useToastStore } from '../store/toastStore';
 import { usePaneId } from '../lib/paneTitle';
 import { guardClose } from '../lib/closeGuard';
 import { isOfficeMsg, targetOrigin, fromOwnFrame, isOfficeFrameTitle } from '../lib/officeBridge';
-import { saveNewFile, editorHref } from '../lib/officeFiles';
-import { OFFICE_LINKS, hideOfficeLinks } from '../lib/officeLinks';
+import { saveNewFile } from '../lib/officeFiles';
+import { hideOfficeLinks } from '../lib/officeLinks';
 import { printHtml } from '../lib/officePrint';
 import { dataService } from '../services/dataService';
 import { useTagNavigationStore } from '../store/tagNavigationStore';
-import FluxPanel from '../components/office/FluxPanel';
 import { Empty } from '../components/ui';
 
 const EDITOR_URL = 'genoffice/markdown/index.html';
@@ -106,7 +105,6 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
   const linkedFileId = path.startsWith('flux://file/') ? path.slice('flux://file/'.length) : '';
   const activeProjectId = useFileProject(linkedFileId);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [fluxOpen, setFluxOpen] = useState(false);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'missing'>('loading');
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -117,22 +115,7 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
   const io = useRef({ load, save, name, onState, onReady, readOnly, exportFile, onFrame });
   io.current = { load, save, name, onState, onReady, readOnly, exportFile, onFrame };
   const handle = useRef<NoteEditorHandle | null>(null);
-  const tagClickOpener = useRef<(value: string, byId?: boolean) => void>(() => {});
   const clickBinding = useRef<{ doc: Document; handler: (event: MouseEvent) => void } | null>(null);
-
-  const openKnownTag = useCallback(async (value: string, byId = false) => {
-    const projectId = activeProjectId;
-    if (!OFFICE_LINKS || !projectId || !value) return;
-    try {
-      const result = await dataService.getTags(projectId);
-      const tags = result?.tags || [];
-      const tag = byId
-        ? tags.find((item: any) => String(item.id) === value)
-        : tags.find((item: any) => String(item.identifier || '').trim().toLocaleLowerCase() === value.trim().toLocaleLowerCase());
-      if (tag) useTagNavigationStore.getState().open({ projectId, tagId: tag.id, identifier: tag.identifier });
-    } catch { /* неизвестный или недоступный тег не превращаем в ссылку */ }
-  }, [activeProjectId]);
-  tagClickOpener.current = (value, byId) => { void openKnownTag(value, byId); };
 
   const send = useCallback((msg: object) => {
     frame.current?.contentWindow?.postMessage({ flux: 'office', ...msg }, targetOrigin(window.location.origin));
@@ -175,7 +158,6 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
         send({ event: 'readOnly', payload: readOnly });
         return;
       }
-      if (m.op === 'flux:open-panel') { if (OFFICE_LINKS) setFluxOpen(true); return; }
       const wait = waits.current.get(m.op);
       if (wait) { wait(m.payload); return; }
       if (m.op === 'dirty') {
@@ -189,11 +171,6 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
         return;
       }
       if (m.op === 'notice') { addToast(String(m.payload || ''), 'info'); return; }
-      if (m.op === 'openLink') {
-        const tag = /^flux:tag\/(.+)$/.exec(String(m.payload || ''));
-        if (tag) tagClickOpener.current(tag[1], true);
-        return;
-      }
       if (m.id === undefined) return;
       const reply = (result: unknown) => send({ reply: m.id, result });
       try {
@@ -213,9 +190,9 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
           const bytes = b64ToBytes(String(m.payload?.base64 || ''));
           const wanted = `${fileName(io.current.name)}.docx`;
           const own = io.current.exportFile;
-          const made = own ? await own(bytes, wanted) : await saveNewFile(bytes, wanted, 'exports').then((f) => ({ name: f.name, href: editorHref(f) }));
-          addToast(own ? `Выгружено рядом: ${made.name}` : `Выгружено в «Выгрузки»: ${made.name}`, 'success');
-          navigate(made.href);
+          const made = own ? await own(bytes, wanted).then((f) => ({ ...f, said: `Выгружено рядом: ${f.name}` })) : await saveNewFile(bytes, wanted);
+          addToast(made.said, 'success');
+          if (made.href) navigate(made.href);
           reply({ ok: true, path: made.name });
         } else if (m.op === 'print') {
           // «Выгрузить в PDF» редактора: страница печати — в системную печать,
@@ -267,10 +244,7 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
             const text = doc.querySelector<HTMLElement>('.ProseMirror');
             const selection = doc.getSelection();
             if (text?.isContentEditable && selection && event.clientY > text.getBoundingClientRect().bottom) { text.focus(); selection.selectAllChildren(text); selection.collapseToEnd(); }
-            return;
           }
-          const identifier = tagAtClick(doc, event);
-          if (identifier) tagClickOpener.current(identifier);
         };
         doc.addEventListener('click', handler, true);
         clickBinding.current = { doc, handler };
@@ -303,11 +277,6 @@ const NoteEditorHost = forwardRef<NoteEditorHandle, Props>(function NoteEditorHo
         </div>
       )}
     </div>
-      {fluxOpen && <FluxPanel fileId="" projectId={activeProjectId} editorKind="note" fileName={name} readOnly={readOnly} onClose={() => setFluxOpen(false)}
-        onInsertField={f => send({ event: 'fluxInsertText', payload: f.value })}
-        onInsertTable={async rows => { const r = await askFrame<{ok: boolean}>('fluxInsertTable', { rows }, 'flux:table-inserted', 10000); return !!r?.ok; }}
-        onReadText={async () => { await flush(); return io.current.load(); }}
-        onInsertText={text => send({ event: 'fluxInsertText', payload: text })} />}
     </div>
   );
 });

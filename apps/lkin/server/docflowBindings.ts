@@ -124,7 +124,7 @@ export async function createBinding(prisma: any, input: BindingInput, actorId: s
     return { binding: (await describe(prisma, [made]))[0] };
   } catch (e: any) {
     if (e?.code === 'P2002' || /unique|duplicate/i.test(String(e?.message || ''))) {
-      throw new BindingError(`У этого объекта уже есть документ${docType ? ` типа ${docType}` : ''}. Откройте его в панели «Офис».`, 409);
+      throw new BindingError(`У этого объекта уже есть документ${docType ? ` типа ${docType}` : ''}. Откройте его в Документообороте.`, 409);
     }
     throw e;
   }

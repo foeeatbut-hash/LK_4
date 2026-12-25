@@ -790,9 +790,9 @@ export async function answerQuestion(question: string, ctx: AskContext): Promise
       case 'document_search': return [await filesAnswer(p, ctx)];
       case 'open_export': {
         const tour = findBestTour(text, allowEntitlement);
-        return [say('Отдельной «Выгрузки данных» больше нет: документы заполняются данными проекта прямо в Офисе.', {
+        return [say('Отдельной «Выгрузки данных» больше нет: документы с данными проекта собирают в «Бланках».', {
           outcome: 'Заполнение документов',
-          text: 'Откройте документ или книгу в Офисе и на ленте выберите вкладку «Проект»: там «Поля проекта», «Обновить данные» и «Выгрузить». Таблицу из моего ответа можно сразу сохранить кнопкой «Создать Excel» или «Создать Word».',
+          text: 'В «Бланках» в шаблон Word или Excel ставят параметры, а программа подставляет значения проекта. Таблицу из моего ответа можно сразу сохранить кнопкой «Создать Excel» или «Создать Word».',
           actions: [
             ...(tour && tour.score >= 1.5 ? [{ kind: 'tour' as const, label: `Показать: ${tour.tour.title}`, tourId: tour.tour.id }] : []),
           ],

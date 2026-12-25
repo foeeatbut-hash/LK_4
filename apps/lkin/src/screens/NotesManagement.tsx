@@ -323,8 +323,8 @@ export default function NotesManagement() {
     }
   };
 
-  // Заметка → файл Markdown в «Выгрузках»: настоящий файл Flux, его видно в
-  // Проводнике и на столе, оттуда — «Сохранить в Windows»
+  // Заметка → файл Markdown на компьютере: в открытой папке Проводника
+  // или на рабочем столе
   const handleExportNote = async (e: React.MouseEvent, note: UserNote) => {
     e.stopPropagation();
     try {
@@ -332,15 +332,15 @@ export default function NotesManagement() {
       const fresh = notes.find((n) => n.id === note.id) || note;
       const body = markdownOf(fresh.content);
       const text = `# ${fresh.title || 'Заметка'}\n\n${body}`;
-      const made = await saveNewFile(new TextEncoder().encode(text), `${(fresh.title || 'Заметка').replace(/[\\/:*?"<>|]/g, '_')}.md`, 'exports');
-      addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
+      const made = await saveNewFile(new TextEncoder().encode(text), `${(fresh.title || 'Заметка').replace(/[\\/:*?"<>|]/g, '_')}.md`);
+      addToast(made.said, 'success');
     } catch (err: any) {
       addToast(`Не удалось выгрузить: ${err.message || err}`, 'error');
     }
   };
 
   // В Word — настоящий .docx: его собирает сам редактор (как «Экспорт → Word»
-  // в GenOffice), файл ложится в «Выгрузки» и открывается Документом. Раньше
+  // в GenOffice), файл ложится на компьютер и открывается Документом. Раньше
   // здесь был HTML под именем .doc — Word открывал его с предупреждением
   const handleExportWord = (e: React.MouseEvent, note: UserNote) => {
     e.stopPropagation();

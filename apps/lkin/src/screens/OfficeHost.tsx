@@ -1,6 +1,4 @@
 import { queueOfficeReply } from '../components/office/officeReplyQueue';
-import { useFluxCellActions } from '../components/office/useFluxCellActions';
-import { useFileProject } from '../lib/useFileProject';
 import { useOfficeIssued } from '../components/office/useOfficeIssued';
 /**
  * Документ Flux Office: редактор Word внутри окна Flux.
@@ -29,15 +27,8 @@ import { useDocCollab } from '../components/collab/useDocCollab';
 import OfficePresence from '../components/collab/OfficePresence';
 import { rememberDoc } from '../store/recentStore';
 import { editorHref, saveNewFile } from '../lib/officeFiles';
-import { useFluxRibbon } from '../components/office/useFluxRibbon';
-import FluxOfficePanel from '../components/office/FluxOfficePanel';
-import FluxStaleBar from '../components/office/FluxStaleBar';
-import { officeDataApi } from '../components/office/fluxData';
-import { docsEditorLink, useOfficeFluxBridge } from '../components/office/useOfficeFluxBridge';
-import type { OfficeHeaderSchema } from '../lib/officeModel';
-import { openEditorTag } from '../lib/editorTag';
 import { useWindowTitle, usePaneId } from '../lib/paneTitle';
-import { OFFICE_LINKS, hideOfficeLinks } from '../lib/officeLinks';
+import { hideOfficeLinks } from '../lib/officeLinks';
 import { useWindowStore } from '../store/windowStore';
 import { guardClose } from '../lib/closeGuard';
 import { useStore } from '../store/store';
@@ -57,15 +48,12 @@ interface Conflict { fileId: string; bytes: ArrayBuffer; why: 'stale' | 'locked'
 export default function OfficeHost() {
   const [params, setParams] = useSearchParams();
   const fileId = params.get('file') || '';
-  const { issued, markIssued } = useOfficeIssued(fileId);
+  const { issued } = useOfficeIssued(fileId);
   const paneId = usePaneId();
   const theme = useStore((s) => s.theme);
-  const activeProjectId = useFileProject(fileId);
   const addToast = useToastStore((s) => s.addToast);
 
   const frame = useRef<HTMLIFrameElement>(null);
-  const pendingCellFocus = useRef<{ anchorId: string; schema: OfficeHeaderSchema } | null>(null);
-  const cellActionsRef = useRef<{ open: (payload: any) => Promise<void>; beginEdit: (payload: any) => Promise<void>; syncFromNative: () => Promise<void>; edited: (payload: any) => Promise<void> } | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
   const [name, setName] = useState('');
   const [frameKey, setFrameKey] = useState(0);
@@ -254,17 +242,9 @@ export default function OfficeHost() {
       const m = e.data;
       if (!isOfficeMsg(m)) return;
       if (isOfficeEditorReadyMessage('docs', m)) { setPhase('ready'); return; }
-      if (ribbonRef.current?.handle(m)) return;
       if (m.op === 'openFailed') { openFailed.current = true; addToast('Документ не открылся: он повреждён или редактор его не понимает. Файл не изменён, запись отключена', 'error'); return; }
       if (m.op === 'newFile') { useWindowStore.getState().open('/office-doc'); return; }
       if (m.op === 'openFile') { useWindowStore.getState().open('/explorer'); return; }
-      if (m.op === 'flux:cell-actions') { if (OFFICE_LINKS) void cellActionsRef.current?.open(m.payload); return; }
-      if (m.op === 'flux:formula-edited') { void cellActionsRef.current?.syncFromNative(); return; }
-      if (m.op === 'flux:begin-cell-edit') { void cellActionsRef.current?.beginEdit(m.payload); return; }
-      if (m.op === 'flux:header-schema-edited') { void cellActionsRef.current?.edited(m.payload); return; }
-      if (m.op === 'flux:history-step') { void flux.historyStep(m.payload); return; }
-      if (m.op === 'flux:anchor-selected') { setActiveFluxAnchor(m.payload || null); return; }
-      if (m.op === 'flux:tag-click') { void openEditorTag(activeProjectId, m.payload); return; }
       const wait = waits.current.get(m.op);
       if (wait) { wait(m.payload); return; }
       if (collabRef.current.fromFrame(m.op, m.payload)) return;
@@ -276,8 +256,8 @@ export default function OfficeHost() {
         else if (m.op === 'theme') reply(themeRef.current);
         else if (m.op === 'autoSave') reply(false);
         else if (m.op === 'exportText') {
-          const made = await saveNewFile(new TextEncoder().encode(String(m.payload?.text || '')), name.replace(/\.[^.]+$/, '') + String(m.payload?.ext || '.txt'), 'exports');
-          addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
+          const made = await saveNewFile(new TextEncoder().encode(String(m.payload?.text || '')), name.replace(/\.[^.]+$/, '') + String(m.payload?.ext || '.txt'));
+          addToast(made.said, 'success');
           reply({ ok: true, path: made.name });
         }
         else if (m.op === 'save') reply(await save(m.payload));
@@ -296,16 +276,6 @@ export default function OfficeHost() {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [open, save, saveCopy, send, fileId, addToast]);
-
-  // После повторного открытия контекстные действия знают сохранённые привязки и без боковой панели.
-  useEffect(() => {
-    if (phase !== 'ready' || !fileId) return;
-    let cancelled = false;
-    void officeDataApi.state(fileId).then((state) => {
-      if (!cancelled && state.schema.anchors.length) return askFrame<any>('getFluxHeaderSchema', 'flux:header-schema-read', 15_000, { schema: state.schema });
-    }).catch(() => { /* Панель покажет отказ, если доступ к проекту уже отозван. */ });
-    return () => { cancelled = true; };
-  }, [phase, fileId, askFrame]);
 
   // Тема Flux — тема редактора
   useEffect(() => { if (phase === 'ready') send({ event: 'theme', payload: theme }); }, [theme, phase, send]);
@@ -410,74 +380,6 @@ export default function OfficeHost() {
   const reopenRef = useRef(reopen);
   reopenRef.current = reopen;
 
-  // Лента Flux и правая панель (useFluxRibbon); обработчик сообщений читает её из ref
-  const ribbonRef = useRef<ReturnType<typeof useFluxRibbon> | null>(null);
-  // Сервер читает файл с диска — сперва туда должно лечь то, что на экране
-  const saveBeforeServer = useCallback(async (): Promise<boolean> => {
-    if (collabFileRef.current) {
-      return !(holdingRef.current && collabRef.current.unsaved()) || await collabRef.current.flush();
-    }
-    const state = await askFrame<{ dirty: boolean }>('closeCheck', 'closeCheck', 4000);
-    return !state?.dirty || (await askFrame<boolean>('closeSave', 'closeSaveResult', 120_000)) === true;
-  }, [askFrame]);
-  const flux = useOfficeFluxBridge(docsEditorLink(askFrame), {
-    state: () => officeDataApi.state(fileId),
-    updateState: (body) => officeDataApi.updateState(fileId, body),
-    flush: saveBeforeServer,
-    committed: async (kind) => {
-      const words = kind === 'plan'
-        ? { notSaved: 'Изменения внесены, но документ не записан. Сохраните его через редактор.', noHash: 'Не удалось подтвердить сохранённую версию документа. Повторите заполнение.', changed: 'Документ изменился после сохранения. Обновите состояние и повторите заполнение.' }
-        : { notSaved: 'Документ не записан.', noHash: 'Не удалось подтвердить сохранённую версию документа. Повторите сохранение.', changed: 'Документ изменился после сохранения. Обновите его и повторите попытку.' };
-      if (!(await saveBeforeServer())) throw new Error(words.notSaved);
-      const savedHash = base.current.get(fileId);
-      if (!savedHash) throw new Error(words.noHash);
-      const current = await officeDataApi.state(fileId);
-      if (current.baseHash !== savedHash) throw new Error(words.changed);
-      return { current, savedHash };
-    },
-    remember: (hash) => { base.current.set(fileId, hash); },
-    notReady: () => phaseRef.current !== 'ready',
-    writeBlocked: (kind) => collabFileRef.current && !room.holding
-      ? (kind === 'plan' ? 'Только держатель общей версии может завершить заполнение.' : 'Только держатель общей версии может записать схему; запросите запись у держателя.') : '',
-    messages: { notSaved: 'Документ не записан. Сначала сохраните правки.', rowsMissing: 'Редактор не вернул сведения о заполненных строках. Сохраните файл и проверьте результат.' },
-  }, fileId);
-  const { activeAnchor: activeFluxAnchor, setActiveAnchor: setActiveFluxAnchor, requestState: requestOfficeState, insertBinding: insertOfficeBinding, applyWrites: applyOfficeWrites, updateSchema: updateOfficeSchema } = flux;
-  const ribbon = useFluxRibbon({ send, peek: flux.peekState, issueAvailable: true });
-  ribbonRef.current = ribbon;
-  const issuedRef = useRef(issued);
-  issuedRef.current = issued;
-  // Курсор возвращается в ячейку сразу после записи схемы: окно больше не переоткрывается, и ждать
-  // готовности нового редактора не нужно. Если окно всё же открывается заново (выпуск, восстановление),
-  // то же делает эффект ниже, когда редактор снова готов
-  const resumeCellFocus = () => {
-    if (phaseRef.current !== 'ready' || !editableRef.current || issuedRef.current || !pendingCellFocus.current) return;
-    const pending = pendingCellFocus.current; pendingCellFocus.current = null;
-    void askFrame<any>('editFluxHeaderFormula', 'flux:header-formula-edit-started', 15_000, { ...pending, caret: 'end', preserveText: true }).then((result) => { if (!result?.ok) addToast(result?.error || 'Не удалось вернуть курсор в ячейку.', 'error'); });
-  };
-  const cellActions = useFluxCellActions({ fileId, projectId: activeProjectId, readOnly: phase !== 'ready' || issued || !editable || (collabFileRef.current && !room.holding),
-    requestState: requestOfficeState, updateSchema: updateOfficeSchema, insertBinding: insertOfficeBinding, resumeFocus: (anchorId, schema) => { pendingCellFocus.current = { anchorId, schema }; resumeCellFocus(); },
-    requestNative: (operation, payload) => askFrame<any>(operation === 'merge' ? 'mergeFluxHeaderColumns' : 'editFluxHeaderFormula', operation === 'merge' ? 'flux:header-columns-merged' : 'flux:header-formula-edit-started', 30_000, payload),
-    onError: (message) => addToast(message, 'error'),
-  });
-  cellActionsRef.current = cellActions;
-  useEffect(() => { resumeCellFocus(); }, [phase, editable, issued]); // eslint-disable-line react-hooks/exhaustive-deps
-  // «Поля проекта» ленты: метка {{ключ}} в курсор; «Обновить поля» — сервер превращает метки в поля
-  const insertField = async (f: { key: string; title: string }) => {
-    const result = await askFrame<{ ok: boolean; error?: string }>('insertText', 'flux:text-inserted', 8_500, `{{${f.key}}}`);
-    if (result?.ok) addToast(`Поле «${f.title}» вставлено — «Обновить поля» подставит значение`, 'success');
-    else addToast(result?.error || 'Поле не вставлено: редактор ещё загружается', 'error');
-  };
-  const updateFields = async () => {
-    if (!(await saveBeforeServer())) { addToast('Документ не записан — поля не обновлены', 'error'); return; }
-    const r = await fetch(`/api/project-data/files/${encodeURIComponent(fileId)}/update`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fromEditor: true, projectId: activeProjectId }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { addToast(d?.error || 'Поля не обновлены', 'error'); return; }
-    const miss = (d.skipped || []).length;
-    addToast(d.unchanged ? 'Поля уже актуальны' : `Обновлено полей: ${(d.changed || []).length}${miss ? `, без значения: ${miss}` : ''}`, miss ? 'info' : 'success');
-    if (!d.unchanged) reopen(fileId);
-  };
   const holdingRef = useRef(room.holding);
   holdingRef.current = room.holding;
 
@@ -503,8 +405,6 @@ export default function OfficeHost() {
   return (
     <div className="flex h-full w-full flex-col">
       <OfficePresence roster={room.roster} clientId={room.clientId} mode={room.mode} editable={editable} onTake={takeEdit} />
-      <FluxStaleBar source={fileId} ready={OFFICE_LINKS && phase === 'ready'} readOnly={!editable || issued}
-        onShow={() => ribbon.handle({ op: 'flux:open-panel', command: 'changes' })} onRefresh={() => ribbon.handle({ op: 'flux:open-panel', command: 'refresh' })} />
       <div className="relative flex min-h-0 min-w-0 flex-1">
       <div className="relative min-h-0 flex-1">
       <iframe
@@ -521,18 +421,7 @@ export default function OfficeHost() {
         </div>
       )}
       </div>
-      {ribbon.open && (
-        <FluxOfficePanel fileId={fileId} projectId={activeProjectId} editorKind="docs" fileName={name} readOnly={phase !== 'ready' || !editable || issued} activeAnchor={activeFluxAnchor}
-          onIssued={() => { markIssued(); reopen(fileId); }} onDraftCreated={(id) => reopen(id)} requestState={requestOfficeState} insertBinding={insertOfficeBinding} applyWrites={applyOfficeWrites} updateSchema={updateOfficeSchema}
-          schemaWriteAvailable={phase === 'ready' && !issued && editable && (!collabFileRef.current || room.holding)}
-          command={ribbon.command}
-          onGoto={async (change) => { const r = await askFrame<{ ok: boolean; error?: string }>('gotoRow', 'flux:row-shown', 8_000, { bookmark: change.bookmark || '' }); if (r && !r.ok) addToast(r.error || 'Место в документе не найдено', 'error'); }}
-          onInsertField={insertField} onUpdateFields={updateFields} beforeTranslate={async () => { if (!(await saveBeforeServer())) throw new Error('Документ не записан'); }} onTemplateChange={ribbon.setTemplate} onClose={ribbon.close}
-          onInsertTable={async (rows) => { const r = await askFrame<{ ok: boolean; error?: string }>('insertTable', 'flux:table-inserted', 10000, { rows }); if (!r?.ok) addToast(r?.error || 'Таблица не вставлена', 'error'); return !!r?.ok; }}
-          onInsertText={async (text) => { const r = await askFrame<{ ok: boolean; error?: string }>('insertText', 'flux:text-inserted', 8_500, text); if (!r?.ok) addToast(r?.error || 'Редактор ещё загружается — текст не вставлен', 'error'); }} />
-      )}
       </div>
-      {cellActions.dialog}
       {conflict && (
         <Dialog title={conflict.why === 'locked' ? 'Файл сейчас правит другой сотрудник' : 'Файл изменили, пока он был открыт'}
           onClose={() => setConflict(null)} busy={busy} width="max-w-lg"

@@ -5,15 +5,11 @@
  *  • shared/tagImportPlan: какие теги ввоз тронет (код строки в режиме «обновить», родитель всегда);
  *  • registry/planWrite: `seen` из версий, отказ → перечень «было → стало» по записям (изменён, удалён,
  *    появился после предпросмотра), версии для повторного подтверждения, разбор отказа сервера;
- *  • capture/replan: после отказа решения человека переносятся там, где основание не менялось, и сняты там, где менялось;
  *  • vdr/planRefusal: то же для строк ВДР.
  */
 import assert from 'node:assert/strict';
 import { importTouchedKeys, tagIdsOfKeys } from '../shared/tagImportPlan';
 import { seenOfTags, planRefusalOf, reseen, runPlan, byIdOf, namesOf } from '../src/components/registry/planWrite';
-import { replan } from '../src/capture/replan';
-import { buildPlan } from '../src/capture/plan';
-import { EMPTY_SHAPE } from '../src/capture/recognize';
 import { itemPlanRefusal, reseenItems, shownById } from '../src/components/vdr/planRefusal';
 
 let passed = 0;
@@ -76,29 +72,6 @@ async function main() {
     check('сеть пропала — прочий отказ', offline.kind === 'failed' && offline.refusal.kind === 'plain', offline);
     const ok = await runPlan(async () => ({ created: 1 }), shown, {}, 'сбой');
     check('успех — данные как есть', ok.kind === 'ok' && (ok.data as any).created === 1);
-  }
-
-  // ── план захвата заново ──
-  {
-    const rows = [
-      { key: 'r1', identifier: 'AHU-1', verdict: 'fits', spans: [], brand: 'Новая' },
-      { key: 'r2', identifier: 'FAN-2', verdict: 'fits', spans: [], brand: 'Zed' },
-      { key: 'r3', identifier: 'NEW-9', verdict: 'fits', spans: [] },
-    ] as any[];
-    const shape = EMPTY_SHAPE;
-    const before = [tag('T1', 'AHU-1', 3, { brand: null }), tag('T2', 'FAN-2', 5, { brand: null })];
-    const plan = buildPlan(rows, before, shape).map((r) => (r.key === 'r3' ? { ...r, action: 'skip' as const, on: false } : r));
-    check('исходный план: две строки «дополнить» отмечены, третья снята человеком', plan.filter((r) => r.on).length === 2 && !plan[2].on, plan.map((r) => [r.key, r.cls, r.on]));
-    // FAN-2 изменили (отдел), AHU-1 нет
-    const fresh = [before[0], { ...before[1], version: 6, department: 'ВК', brand: 'Чужая' }];
-    const next = replan(plan, rows, fresh as any, shape, new Set(['T2']));
-    const by = Object.fromEntries(next.map((r) => [r.key, r]));
-    check('строка нетронутого тега сохранила решение человека', by.r1.on && by.r1.action === plan[0].action);
-    check('строка изменённого тега пришла со снятой отметкой (подтверждать заново)', by.r2.on === false);
-    check('строка изменённого тега пересчитана по свежим данным («Чужая» ≠ «Zed» — расхождение)', by.r2.cls === 'exactDiff', by.r2.cls);
-    check('снятая человеком строка осталась снятой', by.r3.on === false);
-    const gone = replan(plan, rows, [before[0]] as any, shape, new Set(['T2']));
-    check('удалённая цель: строка стала «новой» и пришла снятой — программа сама не создаёт вместо удалённого', gone[1].cls !== 'exactFill' && gone[1].on === false, gone[1].cls);
   }
 
   // ── строки ВДР ──

@@ -118,7 +118,6 @@
         "src/components/translate/SegmentRows.tsx",
         "src/components/translate/QuickTranslate.tsx",
         "src/components/translate/MemoryTable.tsx",
-        "src/components/translate/FileEnglishVersion.tsx",
         "src/translate/protect.ts",
         "src/translate/engine.ts",
         "src/translate/tmx.ts",
@@ -2512,42 +2511,6 @@
           "scenario": "Экспортировать и импортировать синтетическую пару TMX с кавычками и кириллицей",
           "expected": [
             "Содержательные пары совпадают после независимого повторного чтения"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "translate.file-version",
-      "program": "translate",
-      "label": "Подготовить английскую версию файла",
-      "sources": [
-        "src/components/translate/FileEnglishVersion.tsx",
-        "src/screens/TranslateScreen.tsx"
-      ],
-      "triggers": [
-        "button",
-        "file-picker",
-        "download"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Исходный файл остаётся целым; создаётся отдельная версия с сохранёнными формулами и структурой"
-      ],
-      "checks": [
-        {
-          "suite": "collab-translate-file",
-          "layer": "unit",
-          "claims": [
-            "Файловый перевод проверяет модель и перенос содержимого тестовых Office-документов"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Перевести копии синтетических XLSX и DOCX с формулами, форматированием и кодами; открыть независимым читателем",
-          "expected": [
-            "Формулы и исходники неизменны; у копии совпадает структура и ожидаемые переводы"
           ]
         }
       ]

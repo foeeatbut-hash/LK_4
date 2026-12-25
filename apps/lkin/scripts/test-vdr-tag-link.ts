@@ -40,7 +40,7 @@ const check = (label: string, condition: unknown, detail?: unknown) => {
 async function main() {
   const app = express();
   app.use(express.json());
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   const server = createServer(app);
   try {
     const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
