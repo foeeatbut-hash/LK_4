@@ -31,7 +31,7 @@ setPrisma({
 } as any);
 
 const app = express();
-registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+registerVdrRoutes(app as any);
 
 async function call(method: string, path: string, req: any = {}) {
   const layer = (app as any)._router.stack.find((entry: any) =>

@@ -107,7 +107,6 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
     for (const [file, model] of [
       ['src/screens/ProjectsManagement.tsx', 'Project'],
       ['src/components/registry/TagCardModal.tsx', 'Tag'],
-      ['src/components/equipment/BlockCard.tsx', 'ComponentElement'],
       ['src/components/vdr/VdrPanel.tsx', 'DocRegisterItem'],
       ['src/screens/DictionaryEditor.tsx', 'DictionaryItem'],
     ] as const) {

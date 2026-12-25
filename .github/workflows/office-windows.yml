@@ -8,6 +8,9 @@ on:
       - 'apps/lkin/server/diskOffice/**'
       - 'apps/lkin/server/disk/**'
       - 'apps/lkin/scripts/test-disk-office.ts'
+      - 'apps/lkin/src/lib/officeFiles.ts'
+      - 'apps/lkin/src/lib/diskOffice.ts'
+      - 'apps/lkin/scripts/test-exports.ts'
       - '.github/workflows/office-windows.yml'
   workflow_dispatch:
 
@@ -29,3 +32,5 @@ jobs:
       - run: npm run generate:all
       - name: Запись, занятый файл, прежние версии, отложенные правки
         run: npx tsx scripts/test-disk-office.ts
+      - name: Выгрузки ложатся настоящими файлами
+        run: npx tsx scripts/test-exports.ts

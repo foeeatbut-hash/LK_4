@@ -276,8 +276,8 @@ export default function OfficeHost() {
         else if (m.op === 'theme') reply(themeRef.current);
         else if (m.op === 'autoSave') reply(false);
         else if (m.op === 'exportText') {
-          const made = await saveNewFile(new TextEncoder().encode(String(m.payload?.text || '')), name.replace(/\.[^.]+$/, '') + String(m.payload?.ext || '.txt'), 'exports');
-          addToast(`Выгружено в «Выгрузки»: ${made.name}`, 'success');
+          const made = await saveNewFile(new TextEncoder().encode(String(m.payload?.text || '')), name.replace(/\.[^.]+$/, '') + String(m.payload?.ext || '.txt'));
+          addToast(made.said, 'success');
           reply({ ok: true, path: made.name });
         }
         else if (m.op === 'save') reply(await save(m.payload));

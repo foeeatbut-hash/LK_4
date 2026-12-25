@@ -48,7 +48,7 @@ async function main() {
   app.use(express.json());
   // Два человека — по заголовку: удаление сверяется с открытыми записями других
   app.use((req, _res, next) => { (req as any).authUser = { id: req.header('x-test-user') || 'me', name: 'Инженер', role: 'ADMIN', isActive: true }; next(); });
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   const server = createServer(app);
   try {
     const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');

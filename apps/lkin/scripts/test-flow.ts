@@ -258,16 +258,16 @@ const api = async (method: string, url: string, body?: any) => {
       ok('поле поиска в закупках найдено', false);
     }
 
-    // С 1.17 выгрузка — файл во Flux («Выгрузки» на своём столе), сразу
-    // открытый Таблицей; скачать в Windows — уже из Проводника
-    console.log('5. Выгрузка закупок в Excel кладёт непустую книгу во Flux и открывает её');
+    // Выгрузка — настоящий файл в открытой папке или на рабочем столе, сразу открытый Таблицей.
+    // Серверу нужна папка вместо рабочего стола: LKIN_DESKTOP_DIR
+    console.log('5. Выгрузка закупок в Excel кладёт непустую книгу на компьютер и открывает её');
     const pressedExcel = await clickByName('В Excel', 5000);
     ok('кнопка «В Excel» на месте', pressedExcel);
     const sheetWin = page.locator('iframe[title="Офис — Таблица"]');
     const opened = await sheetWin.first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     ok('выгрузка открылась в Таблице', opened);
-    const fileId = await page.evaluate(() => new URLSearchParams(location.hash.split('?')[1] || '').get('file') || '');
-    const book = fileId ? await fetch(`${BASE}/api/files/${fileId}/raw`, { headers: { Authorization: `Bearer ${token}` } }) : null;
+    const place = await page.evaluate(() => { const q = new URLSearchParams(location.hash.split('?')[1] || ''); return q.get('path') ? `root=${encodeURIComponent(q.get('root') || '')}&path=${encodeURIComponent(q.get('path') || '')}` : ''; });
+    const book = place ? await fetch(`${BASE}/api/office/disk/open?${place}`, { headers: { Authorization: `Bearer ${token}` } }) : null;
     const bytes = book && book.ok ? Buffer.from(await book.arrayBuffer()) : Buffer.alloc(0);
     ok('файл не пустой', bytes.length > 1000, { байт: bytes.length });
     ok('это настоящая книга Excel (сигнатура PK)', bytes.subarray(0, 2).toString('latin1') === 'PK');
@@ -276,7 +276,6 @@ const api = async (method: string, url: string, body?: any) => {
       await page.locator('[data-window-body]').last().locator('xpath=..').getByRole('button', { name: 'Закрыть' }).first().click().catch(() => {});
       await page.waitForTimeout(1500);
     }
-    if (fileId) await fetch(`${BASE}/api/files/${fileId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
 
     console.log('6. Удаление тега убирает позицию отовсюду');
     await api('DELETE', `/api/tags/${created[0]}`);

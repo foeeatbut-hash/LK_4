@@ -44,7 +44,7 @@ async function main() {
   app.use(express.json());
   let actor: any = { id: 'admin', role: 'ADMIN' };
   app.use((req, _res, next) => { (req as any).authUser = actor; next(); });
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   registerDocflowRoutes(app as any);
   registerDocflowLinkRoutes(app as any);
   registerDocflowIssueRoutes(app as any);
