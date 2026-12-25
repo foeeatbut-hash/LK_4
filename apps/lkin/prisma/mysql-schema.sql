@@ -3042,6 +3042,22 @@ CREATE TABLE `PositionLink` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `EquipmentRecord` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
+    `ord` INTEGER NOT NULL DEFAULT 0,
+    `rev` VARCHAR(191) NOT NULL,
+    `body` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `updatedByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `EquipmentRecord_projectId_key_key`(`projectId`, `key`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `_FileMainTags` (
     `A` VARCHAR(191) NOT NULL,
     `B` VARCHAR(191) NOT NULL,

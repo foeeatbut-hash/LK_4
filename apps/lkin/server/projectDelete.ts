@@ -181,6 +181,8 @@ export async function deleteProjectData(
   await e.whereIfTable('blankMade', { projectId });
   await e.whereIfTable('positionLink', { projectId });
 
+  await e.whereIfTable('equipmentRecord', { projectId });
+
   // ── Оборудование: источники XML, позиции, моноблоки, установки ──
   await e.within('equipmentXmlApplication', 'sourceId', xmlSourceIds);
   await e.within('equipmentXmlApplication', 'elementId', elementIds);
