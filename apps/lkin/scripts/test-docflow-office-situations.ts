@@ -86,7 +86,7 @@ async function main() {
   });
   registerProjectFolderBindingRoutes(app, { mayManage: async () => true });
   registerDocflowCreateFileRoutes(app);
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerVdrRoutes(app as any);
   registerBuilderRoutes(app as any);
   registerDocflowRoutes(app as any);
   const server = await new Promise<any>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });

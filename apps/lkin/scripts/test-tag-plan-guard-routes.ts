@@ -96,7 +96,7 @@ async function main() {
     app.use(express.json({ limit: '10mb' }));
     app.use((req, _res, next) => { (req as any).authUser = { id: 'fixture-user', name: 'Инженер', role: 'ADMIN', isActive: true }; next(); });
     registerTagRoutes(app, { io: {} as any, notifyAll: async () => {} });
-    registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+    registerVdrRoutes(app as any);
     server = await new Promise<any>((resolve) => { const l = app.listen(0, '127.0.0.1', () => resolve(l)); });
     const origin = `http://127.0.0.1:${server.address().port}`;
     const send = async (method: string, url: string, body?: unknown) => {

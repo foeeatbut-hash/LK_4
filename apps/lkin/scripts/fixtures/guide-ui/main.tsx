@@ -38,11 +38,12 @@ useGuideStore.setState({ mode: 'questions', projectId: project.id, projectName: 
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
-  if (url.includes('/api/office/files/new')) {
+  if (url.includes('/api/office/disk/new')) {
     const bytes = init?.body ? Array.from(new Uint8Array(await new Response(init.body).arrayBuffer())) : [];
     const captures = (window as any).__guideExports || ((window as any).__guideExports = []);
     captures.push({ url, bytes });
-    return Response.json({ id: `fixture-file-${captures.length}`, name: new URL(url, location.origin).searchParams.get('name') || 'export' });
+    const name = new URL(url, location.origin).searchParams.get('name') || 'export';
+    return Response.json({ ref: { rootId: 'desktop', relativePath: name }, name, sha256: 'x', size: bytes.length, note: '' });
   }
   if (url.includes('/projects')) return Response.json({ projects: [project, otherProject] });
   if (url.includes('/guide/chats/fixture-other-chat')) return Response.json({ chat: { id: 'fixture-other-chat', projectId: otherProject.id, title: 'Вопрос из другого проекта', messages: [{ id: 'other-q', role: 'user', text: 'Вопрос сохранённого чата', projectId: otherProject.id }, { id: 'other-a', role: 'guide', text: 'Ответ из другого проекта', projectId: otherProject.id }] } });
