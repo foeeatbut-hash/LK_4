@@ -30,7 +30,7 @@ const server = spawn('node', ['dist/server.cjs'], {
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { server.kill('SIGKILL'); process.exit(1); });
 let passed = 0; const failed: string[] = [];
-const check = (name: string, value: unknown, detail?: unknown) => { if (value) { passed++; console.log('✓', name); } else { failed.push(name); console.error('✗', name, detail === undefined ? '' : JSON.stringify(detail)?.slice(0, 700)); } };
+const check = (name: string, value: unknown, detail?: unknown) => { if (value) { passed++; console.log('✓', name); } else { failed.push(name); console.error('✗', name, detail === undefined ? '' : JSON.stringify(detail)?.slice(0, 1500)); } };
 const until = async (what: () => unknown, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 80))) { try { if (await what()) return true; } catch { /* ещё нет */ } } return false; };
 const textOf = async (file: string) => [...(await (await JSZip.loadAsync(fs.readFileSync(file))).file('word/document.xml')!.async('string')).matchAll(/<w:t[^>]*>([^<]*)/g)].map((m) => m[1]).join('');
 
@@ -131,6 +131,19 @@ async function main() {
     await panel.getByRole('tab', { name: 'Документ' }).click();
     check('имя файла показано готовым', await until(() => panel.getByText('Получится: Паспорт ШУ-01.docx').isVisible()), await panel.textContent());
     await shot('11-rules');
+
+    // Колонтитул — обычный колонтитул Word: двойной щелчок, курсор, параметр
+    await doc.getByText('Код проекта').first().dblclick(); await page.waitForTimeout(500); await page.keyboard.press('End');
+    await panel.getByRole('tab', { name: 'Вставить' }).click(); await panel.locator('[data-param="project.name"]').click();
+    await page.waitForTimeout(600); await shot('11b-header'); await page.keyboard.press('Escape');
+    let header = '';
+    const copy = () => path.join(data, (fs.readdirSync(data, { recursive: true }) as string[]).find((n) => /Паспорт шкафа\.docx$/.test(n))!);
+    check('параметр встал в колонтитул и записан в файл, прежний цел', await until(async () => {
+      const zip = await JSZip.loadAsync(fs.readFileSync(copy())); const parts = Object.keys(zip.files).filter((n) => /header\d*\.xml$/.test(n));
+      header = (await Promise.all(parts.map((n) => zip.file(n)!.async('string')))).join('');
+      return header.includes('flux:project.name') && header.includes('flux:project.code');
+    }, 15_000), header);
+    await page.setViewportSize({ width: 1024, height: 700 }); await page.waitForTimeout(900); await shot('11c-narrow'); await page.setViewportSize({ width: 1500, height: 900 });
 
     console.log('── заполнение');
     await go('#/blanks'); await app.waitFor();

@@ -210,6 +210,56 @@ export const PATCHES = [
       "    ;(window as any).__fluxSheets = { univerRef, lazyWorkbookRef }\n" +
       "    // The hidden spare can have a canvas/editor",
   },
+  {
+    // Редактор стоит в окне программы, и щелчок по панели параметров рядом уводит
+    // фокус из него целиком. Это не выход из колонтитула: Word тоже держит его
+    // открытым, пока человек в другом окне. Закрываем, когда он вернулся в текст.
+    id: 'flux-docs-hf-outside-focus',
+    file: 'apps/docs/src/renderer/editor/hf-editor.ts',
+    find: "      if (document.activeElement && host.contains(document.activeElement)) return\n      exit()\n",
+    replace: "      if (document.activeElement && host.contains(document.activeElement)) return\n" +
+      "      // пока идёт blur, окно ещё числит фокус за собой: спрашиваем шагом позже\n" +
+      "      setTimeout(() => {\n" +
+      "        const inside = (el: Element | null) => !!el && (host.contains(el) || !!el.closest(KEEP_OPEN_SELECTOR))\n" +
+      "        if (exited || inside(document.activeElement)) return\n" +
+      "        if (document.hasFocus()) return exit()\n" +
+      "        const back = (ev: FocusEvent) => {\n" +
+      "          document.removeEventListener('focusin', back, true)\n" +
+      "          if (!exited && !inside(ev.target instanceof Element ? ev.target : null)) exit()\n" +
+      "        }\n" +
+      "        document.addEventListener('focusin', back, true)\n" +
+      "      }, 0)\n",
+  },
+  {
+    // Сохранение закрывало открытый колонтитул, а у нас оно идёт само через секунду
+    // после правки: человек набирал бы колонтитул по одному слову
+    id: 'flux-docs-hf-save-keeps-open',
+    file: 'apps/docs/src/renderer/editor/hf-editor.ts',
+    find: "  const onCommitEvent = () => {\n    const next = changed()\n    if (next) opts.onCommit(next)\n    exit()\n",
+    replace: "  const onCommitEvent = (ev: Event) => {\n    const next = changed()\n    if (next) opts.onCommit(next)\n    if ((ev as CustomEvent).detail !== 'save') exit()\n",
+  },
+  {
+    id: 'flux-docs-hf-save-event',
+    file: 'apps/docs/src/renderer/file-actions.ts',
+    find: "    // flush pending in-place table cell / textbox edits into the PM doc first\n    window.dispatchEvent(new Event('ai-docs-commit-tables'))\n",
+    replace: "    // flush pending in-place table cell / textbox edits into the PM doc first\n    window.dispatchEvent(new CustomEvent('ai-docs-commit-tables', { detail: 'save' }))\n",
+  },
+  {
+    // Колонтитул редактор читал упрощённо: от поля оставался текст, и первая же
+    // правка колонтитула стирала в нём все параметры. Свои поля держим полями.
+    id: 'flux-docx-hf-parameter',
+    file: 'packages/docx-engine/src/parse.ts',
+    find: "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n",
+    replace: "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n" +
+      "  if (/^\\s*DOCPROPERTY\\s+(?:\"|&quot;)flux:/i.test(field.instr) && field.children.length === 0 && field.separateEnd >= 0)\n" +
+      "    return span.replace(/<(\\/?)w:fldChar\\b/g, `<$1${KEPT_FLD_CHAR}`)\n",
+  },
+  {
+    id: 'flux-docx-hf-parameter-simple',
+    file: 'packages/docx-engine/src/parse.ts',
+    find: "        return `<w:r>${rPr}<w:t>${PAGE_MARK}</w:t></w:r>`\n      }\n      return inner ?? whole\n",
+    replace: "        return `<w:r>${rPr}<w:t>${PAGE_MARK}</w:t></w:r>`\n      }\n      if (/^\\s*DOCPROPERTY\\s+(?:\"|&quot;)flux:/i.test(instr)) return whole\n      return inner ?? whole\n",
+  },
   // ── Вкладка Flux в ленте Word и Таблицы (inject/flux-ribbon.tsx) ──
   // Раньше здесь была одна кнопка; теперь настоящая вкладка с группами
   // «Переводчик», «Данные», «Шаблоны», «Документ». Каждая кнопка шлёт окну Flux
