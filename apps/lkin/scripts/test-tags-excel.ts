@@ -336,6 +336,56 @@ test('клеммная коробка при выключенных тегах �
   eq(line(plan(f, rows), r.n).kind, 'error');
 });
 
+// ── сочетания условий, от которых зависит безопасность записи ──
+test('данные удалённого элемента не попадают на замену с тем же названием', () => {
+  const rows = project(TAGS), f = sheet(rows), r = f.edit('A:v', { tag: 'MINE' });
+  const newer = rows.map((x) => x.pos === 'A:v' ? { ...x, pos: 'new-fan' } : x);
+  const p = plan(f, newer);
+  eq([line(p, r.n).kind, writes(p)], ['error', {}]);
+});
+test('в шаблоне стёрли название элемента: его тег не получает установка', () => {
+  const rows = project(TAGS), f = sheet(rows);
+  const r = f.edit('A:v', { name: '', tag: 'MINE' });
+  f.file = [r];
+  const p = plan(f, rows);
+  eq([line(p, r.n).kind, writes(p)], ['error', {}]);
+});
+test('сдвиг кодов и две правки одного тега: требуется явный ответ', () => {
+  const f = sheet(project(TAGS)), r = f.edit('A:v', { id: 'A:k', tag: 'MINE' });
+  const current = later({ 'A:v': 'OTHER' });
+  eq(line(plan(f, current), r.n).ask, 'clash');
+  eq(writes(plan(f, current, { rows: { [r.n]: 'file' } })), { 'A:v': 'MINE' });
+});
+test('установка меняется, но правка коллеги с тем же началом и ответ «оставить» сохраняются', () => {
+  const f = sheet(project(TAGS));
+  f.edit('A:U', { tag: 'CHANGED' });
+  const r = f.edit('A:f1', { tag: 'MINE' });
+  const current = later({ 'A:v': '10ABC01_OTHER', 'A:f1': '10ABC01_F' });
+  const w = writes(plan(f, current, { rows: { [r.n]: 'base' } }));
+  eq([w['A:U'], w['A:v'], w['A:f1'], w['A:f2']], ['CHANGED', undefined, undefined, 'CHANGED_KT20']);
+});
+test('каскад отклоняет установку, короткий тег и желающего занять прежний тег состава', () => {
+  const rows = project(TAGS), f = sheet(rows);
+  f.edit('A:U', { tag: TAGS['B:U'] });
+  f.edit('A:n', { tag: '_NEW' });
+  f.edit('B:f', { tag: TAGS['A:v'] });
+  const p = plan(f, rows);
+  eq([writes(p), p.follows, p.counts.error], [{}, 0, 3]);
+});
+test('при смене начала длинный дочерний тег не выходит за предел 100 знаков', () => {
+  const rows = project(TAGS), f = sheet(rows);
+  f.edit('A:U', { tag: 'X'.repeat(99) });
+  const p = plan(f, rows);
+  eq([p.counts.error, writes(p)], [4, { 'A:U': 'X'.repeat(99) }]);
+});
+test('точное имя установки сильнее чужого прежнего обозначения при любом порядке', () => {
+  const rows = project(TAGS, {}, { 'A:U': { old: TAGS['B:U'] } });
+  const f = sheet(rows);
+  f.file.length = 0; f.base = {};
+  f.add({ unit: TAGS['B:U'], name: 'Вентилятор', tag: 'RIGHT' });
+  eq(writes(plan(f, rows)), { 'B:v': 'RIGHT' });
+});
+
 // ── позиции «позже» и объём ──
 test('позиция «позже» стоит в файле без тега и получает его', () => {
   const pos = [...POS, { id: 'A:h', parentId: 'A:U', unitId: 'A:U', letter: 'G', name: 'Шумоглушитель', order: 20, hold: true }];

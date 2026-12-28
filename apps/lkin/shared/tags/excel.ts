@@ -139,20 +139,25 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
   const items = sheetItems(rows, positions, s, prefix), byPos = new Map(items.map((i) => [i.pos, i])), tops = new Map<string, SheetItem>();
   const place = new Map(positions.map((p) => [p.id, p])), inside = new Set(positions.flatMap((p) => (p.insideId ? [p.id] : [])));
   // ── как могли назвать установку ──
-  const names = new Map<string, Set<string>>(), kids = new Map<string, SheetItem[]>();
-  const call = (what: string, unit: string) => { const k = unitKey(what); if (!k) return; const a = names.get(k); if (a) a.add(unit); else names.set(k, new Set([unit])); };
+  const names = new Map<string, Set<string>>(), aliases = new Map<string, Set<string>>(), kids = new Map<string, SheetItem[]>();
+  const call = (index: Map<string, Set<string>>, what: string, unit: string) => { const k = unitKey(what); if (!k) return; const a = index.get(k); if (a) a.add(unit); else index.set(k, new Set([unit])); };
   const live = new Map(rows.filter((r) => r.state !== 'void').map((r) => [r.pos, r]));
   /** Установка узнаётся по своей группе: у двух установок без тега надпись бывает одинаковой */
-  const groupOf = (i: SheetItem): string => (i.code ? unitOf(i.code) : i.unit);
+  const groupOf = (i: SheetItem): string => {
+    if (i.code) return unitOf(i.code);
+    const root = place.get(i.pos)?.unitId ?? i.pos;
+    const parent = byPos.get(root);
+    return parent?.code ? unitOf(parent.code) : `~${root}`;
+  };
   for (const i of items) {
     const g = groupOf(i), k = `${g}|${nameKey(i.name)}`, a = kids.get(k);
     if (a) a.push(i); else kids.set(k, [i]);
     if (i.top) tops.set(g, i);
-    call(i.unit, g);
+    call(names, i.unit, g);
     if (!i.top || !i.code) continue;
     const r = live.get(i.pos)!;
     // Точное имя сильнее прежнего и запасного: их смотрим, только если точного нет
-    for (const x of [i.own, i.own.startsWith(prefix) ? i.own.slice(prefix.length) : '', i.tag.startsWith(prefix) ? i.tag.slice(prefix.length) : '', r.nick, r.old]) if (x && !names.has(unitKey(x))) call(x, g);
+    for (const x of [i.own, i.own.startsWith(prefix) ? i.own.slice(prefix.length) : '', i.tag.startsWith(prefix) ? i.tag.slice(prefix.length) : '', r.nick, r.old]) call(aliases, x, g);
   }
 
   const out: LoadRow[] = [], used = new Map<string, number>(), ids = new Map<string, number>();
@@ -161,16 +166,24 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
   interface Found { r: SheetRow; item?: SheetItem; group: string; stop?: string; many?: SheetItem[] }
   const find = (r: SheetRow): Found => {
     const b = base[r.id], mine = b ? byPos.get(r.id) : undefined;
-    if (b && mine && unitKey(b.unit) === unitKey(r.unit) && same(b.name, r.name) && b.no === r.no) return { r, item: mine, group: groupOf(mine) };
-    const hits = [...(names.get(unitKey(r.unit)) ?? [])];
+    if (b && unitKey(b.unit) === unitKey(r.unit) && same(b.name, r.name) && b.no === r.no) {
+      if (!mine) return { r, group: '', stop: 'После выгрузки эту позицию убрали. Скачайте свежий шаблон' };
+      return { r, item: mine, group: groupOf(mine) };
+    }
+    const key = unitKey(r.unit), hits = [...(names.get(key) ?? aliases.get(key) ?? [])];
     if (hits.length !== 1) return { r, group: '', stop: !r.unit ? 'Не указан тег установки' : hits.length ? 'Таких установок в проекте несколько' : 'Такой установки в проекте нет' };
     const g = hits[0], top = tops.get(g);
-    if (top && (same(r.name, top.name) || same(r.name, UNIT_NAME) || !r.name)) return { r, item: top, group: g };
+    if (top && (same(r.name, top.name) || same(r.name, UNIT_NAME) || (!r.name && !b))) return { r, item: top, group: g };
     if (!r.name) return { r, group: g, stop: 'Не указан элемент' };
     const list = kids.get(`${g}|${nameKey(r.name)}`) ?? [], hit = r.no ? list.find((i) => (i.no || '1') === r.no) : list.length === 1 ? list[0] : undefined;
     if (hit) return { r, item: hit, group: g };
-    // Название в файле поправили, а строка та же самая
-    if (mine && !list.length && ids.get(r.id) === 1 && groupOf(mine) === g) return { r, item: mine, group: g };
+    // Уточнение вроде «Вентилятор приточный» допустимо только для единственной
+    // позиции этого имени. Другое имя не даёт права писать по старому скрытому коду.
+    if (mine && mine.code && !mine.top && !list.length && ids.get(r.id) === 1 && groupOf(mine) === g &&
+        !r.no && !b.no && !mine.no && same(mine.name, b.name) && nameKey(r.name).startsWith(nameKey(b.name) + ' ') &&
+        newLetter(r.name, '') === letterOf(mine.code) && newLetter(b.name, '') === letterOf(mine.code)) {
+      return { r, item: mine, group: g };
+    }
     if (list.length) return r.no ? { r, group: g, stop: `Под № ${r.no} такого элемента нет, их ${list.length}` } : { r, group: g, many: list };
     return { r, group: g };
   };
@@ -178,7 +191,7 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
 
   // ── одинаковые без №: выбрал человек или разложены по порядку строк ──
   const claimed = new Set(found.flatMap((f) => f.item?.pos ?? [])), asks = new Map<string, Found[]>();
-  for (const f of found) if (f.many) {
+  for (const f of found) if (f.many && choice.rows[f.r.n] !== 'skip') {
     const pick = choice.rows[f.r.n], item = f.many.find((i) => i.pos === pick);
     if (item && !claimed.has(item.pos)) { f.item = item; claimed.add(item.pos); continue; }
     const k = `${f.group}|${nameKey(f.r.name)}`, a = asks.get(k);
@@ -193,7 +206,7 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
   const unitNow = new Map<string, string>(), solo = !s.project.company;
   for (const [g, t] of tops) unitNow.set(g, t.tag || (solo ? '' : t.own));
   const judge = (f: Found): void => {
-    const { r, item, group } = f, line: LoadRow = { n: r.n, kind: 'same', ask: '', unit: r.unit, name: r.name, no: r.no, pos: item?.pos ?? '', was: item?.tag ?? '', now: '', why: '' };
+    const { r, item, group } = f, line: LoadRow = { n: r.n, kind: 'same', ask: '', unit: r.unit, name: r.name, no: r.no, unitPos: tops.get(group)?.pos, pos: item?.pos ?? '', was: item?.tag ?? '', now: '', why: '' };
     const put = (kind: LoadKind, why = '', o: Partial<LoadRow> = {}) => { out.push({ ...line, kind, why, ...o }); };
     if (f.stop) return put('error', f.stop, { now: r.tag });
     if (choice.rows[r.n] === 'skip') return put('same', 'Пропущено по вашему ответу', { now: r.tag });
@@ -204,6 +217,12 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
       used.set(item.pos, r.n);
     }
     if (!r.tag) return item ? put('same', item.tag ? 'Ячейка пустая' : '') : put('error', 'Такого элемента в установке нет, а тег не вписан');
+    // После сортировки без скрытой колонки сравниваем со снимком найденной позиции.
+    // Нестандартный старый тег не нормализуем, пока саму ячейку не изменили.
+    const b = item ? base[item.pos] : undefined;
+    if (item && (r.tag === b?.tag || r.tag === item.tag)) {
+      return put('same', r.tag !== item.tag ? 'После выгрузки файла тег изменил другой человек, он остаётся' : '', { now: item.tag });
+    }
     const clear = r.tag.replace(/\s+/g, '').toUpperCase() === CLEAR_WORD, c = clear ? { tag: '', note: '', bad: '' } : cellTag(r.tag, unitNow.get(group) ?? '', s, prefix);
     line.now = c.tag;
     if (c.bad) return put('error', c.bad);
@@ -219,7 +238,6 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
       return letter ? put('new', c.note, { letter, unitPos: home.id }) : put('ask', 'Не узнан тип элемента', { ask: 'kind' });
     }
     if (c.tag === item.tag) return put('same');
-    const b = base[r.id] && item.pos === r.id ? base[r.id] : undefined;
     if (b && c.tag === b.tag) return put('same', 'После выгрузки файла тег изменил другой человек, он остаётся');
     if (item.state === 'out') return put('error', 'Тег выдан, его номер закреплён');
     if (b && b.tag !== item.tag) {
@@ -230,48 +248,88 @@ export function planLoad(file: readonly SheetRow[], base: SheetBase, rows: reado
     put(clear ? 'clear' : 'change', c.note);
   };
   for (const f of found) if (f.item?.top) judge(f);
-  for (const l of out) if (l.kind === 'change') unitNow.set(groupOf(byPos.get(l.pos)!), l.now);
+  const parents = new Map<string, LoadRow>();
+  for (const l of out) if (l.kind === 'change' || l.kind === 'clear') {
+    parents.set(l.pos, l);
+    unitNow.set(groupOf(byPos.get(l.pos)!), l.now);
+  }
   for (const f of found) if (!f.item?.top) judge(f);
 
-  // ── состав идёт за своей установкой, если его тег начинался с её тега ──
-  const followed = out.filter((l) => l.kind === 'change' && l.was && byPos.get(l.pos)?.top);
-  let follows = 0, approved = out.filter((l) => l.ask === 'approved').length;
-  if (followed.length) {
-    const busy = new Set(out.filter((l) => l.pos && l.kind !== 'same').map((l) => l.pos)), up = new Map(followed.map((l) => [groupOf(byPos.get(l.pos)!), l]));
-    for (const i of items) {
-      const l = i.top || !i.code ? undefined : up.get(groupOf(i));
-      if (!l || busy.has(i.pos) || i.state === 'out' || !i.tag.startsWith(l.was) || !/^[-_.]/.test(i.tag.slice(l.was.length))) continue;
-      follows++;
-      if (!choice.follow || i.state === 'ok' && !choice.approved) { if (choice.follow) approved++; continue; }
-      const at = out.findIndex((x) => x.pos === i.pos);
-      if (at >= 0) out.splice(at, 1);
-      out.push({ n: l.n, kind: 'change', ask: '', unit: l.now, name: i.name, no: i.no, pos: i.pos, was: i.tag, now: l.now + i.tag.slice(l.was.length), why: 'Вслед за установкой', follows: true });
-    }
+  // У явной правки, пропуска и правки коллеги приоритет над сменой начала тега.
+  const busy = new Set(out.filter((l) => l.pos && (l.kind !== 'same' || choice.rows[l.n] === 'skip' || choice.rows[l.n] === 'base')).map((l) => l.pos));
+  const candidates: LoadRow[] = [];
+  for (const i of items) {
+    if (i.top || !i.code || i.state === 'out' || busy.has(i.pos)) continue;
+    const root = tops.get(groupOf(i)), l = root && parents.get(root.pos);
+    if (!l || !l.was || !l.now || !i.tag.startsWith(l.was) || !/^[-_.]/.test(i.tag.slice(l.was.length))) continue;
+    if (base[i.pos] && base[i.pos].tag !== i.tag) continue;
+    const now = l.now + i.tag.slice(l.was.length);
+    const bad = cellTag(now, '', s, prefix).bad;
+    candidates.push({ n: l.n, kind: bad ? 'error' : 'change', ask: '', unit: l.now, unitPos: l.pos, name: i.name, no: i.no, pos: i.pos, was: i.tag, now, why: bad || 'Вслед за установкой', follows: true });
   }
+  const locked = (l: LoadRow) => !choice.approved && byPos.get(l.pos)?.state === 'ok';
+  const extra = choice.follow ? candidates.filter((l) => !locked(l)) : [];
+  const short = new Set(file.filter((r) => r.tag.trim().startsWith('_')).map((r) => r.n));
+  rejectDuplicates([...out, ...extra], items, rows, s, prefix, short);
 
-  // ── повторы ищем по итогу всего файла: двое могут поменяться тегами ──
-  const held = new Map<string, string>();
-  for (const r of rows) { if (r.state === 'void') { if (r.proj) held.set(r.proj, `Тег был у снятой позиции ${r.old || r.code}`); } else if (!solo) held.set(fullTag({ code: r.code, proj: '' }, s, prefix), 'Такой тег компании уже есть'); }
-  for (;;) {
-    const now = new Map(items.map((i) => [i.pos, i.tag])), takes = out.filter((l) => l.kind === 'change' || l.kind === 'clear');
-    for (const l of takes) now.set(l.pos, l.now);
-    const who = new Map<string, number>();
-    for (const t of [...now.values(), ...out.filter((l) => l.kind === 'new').map((l) => l.now)]) if (t) who.set(t, (who.get(t) ?? 0) + 1);
-    const wrong = out.filter((l) => (l.kind === 'change' || l.kind === 'new') && (who.get(l.now)! > 1 || held.has(l.now)));
-    if (!wrong.length) break;
-    const lines = new Map<string, number[]>(), owner = new Map(items.map((i) => [i.tag, i]));
-    for (const l of wrong) { const a = lines.get(l.now); if (a) a.push(l.n); else lines.set(l.now, [l.n]); }
-    for (const l of wrong) {
-      const others = lines.get(l.now)!.filter((n) => n !== l.n), o = owner.get(l.now);
-      l.why = held.get(l.now) ?? (others.length ? `Тег повторяется, строка ${others[0]}` : `Тег уже стоит: ${o ? `${o.unit}, ${o.name}${o.no ? ` № ${o.no}` : ''}` : 'другая позиция'}`);
-      l.kind = 'error';
+  // Возвращаем исходную строку вместо автоматической, если установка не прошла.
+  const accepted = (l: LoadRow) => parents.get(l.unitPos!)?.kind === 'change';
+  const active = candidates.filter(accepted), following = extra.filter(accepted);
+  const follows = active.length, approved = out.filter((l) => l.ask === 'approved').length + (choice.follow ? active.filter(locked).length : 0);
+  const replaced = new Set(following.map((l) => l.pos));
+  const result = out.filter((l) => !replaced.has(l.pos) || l.kind !== 'same').concat(following);
+  result.sort((a, b) => a.n - b.n || Number(!!a.follows) - Number(!!b.follows));
+  const counts: LoadPlan['counts'] = { change: 0, clear: 0, new: 0, same: 0, ask: 0, error: 0 };
+  for (const l of result) counts[l.kind]++;
+  return { rows: result, counts, approved, follows };
+}
+
+/** Сначала считаем все перемещения сразу: обмен тегами, даже по кругу, допустим.
+ * Если строка отклонена, её прежний тег снова занят. Смотрим только те строки,
+ * которые его запросили, и зависимые от отклонённого тега установки.
+ */
+function rejectDuplicates(lines: LoadRow[], items: SheetItem[], rows: readonly TagRow[], s: TagSettings, prefix: string, short: Set<number>): void {
+  const reserved = new Map<string, string>(), company = new Map<string, string>();
+  for (const r of rows) {
+    if (r.state === 'void') {
+      if (r.proj) reserved.set(r.proj, `Тег был у снятой позиции ${r.old || r.code}`);
+    } else if (s.project.company) company.set(fullTag({ code: r.code, proj: '' }, s, prefix), r.pos);
+  }
+  const moving = new Set<string>(), targets = new Map<string, LoadRow[]>(), dependent = new Map<string, LoadRow[]>();
+  const add = (map: Map<string, LoadRow[]>, key: string, l: LoadRow) => {
+    const list = map.get(key);
+    if (list) list.push(l); else map.set(key, [l]);
+  };
+  for (const l of lines) {
+    if (l.kind !== 'change' && l.kind !== 'clear' && l.kind !== 'new') continue;
+    if (l.pos) moving.add(l.pos);
+    if (l.now) add(targets, l.now, l);
+    if (l.unitPos && l.unitPos !== l.pos && (l.follows || short.has(l.n))) add(dependent, l.unitPos, l);
+  }
+  for (const i of items) if (i.tag && !moving.has(i.pos)) {
+    reserved.set(i.tag, `Тег уже стоит: ${i.unit}, ${i.name}${i.no ? ` № ${i.no}` : ''}`);
+  }
+  const rejected: LoadRow[] = [];
+  const reject = (l: LoadRow, why: string) => {
+    if (l.kind === 'error') return;
+    l.kind = 'error';
+    l.why = why;
+    rejected.push(l);
+  };
+  for (const [tag, list] of targets) {
+    const owner = company.get(tag);
+    for (const l of list) {
+      if (reserved.has(tag)) reject(l, reserved.get(tag)!);
+      else if (owner && owner !== l.pos) reject(l, 'Такой тег компании уже есть');
+      else if (list.length > 1) reject(l, `Тег повторяется, строка ${list[l === list[0] ? 1 : 0].n}`);
     }
   }
-  out.sort((a, b) => a.n - b.n || Number(!!a.follows) - Number(!!b.follows));
-  const counts: LoadPlan['counts'] = { change: 0, clear: 0, new: 0, same: 0, ask: 0, error: 0 };
-  for (const l of out) counts[l.kind]++;
-  return { rows: out, counts, approved, follows };
+  for (const l of rejected) {
+    if (l.was) for (const other of targets.get(l.was) ?? []) reject(other, `Тег остаётся у позиции: ${l.unit}, ${l.name}`);
+    if (l.pos) for (const child of dependent.get(l.pos) ?? []) reject(child, 'Новый тег установки не принят, проверьте его или впишите тег элемента целиком');
+  }
 }
+
 /** Поставить посчитанное строкам тегов. Утверждённый тег с новым кодом снова черновик */
 export function setTags(rows: readonly TagRow[], lines: readonly Pick<LoadRow, 'kind' | 'pos' | 'now'>[]): TagRow[] {
   const want = new Map(lines.filter((l) => l.kind === 'change' || l.kind === 'clear').map((l) => [l.pos, l.now]));
@@ -302,4 +360,4 @@ export interface LoadReply {
 }
 export interface LoadNote { id: string; name: string; at: string; who: string; changed: number; made: number; cleared: number; undone: boolean }
 /** `kept` — что останется как есть: с тех пор меняли или тег выдан */
-export interface UndoCount { back: number; kept: number }
+export interface UndoCount { back: number; kept: number; mark: string }

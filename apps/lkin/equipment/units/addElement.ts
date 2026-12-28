@@ -7,7 +7,10 @@
 import { stamp, type Change, type OwnerDoc, type OwnerRow } from './docs.js';
 
 export interface NewElement { /** Ключ установки */ owner: string; /** Буква типа */ letter: string; name: string; tag: string; /** Из какого файла пришёл */ file: string }
-export interface MadeElement { owner: string; key: string; /** Отпечаток записанного: по нему отмена видит, что элемент с тех пор не меняли */ mark: string; /** Место в присланном списке */ at: number }
+export interface MadeElement { owner: string; key: string; /** Отпечаток записанного: по нему отмена видит, что элемент с тех пор не меняли */ mark: string; /** Место в присланном списке */ at: number;
+  /** Прежний вид отдельного изделия, ставшего установкой. Хранится один раз на всю группу. */
+  solo?: { letter?: string; mark: string; count: number; added: number; parts: number };
+}
 
 const KIND = (letter: string, name: string): string => (letter === 'M' && /привод/i.test(name) ? 'Mk' : letter);
 
@@ -33,7 +36,9 @@ export function addElements(rows: ReadonlyMap<string, OwnerRow>, list: readonly 
       const src = { ...doc.src, o: { ...o, ...(grows ? { l: 'U' } : {}), els: [...(o.els ?? []), ...put] } };
       const add = extra.map((e) => hand(owner, e, newId, made, at.get(e)!));
       if (grows) {
-        changes.push({ op: 'drop', key: owner, ord: row.ord, mark: stamp(doc), doc }, { op: 'new', key: owner, ord: row.ord, doc: { ...doc, kind: 'unit', src, add: [...doc.add, ...add] } as OwnerDoc });
+        const grown: OwnerDoc = { ...doc, kind: 'unit', src, add: [...doc.add, ...add] };
+        made[made.length - 1].solo = { letter: o.l, mark: stamp(grown), count: els.length, added: doc.add.length, parts: o.els?.length ?? 0 };
+        changes.push({ op: 'drop', key: owner, ord: row.ord, mark: stamp(doc), doc }, { op: 'new', key: owner, ord: row.ord, doc: grown });
       } else {
         if (put.length) changes.push({ op: 'src', key: owner, was: stamp(doc.src), now: stamp(src), src, old: doc.src });
         for (const x of add) changes.push({ op: 'set', key: owner, sec: 'add', at: x.id, now: x });
@@ -61,13 +66,21 @@ export function removeElements(rows: ReadonlyMap<string, OwnerRow>, list: readon
   for (const m of list) { const a = groups.get(m.owner); if (a) a.push(m); else groups.set(m.owner, [m]); }
   for (const [owner, els] of groups) {
     const row = rows.get(owner);
-    if (!row) continue;
-    const { doc } = row, o = doc.src.o, touched = (key: string) => (['ok', 'edits', 'del', 'rep', 'cat', 'same'] as const).some((s) => key in doc[s]) || doc.add.some((x) => x.up === key) || [...rows.values()].some((r) => r.key !== key && (r.doc.src.up === key || r.doc.src.upEq === key));
+    if (!row) { kept.push(...els.map((m) => m.key)); continue; }
+    const { doc } = row, o = doc.src.o, touched = (key: string) => (['ok', 'edits', 'del', 'rep', 'cat', 'hold', 'same'] as const).some((s) => key in doc[s]) || doc.add.some((x) => x.up === key) || [...rows.values()].some((r) => r.key !== key && (r.doc.src.up === key || r.doc.src.upEq === key));
+    // При частичной отмене или любом последующем изменении оставляем установку и снимаем только доступные элементы.
+    const solo = els.find((m) => m.solo)?.solo;
+    if (solo && els.length === solo.count && stamp(doc) === solo.mark && !els.some((m) => touched(m.key))) {
+      const src = { ...doc.src, o: { ...o, l: solo.letter, els: o.els.slice(0, solo.parts) } };
+      const original: OwnerDoc = { ...doc, kind: 'solo', src, add: doc.add.slice(0, solo.added) };
+      changes.push({ op: 'drop', key: owner, ord: row.ord, mark: solo.mark, doc }, { op: 'new', key: owner, ord: row.ord, doc: original });
+      continue;
+    }
     const gone = new Set<string>();
     for (const m of els) {
       if (m.key === owner) { if (stamp(doc.src) === m.mark && !doc.add.length && !touched(m.key)) changes.push({ op: 'drop', key: owner, ord: row.ord, mark: stamp(doc), doc }); else kept.push(m.key); continue; }
       const x = doc.add.find((a) => a.id === m.key), t = m.key.slice(owner.length + 1), e = x ?? o?.els?.find((a: any) => a.t === t);
-      if (!e) continue;
+      if (!e) { kept.push(m.key); continue; }
       if (stamp(e) !== m.mark || touched(m.key) || doc.src.calc?.pair?.[t]) { kept.push(m.key); continue; }
       if (x) changes.push({ op: 'set', key: owner, sec: 'add', at: x.id, was: x }); else gone.add(t);
     }

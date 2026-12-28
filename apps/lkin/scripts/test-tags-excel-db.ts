@@ -27,7 +27,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lkin-tags-excel-'));
 let total = 0, failed = 0;
 
 /** Правки файла так, как их делает человек в Excel: по скрытому коду строки */
-interface Sheet { set: (pos: string, col: 'unit' | 'name' | 'no' | 'tag', v: string) => void; add: (unit: string, name: string, tag: string, no?: string) => number; get: (pos: string, col: 'unit' | 'name' | 'no' | 'tag') => string; n: (pos: string) => number; positions: string[] }
+interface Sheet { set: (pos: string, col: 'unit' | 'name' | 'no' | 'tag' | 'id', v: string) => void; add: (unit: string, name: string, tag: string, no?: string) => number; get: (pos: string, col: 'unit' | 'name' | 'no' | 'tag') => string; n: (pos: string) => number; positions: string[] }
 const HEAD = { unit: 'Тег установки', name: 'Элемент', no: '№', tag: 'Тег элемента', id: 'Код строки' };
 async function editBook(file: string, fn: (s: Sheet) => void): Promise<string> {
   const wb = new ExcelJS.Workbook();
@@ -47,7 +47,7 @@ async function editBook(file: string, fn: (s: Sheet) => void): Promise<string> {
   return Buffer.from(await wb.xlsx.writeBuffer()).toString('base64');
 }
 
-async function suite(label: string, raw: any) {
+async function suite(label: string, raw: any, ddl: (sql: string) => Promise<unknown>) {
   const say = (name: string, ok: unknown, got?: unknown) => { total++; if (!ok) { failed++; console.error(`✗ ${label}: ${name}${got === undefined ? '' : ` — ${JSON.stringify(got)?.slice(0, 900)}`}`); } };
   /** Один упавший сценарий не прячет остальные */
   const part = async (name: string, fn: () => Promise<void>) => { try { await fn(); } catch (e: any) { say(`${name}: сценарий оборвался`, false, String(e?.stack || e).split('\n').slice(0, 6).join(' | ')); } };
@@ -63,7 +63,11 @@ async function suite(label: string, raw: any) {
   app.use(express.json({ limit: '60mb' }));
   // u2 — обычный сотрудник без права «Правка характеристик»
   app.use((req, _res, next) => { const id = req.header('x-who') || 'u1'; (req as any).authUser = { id, name: id === 'u1' ? 'Анна' : 'Борис', role: id === 'u1' ? 'ADMIN' : 'USER', isActive: true }; next(); });
-  const deps = { enforce: async () => true };
+  const deps = { enforce: async (req: express.Request, res: express.Response, feature: string) => {
+    if (req.header('x-who') !== 'reader' || feature !== 'tags.manage') return true;
+    res.status(403).json({ error: 'Только просмотр' });
+    return false;
+  } };
   registerEquipmentRoutes(app, deps); registerProjectTagRoutes(app, deps);
   const server: any = await new Promise((resolve) => { const l = app.listen(0, '127.0.0.1', () => resolve(l)); });
   const root = `http://127.0.0.1:${server.address().port}/api/projects`;
@@ -191,6 +195,45 @@ async function suite(label: string, raw: any) {
     say('битый файл — понятный отказ', (await check('P1', Buffer.from('это не xlsx').toString('base64'))).status === 400);
   });
 
+  await part('перестановка скрытых кодов и остаток', async () => {
+    await plain('P2');
+    const unit = posId('P2', 'П1'), fan = posId('P2', 'П1/V01'), filter = posId('P2', 'П1/F01');
+    await load('P2', await editBook((await template('P2')).file, (s) => { s.set(unit, 'tag', 'UNIT-A'); s.set(fan, 'tag', 'FAN-A'); }));
+    const file = (await template('P2')).file;
+    await load('P2', await editBook(file, (s) => { s.set(fan, 'tag', 'FAN-B'); }));
+    const { reply } = await load('P2', await editBook(file, (s) => {
+      s.set(unit, 'tag', 'UNIT-B'); s.set(fan, 'tag', 'FAN-C');
+      s.set(fan, 'id', filter); s.set(filter, 'id', fan);
+      s.add('UNIT-A', 'Непонятный элемент', '_X99');
+    }));
+    const rest = await readSheet(Buffer.from(reply.restFile, 'base64'));
+    say('в остатке правильный код строки, прежний тег и новая установка', rest.rows.length === 2 && rest.rows.every((r) => r.unit === 'UNIT-B') && rest.base[fan]?.tag === 'FAN-A' && rest.rows.some((r) => r.id === fan && r.tag === 'FAN-C'), rest.rows);
+    const again = await check('P2', reply.restFile);
+    say('повторная загрузка остатка снова спрашивает о чужой правке', again.reply.plan.rows.some((r) => r.pos === fan && r.ask === 'clash') && tagOf(await byPos('P2'), fan) === 'FAN-B', again.reply.plan.rows);
+  });
+
+  await part('правка нового элемента после загрузки', async () => {
+    const t = await template('P2');
+    const prepare = async (name: string) => check('P2', await editBook(t.file, (s) => { s.add('UNIT-B', name, 'NEW-TS'); }));
+    const c = await prepare('Термостат настенный'), d = await prepare('Термостат канальный');
+    say('одинаковый тип и тег с другим названием требуют новой проверки', c.reply.plan.counts.new === 1 && d.reply.plan.counts.new === 1 && (await apply('P2', d, 'u1', c.reply.mark)).status === 409);
+    const applied = await apply('P2', c), h = (await history('P2'))[0];
+    const made = [...(await byPos('P2')).values()].find((r) => r.proj === 'NEW-TS')!;
+    const old = await undoCount('P2', h.id);
+    await load('P2', await editBook((await template('P2')).file, (s) => { s.set(made.pos, 'tag', 'CHANGED-TS'); }));
+    const now = await undoCount('P2', h.id);
+    say('отмена не удаляет элемент, тег которого коллега изменил', applied.status === 200 && old.body.back === 1 && now.body.kept === 1 && (await undo('P2', h.id, old.body)).status === 409 && (await undo('P2', h.id, now.body)).status === 409 && tagOf(await byPos('P2'), made.pos) === 'CHANGED-TS', [old.body, now.body]);
+  });
+
+  await part('остаток чужого файла', async () => {
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Список');
+    ws.addRows([[HEAD.unit, HEAD.name, HEAD.tag], ['UNIT-B', 'Вентилятор', 'ТЕГ-Я'], ['UNIT-B', 'Фильтр', 'FILTER-B']]);
+    const { reply } = await load('P2', Buffer.from(await wb.xlsx.writeBuffer()).toString('base64'));
+    const rest = await readSheet(Buffer.from(reply.restFile, 'base64'));
+    const fan = posId('P2', 'П1/V01');
+    say('из чужого файла получается читаемый остаток с исходным тегом найденной позиции', rest.rows.length === 1 && rest.rows[0].id === fan && rest.base[fan]?.tag === 'FAN-B', rest.rows);
+  });
+
   // ═════════ P5: правило тегов проекта, снятие, отмена, новые элементы в расчёте ═════════
   const id5 = (key: string) => posId('P5', key);
   await part('СНЯТЬ и смена тега установки', async () => {
@@ -236,6 +279,8 @@ async function suite(label: string, raw: any) {
     say('две строки станут новыми элементами, неузнанная — вопрос', line(rows[0]).kind === 'new' && line(rows[0]).letter === 'TS' && line(rows[1]).letter === 'G' && line(rows[2]).ask === 'kind', rows.map(line));
     const no = await check('P5', file, { approved: true }, 'u2');
     say('без права на «Оборудование» новые строки — ошибки', no.reply.plan.counts.new === 0 && no.reply.plan.counts.error >= 3, no.reply.plan.counts);
+    say('чужая проверка не даёт права завести элементы', (await apply('P5', c, 'u2')).status === 409);
+    say('без права на теги нельзя проверить или записать файл', (await check('P5', file, {}, 'reader')).status === 403 && (await apply('P5', c, 'reader')).status === 403);
     const a = await apply('P5', c);
     say('записано', a.status === 200, a.body);
     m = await byPos('P5');
@@ -255,6 +300,7 @@ async function suite(label: string, raw: any) {
     say('отмена заранее считает, что вернёт и что оставит', n.status === 200 && n.body.back > 0 && n.body.kept === 1, n.body);
     say('отмену с созданными элементами без права на «Оборудование» не сделать', (await undo('P5', h[0].id, n.body, 'u2')).status === 403);
     say('устаревший расчёт отмены — 409', (await undo('P5', h[0].id, { back: n.body.back + 1, kept: n.body.kept })).status === 409);
+    say('тот же счётчик, но чужой отпечаток отмены — 409', (await undo('P5', h[0].id, { ...n.body, mark: 'другая отмена' })).status === 409);
     const u = await undo('P5', h[0].id, n.body);
     m = await byPos('P5');
     say('отмена: теги вернулись, утверждённый снова утверждён с прежним тегом', u.status === 200 && tagOf(m, F) === tagOf(base, F) && tagOf(m, V) === tagOf(base, V) && m.get(V)!.state === 'ok', [u.body.error, m.get(F), m.get(V)]);
@@ -278,10 +324,11 @@ async function suite(label: string, raw: any) {
     const state = async () => JSON.stringify([(await liveRows('P5')).map((r: TagRow) => [r.pos, r.proj, r.code, r.state]), (await owners('P5')).map((o) => [o.key, o.doc]), (await history('P5')).length]);
     const was = await state();
     // Последняя запись транзакции падает: тегов и элементов не должно остаться
-    await raw.$executeRawUnsafe(label === 'SQLite' ? `CREATE TRIGGER lk_fail BEFORE INSERT ON "TagImportBatch" BEGIN SELECT RAISE(ABORT, 'нарочно'); END` : "CREATE TRIGGER lk_fail BEFORE INSERT ON TagImportBatch FOR EACH ROW SIGNAL SQLSTATE '45000'");
+    // MySQL 8 не поддерживает CREATE TRIGGER в подготовленном запросе Prisma.
+    await ddl(label === 'SQLite' ? `CREATE TRIGGER lk_fail BEFORE INSERT ON "TagImportBatch" BEGIN SELECT RAISE(ABORT, 'нарочно'); END` : "CREATE TRIGGER lk_fail BEFORE INSERT ON TagImportBatch FOR EACH ROW SIGNAL SQLSTATE '45000'");
     const quiet = console.error; console.error = () => {};
     let a: any;
-    try { a = await apply('P5', c); } finally { console.error = quiet; await raw.$executeRawUnsafe('DROP TRIGGER lk_fail'); }
+    try { a = await apply('P5', c); } finally { console.error = quiet; await ddl('DROP TRIGGER lk_fail'); }
     say('сбой в конце записи: не записано ничего', a.status >= 400 && await state() === was, [a.status, a.body.error]);
     say('после сбоя тот же файл записывается', (await apply('P5', c)).status === 200);
   });
@@ -346,8 +393,9 @@ async function suite(label: string, raw: any) {
     const u = await undo('P3', h[0].id, n.body);
     m = await byPos('P3');
     const left = new Map((await owners('P3')).map((o) => [o.key, o.doc]));
-    say('отмена: отложенная снова без тега', u.status === 200 && !tagOf(m, id3(W)), [n.body, u.body.error, m.get(id3(W))]);
+    say('отмена: отложенная снова без строки тега', u.status === 200 && !m.has(id3(W)), [n.body, u.body.error, m.get(id3(W))]);
     say('отмена убрала элементы, с которыми не работали (изделие и клапан)', ![...m.values()].some((r) => r.proj === `${S}_KN01` || r.proj === `${K}_M01`) && ![...left.values()].some((d) => d.src.up === K) && m.get(id3(S))?.proj === S, [n.body, [...m.values()].map((r) => [r.code, r.proj])]);
+    say('после отмены отдельное изделие вернулось в прежний вид', left.get(S)?.kind === 'solo' && left.get(S)?.src.o.l === small.l && left.get(S)?.src.o.els.length === 0, left.get(S));
     say('переписанный новой спецификацией элемент отмена не тронула', m.get(id3(`${C}/${C}_TS01`))?.proj === `${C}_TS01`, n.body);
   });
 
@@ -365,9 +413,12 @@ async function suite(label: string, raw: any) {
     const rows = await liveRows('P4');
     say('записаны все', a.status === 200 && rows.length === 10010 && rows.every((r: TagRow) => r.proj.endsWith('-N')), [a.status, a.body.error]);
     const h = await history('P4');
+    const batch = await raw.tagImportBatch.findUnique({ where: { id: h[0].id }, select: { snapshotJson: true } });
+    const bytes = Buffer.byteLength(batch.snapshotJson);
+    say('снимок отмены помещается в пакет MariaDB с запасом', bytes < 4_000_000, bytes);
     t0 = Date.now(); const n = await undoCount('P4', h[0].id); const u = await undo('P4', h[0].id, n.body); const tu = Date.now() - t0;
     say('и отменены все', u.status === 200 && n.body.back === 10010 && (await liveRows('P4')).every((r: TagRow) => !r.proj.endsWith('-N')), [n.body, u.status, u.body.error]);
-    console.log(`${label}: 10 010 позиций — шаблон ${tt} мс, план ${tp} мс, запись ${ta} мс, отмена ${tu} мс`);
+    console.log(`${label}: 10 010 позиций — снимок ${bytes} байт, шаблон ${tt} мс, план ${tp} мс, запись ${ta} мс, отмена ${tu} мс`);
     say('10 000 за разумное время', tp < 15000 && ta < 40000, { tt, tp, ta, tu });
   });
 
@@ -383,11 +434,11 @@ async function suite(label: string, raw: any) {
   const { PrismaBetterSqlite3 } = require('@prisma/adapter-better-sqlite3');
   const file = path.join(dir, 'db.sqlite');
   const raw = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${file}` }) });
-  try { setDialect('sqlite'); await bootstrapLocalDatabase(file, raw, fs.readFileSync('prisma/schema.prisma', 'utf8'), () => {}); await suite('SQLite', raw); } finally { await raw.$disconnect(); }
+  try { setDialect('sqlite'); await bootstrapLocalDatabase(file, raw, fs.readFileSync('prisma/schema.prisma', 'utf8'), () => {}); await suite('SQLite', raw, (sql) => raw.$executeRawUnsafe(sql)); } finally { await raw.$disconnect(); }
   for (const address of fixtureServers()) {
     const fixture = await makeFixture(address);
     const client = buildDatabaseClient('REMOTE', fixture.url, { load: require, sqliteAdapter: () => { throw Error('SQLite'); }, selectDialect: (d: any) => setDialect(d) } as any) as any;
-    try { await upgradeMysqlSchema(client, fs.readFileSync(NEW_DB_FILE, 'utf8')); await suite(fixture.label, client); } finally { await client.$disconnect(); await fixture.drop(); }
+    try { await upgradeMysqlSchema(client, fs.readFileSync(NEW_DB_FILE, 'utf8')); await suite(fixture.label, client, fixture.exec); } finally { await client.$disconnect(); await fixture.drop(); }
   }
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`tags-excel-db: ${total - failed} из ${total}`);

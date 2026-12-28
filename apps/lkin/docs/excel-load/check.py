@@ -17,7 +17,7 @@ full={k:(*v[:3],true[k]) for k,v in now.items()}; bf={k:(*v[:3],true[k]) for k,v
 e=[k for k in full if k.startswith('p:')]; a,b=e[0],e[1]
 sw=[[*r[:3],true[b] if r[6]==a else true[a] if r[6]==b else r[3],*r[4:]] for r in f]
 print('5 обмен двух тегов',collections.Counter(x[1] for x in plan(sw,bf,full)))
-n2=dict(full); 
+n2=dict(full)
 for k in e[10:20]: n2[k]=(*n2[k][:3],n2[k][3]+'X')
 st=[[*r[:3],r[3]+'Z' if r[6] in e[17:20] else r[3],*r[4:]] for r in f]
 print('6 файл устарел: коллега изменил 10, мы 3 из них',collections.Counter(x[1:3] for x in plan(st,bf,n2) if x[1]!='без изменений'), 'чужое сохранено у 7')

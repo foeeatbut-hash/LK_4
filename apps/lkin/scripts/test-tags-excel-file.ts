@@ -66,7 +66,7 @@ await test('чужой файл: свои заголовки, группы, об
     [2, '', 'Мотор', 1.0, { formula: 'A1', result: 15 }],
     [3, null, 'Клапан', '1.0', { text: 'V\u00a0 1', hyperlink: 'http://example.test' }],
     ['Приточка'],
-    [4, '10ABC02', 'Насос', 2, { formula: '1/0', result: { error: '#DIV/0!' } }],
+    [4, '10ABC02', 'Насос', 2, null],
   ], (ws) => { ws.mergeCells('A7:E7'); for (let n = 9; n < 3000; n++) ws.getCell(n, 1).numFmt = '@'; });
   const f = await readSheet(b);
   assert.equal(f.ours, false); assert.deepEqual(f.columns, { unit: 1, name: 2, no: 3, tag: 4 });
@@ -80,11 +80,68 @@ await test('не узнанные заголовки и столбцы по ук
   const c = await readSheet(b, { unit: 0, name: 1, no: -1, tag: 2 });
   assert.deepEqual(c.rows, [{ n: 3, unit: '10ABC01', name: 'Насос', no: '', tag: 'P1', id: '' }]);
 });
+await test('потеря служебного листа, проекта, версии или заголовков не превращает шаблон в чужой файл', async () => {
+  const b = await buildSheet(input());
+  for (const edit of [
+    (wb: ExcelJS.Workbook) => wb.removeWorksheet(wb.getWorksheet('_lk')!.id),
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('_lk')!.getCell('C1').value = null; },
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('_lk')!.getCell('B1').value = 99; },
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('_lk')!.getCell('A3').value = 'p1'; },
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('_lk')!.spliceRows(3, 1); },
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('Теги')!.getCell('D1').value = 'Тег компании'; },
+    (wb: ExcelJS.Workbook) => { wb.getWorksheet('Теги')!.getCell('F1').value = 'Тег элемента'; },
+  ]) {
+    const wb = await load(b);
+    edit(wb);
+    await assert.rejects(readSheet(await save(wb)), { status: 400 });
+  }
+});
+await test('сдвиг видимых строк не меняет исходные значения по кодам', async () => {
+  const wb = await load(await buildSheet(input())), ws = wb.getWorksheet('Теги')!;
+  assert.equal(ws.autoFilter, 'A1:E6');
+  for (let i = 1; i <= 4; i++) {
+    const a = ws.getCell(3, i), b = ws.getCell(4, i);
+    [a.value, b.value] = [b.value, a.value];
+  }
+  const f = await readSheet(await save(wb));
+  assert.deepEqual(f.base, baseOf(ROWS));
+  assert.equal(f.rows[1].id, 'p2');
+  assert.equal(f.rows[1].no, '2');
+});
+await test('ошибки и формулы без результата в выбранных столбцах не считаются пустыми', async () => {
+  const header = ['Установка', 'Элемент', 'Тег'];
+  const zero = await readSheet(await foreign([header, ['U1', 'Мотор', { formula: '1-1', result: 0 }]]));
+  assert.equal(zero.rows[0].tag, '0');
+  for (const line of [
+    [{ formula: 'A1' }, 'Мотор', 'X'],
+    ['U1', { error: '#REF!' }, 'X'],
+    ['U1', 'Мотор', { formula: '1/0', result: { error: '#DIV/0!' } }],
+  ]) {
+    await assert.rejects(readSheet(await foreign([header, ['U1', 'Насос', 'Y'], line])), { status: 400, message: /[ABC]3/ });
+  }
+});
+await test('выбор столбцов однозначен, неизвестную шапку не вытесняет строка установки', async () => {
+  const b = await foreign([['A', 'B', 'C'], ['U1', 'Установка', 'T1']]);
+  assert.deepEqual((await readSheet(b)).heads, ['A', 'B', 'C']);
+  for (const tag of [0, 1, 7]) await assert.rejects(readSheet(b, { unit: 0, name: 1, no: -1, tag }), { status: 400 });
+  const dup = await readSheet(await foreign([['Установка', 'Элемент', 'Тег', 'Тег'], ['U', 'Мотор', 'K', 'M']]));
+  assert.equal(dup.columns.tag, -1);
+  assert.deepEqual(dup.rows, []);
+});
+await test('объединённый тег не копируется на соседний элемент', async () => {
+  const b = await foreign([['Установка', 'Элемент', 'Тег'], ['U', 'Насос', 'T'], ['', 'Мотор', '']], (ws) => {
+    ws.mergeCells('A2:A3');
+    ws.mergeCells('C2:C3');
+  });
+  assert.deepEqual((await readSheet(b)).rows.map((r) => [r.unit, r.tag]), [['U', 'T'], ['U', '']]);
+});
 await test('плохой файл и слишком много строк', async () => {
   await assert.rejects(readSheet(Buffer.from('это не excel')), { status: 400 });
   const { default: JSZip } = await import('jszip');
   const z = new JSZip(); z.file('a.txt', 'a');
   await assert.rejects(readSheet(await z.generateAsync({ type: 'nodebuffer' })), { status: 400 });
+  await assert.rejects(readSheet(Buffer.alloc(20_000_001)), { status: 413 });
+  await assert.rejects(buildSheet(input(Array(20_001).fill(ROWS[0]))), { status: 413 });
   const lines = [['Тег установки', 'Тег'], ...Array.from({ length: 20_001 }, () => ['u', 't'])];
   await assert.rejects(readSheet(await foreign(lines)), { status: 413, message: 'В файле больше 20 000 строк' });
 });

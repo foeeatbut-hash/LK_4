@@ -25,7 +25,7 @@ const KINDS: Array<[LoadKind, string]> = [['change', 'Изменятся'], ['ne
 const FIRST: LoadKind[] = ['ask', 'error', 'change', 'new', 'clear', 'same'];
 type Item = { key: string; row: LoadRow } | { key: string; name: string; title: string; n: number };
 
-export function LoadCheck({ plan, choice, onChoice, planning, error }: { plan: LoadPlan; choice: LoadChoice; onChoice: (c: LoadChoice) => void; planning: boolean; error: string }) {
+export function LoadCheck({ plan, choice, onChoice, planning, busy, error }: { plan: LoadPlan; choice: LoadChoice; onChoice: (c: LoadChoice) => void; planning: boolean; busy: boolean; error: string }) {
   const [want, setWant] = React.useState<LoadKind | ''>(''), kind = want && plan.counts[want] ? want : FIRST.find((k) => plan.counts[k]) ?? 'same';
   const items = React.useMemo(() => {
     const rows = plan.rows.filter((r) => r.kind === kind), names = new Map<string, { title: string; n: number }>();
@@ -49,18 +49,18 @@ export function LoadCheck({ plan, choice, onChoice, planning, error }: { plan: L
   };
 
   return <>
-    <div className="row">
+    <div className="row" inert={busy}>
       {KINDS.map(([k, text]) => <button key={k} type="button" className="c" aria-pressed={kind === k} disabled={!plan.counts[k]} onClick={() => setWant(k)}>{text} {plan.counts[k]}</button>)}
       <span style={{ flex: 1 }} />
       {answered && <button type="button" className="b s" onClick={() => onChoice({ ...choice, rows: NO_CHOICE.rows, kinds: NO_CHOICE.kinds })}>Сбросить ответы</button>}
     </div>
-    <div className="row" style={{ minHeight: 20, columnGap: 20 }}>
+    <div className="row" inert={busy || planning} style={{ minHeight: 20, columnGap: 20 }}>
       {(plan.approved > 0 || choice.approved) && toggle('approved', `Менять утверждённые теги${plan.approved ? `: ${plan.approved}` : ''}, они станут черновиками`)}
-      {plan.follows > 0 && toggle('follow', `Поменять начало тегов у состава: ${plan.follows}`)}
+      {(plan.follows > 0 || !choice.follow) && toggle('follow', `Поменять начало тегов у состава: ${plan.follows}`)}
       {(choice.order || plan.rows.some((r) => r.ask === 'which')) && toggle('order', 'Одинаковые без № разложить по порядку строк')}
     </div>
     <div className={error ? 'bad' : 'mut'} role="status" style={{ minHeight: 20 }}>{error || (planning ? 'Проверяю…' : '')}</div>
-    <div className="box" ref={box} role="table" aria-rowcount={items.length + 1} aria-busy={planning}>
+    <div className="box" inert={busy || planning} ref={box} role="table" aria-rowcount={items.length + 1} aria-busy={planning}>
       <div className="tg-vr head" role="row">{['Строка', 'Установка', 'Элемент', 'Было', 'Станет', 'Пояснение'].map((h) => <span key={h} role="columnheader">{h}</span>)}</div>
       <div style={{ height: virtual.getTotalSize(), position: 'relative', minWidth: 926 }}>
         {virtual.getVirtualItems().map((v) => {

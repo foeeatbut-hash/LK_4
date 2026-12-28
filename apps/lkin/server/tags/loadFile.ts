@@ -27,6 +27,9 @@ export interface ReadSheet {
   sample: string[][];
 }
 const SHEET = 'Теги', HELP = 'Как заполнять', HIDDEN = '_lk', MARK = 'lkin-tags', VERSION = 1, ID_HEAD = 'Код строки', UNIT_ROW = 'Установка';
+const MAX_BYTES = 20_000_000;
+const tooManyRows = () => new AppError(413, 'В файле больше 20 000 строк');
+const damaged = () => new AppError(400, 'Шаблон повреждён или устарел. Скачайте новый шаблон в «Тегах»');
 const MAX_UNZIPPED = 300 * 1024 * 1024;
 const HELP_LINES = [
   'Заполняйте жёлтый столбец «Тег элемента». В строке «Установка» это тег самой установки.',
@@ -41,6 +44,7 @@ const HELP_LINES = [
 
 export async function buildSheet(input: BuildInput): Promise<Buffer> {
   const { rows, project, base } = input, wb = new ExcelJS.Workbook();
+  if (rows.length > MAX_LOAD_ROWS) throw tooManyRows();
   const font = { name: 'Arial', size: 10 };
   const solid = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
   type Col = { head: string; width: number; get: (r: BuildRow) => string | undefined; style?: Partial<ExcelJS.Style> };
@@ -82,7 +86,9 @@ export async function buildSheet(input: BuildInput): Promise<Buffer> {
     if (b) lk.addRow([id, b.unit, b.name, b.no, b.tag]);
   }
   wb.views = [{ activeTab: 0, firstSheet: 0, visibility: 'visible', x: 0, y: 0, width: 20000, height: 12000 }];
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  const bytes = Buffer.from(await wb.xlsx.writeBuffer());
+  if (bytes.length > MAX_BYTES) throw new AppError(413, 'Шаблон больше 20 МБ. Выберите меньше позиций');
+  return bytes;
 }
 
 function text(v: unknown): string {
@@ -100,9 +106,8 @@ function text(v: unknown): string {
 function cellsOfRow(row: ExcelJS.Row): string[] {
   const out: string[] = [];
   row.eachCell((c, i) => {
-    // Объединённый поперёк заголовок группы не должен размножиться по всем столбцам
-    if (c.isMerged && c.master !== c && c.master.row === c.row) return;
-    const t = text(c.value);
+    // ExcelJS опускает нулевой результат при копировании формулы в c.value.
+    const t = text(c.type === ExcelJS.ValueType.Formula ? c.result : c.value);
     if (t) out[i - 1] = t;
   });
   return out;
@@ -117,12 +122,16 @@ const ROLES: [Role, RegExp][] = [
 ];
 function recognise(cells: string[]): { columns: SheetColumns; score: number } {
   const columns: SheetColumns = { unit: -1, name: -1, no: -1, tag: -1 };
-  let score = 0;
+  const found = new Set<Role>();
   cells.forEach((cell, i) => {
     const h = cell.toLowerCase(), role = ROLES.find(([, re]) => re.test(h))?.[0];
-    if (role && columns[role] < 0) { columns[role] = i; score++; }
+    if (role) {
+      // Два столбца одной роли: пусть человек выберет нужный сам.
+      columns[role] = found.has(role) ? -1 : i;
+      found.add(role);
+    }
   });
-  return { columns, score };
+  return { columns, score: found.size };
 }
 
 /** Строка заголовков: та из первых тридцати, где узнано больше всего; иначе первая непустая */
@@ -132,56 +141,111 @@ function findHead(ws: ExcelJS.Worksheet) {
     const row = ws.findRow(n), cells = row ? cellsOfRow(row) : [];
     if (!cells.length) continue;
     const found = recognise(cells);
-    if (!best || found.score > best.score) best = { n, cells, ...found };
+    // Одиночное «Установка» в данных не должно вытеснить неизвестную шапку.
+    if (!best || (found.score >= 2 && found.score > best.score)) best = { n, cells, ...found };
   }
   return best;
 }
 
 async function open(bytes: Buffer): Promise<ExcelJS.Workbook> {
+  if (bytes.length > MAX_BYTES) throw new AppError(413, 'Файл больше 20 МБ');
   const broken = new AppError(400, 'Файл не читается: нужен .xlsx, сохранённый в Excel');
   const wb = new ExcelJS.Workbook();
   try {
-    // Заявленный размер после распаковки проверяем до того, как exceljs развернёт всё в память
     const zip = await JSZip.loadAsync(bytes);
-    const size = Object.values(zip.files).reduce((sum, f) => sum + ((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0), 0);
-    if (size > MAX_UNZIPPED) throw broken;
-    // Проверку данных на целый столбец exceljs разворачивает по ячейке — она нам не нужна
-    await wb.xlsx.load(bytes as unknown as ArrayBuffer, { ignoreNodes: ['dataValidations', 'conditionalFormatting'] } as object);
-  } catch { throw broken; }
+    // Проверяем фактический объём до разбора XML, не полагаясь на заголовки архива.
+    let size = 0;
+    for (const file of Object.values(zip.files)) {
+      if (file.dir) continue;
+      await new Promise<void>((resolve, reject) => {
+        const stream = file.nodeStream();
+        stream.on('error', reject).on('end', resolve).on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_UNZIPPED) {
+            stream.pause();
+            reject(new AppError(413, 'Слишком большой файл после распаковки'));
+          }
+        });
+      });
+    }
+    // Не разворачивать объединения и проверки данных на целый лист. В объединённой
+    // области значение есть только в первой ячейке, тег нельзя копировать вниз.
+    await wb.xlsx.load(bytes as unknown as ArrayBuffer, { ignoreNodes: ['mergeCells', 'dataValidations', 'conditionalFormatting'] } as object);
+  } catch (e) { if (e instanceof AppError) throw e; throw broken; }
   if (!wb.worksheets.length) throw broken;
   return wb;
 }
 
 export async function readSheet(bytes: Buffer, columns?: SheetColumns): Promise<ReadSheet> {
-  const wb = await open(bytes), lk = wb.getWorksheet(HIDDEN), ours = lk?.getCell(1, 1).value === MARK;
+  const wb = await open(bytes), lk = wb.getWorksheet(HIDDEN), ours = !!lk;
   const out: ReadSheet = { ours, projectId: '', projectName: '', heads: [], columns: { unit: -1, name: -1, no: -1, tag: -1 }, rows: [], base: {}, sample: [] };
-  if (ours) lk!.eachRow((row, n) => {
-    const [a = '', b = '', c = '', d = '', e = ''] = [1, 2, 3, 4, 5].map((i) => text(row.getCell(i).value));
-    if (n === 1) { out.projectId = c; out.projectName = d || e; } else out.base[a] = { unit: b, name: c, no: d, tag: e };
-  });
+  if (lk) {
+    if (lk.getCell('A1').value !== MARK || lk.getCell('B1').value !== VERSION) throw damaged();
+    let count = 0;
+    lk.eachRow((row, n) => {
+      const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((i) => {
+        const cell = row.getCell(i);
+        if (cell.type === ExcelJS.ValueType.Formula || cell.type === ExcelJS.ValueType.Error) throw damaged();
+        return text(cell.value);
+      });
+      if (n === 1) { out.projectId = c; out.projectName = d || e; return; }
+      if (++count > MAX_LOAD_ROWS) throw tooManyRows();
+      if (!a || a === '__proto__' || Object.hasOwn(out.base, a)) throw damaged();
+      out.base[a] = { unit: b, name: c, no: d, tag: e };
+    });
+    if (!out.projectId) throw damaged();
+  }
   const visible = wb.worksheets.filter((w) => w.state === 'visible' && w.name !== HIDDEN);
-  const own = ours ? visible.find((w) => w.name === SHEET) ?? visible.find((w) => findHead(w)?.cells.includes(ID_HEAD)) : undefined;
-  const ws = own ?? visible.find((w) => w.actualRowCount > 0), head = ws && findHead(ws);
-  if (!ws || !head) return out;
-  const cols = columns ?? head.columns, idCol = ours ? head.cells.indexOf(ID_HEAD) : -1;
-  const ready = cols.unit >= 0 && cols.tag >= 0;
+  const ws = ours ? visible.find((w) => w.name === SHEET) ?? visible.find((w) => findHead(w)?.cells.includes(ID_HEAD)) : visible.find((w) => w.actualRowCount > 0);
+  const head = ws && findHead(ws);
+  if (!ws || !head) throw new AppError(400, 'Нет листа с данными для загрузки');
+  const idCol = head.cells.indexOf(ID_HEAD);
+  if (!ours && (idCol >= 0 || (ws.name === SHEET && wb.getWorksheet(HELP)))) throw damaged();
+  let cols = columns ?? head.columns;
+  if (ours) {
+    // В шаблоне опираемся только на точные названия. Например, столбец «Тег
+    // компании» не заменяет потерянный столбец «Тег элемента».
+    const at = (name: string) => {
+      const i = head.cells.indexOf(name);
+      if (i < 0 || i !== head.cells.lastIndexOf(name)) throw damaged();
+      return i;
+    };
+    at(ID_HEAD);
+    cols = { unit: at('Тег установки'), name: at('Элемент'), no: at('№'), tag: at('Тег элемента') };
+  }
+  const selected = Object.values(cols).filter((i) => i >= 0);
+  if (selected.length !== new Set(selected).size) throw new AppError(400, 'Выберите разные столбцы для каждого поля');
+  const ready = cols.unit >= 0 && cols.name >= 0 && cols.tag >= 0;
   let width = head.cells.length, count = 0, unit = '';
   const data: string[][] = [];
   // eachRow пропускает пустые, пусть и оформленные, строки: тысячи таких в хвосте ничего не стоят
   ws.eachRow((row, n) => {
     if (n <= head.n) return;
+    if (ready) {
+      // ExcelJS не вычисляет формулы. Без сохранённого результата нельзя
+      // подставлять установку из предыдущей строки или считать тег пустым.
+      for (const i of selected) {
+        const c = row.findCell(i + 1);
+        if (!c) continue;
+        if (c.type === ExcelJS.ValueType.Error || (c.type === ExcelJS.ValueType.Formula && (c.result == null || (typeof c.result === 'object' && 'error' in c.result)))) {
+          throw new AppError(400, `В ячейке ${c.address} ошибка или нет результата формулы. Замените её значением`);
+        }
+      }
+    }
     const cells = cellsOfRow(row);
     if (!cells.length) return;
-    if (++count > MAX_LOAD_ROWS) throw new AppError(413, 'В файле больше 20 000 строк');
+    if (++count > MAX_LOAD_ROWS) throw tooManyRows();
     if (data.length < 5) { data.push(cells); width = Math.max(width, cells.length); }
     if (!ready) return;
     const at = (i: number) => (i >= 0 ? cells[i] ?? '' : '');
     const r: SheetRow = { n, unit: at(cols.unit), name: at(cols.name), no: at(cols.no).replace(/^0*(\d+)(\.0+)?$/, '$1'), tag: at(cols.tag), id: at(idCol) };
+    if (ours && r.id && !Object.hasOwn(out.base, r.id)) throw damaged();
     if (!r.unit && !r.name && !r.tag) return;
     // В чужих таблицах установка часто написана один раз на группу строк
     if (r.unit) unit = r.unit; else if (!ours) r.unit = unit;
     out.rows.push(r);
   });
+  if (selected.some((i) => i >= width)) throw new AppError(400, 'В файле нет выбранного столбца');
   const full = (cells: string[]) => Array.from({ length: width }, (_, i) => cells[i] ?? '');
   return { ...out, heads: full(head.cells), columns: cols, sample: data.map(full) };
 }

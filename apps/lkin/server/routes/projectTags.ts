@@ -81,7 +81,6 @@ export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): vo
   const mayCreate = (req: Request): boolean => can(user(req), CREATE);
   const loaded = async (req: Request, res: Response, projectId: string, done: load.LoadDone) => {
     if (done.equipment.length) announceChanges(projectId, done.equipment, person(req));
-    void done.tell?.().catch((e) => console.error('[E3] Уведомление о загрузке не отправлено:', e?.message || e));
     await reply(req, res, projectId, done, false, { restFile: done.restFile, restCount: done.restCount });
   };
   app.post(`${base}/load/template`, route(async (req, res, projectId) => { const scope = req.body?.scope; res.json(await load.template(getPrisma(), projectId, scope === 'empty' || scope === 'pick' ? scope : 'all', strings(req.body?.pick))); }, EDIT));
@@ -89,7 +88,7 @@ export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): vo
   app.post(`${base}/load/apply`, route(async (req, res, projectId) => loaded(req, res, projectId, await load.apply(getPrisma(), projectId, loadOf(req.body), String(req.body?.mark || ''), person(req), mayCreate(req))), EDIT));
   app.get(`${base}/load`, route(async (_req, res, projectId) => { res.json({ list: await load.history(getPrisma(), projectId) }); }));
   app.get(`${base}/load/:loadId/undo`, route(async (req, res, projectId) => { res.json(await load.undoCount(getPrisma(), projectId, req.params.loadId)); }));
-  app.post(`${base}/load/:loadId/undo`, route(async (req, res, projectId) => loaded(req, res, projectId, await load.undo(getPrisma(), projectId, req.params.loadId, { back: Number(req.body?.back) || 0, kept: Number(req.body?.kept) || 0 }, person(req), mayCreate(req))), EDIT));
+  app.post(`${base}/load/:loadId/undo`, route(async (req, res, projectId) => loaded(req, res, projectId, await load.undo(getPrisma(), projectId, req.params.loadId, { back: Number(req.body?.back) || 0, kept: Number(req.body?.kept) || 0, mark: String(req.body?.mark || '') }, person(req), mayCreate(req))), EDIT));
 
   app.get(`${base}/log`, route(async (req, res, projectId) => { const lines: TagLogLine[] = await projectLog(getPrisma(), projectId, 300, String(req.query.tag || '')); res.json({ lines }); }));
 
