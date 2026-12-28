@@ -23,18 +23,9 @@ let ownerId: string | null = null;
 /** Номер опроса: ответ на устаревший опрос (сменился человек) отбрасывается */
 let fetchSeq = 0;
 
-// Ключ диалога из targetRoute уведомления ЧАТ: from=<id> или group=<id>
-function convKey(n: AppNotification): string | null {
-  const m = (n.targetRoute || '').match(/[?&](from|group)=([^&]+)/);
-  return m ? `${m[1]}=${m[2]}` : null;
-}
-
 interface NotifState {
   personal: AppNotification[];
   unread: number;        // всего непрочитанных
-  chatUnread: number;    // от скольких диалогов пришли сообщения
-  /** Непрочитанные по диалогам: ключ «from=<id>» или «group=<id>» */
-  chatUnreadByKey: Record<string, number>;
   loading: boolean;
   /**
    * Почему список не прочитан или отметка не дошла. Пустой список и ошибка — разное:
@@ -50,7 +41,6 @@ interface NotifState {
   markAllRead: (userId: string) => Promise<void>;
   /** Отметить прочитанным только уведомление, которое человек действительно увидел. */
   markRead: (userId: string, id: string) => Promise<void>;
-  markConversationRead: (userId: string, key: string) => Promise<void>;
   startPolling: (userId: string) => void;
   stopPolling: () => void;
 }
@@ -59,25 +49,11 @@ let pollTimer: any = null;
 /** Как редко страховать толчок опросом */
 export const POLL_MS = 60000;
 
-const recompute = (list: AppNotification[]) => {
-  const unread = list.filter(n => !n.isRead).length;
-  // Считаем не только сколько диалогов ждут ответа, но и сколько в каждом:
-  // без этого в списке чатов не показать, где именно накопилось
-  const byKey: Record<string, number> = {};
-  for (const n of list) {
-    if (!n.isRead && n.category === 'ЧАТ') {
-      const k = convKey(n);
-      if (k) byKey[k] = (byKey[k] || 0) + 1;
-    }
-  }
-  return { unread, chatUnread: Object.keys(byKey).length, chatUnreadByKey: byKey };
-};
+const recompute = (list: AppNotification[]) => ({ unread: list.filter((n) => !n.isRead).length });
 
 export const useNotificationStore = create<NotifState>((set, get) => ({
   personal: [],
   unread: 0,
-  chatUnread: 0,
-  chatUnreadByKey: {},
   loading: false,
   error: null,
   panelOpen: false,
@@ -88,7 +64,7 @@ export const useNotificationStore = create<NotifState>((set, get) => ({
     if (!userId || userId !== ownerId) {
       seenIds = null;
       ownerId = userId || null;
-      set({ personal: [], unread: 0, chatUnread: 0, chatUnreadByKey: {}, error: null });
+      set({ personal: [], unread: 0, error: null });
       if (!userId) return;
     }
     set({ loading: true });
@@ -161,20 +137,6 @@ export const useNotificationStore = create<NotifState>((set, get) => ({
     } catch { /* отметка по просмотру: следующий просмотр повторит её */ }
   },
   // Пометить прочитанными уведомления конкретного диалога (from=X / group=Y)
-  markConversationRead: async (userId, key) => {
-    if (!userId || !key) return;
-    const toMark = get().personal.filter(n => !n.isRead && n.category === 'ЧАТ' && convKey(n) === key);
-    if (toMark.length === 0) return;
-    // Отмечаем по одному и в окне — только то, что сервер принял: сбой посередине
-    // не должен ни отмечать непринятое, ни терять уже принятое
-    const done = new Set<string>();
-    try {
-      for (const n of toMark) { await dataService.markNotificationsRead(userId, n.id); done.add(n.id); }
-    } catch { /* недошедшие останутся непрочитанными, их отметит следующий заход в диалог */ }
-    if (!done.size) return;
-    const list = get().personal.map(n => done.has(n.id) ? { ...n, isRead: true } : n);
-    set({ personal: list, ...recompute(list) });
-  },
   /**
    * Опрос — страховка, а не способ доставки.
    *

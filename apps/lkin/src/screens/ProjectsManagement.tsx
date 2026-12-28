@@ -17,8 +17,8 @@ import { guardClose } from '../lib/closeGuard';
 import { usePaneId } from '../lib/paneTitle';
 import ProjectFormModal from '../components/ProjectFormModal';
 import ProjectMembers from '../components/ProjectMembers';
-import RefusalView from '../components/equipment/RefusalView';
-import { useRefusalDialog } from '../components/equipment/useRefusalDialog';
+import RefusalView from '../components/conflict/RefusalView';
+import { useRefusalDialog } from '../components/conflict/useRefusalDialog';
 import ProjectCard from '../components/projects/ProjectCard';
 import ProjectHistoryDialog from '../components/projects/ProjectHistoryDialog';
 import { splitProjects } from '../components/projects/projectList';
@@ -152,7 +152,7 @@ export default function ProjectsManagement() {
   const row = (p: Project) => {
     const working = activeProject?.id === p.id;
     return (
-      <button key={p.id} type="button" data-share-route="/projects" data-share-focus={`project:${p.id}`} data-share-label={`Проект: ${p.name}`}
+      <button key={p.id} type="button"
         aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => { void select(p.id); }}
         title={[p.name, p.customer && `Заказчик: ${p.customer}`, p.description].filter(Boolean).join('\n')} className="fx-li w-full text-left">
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${working ? 'bg-emerald-500' : 'bg-transparent'}`} aria-label={working ? 'в работе' : undefined} />

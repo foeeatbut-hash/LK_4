@@ -170,7 +170,7 @@ model ConstructorDocVersion {
 }
 
 // ── ВДР (Vendor Document Register): реестр документации поставщика ──
-// Дизайн: docs/vdr-docflow-design.md §1. Реестр первичен: строка живёт и без
+// Дизайн: Реестр первичен: строка живёт и без
 // документа; документ Конструктора привязывается через docId.
 model DocRegister {
   id                  String   @id @default(uuid())
@@ -261,7 +261,7 @@ model DocflowKitRow {
   @@unique([projectId, cipher])
 }
 
-/// Связь строки ВДР с тегом по id (docs/docflow-integration.md, 2.3). Код тега в
+/// Связь строки ВДР с тегом по id. Код тега в
 /// `DocRegisterItem.equipmentTags` остаётся отображаемой копией; ключ связи —
 /// `tagId`, поэтому переименование тега её не рвёт. `tagIdentifier` — копия для
 /// показа и для случая, когда тег удалён: связь остаётся с пометкой, строка не
@@ -289,7 +289,7 @@ model DocStandard {
   updatedAt DateTime @updatedAt
 }
 
-/// Настройки документооборота проекта (docs/docflow-program.md, раздел 5).
+/// Настройки документооборота проекта.
 /// У проекта своя копия, а не ссылка на шаблон: правка шаблона или другого
 /// проекта её не меняет. Шаблоны — прежние глобальные `DocStandard`.
 model DocflowSettings {
@@ -305,7 +305,7 @@ model DocflowSettings {
   updatedAt   DateTime @updatedAt
 }
 
-/// Связь файла папки проекта со строкой ВДР (docs/docflow-program.md, 4 и 7.3).
+/// Связь файла папки проекта со строкой ВДР.
 /// Файл адресуется ключом привязанной папки и путём внутри неё, а не путём
 /// компьютера: буква диска у каждого своя. Отвязка не удаляет запись — это история
 /// связей (`unlinkedAt`). `pathKey` — хеш ключа папки и пути, заполнен только у
@@ -629,6 +629,18 @@ model Tag {
   /// второй такой же код в проекте. NULL — у старых повторов, найденных при заполнении.
   codeKey     String?
 
+  /// ── Программа «Теги» (server/tags). NULL — тег заведён раньше неё или другой программой ──
+  /// Постоянный номер позиции «Оборудования», которой принадлежит тег
+  positionId  String?
+  /// draft | ok | out | void
+  tagStatus   String?
+  /// Место в дереве и тег компании без кода проекта: U012-V01-M01
+  innerCode   String?
+  /// Тег проекта; пусто, если его нет. Полный тег для всех программ лежит в identifier
+  projectCode String?
+  /// JSON: сведения о позиции и служебные поля тега (server/tags/rows.ts)
+  tagInfo     String?
+
   project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   equipment         Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
   mainFiles         FileNode[]         @relation("FileMainTags")
@@ -636,6 +648,22 @@ model Tag {
   componentElements ComponentElement[]
 
   @@unique([projectId, codeKey])
+  @@index([projectId, positionId])
+}
+
+/// Настройки программы «Теги» и то, что она помнит о проекте: одна запись на проект
+model TagBook {
+  projectId String    @id
+  // Целая версия записи: растёт при каждой принятой записи (server/versionBump.ts), сверяется с тем, что видел клиент (server/versionGuard.ts)
+  version   Int       @default(1)
+  /// JSON: TagSettings (shared/tags/settings.ts)
+  settings  String    @default("{}")
+  /// JSON: теги убранных черновиков по номеру позиции: вернётся позиция, вернётся и тег
+  dropped   String?
+  /// JSON: теги до последнего пересчёта, чтобы его можно было отменить
+  undo      String?
+  updatedAt DateTime  @default(now()) @updatedAt
+  updatedBy String?
 }
 
 model EquipmentSystem {
@@ -3467,4 +3495,117 @@ model PositionLink {
   createdAt     DateTime @default(now())
 
   @@unique([projectId, fromKey, toKey])
+}
+
+/// «Оборудование»: установка с составом или отдельное изделие одной записью. body — JSON (equipment/units/docs.ts):
+/// что пришло из файлов и отдельно всё, что сделали люди. Позиции из неё собирает server/equipment/positions.ts
+model EquipmentRecord {
+  id            String   @id @default(uuid())
+  projectId     String
+  /// Код KKS из спецификации или свой номер программы
+  key           String
+  ord           Int      @default(0)
+  /// Новая при каждой записи: по ней видно, что строку изменили
+  rev           String
+  body          String   @default("{}")
+  updatedByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  @@unique([projectId, key])
+}
+
+/// Изделие «Каталога», внесённое человеком. Готовые изделия едут в самой программе
+/// (catalog/products/data.json). projectId пуст — общая база; baseId — какую общую
+/// запись заменяет в проекте. Убранная запись остаётся с deletedAt, чтобы её вернуть
+model CatalogProduct {
+  id          String    @id @default(uuid())
+  projectId   String?
+  baseId      String?
+  brand       String    @default("")
+  title       String    @default("")
+  maker       String    @default("")
+  section     String    @default("")
+  subsection  String    @default("")
+  note        String    @default("")
+  url         String    @default("")
+  /// Характеристики парами «название, значение» и признак, что они перечислены целиком
+  dataJson    String    @default("{}")
+  version     Int       @default(1)
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([projectId, baseId])
+  @@index([projectId])
+}
+
+/// «Ошибки»: одинаковые сбои одной строкой (server/errorLog). Отпечаток не зависит от
+/// чисел, имён и номера строки, поэтому один сбой с разных компьютеров ложится сюда же
+model ProgramError {
+  id              String   @id @default(uuid())
+  fingerprint     String   @unique
+  /// bug / freeze / lag / refusal / report (shared/errorLog/model.ts)
+  kind            String
+  level           String
+  /// Раздел: программа, в которой работали, либо interface, login, database, server…
+  section         String
+  title           String   @default("")
+  /// new / work / done / ignored
+  status          String   @default("new")
+  count           Int      @default(0)
+  /// Самая долгая задержка, мс: для фризов и лагов
+  maxMs           Int      @default(0)
+  firstAt         DateTime
+  lastAt          DateTime
+  lastUser        String   @default("")
+  lastComputer    String   @default("")
+  lastVersion     String   @default("")
+  comment         String   @default("")
+  changedBy       String   @default("")
+  changedAt       DateTime?
+  resolvedVersion String   @default("")
+
+  @@index([lastAt])
+  @@index([section, lastAt])
+}
+
+/// «Ошибки»: каждая запись программы — сбой, фриз, лаг, отказ, действие. Старое
+/// стирается по сроку (server/errorLog/store.ts). Номер записи назначает компьютер,
+/// где она появилась: повторная отправка после обрыва связи второй строки не даёт
+model ProgramLog {
+  id         String   @id @default(uuid())
+  /// Когда случилось — по часам того компьютера
+  at         DateTime
+  savedAt    DateTime @default(now())
+  level      String
+  kind       String
+  section    String
+  /// window / server
+  source     String   @default("")
+  title      String   @default("")
+  /// Метод и адрес запроса
+  route      String   @default("")
+  status     Int      @default(0)
+  code       String   @default("")
+  durationMs Int      @default(0)
+  /// Сколько одинаковых подряд сведено в эту строку
+  repeats    Int      @default(1)
+  userId     String   @default("")
+  userName   String   @default("")
+  computer   String   @default("")
+  version    String   @default("")
+  /// Общая метка окна и сервера: по ней собирается путь «кнопка → запрос → база»
+  trace      String   @default("")
+  errorId    String   @default("")
+  /// JSON: шаги, стек, запрос, ответ, состояние окна
+  details    String   @default("")
+
+  @@index([at])
+  @@index([kind, at])
+  @@index([section, at])
+  @@index([errorId, at])
+  @@index([trace])
 }

@@ -243,11 +243,6 @@ const ok = (n: string, c: boolean, d?: unknown) =>
   const hostPolicy = readFileSync('server/officeHostPolicy.ts', 'utf8');
   ok('белый список Таблицы без ИИ, печати и экспорта через Electron',
     /OFFICE_HOST_ALLOWED/.test(hostPolicy) && /workbook:export-pdf', 'workbook:print'/.test(hostPolicy) && /isGenOfficeAIChannel/.test(hostPolicy));
-  const localEditor = readFileSync('src/components/office/LocalOfficeEditor.tsx', 'utf8');
-  ok('чистое локальное окно Таблицы закрывается без запроса сохранения',
-    /if \(app !== 'docs' && !dirty\.current\) return true;/.test(localEditor));
-  ok('Документ проверяет актуальные правки через собственный closeCheck',
-    /if \(app === 'docs'\) \{\s*const state = await ask\('closeCheck', 'closeCheck'\)/.test(localEditor));
   const docsCollab = readFileSync('tools/genoffice/inject/docs-collab.ts', 'utf8');
   ok('ранняя вставка Документа ждёт редактор после готовности моста',
     /p\.on\('insertTable', async/.test(docsCollab) && /waitForEditor\(\(\) =>/.test(docsCollab));

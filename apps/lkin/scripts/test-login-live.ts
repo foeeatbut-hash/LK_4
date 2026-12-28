@@ -80,7 +80,7 @@ async function main() {
     // ── Права не выбрасывают, отключение закрывает сразу ──
     await query(`UPDATE ${T} SET permissions = ?, positionCode = ? WHERE id = ?`, ['{"tags.manage":{"enabled":false}}', 'MANAGER', 'ivanov']);
     check('правка прав и должности сеанс не закрывает', (await ivanov('GET', '/api/auth/me')).status === 200);
-    check('но действует сразу', (await ivanov('POST', '/api/tags/generate', { prefix: 'A' })).status === 403);
+    check('но действует сразу', (await ivanov('PUT', '/api/tags/bulk-metadata', { updates: [] })).status === 403);
     await query(`UPDATE ${T} SET isActive = ? WHERE id = ?`, [0, 'ivanov']);
     const kicked = await ivanov('GET', '/api/auth/me');
     check('отключённый профиль теряет сеанс сразу и узнаёт причину', kicked.status === 401 && /отключён/.test(kicked.body.error), kicked);

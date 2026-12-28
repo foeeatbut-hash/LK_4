@@ -1,4 +1,6 @@
 import { testCredentials } from './testCredentials';
+import { stamp as markOf, toWire, type Change } from '../equipment/units/docs';
+import { addSolo, specSolo } from './equipmentSeed';
 /**
  * Сценарии работы: проходим путь инженера через интерфейс и сверяем результат
  * с базой.
@@ -11,8 +13,8 @@ import { testCredentials } from './testCredentials';
  * почти все его находки оказались artefact'ами обходчика).
  *
  * Здесь наоборот: короткие сценарии с заранее известным правильным ответом.
- * Завели тег в разделе «Теги» — он обязан появиться в базе, в Менеджменте и
- * в счётчике позиций. Не появился — это дефект, и видно, на каком шаге.
+ * Позиция появилась в «Оборудовании» — тег обязан появиться сам: в базе, на поле
+ * «Тегов», в Менеджменте и в счётчике позиций. Не появился — это дефект, и видно, на каком шаге.
  *
  * Запуск (нужен поднятый сервер и playwright-core):
  *   nohup npx tsx server.ts > /tmp/srv.log 2>&1 &
@@ -63,10 +65,16 @@ const api = async (method: string, url: string, body?: any) => {
   if (!projectId) { console.error('В базе нет проекта.'); process.exit(2); }
 
   const stamp = Date.now().toString(36).toUpperCase().slice(-4);
-  const CODE = `PRV-${stamp}`;              // код тега для сценария
-  const BRAND = `ВИР-${stamp}`;
-  const NAME = 'Приточный вентилятор проверки';
-  const created: string[] = [];             // теги, которые надо убрать
+  const KEY = `PRV-${stamp}`;               // позиция сценария
+  let CODE = '';                            // её тег: даёт программа
+  const seed = addSolo(KEY, 900000, specSolo(KEY));
+  const change = (c: Change) => api('POST', `/api/projects/${projectId}/equipment/changes`, { changes: toWire([c]) });
+  let added = false;                        // позицию надо убрать
+  const remove = async () => {
+    const done = (await change({ op: 'drop', key: KEY, ord: 0, mark: markOf((seed as any).doc) })).status === 200;
+    if (done) added = false;
+    return done;
+  };
   const createdNotes: string[] = [];        // заметки
   const createdFolders: string[] = [];      // и папки Проводника
 
@@ -201,36 +209,22 @@ const api = async (method: string, url: string, body?: any) => {
 
     // Проект выбирают там, где о нём и спрашивают: раздел, которому он нужен,
     // сам предлагает список. Это же и есть человеческий путь
-    ok('раздел «Теги» открылся', await clickByName('Теги'));
-    await page.waitForTimeout(4000);
+    ok('раздел «Теги» открылся', await showSection('Теги', /Сначала выберите проект/));
     await page.locator('button', { hasText: String(project.name) }).last().click({ timeout: 8000 });
     await page.waitForTimeout(3000);
     ok('проект выбран', !(await page.evaluate(() => /Сначала выберите проект/.test(document.body.innerText))));
 
-    console.log('2. Теги: создание позиции');
-    const codeInput = page.locator('[data-tour="tag-code-input"]');
-    ok('поле кода тега на месте', (await codeInput.count()) > 0);
-    await codeInput.fill(CODE);
-    await page.waitForTimeout(900);
-    ok('код показан свободным', await page.evaluate(() => /Свободен/.test(document.body.innerText)));
-
-    await page.locator('input[aria-label="Марка оборудования"]').fill(BRAND);
-    await page.locator('input[aria-label="Главное наименование"]').fill(NAME);
-    await page.waitForTimeout(400);
-
-    const createBtn = page.locator('[data-tour="tag-create-btn"]');
-    ok('кнопка «Создать» стала доступной', await createBtn.isEnabled());
-    await createBtn.click();
+    console.log('2. Теги: позиция получает тег сама');
+    const put = await change(seed);
+    ok('позиция принята', put.status === 200, put);
+    added = true;
+    const rows: any[] = (await api('GET', `/api/projects/${projectId}/tag-board`)).json?.rows || [];
+    const mine = rows.find((r) => r.nick === KEY || r.proj === KEY || r.brand === 'КП-1');
+    ok('тег-черновик записан в базу', !!mine && (mine.state ?? 'draft') === 'draft', { всего: rows.length, mine });
+    CODE = String(((await api('GET', `/api/projects/${projectId}/tags`)).json?.tags || []).find((t: any) => t.id === mine?.id)?.identifier || '');
+    ok('у тега есть код', !!CODE);
     await page.waitForTimeout(2500);
-
-    // Главное: то, что нажали в интерфейсе, доехало до базы
-    const tags = (await api('GET', `/api/projects/${projectId}/tags`)).json;
-    const list: any[] = Array.isArray(tags) ? tags : (tags?.tags || []);
-    const mine = list.find((t: any) => t.identifier === CODE);
-    ok('тег записан в базу', !!mine, { код: CODE, всего: list.length });
-    if (mine) created.push(mine.id);
-    ok('марка сохранена', mine?.brand === BRAND || mine?.equipmentBrand === BRAND, mine && Object.keys(mine));
-    ok('тег виден на экране', await page.evaluate((c: string) => document.body.innerText.includes(c), CODE));
+    ok('тег сам появился на открытом экране', await page.evaluate((c: string) => document.body.innerText.includes(c), CODE));
 
     console.log('3. Менеджмент: позиция попала в закупки');
     ok('раздел «Менеджмент» открылся', await clickByName('Менеджмент'));
@@ -258,16 +252,16 @@ const api = async (method: string, url: string, body?: any) => {
       ok('поле поиска в закупках найдено', false);
     }
 
-    // С 1.17 выгрузка — файл во Flux («Выгрузки» на своём столе), сразу
-    // открытый Таблицей; скачать в Windows — уже из Проводника
-    console.log('5. Выгрузка закупок в Excel кладёт непустую книгу во Flux и открывает её');
+    // Выгрузка — настоящий файл в открытой папке или на рабочем столе, сразу открытый Таблицей.
+    // Серверу нужна папка вместо рабочего стола: LKIN_DESKTOP_DIR
+    console.log('5. Выгрузка закупок в Excel кладёт непустую книгу на компьютер и открывает её');
     const pressedExcel = await clickByName('В Excel', 5000);
     ok('кнопка «В Excel» на месте', pressedExcel);
     const sheetWin = page.locator('iframe[title="Офис — Таблица"]');
     const opened = await sheetWin.first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     ok('выгрузка открылась в Таблице', opened);
-    const fileId = await page.evaluate(() => new URLSearchParams(location.hash.split('?')[1] || '').get('file') || '');
-    const book = fileId ? await fetch(`${BASE}/api/files/${fileId}/raw`, { headers: { Authorization: `Bearer ${token}` } }) : null;
+    const place = await page.evaluate(() => { const q = new URLSearchParams(location.hash.split('?')[1] || ''); return q.get('path') ? `root=${encodeURIComponent(q.get('root') || '')}&path=${encodeURIComponent(q.get('path') || '')}` : ''; });
+    const book = place ? await fetch(`${BASE}/api/office/disk/open?${place}`, { headers: { Authorization: `Bearer ${token}` } }) : null;
     const bytes = book && book.ok ? Buffer.from(await book.arrayBuffer()) : Buffer.alloc(0);
     ok('файл не пустой', bytes.length > 1000, { байт: bytes.length });
     ok('это настоящая книга Excel (сигнатура PK)', bytes.subarray(0, 2).toString('latin1') === 'PK');
@@ -276,11 +270,10 @@ const api = async (method: string, url: string, body?: any) => {
       await page.locator('[data-window-body]').last().locator('xpath=..').getByRole('button', { name: 'Закрыть' }).first().click().catch(() => {});
       await page.waitForTimeout(1500);
     }
-    if (fileId) await fetch(`${BASE}/api/files/${fileId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
 
-    console.log('6. Удаление тега убирает позицию отовсюду');
-    await api('DELETE', `/api/tags/${created[0]}`);
-    created.length = 0;
+    console.log('6. Позиция убрана из «Оборудования»: тега нет нигде');
+    const gone = await remove();
+    ok('позиция убрана', gone, gone);
     await page.waitForTimeout(600);
     ok('раздел «Менеджмент» открылся заново', await showSection('Менеджмент', /Обновить/));
     const refresh = await clickVisible(page.getByRole('button', { name: 'Обновить', exact: true }), 4000);
@@ -373,7 +366,7 @@ const api = async (method: string, url: string, body?: any) => {
     // досохраняет текст с задержкой, и запись, удалённая при живой странице,
     // тут же появлялась снова.
     await browser.close();
-    for (const id of created) await api('DELETE', `/api/tags/${id}`).catch(() => {});
+    if (added) await remove().catch(() => {});
     for (const id of createdNotes) await api('DELETE', `/api/notes/${id}`).catch(() => {});
     for (const id of createdFolders) await api('DELETE', `/api/folders/${id}`).catch(() => {});
   }

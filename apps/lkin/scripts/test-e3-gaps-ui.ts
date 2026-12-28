@@ -9,6 +9,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import type { E3Attribute } from '../e3/attributes';
+import { emptyJsonDoc } from '../e3/jsonSettings';
 import { ioBook } from './fixtures/e3-io-book';
 
 const BASE = process.env.FLUX_UI_URL || 'http://127.0.0.1:5173';
@@ -24,6 +25,7 @@ const attr = (name: string, o: Partial<E3Attribute>): E3Attribute => ({
 const component = (id: string, name: string, equipType: string, tag: string, more: Record<string, unknown> = {}) => ({ id, itemCode: id, name, equipType, tags: [{ identifier: tag }], ...more });
 const systems = [{
   id: 's1', name: 'П-1', category: 'c', monoblocks: [{ name: 'МБ-1', components: [
+    { ...component('u1', 'Установка', 'УСТАНОВКА', 'П-1'), itemCode: '__unit__' },
     component('c1', 'Клапан воздушный', 'Клапан', 'K-1'), component('c3', 'Вентилятор канальный', 'Вентилятор', 'F-1'),
     component('c2', 'Двигатель вентилятора', 'Двигатель', 'M-1', { role: 'ДВИГАТЕЛЬ', parentElementId: 'c3' }),
   ] }],
@@ -44,7 +46,7 @@ const systems = [{
       // Решение без названия схемы: оно же имя блока в E3, вставлять нечего
       book = { ...book, solutions: [...book.solutions, { ...book.solutions[0], id: '99.99.99', mainClass: 'Воздуховод', name: '', features: {} }] };
       let solutionReads = 0;
-      await page.route('**/api/catalog/workspace', (r) => r.fulfill({ json: { rights: { edit: true, import: true } } }));
+      await page.route('**/api/catalog/rights', (r) => r.fulfill({ json: { edit: true, import: true } }));
       await page.route('**/api/catalog/e3-attributes', (r) => r.fulfill({ json: attrs }));
       await page.route('**/api/catalog/e3-solutions', (r) => { solutionReads++; return r.fulfill({ json: book }); });
       await page.route('**/api/catalog/e3-solutions/io-row', (r) => {
@@ -58,6 +60,8 @@ const systems = [{
         return r.fulfill({ json: { book, revisionId: 'r' } });
       });
       await page.route('**/api/projects/p1/systems', (r) => r.fulfill({ json: { systems } }));
+      await page.route('**/api/projects/p1/e3-json', (r) => r.fulfill({ json: emptyJsonDoc() }));
+      await page.route('**/api/projects/p1/tag-board', (r) => r.fulfill({ json: { rows: [], settings: {}, version: 0, prefix: '', undo: 0, waiting: 0, canEdit: false, canRules: false } }));
       await page.route('**/api/projects/p1/e3-profile', (r) => r.fulfill({ json: { version: 1, answers: {}, updatedAt: '' } }));
       const t = `[${theme}]`;
 
@@ -73,9 +77,9 @@ const systems = [{
       // Группы и счётчики
       const nav = page.getByRole('navigation', { name: 'Группы пробелов' });
       const navText = (await nav.textContent()) || '';
-      ok(`${t} группы: все, атрибуты, каталог, проект`, ['Все', 'Атрибуты', 'Каталог', 'Проект'].every((w) => navText.includes(w)), navText);
+      ok(`${t} группы: все, атрибуты, каталог, проект`, ['Все', 'Атрибуты', 'Решения', 'Проект'].every((w) => navText.includes(w)), navText);
       const groupCount = async (name: string) => Number(((await nav.getByRole('button', { name: new RegExp(`^${name}`) }).textContent()) || '').replace(/\D/g, '') || 0);
-      const [cAll, cAttr, cCat, cProj] = [await groupCount('Все'), await groupCount('Атрибуты'), await groupCount('Каталог'), await groupCount('Проект')];
+      const [cAll, cAttr, cCat, cProj] = [await groupCount('Все'), await groupCount('Атрибуты'), await groupCount('Решения'), await groupCount('Проект')];
       ok(`${t} счётчики групп сходятся: все = атрибуты + каталог + проект`, cAll === cAttr + cCat + cProj && cAttr >= 1 && cCat >= 1 && cProj >= 1, [cAll, cAttr, cCat, cProj]);
       const heads = await page.locator('table.fx-table thead th').allTextContents();
       ok(`${t} столбцы: состояние, что, где, почему, ссылка`, heads.join('|').startsWith('Состояние|Что|Где|Почему'), heads);
@@ -99,8 +103,8 @@ const systems = [{
 
       // Отбор и поиск
       const rowsCount = () => page.locator('table.fx-table tbody tr').count();
-      await page.getByRole('button', { name: /^Каталог/ }).click();
-      ok(`${t} группа «Каталог» оставляет её строки`, (await rowsCount()) === cCat, [await rowsCount(), cCat]);
+      await page.getByRole('button', { name: /^Решения/ }).click();
+      ok(`${t} группа «Решения» оставляет её строки`, (await rowsCount()) === cCat, [await rowsCount(), cCat]);
       await page.getByLabel('Вид пробела').selectOption({ index: 1 });
       const byKind = await rowsCount();
       ok(`${t} отбор по виду сужает список`, byKind >= 1 && byKind <= cCat, byKind);
@@ -127,21 +131,21 @@ const systems = [{
       // Ссылка: решение без названия схемы; правка → список пересчитывается без перезагрузки
       await page.getByRole('tab', { name: /Нет данных/ }).click();
       await page.getByLabel('Поиск по пробелам').fill('');
-      await page.getByRole('button', { name: /^Каталог/ }).click();
+      await page.getByRole('button', { name: /^Решения/ }).click();
       const noNameRows = page.locator('table.fx-table tbody tr').filter({ hasText: 'Не задано название схемы' });
       ok(`${t} в каталоге есть решение без названия схемы`, (await noNameRows.count()) === 1);
       ok(`${t} пробела «строка IO без изделия» больше нет`, (await page.locator('table.fx-table tbody tr').filter({ hasText: /имя изделия|без изделия/ }).count()) === 0);
       await noNameRows.first().getByRole('button', { name: /Открыть/ }).click();
       const dlg = page.getByRole('dialog', { name: /99\.99\.99/ });
       await dlg.waitFor();
-      ok(`${t} ссылка на решение: «Типовые решения», открыта карточка решения`, (await page.getByRole('tab', { name: 'Типовые решения' }).getAttribute('aria-selected')) === 'true');
+      ok(`${t} ссылка на решение: «Решения», открыта карточка решения`, (await page.getByRole('tab', { name: 'Решения' }).getAttribute('aria-selected')) === 'true');
       if (SHOTS) await page.screenshot({ path: `/tmp/e3-gaps/shots/${theme}-link-solution.png` });
       const reads = solutionReads;
       await dlg.getByLabel('Название схемы').fill('Воздуховод_тест');
       await dlg.getByRole('button', { name: 'Сохранить' }).click();
       await dlg.waitFor({ state: 'detached' });
       await page.getByRole('tab', { name: /Нет данных/ }).click();
-      await page.getByRole('button', { name: /^Каталог/ }).click();
+      await page.getByRole('button', { name: /^Решения/ }).click();
       await page.waitForFunction(() => ![...document.querySelectorAll('table.fx-table tbody tr')].some((r) => r.textContent?.includes('Не задано название схемы')));
       ok(`${t} после правки в каталоге запись исчезла из списка без перезагрузки страницы`, true);
       const newLabel = ((await page.getByRole('tab', { name: /Нет данных/ }).textContent()) || '');
@@ -165,11 +169,10 @@ const systems = [{
       if (await selRow.count()) {
         const selTag = ((await selRow.locator('td').nth(1).textContent()) || '').trim();
         await selRow.getByRole('button', { name: /Открыть/ }).click();
-        const sel = page.getByRole('dialog', { name: /Подбор решения/ });
+        const sel = page.getByRole('complementary', { name: 'Узел' });
         await sel.waitFor();
-        ok(`${t} ссылка на подбор: открыто окно подбора этой позиции`, ((await sel.textContent()) || '').includes(selTag), selTag);
+        ok(`${t} ссылка на подбор: «Выгрузка», открыт этот узел`, ((await sel.textContent()) || '').includes(selTag), selTag);
         if (SHOTS) await page.screenshot({ path: `/tmp/e3-gaps/shots/${theme}-link-selection.png` });
-        await page.keyboard.press('Escape');
       } else ok(`${t} ссылка на подбор: есть строка подбора`, false);
 
       ok(`${t} раздел жив без ошибок в консоли`, errors.length === 0, errors);

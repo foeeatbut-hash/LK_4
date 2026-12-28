@@ -35,8 +35,7 @@ const NOW = Date.UTC(2026, 11, 20, 12);
   const engineer = { role: 'ENGINEER_VENT', isActive: true };
   check('S1: право от должности (log.view) разрешает', userMayAt(engineer, { 'log.view': on }, 'log.view', NOW));
   check('S1: без права — отказ', !userMayAt(engineer, {}, 'log.view', NOW));
-  check('S1: открытое по умолчанию (builder.edit) без записи — можно', userMayAt(engineer, {}, 'builder.edit', NOW));
-  check('S1: явный запрет открытого по умолчанию — нельзя', !userMayAt(engineer, { 'builder.edit': { enabled: false, until: null } }, 'builder.edit', NOW));
+  check('S1: явный запрет — нельзя', !userMayAt(engineer, { 'files.upload': { enabled: false, until: null } }, 'files.upload', NOW));
   check('S1: окно и сервер отвечают одинаково для права от должности',
     can({ role: 'ENGINEER_VENT', rolePermissions: JSON.stringify({ 'disk.write': on }) }, 'disk.write') === userMayAt(engineer, { 'disk.write': on }, 'disk.write', NOW));
 }

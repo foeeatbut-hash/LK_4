@@ -204,11 +204,10 @@ export const unreadIn = (items: FeedItem[]): number => items.filter((i) => !i.is
 
 /** Порядок и названия подразделов личных уведомлений */
 export const PERSONAL_GROUPS: { key: string; title: string }[] = [
-  { key: 'ДОКУМЕНТЫ', title: 'Мои документы' },
-  { key: 'ЧАТ', title: 'Мессенджер' },
   { key: 'ДОСТУП', title: 'Доступ' },
   { key: 'ПРОЕКТЫ', title: 'Проекты' },
   { key: 'ОБОРУДОВАНИЕ', title: 'Оборудование' },
+  { key: 'ОШИБКИ', title: 'Ошибки программы' },
   { key: 'СИСТЕМА', title: 'Система' },
 ];
 
@@ -232,8 +231,6 @@ export function personalGroups<T extends NotifLike>(list: T[]): { key: string; t
 export function appOf(n: NotifLike): string {
   const route = (n.targetRoute || '').split('?')[0];
   if (route && route !== '#') return route;
-  if (n.category === 'ЧАТ') return '/chat';
-  if (n.category === 'ДОКУМЕНТЫ') return '/docflow';
   return '/';
 }
 

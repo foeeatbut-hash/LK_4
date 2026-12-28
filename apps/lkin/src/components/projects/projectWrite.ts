@@ -4,7 +4,7 @@
  *
  * `dataService.deleteProject` шлёт версию, которую экран показывал,
  * а отказ сервера отдаёт как `WriteRefusal` со статусом и телом целиком. Здесь он
- * разбирается ровно по полю `code` (общий разбор — `components/equipment/versionedWrite`,
+ * разбирается ровно по полю `code` (общий разбор — `components/conflict/versionedWrite`,
  * словарь кодов и текстов — `lib/refusalTexts`): `VERSION_CONFLICT` — проект изменили,
  * `RECORD_GONE` — его уже удалили, `RECORD_OPEN` — проект или что-то в нём открыто у
  * коллеги. Текст приходит от сервера готовым; клиент добавляет только перечень
@@ -12,8 +12,8 @@
  *
  * Без React и без сети: наборы гоняют это на голых объектах.
  */
-import { conflictOf, goneOf, openOf, failureText, type WriteResult } from '../equipment/versionedWrite';
-import { plainRefusal, type Refusal } from '../equipment/conflictView';
+import { conflictOf, goneOf, openOf, failureText, type WriteResult } from '../conflict/versionedWrite';
+import { plainRefusal, type Refusal } from '../conflict/conflictView';
 import { projectChanges } from './changeRules';
 
 /** Статус и тело отказа → исход записи (тот же вид, что у `writeVersioned`). */

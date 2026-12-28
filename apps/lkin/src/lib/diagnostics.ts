@@ -22,9 +22,11 @@
 import { cleanFields, newTraceId, routeName } from '../../diagnostics/event';
 import { SCHEMA_VERSION, type DiagnosticEvent, type EventName, type SafeFields } from '../../diagnostics/contracts';
 import { RateLimit, RepeatFilter, isFailure, passesMode } from '../../diagnostics/policy';
-import { SOURCE_BYTES, WINDOW_BEFORE_MS, WINDOW_TOTAL_MS, missingSource, type SourceReport } from '../../feedback/bundleSpec';
+import { placeHeader, step } from '../errorLog/trail';
 import { armVisibleTimer, frameGap, tickVisibleTimer } from '../../diagnostics/uiTiming';
-import { reportSaveError, saveBlob } from './saveToWindows';
+
+/** Сами записи и опрос обновления раз в 5 секунд вытеснили бы из следа действия человека */
+const QUIET = /^\/api\/(errors|local\/update)/;
 
 /**
  * Хвост окна ограничен временем И байтами, а не числом записей.
@@ -37,8 +39,8 @@ import { reportSaveError, saveBlob } from './saveToWindows';
  * Теперь держим окно времени и предел по байтам: что старше — уходит, а
  * сколько ушло, попадает в опись пакета, а не пропадает молча.
  */
-const TAIL_MS = WINDOW_TOTAL_MS;
-const TAIL_BYTES = SOURCE_BYTES;
+const TAIL_MS = 15 * 60 * 1000;
+const TAIL_BYTES = 8 * 1024 * 1024;
 /** Верхний предел на всякий случай: шторм не должен съесть память окна. */
 const TAIL_ITEMS = 20000;
 /** Сколько ждёт отправки в оболочку. */
@@ -57,14 +59,6 @@ const tail: DiagnosticEvent[] = [];
 let tailBytes = 0;
 /** Сколько записей хвост потерял по своим пределам. */
 let evicted = 0;
-/**
- * Замороженные снимки.
- *
- * Пока человек пишет сообщение, важные события не должны вытесняться его же
- * набором текста. При открытии панели снимок фиксируется: события, попавшие в
- * его интервал, из хвоста больше не выпадают, пока снимок не отдан.
- */
-const frozen = new Map<string, { from: number; to: number; events: DiagnosticEvent[] }>();
 const queue: DiagnosticEvent[] = [];
 const rate = new RateLimit(PER_SECOND);
 const repeats = new RepeatFilter();
@@ -100,9 +94,6 @@ export function rendererEvents(): DiagnosticEvent[] { return tail.map(e => ({ ..
 function push(entry: DiagnosticEvent): void {
   tail.push(entry);
   tailBytes += entry ? JSON.stringify(entry).length + 1 : 0;
-  // Замороженные снимки продолжают набирать: человек пишет сообщение, а
-  // программа в это время продолжает ломаться — и это как раз то, что нужно
-  for (const shot of frozen.values()) shot.events.push(entry);
   const cutoff = Date.now() - TAIL_MS;
   while (tail.length && (
     tail.length > TAIL_ITEMS || tailBytes > TAIL_BYTES || Date.parse(tail[0].time) < cutoff
@@ -165,6 +156,7 @@ export function diagnosticFetch(fetcher: typeof fetch): typeof fetch {
       if (own) {
         const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
         headers.set('X-Flux-Trace', trace);
+        headers.set('X-LK-From', placeHeader());
         init = { ...(init || {}), headers };
       }
     } catch (_) { /* адрес разберёт сам fetch */ }
@@ -182,11 +174,13 @@ export function diagnosticFetch(fetcher: typeof fetch): typeof fetch {
         // данных проекта): тело ответа читает только вызывающий код
         ...(!response.ok && own ? { reason: reasonFromHeader(response.headers.get('X-Flux-Error')) } : {}),
       });
+      if (own && !QUIET.test(route)) step('request', `${method} ${route} → ${response.status}`, { ms: Math.round(performance.now() - start), failed: !response.ok });
       measureReading(response, trace, route, start);
       return response;
     } catch (error: any) {
       // Отменённый запрос — не поломка сервера: человек закрыл окно
       const cancelled = error?.name === 'AbortError';
+      if (own && !QUIET.test(route)) step('request', `${method} ${route}: ${cancelled ? 'отменён' : 'нет ответа'}`, { ms: Math.round(performance.now() - start), failed: !cancelled });
       diagnostic('fetch.error', {
         trace, route, method, durationMs: performance.now() - start,
         error: error?.name, outcome: cancelled ? 'cancelled' : 'error',
@@ -304,7 +298,7 @@ export function startDiagnostics(): void {
   // разделам. Наружу отдаётся только состояние и выгрузка — событий отсюда не
   // добавить и чужих не прочитать
   try {
-    (window as any).__fluxDiagnostics = { status: rendererStatus, save: exportRendererDiagnostics };
+    (window as any).__fluxDiagnostics = { status: rendererStatus, events: rendererEvents };
   } catch (_) { /* окружение без window */ }
 
   diagnostic('renderer.start', { timeOrigin: performance.timeOrigin });
@@ -347,140 +341,4 @@ function observe(): void {
       diagnostic('observer.unavailable', { name: type });
     }
   }
-}
-
-
-/**
- * Заморозить снимок вокруг происшествия.
- *
- * Зовётся при открытии панели «Сообщить о проблеме». С этой секунды события,
- * попавшие в интервал, из хвоста не выпадают — сколько бы человек ни писал.
- * Возвращает метку снимка: она же уедет в опись пакета, и повторная отправка
- * пошлёт ТОТ ЖЕ снимок, а не собранный заново.
- */
-export function freezeSnapshot(id: string, incidentAt?: number): {
-  snapshotId: string; from: number; to: number; session: string; timeOrigin: number;
-} {
-  const at = incidentAt || Date.now();
-  const from = at - WINDOW_BEFORE_MS;
-  const to = at + (WINDOW_TOTAL_MS - WINDOW_BEFORE_MS);
-  // Берём то, что уже в хвосте и попадает в интервал, и продолжаем набирать
-  const events = tail.filter((e) => Date.parse(e.time) >= from);
-  frozen.set(id, { from, to, events });
-  // Больше трёх снимков разом не держим: человек мог открыть панель, закрыть,
-  // открыть снова — старые копии памяти окна ни к чему
-  while (frozen.size > 3) {
-    const oldest = frozen.keys().next().value as string | undefined;
-    if (oldest === undefined) break;
-    frozen.delete(oldest);
-  }
-  return { snapshotId: id, from, to, session, timeOrigin: Math.round(performance.timeOrigin || 0) };
-}
-
-/**
- * Записи оболочки за тот же интервал.
- *
- * В браузере оболочки нет — и это обычное устройство программы, а не поломка
- * отправки. Так и записывается: `unavailable` с причиной, а не ошибка и не
- * молчание. Разница важна: «оболочки нет» разбирающий пролистывает, а
- * «прочитать не удалось» — повод разбираться.
- */
-export async function shellSource(from: number, to: number): Promise<{ text: string; report: SourceReport }> {
-  const api = bridge();
-  if (!api?.read) {
-    return { text: '', report: missingSource('shell', 'Программа открыта в браузере — записей оболочки нет') };
-  }
-  try {
-    const got = await api.read({ from, to, maxBytes: SOURCE_BYTES });
-    if (!got || typeof got.text !== 'string' || !got.report) {
-      return { text: '', report: missingSource('shell', 'Оболочка не отдала свои записи') };
-    }
-    return got as { text: string; report: SourceReport };
-  } catch (failed: any) {
-    return {
-      text: '',
-      report: {
-        source: 'shell', state: 'error', events: 0, bytes: 0,
-        reason: `Мост до оболочки не ответил: ${String(failed?.message || failed).slice(0, 120)}`,
-      },
-    };
-  }
-}
-
-/** Отпустить снимок: пакет собран, держать его память больше незачем. */
-export function releaseSnapshot(id: string): void {
-  frozen.delete(id);
-}
-
-/**
- * Источник окна для пакета — вместе с отчётом о полноте.
- *
- * Отдаёт не только строки, но и то, чего в них нет: сколько записей потеряла
- * запись, сколько не поместилось в предел, какой интервал они на самом деле
- * покрывают. Без этого разбирающий принимает «не записано» за «не было».
- */
-export function rendererSource(snapshotId?: string, maxBytes = SOURCE_BYTES): {
-  text: string; report: SourceReport;
-} {
-  const shot = snapshotId ? frozen.get(snapshotId) : undefined;
-  const events = shot ? shot.events : tail;
-
-  const lines = events.map((e) => `${JSON.stringify(e)}\n`);
-  let cut = 0;
-  let size = 0;
-  // Обрезаем начало: последние события ближе к происшествию, чем первые
-  for (let i = lines.length - 1; i >= 0; i--) {
-    size += lines[i].length;
-    if (size > maxBytes) { cut = i + 1; break; }
-  }
-  const kept = lines.slice(cut);
-  const bytes = kept.reduce((sum, l) => sum + l.length, 0);
-
-  const report: SourceReport = {
-    source: 'renderer',
-    state: cut > 0 || evicted > 0 ? 'truncated' : 'available',
-    events: kept.length,
-    bytes,
-    ...(dropped ? { dropped } : {}),
-    ...(cut || evicted ? { omitted: cut + evicted } : {}),
-    ...(events.length ? { from: events[Math.min(cut, events.length - 1)].time, to: events[events.length - 1].time } : {}),
-    ...(cut > 0
-      ? { reason: `Не поместилось ${cut} записей: предел источника ${Math.round(maxBytes / 1024 / 1024)} МиБ` }
-      : evicted > 0
-        ? { reason: `${evicted} записей вытеснено из буфера окна до отправки` }
-        : {}),
-  };
-  return { text: kept.join(''), report };
-}
-
-/**
- * Хвост событий этого окна одним файлом.
- *
- * Один источник и для выгрузки в Настройках, и для приложения к обращению:
- * иначе человек соглашается приложить одно, а уезжает другое. Ограничение по
- * размеру — сверху вниз: последние события важнее первых, поэтому обрезается
- * начало, а сколько строк не поместилось, написано в заголовке.
- */
-export function rendererBundle(maxBytes = 0): Blob {
-  const lines = tail.map((e) => `${JSON.stringify(e)}\n`);
-  let cut = 0;
-  if (maxBytes > 0) {
-    let size = 0;
-    for (let i = lines.length - 1; i >= 0; i--) {
-      size += lines[i].length;
-      if (size > maxBytes) { cut = i + 1; break; }
-    }
-  }
-  const kept = lines.slice(cut);
-  const head = JSON.stringify({
-    note: 'Последние события этого окна. Записи сервера и оболочки лежат в своих файлах.',
-    session, dropped, tail: kept.length, ...(cut ? { omitted: cut } : {}),
-  });
-  return new Blob([`${head}\n`, ...kept], { type: 'application/x-ndjson' });
-}
-
-/** Выгрузка хвоста файлом. Доступна и в браузере — хвост есть всегда. */
-export async function exportRendererDiagnostics(): Promise<void> {
-  const saved = await saveBlob(`flux-diagnostics-${Date.now()}.jsonl`, rendererBundle());
-  reportSaveError(saved);
 }

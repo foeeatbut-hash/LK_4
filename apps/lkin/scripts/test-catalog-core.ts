@@ -13,7 +13,6 @@ import { buildDesignation, parseDesignation, parseWithFamily, sameDesignation } 
 import { checkConfig, optionsFor, sizeLimits, settleDefaults, nearestSize } from '../catalog/rules';
 import { describe, findSizes, findTags, tagTypeOf } from '../catalog/describe';
 import { matchDescription } from '../catalog/match';
-import { splitTagCell, derivedTag, duplicateTags } from '../catalog/tags';
 import { foldCode, stripDecor, signatureOf } from '../catalog/text';
 
 let ok = 0;
@@ -97,11 +96,7 @@ eq('1100 (h) x1600 с пробелами', [findSizes('Air vent valve; 1100 (h) 
 eq('Ø900 — круглый', findSizes('Check channel valve; -; Ø900;')[0].D, 900);
 eq('без пометки 700x600 — ширина × высота', [findSizes('section 700x600 with')[0].W, findSizes('700x600')[0].H], [700, 600]);
 yes('M25x1.5 не размер клапана', findSizes('М25x1.5 glands').length === 0, findSizes('М25x1.5 glands'));
-eq('несколько тегов в ячейке MTO', splitTagCell('3700-B01-DN-001A, 3700-B01-DN-001B, 3700-B01-DN-002A').tags, ['3700-B01-DN-001A', '3700-B01-DN-001B', '3700-B01-DN-002A']);
-eq('теги через пробел из бланка', splitTagCell('3700-C01-DV-001 3700-C01-DV-002').tags, ['3700-C01-DV-001', '3700-C01-DV-002']);
 eq('код типа из тега', tagTypeOf('3700-B02-DF-004'), 'DF');
-eq('тег привода: DF → DFD', derivedTag('3700-B01-DF-001', 'DF', 'DFD'), '3700-B01-DFD-001');
-eq('дубли тегов между позициями', [...duplicateTags([{ id: 'a', tags: ['3700-A01-DV-001'] }, { id: 'b', tags: ['3700-a01-dv-001'] }]).keys()], ['3700-A01-DV-001']);
 yes('размер «2800-1800» не тег', findTags('2800-1800-2').length === 0);
 
 console.log('6. Подбор по строкам MTO — тот же выбор, что в бланках E06');
@@ -194,7 +189,7 @@ const CASES: Case[] = [
   },
 ];
 for (const c of CASES) {
-  const d = describe(c.text, valveDetectors, { tags: splitTagCell(c.tags).tags });
+  const d = describe(c.text, valveDetectors, { tags: c.tags.split(', ') });
   const list = matchDescription(cat, d);
   const top = list[0];
   const topFam = cat.families.find((f) => f.id === top.familyId)!;

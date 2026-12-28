@@ -109,13 +109,6 @@ export interface UploadPosition {
   cls: string;
   tags: string[];
   label: string;
-  /** Снята: пропала из расчёта или заменена. Данные в неё не пишутся */
-  removed?: boolean;
-  /**
-   * Привязана к каталогу: её характеристики ведёт «Каталог», а не книга (R2S-4).
-   * Книга такую позицию пропускает с объяснением, а не переписывает молча.
-   */
-  catalogBound?: boolean;
   /** Что уже лежит в группе «КИП»: имя атрибута → значение */
   kip: Record<string, string>;
 }
@@ -161,8 +154,6 @@ export function planUpload(read: BookRead, attrs: E3Attribute[], positions: Uplo
     if (!row.id) { fail('Нет ID позиции в столбце A — строку не к чему отнести'); continue; }
     const pos = byId.get(row.id);
     if (!pos) { fail('Такой позиции нет в этом проекте: книга от другого проекта или позицию удалили'); continue; }
-    if (pos.removed) { fail(`Позиция «${pos.label}» снята — данные в неё не пишутся`); continue; }
-    if (pos.catalogBound) { fail(`Позиция «${pos.label}» привязана к каталогу — её характеристики меняют в программе «Каталог», книга их не пишет`); continue; }
     if (done.has(row.id)) { fail(`ID уже встречался в книге выше — вторая строка позиции «${pos.label}» не записывается`); continue; }
     const alien = tagColsOf(pos.cls).map(n => ({ n, v: row.cells[n] })).find(x => x.v && !pos.tags.includes(x.v));
     if (alien) {

@@ -10,14 +10,14 @@
  */
 import { create } from 'zustand';
 import { mayClose } from '../lib/closeGuard';
-import { resolveSectionPath, resolveSectionHref } from '../lib/sectionAliases';
+import { isRemovedHref, resolveSectionPath, resolveSectionHref } from '../lib/sectionAliases';
 import {
   initialRect, MIN_W, MIN_H, moveRect, resizeRect, snapRect, toggleMaximize, raise, topWindow,
   refit, tile, rectOf, type Area, type Edge, type Rect, type SnapZone, type WinState,
 } from '../lib/windows';
 import { shareRect } from '../lib/layouts';
 import { clampDesk, deskName, reindexWindows, safeDesks, stepDesk } from '../lib/desks';
-import { sectionForPath } from '../workspace/sections';
+import { isKnownSection, sectionForPath } from '../workspace/sections';
 import { sectionAccess } from '../lib/appPolicy';
 import { appContext } from './policyStore';
 import { shell, THIS_PC, WINDOWS_PART, legacyValue } from '../lib/shell';
@@ -132,10 +132,10 @@ const validRect = (r: any): Rect | null => (r && ['x', 'y', 'w', 'h'].every((k) 
 function readWindows(list: unknown): WinState[] {
   if (!Array.isArray(list)) return [];
   const seen = new Set<string>();
-  return list.filter((w: any) => w && typeof w.id === 'string' && typeof w.path === 'string' && !seen.has(w.id) && !!seen.add(w.id))
+  return list.filter((w: any) => w && typeof w.id === 'string' && typeof w.path === 'string' && !isRemovedHref(w.href || w.path) && !seen.has(w.id) && !!seen.add(w.id))
     .map((w: any): WinState => {
       // Путь переименованной программы переводим на новый: иначе окно, открытое до
-      // обновления, показало бы Главную вместо документа. Окна прошлых версий
+      // обновления, пропало бы вместе с документом. Окна прошлых версий
       // записаны без адреса: считаем адресом сам раздел
       const href = resolveSectionHref(typeof w.href === 'string' && w.href ? w.href : resolveSectionPath(w.path));
       return {
@@ -230,13 +230,12 @@ export const useWindowStore = create<WindowState>((set, get) => {
       const path = pathOf(href);
       // Окно — единственный способ показать раздел, и потому единственное
       // место, где закрытый раздел можно остановить разом для всех входов:
-      // значка на столе, плитки Пуска, строки Ctrl+K, ссылки из руководства и
-      // подсказки помощника. Скрытый раздел не открывается молча — так же,
+      // значка на столе, плитки Пуска, строки Ctrl+K и ссылки. Скрытый раздел не открывается молча — так же,
       // как его нет в списках
-      if (sectionAccess(sectionForPath(path), appContext()) === 'hide') return;
+      if (!isKnownSection(path) || sectionAccess(sectionForPath(path), appContext()) === 'hide') return;
       diagnostic('workspace.window', { action: 'open', section: path, count: windows.length });
       // Единичный раздел занимает одно окно и просто переезжает на новый адрес:
-      // второе окно Почты не даёт ничего, кроме двух счётчиков непрочитанного
+      // второе окно «Сотрудников» не даёт ничего, кроме двух одинаковых списков
       const multi = !!sectionForPath(path).multi;
       const found = multi
         ? windows.find((w) => w.href === href)
@@ -257,7 +256,7 @@ export const useWindowStore = create<WindowState>((set, get) => {
     openAnother: (requested, size) => {
       const href = resolveSectionHref(requested);
       const { windows, area } = get();
-      if (sectionAccess(sectionForPath(pathOf(href)), appContext()) === 'hide') return;
+      if (!isKnownSection(pathOf(href)) || sectionAccess(sectionForPath(pathOf(href)), appContext()) === 'hide') return;
       const z = windows.reduce((m, w) => Math.max(m, w.z), 0) + 1;
       const display = get().displays.find(d => d.id === get().activeDisplayId) || get().displays[0];
       const bounds = display?.workArea;

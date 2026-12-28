@@ -535,9 +535,28 @@ CREATE TABLE `Tag` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NULL,
     `codeKey` VARCHAR(191) NULL,
+    `positionId` VARCHAR(191) NULL,
+    `tagStatus` VARCHAR(191) NULL,
+    `innerCode` VARCHAR(191) NULL,
+    `projectCode` TEXT NULL,
+    `tagInfo` TEXT NULL,
 
+    INDEX `Tag_projectId_positionId_idx`(`projectId`, `positionId`),
     UNIQUE INDEX `Tag_projectId_codeKey_key`(`projectId`, `codeKey`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `TagBook` (
+    `projectId` VARCHAR(191) NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `settings` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `dropped` LONGTEXT NULL,
+    `undo` LONGTEXT NULL,
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedBy` VARCHAR(191) NULL,
+
+    PRIMARY KEY (`projectId`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
@@ -3038,6 +3057,105 @@ CREATE TABLE `PositionLink` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `PositionLink_projectId_fromKey_toKey_key`(`projectId`, `fromKey`, `toKey`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `EquipmentRecord` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
+    `ord` INTEGER NOT NULL DEFAULT 0,
+    `rev` VARCHAR(191) NOT NULL,
+    `body` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `updatedByName` TEXT NOT NULL DEFAULT (''),
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `EquipmentRecord_projectId_key_key`(`projectId`, `key`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `CatalogProduct` (
+    `id` VARCHAR(191) NOT NULL,
+    `projectId` VARCHAR(191) NULL,
+    `baseId` VARCHAR(191) NULL,
+    `brand` TEXT NOT NULL DEFAULT (''),
+    `title` TEXT NOT NULL DEFAULT (''),
+    `maker` TEXT NOT NULL DEFAULT (''),
+    `section` TEXT NOT NULL DEFAULT (''),
+    `subsection` TEXT NOT NULL DEFAULT (''),
+    `note` TEXT NOT NULL DEFAULT (''),
+    `url` TEXT NOT NULL DEFAULT (''),
+    `dataJson` LONGTEXT NOT NULL DEFAULT ('{}'),
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdById` VARCHAR(191) NULL,
+    `updatedById` VARCHAR(191) NULL,
+    `deletedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `CatalogProduct_projectId_idx`(`projectId`),
+    UNIQUE INDEX `CatalogProduct_projectId_baseId_key`(`projectId`, `baseId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ProgramError` (
+    `id` VARCHAR(191) NOT NULL,
+    `fingerprint` VARCHAR(191) NOT NULL,
+    `kind` VARCHAR(191) NOT NULL,
+    `level` VARCHAR(191) NOT NULL,
+    `section` VARCHAR(191) NOT NULL,
+    `title` TEXT NOT NULL DEFAULT (''),
+    `status` VARCHAR(191) NOT NULL DEFAULT 'new',
+    `count` INTEGER NOT NULL DEFAULT 0,
+    `maxMs` INTEGER NOT NULL DEFAULT 0,
+    `firstAt` DATETIME(3) NOT NULL,
+    `lastAt` DATETIME(3) NOT NULL,
+    `lastUser` VARCHAR(191) NOT NULL DEFAULT '',
+    `lastComputer` VARCHAR(191) NOT NULL DEFAULT '',
+    `lastVersion` VARCHAR(191) NOT NULL DEFAULT '',
+    `comment` TEXT NOT NULL DEFAULT (''),
+    `changedBy` VARCHAR(191) NOT NULL DEFAULT '',
+    `changedAt` DATETIME(3) NULL,
+    `resolvedVersion` VARCHAR(191) NOT NULL DEFAULT '',
+
+    UNIQUE INDEX `ProgramError_fingerprint_key`(`fingerprint`),
+    INDEX `ProgramError_lastAt_idx`(`lastAt`),
+    INDEX `ProgramError_section_lastAt_idx`(`section`, `lastAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ProgramLog` (
+    `id` VARCHAR(191) NOT NULL,
+    `at` DATETIME(3) NOT NULL,
+    `savedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `level` VARCHAR(191) NOT NULL,
+    `kind` VARCHAR(191) NOT NULL,
+    `section` VARCHAR(191) NOT NULL,
+    `source` VARCHAR(191) NOT NULL DEFAULT '',
+    `title` TEXT NOT NULL DEFAULT (''),
+    `route` VARCHAR(191) NOT NULL DEFAULT '',
+    `status` INTEGER NOT NULL DEFAULT 0,
+    `code` VARCHAR(191) NOT NULL DEFAULT '',
+    `durationMs` INTEGER NOT NULL DEFAULT 0,
+    `repeats` INTEGER NOT NULL DEFAULT 1,
+    `userId` VARCHAR(191) NOT NULL DEFAULT '',
+    `userName` VARCHAR(191) NOT NULL DEFAULT '',
+    `computer` VARCHAR(191) NOT NULL DEFAULT '',
+    `version` VARCHAR(191) NOT NULL DEFAULT '',
+    `trace` VARCHAR(191) NOT NULL DEFAULT '',
+    `errorId` VARCHAR(191) NOT NULL DEFAULT '',
+    `details` LONGTEXT NOT NULL DEFAULT (''),
+
+    INDEX `ProgramLog_at_idx`(`at`),
+    INDEX `ProgramLog_kind_at_idx`(`kind`, `at`),
+    INDEX `ProgramLog_section_at_idx`(`section`, `at`),
+    INDEX `ProgramLog_errorId_at_idx`(`errorId`, `at`),
+    INDEX `ProgramLog_trace_idx`(`trace`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

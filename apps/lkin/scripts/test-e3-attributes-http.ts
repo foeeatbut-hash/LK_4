@@ -9,6 +9,7 @@
  *
  * Запуск: npx tsx scripts/test-e3-attributes-http.ts
  */
+import { recordTable, soloRow } from './equipmentSeed';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import express from 'express';
@@ -37,21 +38,14 @@ function mockPrisma() {
         return { count: rows.length };
       },
     },
-    // Позиции «Оборудования»: тип задан вручную (equipClass), чтобы не зависеть от угадывания по названию
-    equipmentSystem: { findMany: async () => [{ id: 's1' }, { id: 's2' }] },
-    componentElement: {
-      findMany: async ({ where }: any) => {
-        const spec = (groups: any[]) => JSON.stringify({ groups });
-        const el = (id: string, equipClass: string, status: string, systemId: string, groups: any[]) => ({ id, itemCode: id, name: id, equipType: 'ПРОЧЕЕ', role: 'БЛОК', sourceKind: null, specs: spec(groups), parentElementId: null, equipClass, equipKind: '', status, systemId, tags: [] });
-        const all = [
-          el('a', 'КЛАПАН', 'OK', 's1', [{ title: 'Привод', params: [{ key: 'Тип привода', value: 'SF', unit: '' }, { key: 'Момент', value: '10', unit: 'Н·м' }] }, { title: 'КИП', params: [{ key: 'GLOBAL_X', value: 'k' }] }]),
-          el('b', 'КЛАПАН', 'OK', 's2', [{ title: 'Привод', params: [{ key: 'Тип привода', value: 'SM' }, { key: 'Момент', value: '', unit: 'Н·м' }, { key: 'Момент', value: '5', unit: 'кгс·м' }] }]),
-          el('c', 'КЛАПАН', 'REMOVED', 's1', [{ title: 'Снятое', params: [{ key: 'Старое', value: '1' }] }]),
-          el('d', 'ФИЛЬТР', 'OK', 's1', [{ title: 'Фильтр', params: [{ key: 'Класс', value: 'G4' }] }]),
-        ];
-        return all.filter((e) => (where.status.not ? e.status !== where.status.not : true) && e.systemId === where.monoblock.systemId);
-      },
-    },
+    // Позиции «Оборудования» двух проектов; снятых среди них не бывает: снятая позиция исчезает сама
+    project: { findMany: async () => [{ id: 's1' }, { id: 's2' }] },
+    tag: { findMany: async () => [] },
+    equipmentRecord: recordTable([
+      soloRow('s1', '10AAA10AA001', 'K', [['Привод', [['Тип привода', 'SF'], ['Момент', '10', 'Н·м']]], ['КИП', [['GLOBAL_X', 'k']]]]),
+      soloRow('s2', '10AAA10AA001', 'K', [['Привод', [['Тип привода', 'SM'], ['Момент', '', 'Н·м'], ['Момент', '5', 'кгс·м']]]]),
+      soloRow('s1', '10AAA10AT001', 'F', [['Фильтр', [['Класс', 'G4']]]], 2),
+    ]),
     catalogRevision: {
       create: async ({ data }: any) => {
         const row = { id: `rev-${read().revisions.length + 1}`, createdAt: new Date(++clock * 1000), ...clone(data) };
@@ -181,7 +175,7 @@ async function main() {
   const prm = await status('характеристики типа — чтение доступно читателю', call('GET', `${BASE}/params`, undefined, 'reader', { class: 'КЛАПАН' }), 200);
   check('список: уникальные «группа|имя», счётчики и единицы', prm.positions === 2 && JSON.stringify(prm.params.map((p: any) => [p.key, p.count])) === '[["КИП|GLOBAL_X",1],["Привод|Момент",2],["Привод|Тип привода",2]]'
     && JSON.stringify(prm.params.find((p: any) => p.key === 'Привод|Момент').units) === '[{"unit":"Н·м","count":1},{"unit":"кгс·м","count":1}]');
-  check('снятые и чужой тип не попадают', !prm.params.some((p: any) => /Старое|Класс/.test(p.key)));
+  check('чужой тип не попадает', !prm.params.some((p: any) => /Класс/.test(p.key)));
   await status('характеристики: неизвестный тип — 400', call('GET', `${BASE}/params`, undefined, 'reader', { class: 'НЕТ' }), 400);
 
   // Источник по типу: отдельная правка, как и остальные, идёт по версии и оставляет снимок «до»

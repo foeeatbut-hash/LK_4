@@ -7,8 +7,10 @@
  * который считает main-процесс Electron. Абсолютный путь из main не выходит,
  * наружу идёт только хеш.
  */
-import { isFolderKey, isPurpose, type FolderPurpose } from '../../shared/docflow/links';
 import type { PortableFolderLocator } from '../../filesystem/contracts';
+
+/** Ключ места: sha256 (hex) сетевого пути */
+const isFolderKey = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
 
 export interface ProjectFolderBinding {
   id: string;
@@ -20,10 +22,8 @@ export interface ProjectFolderBinding {
   actorId: string;
   /** Когда привязали (ISO). */
   at: string;
-  /** Для чего папка в документообороте (раздел 3.1 docflow-program): пусто — просто папка проекта. */
-  purpose?: FolderPurpose;
   /**
-   * Переносимые якоря (хеши и пути внутри них): по ним ДО на другом компьютере находит
+   * Переносимые якоря (хеши и пути внутри них): по ним программа на другом компьютере находит
    * эту папку среди своих корней. Сетевого адреса в них нет.
    */
   locator?: PortableFolderLocator;
@@ -55,7 +55,6 @@ export function validateBinding(binding: ProjectFolderBinding): void {
   if (!isLocationKey(binding.locationKey)) throw new Error('Некорректный ключ места папки');
   if (typeof binding.label !== 'string' || !binding.label.trim() || binding.label.length > 255 || /[\u0000-\u001f]/u.test(binding.label)) throw new Error('Некорректное имя папки');
   if (typeof binding.at !== 'string' || Number.isNaN(Date.parse(binding.at))) throw new Error('Некорректное время привязки');
-  if (binding.purpose !== undefined && !isPurpose(binding.purpose)) throw new Error('Некорректное назначение папки');
   if (binding.locator !== undefined) {
     const locator = binding.locator;
     if (!locator || locator.folderKey !== binding.locationKey || !Array.isArray(locator.anchors) || locator.anchors.length > 64) throw new Error('Некорректное описание места папки');

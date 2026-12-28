@@ -77,11 +77,6 @@ console.log('Текст документа превращается в куск�
       back.includes('«документа»') && back.includes('&') && back.includes('<тегов>'),
       back.slice(-60));
 
-    // То же, что делает программа при открытии чужого docx: html → блоки
-    const html = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
-    const { htmlToBlocks } = await import('../src/import/extractors');
-    const blocks = htmlToBlocks(String(html?.value || ''));
-    check('в разобранном есть таблица', blocks.some((b: any) => b.kind === 'table'), blocks.map((b: any) => b.kind));
   }
 
   console.log('Заголовки и таблицы отдельными кусками');

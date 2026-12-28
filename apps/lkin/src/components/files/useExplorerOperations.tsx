@@ -5,8 +5,6 @@ import { useToastStore } from '../../store/toastStore';
 import { copyName, entryItemId, entryRef, getClip, makeClip, setClip, subscribeClip, trashQuestion, type ClipItem } from './fileOps';
 import { clipboardAction, needsPaths, type DropKeys } from './explorerOperationLogic';
 import type { BridgeRequest } from './createEntry';
-import { DRAFT_MIME, parseDraftDrag } from '../../lib/draftsActions';
-import { offerDraftDrop } from '../../store/draftsPublishStore';
 import { collectDropped, hasOsFiles } from '../../lib/explorerUploadCore';
 import { useUploadStore } from '../../store/uploadStore';
 import { useAsk } from './AskDialog';
@@ -208,8 +206,6 @@ export function useExplorerOperations({ folder, reload, rootId, request = window
 
   const drop = useCallback((event: React.DragEvent, parent = folderRef.current) => {
     event.preventDefault();
-    const draftItems = parseDraftDrag(event.dataTransfer.getData(DRAFT_MIME));
-    if (draftItems) { if (parent) offerDraftDrop(draftItems, parent, event.ctrlKey || event.metaKey); return; }
     if (!parent) return;
     // Файлы из окна Windows: браузер отдаёт содержимое, а не путь, поэтому это всегда копия
     if (isServerExplorer() && hasOsFiles(event.dataTransfer)) {

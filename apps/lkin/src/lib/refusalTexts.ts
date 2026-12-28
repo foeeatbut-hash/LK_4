@@ -50,6 +50,7 @@ export const NOUNS = {
   dictionary: { nom: 'справочник', acc: 'справочник', prep: 'справочнике', gender: 'm' },
   dictionaryItem: { nom: 'пункт справочника', acc: 'пункт справочника', prep: 'пункте справочника', gender: 'm' },
   tagTemplate: { nom: 'шаблон тегов', acc: 'шаблон тегов', prep: 'шаблоне тегов', gender: 'm' },
+  product: { nom: 'запись каталога', acc: 'запись каталога', prep: 'записи каталога', gender: 'f' },
 } as const satisfies Record<string, Noun>;
 
 export type RefusalNoun = keyof typeof NOUNS;

@@ -3,12 +3,9 @@
  * которого в справочнике атрибутов E3 выбирают источник «характеристика» для
  * типа (решение владельца: только данные, которые есть в «Оборудовании»).
  *
- * Читаются позиции всех проектов, кроме снятых; проект за проектом и только
- * нужные столбцы, чтобы не держать в памяти весь парк. Тип позиции — тот же,
- * что видит человек (classifyAll: ручная поправка, тег, родство), поэтому
- * тип нельзя взять из столбца equipType.
+ * Читаются позиции всех проектов, проект за проектом, чтобы не держать в памяти весь парк.
  */
-import { classifyAll } from '../equipment/classes.js';
+import { readElements } from './equipment/tree.js';
 
 export interface ClassParam {
   /** «Группа|Название» — так хранится источник характеристики, он указывает её точно */
@@ -24,15 +21,11 @@ export interface ClassParam {
 export async function classParams(db: any, cls: string): Promise<{ params: ClassParam[]; positions: number }> {
   const acc = new Map<string, { group: string; name: string; units: Map<string, number>; count: number }>();
   let positions = 0;
-  const systems: { id: string }[] = await db.equipmentSystem.findMany({ select: { id: true } });
-  for (const sys of systems) {
-    const list: any[] = await db.componentElement.findMany({
-      where: { status: { not: 'REMOVED' }, monoblock: { systemId: sys.id } },
-      select: { id: true, itemCode: true, name: true, equipType: true, role: true, sourceKind: true, specs: true, parentElementId: true, equipClass: true, equipKind: true, tags: { select: { identifier: true } } },
-    });
-    const types = classifyAll(list);
+  const projects: { id: string }[] = await db.project.findMany({ select: { id: true } });
+  for (const project of projects) {
+    const list = await readElements(db, project.id);
     for (const c of list) {
-      if (types.get(c.id)?.cls !== cls) continue;
+      if (c.equipClass !== cls) continue;
       positions++;
       let groups: any[] = [];
       try { const s = typeof c.specs === 'string' ? JSON.parse(c.specs) : c.specs; groups = Array.isArray(s?.groups) ? s.groups : []; } catch (_) { /* битые specs — позиция без характеристик */ }

@@ -25,7 +25,6 @@
  * коллеге ложный конфликт. По той же причине он не считается правкой в истории.
  */
 
-import { bumpElementsOfTags } from './equipmentVersion.js';
 import { keepVersion } from './versionBump.js';
 import { renameTagInVdr } from './vdrTags.js';
 import { parseMetadata, inTagTransaction } from './tagHistory.js';
@@ -205,7 +204,6 @@ async function attemptWrite(tx: any, id: string, input: TagWriteInput): Promise<
     const tag = await tx.tag.update({ where: { id }, data: layoutOnly ? keepVersion(written) : written });
     // Код тега — часть позиции: изменился — версия позиции выросла
     if ('identifier' in data) {
-      await bumpElementsOfTags(tx, [id]);
       // Связи строк ВДР идут по id тега и переименование переживают; обновляется копия кода для показа
       await renameTagInVdr(tx, id, String(cur.identifier ?? ''), String(data.identifier));
     }

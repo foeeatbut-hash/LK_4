@@ -6,7 +6,7 @@ import { entryRef } from './fileOps';
 import { downloadUrl } from '../../lib/explorerDownload';
 import { X as T } from './explorerTheme';
 
-export default function SelectionPane({ entries, rootId, mode, onProperties, docDetails }: { entries: WindowsFileEntry[]; rootId: string; mode: 'details' | 'preview'; onProperties: (entry: WindowsFileEntry) => void; /** Блок «Документооборот» для файла проекта (docs/docflow-program.md, 3.2). */ docDetails?: (entry: WindowsFileEntry) => React.ReactNode }) {
+export default function SelectionPane({ entries, rootId, mode, onProperties }: { entries: WindowsFileEntry[]; rootId: string; mode: 'details' | 'preview'; onProperties: (entry: WindowsFileEntry) => void }) {
   const entry = entries.length === 1 ? entries[0] : null;
   const [preview, setPreview] = React.useState<{ image?: string; text?: string; pdf?: string; error?: string }>({});
   React.useEffect(() => {
@@ -53,7 +53,6 @@ export default function SelectionPane({ entries, rootId, mode, onProperties, doc
         ['Изменён', new Date(entry.modifiedAt).toLocaleString('ru-RU')],
         ['Хранение', entry.storage === 'flux' ? 'Черновик Flux' : isProgramRoot(entry.rootId || rootId) ? 'Программа, общая база' : 'Этот компьютер'],
       ].map(([label, value]) => <React.Fragment key={label}><dt className={T.muted}>{label}</dt><dd className="min-w-0 break-words">{value}</dd></React.Fragment>)}</dl>
-      {docDetails?.(entry)}
       <button type="button" onClick={() => onProperties(entry)} className={`mt-5 rounded py-2 text-xs ${T.iconButton}`}>Свойства</button>
     </>}
   </aside>;

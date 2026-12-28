@@ -541,9 +541,9 @@ lucide, 16 px, второстепенным цветом. Цветные — т�
 случайности, а в замере оно видно сразу.
 
 ```bash
-ONLY=/logs npx tsx scripts/test-design-live.ts              # светлая тема
-ONLY=/logs THEME=dark npx tsx scripts/test-design-live.ts   # тёмная
-ONLY=/logs SHOTS=1 npx tsx scripts/test-design-live.ts      # снимки в /tmp/flux-design
+ONLY=/errors npx tsx scripts/test-design-live.ts              # светлая тема
+ONLY=/errors THEME=dark npx tsx scripts/test-design-live.ts   # тёмная
+ONLY=/errors SHOTS=1 npx tsx scripts/test-design-live.ts      # снимки в /tmp/flux-design
 ```
 
 Снимок — изменённого раздела, в обеих темах; на ширине 1440 и 1024 — для

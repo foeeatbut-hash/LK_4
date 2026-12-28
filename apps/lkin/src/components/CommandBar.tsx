@@ -1,11 +1,5 @@
 /**
- * Строка «Спросить или найти» — Ctrl+K.
- *
- * Одна строка вместо двух. Раньше Ctrl+K звал помощника, а Ctrl+Shift+F искал
- * по проекту, и выбирать между ними приходилось до того, как есть что выбирать:
- * «3700-K02» — это поиск, «покажи дубли» — вопрос, «открой почту» — команда, а
- * человек в этот момент думает не про способ, а про дело. Оба сочетания открывают
- * эту строку: привычка ни у кого не отобрана.
+ * Строка поиска и команд — Ctrl+K (или Ctrl+Shift+F).
  *
  * Что показать на набранное, решает src/lib/commandBar.ts — там же это и
  * проверяется. Здесь только ввод, список и исполнение выбранной строки.
@@ -13,69 +7,47 @@
 import React from 'react';
 import { useOverlay } from '../store/overlayStore';
 import { useNavigate } from 'react-router-dom';
-import {
-  Search, CornerDownLeft, ArrowUp, ArrowDown, ShieldCheck, History, BookOpen,
-  Bell, StickyNote, Monitor, AppWindow, MessageCircleQuestion, Slash, Languages, CalendarDays,
-} from 'lucide-react';
+import { Search, CornerDownLeft, ArrowUp, ArrowDown, Bell, AppWindow, Slash, Languages } from 'lucide-react';
 import { useStore } from '../store/store';
-import { useInsightStore } from '../store/insightStore';
+import { usePaletteStore } from '../store/paletteStore';
 import { useWindowStore } from '../store/windowStore';
 import { useToastStore } from '../store/toastStore';
 import { useReminderStore } from '../store/reminderStore';
 import { useTranslateStore } from '../store/translateStore';
-import { useCalendarStore } from '../store/calendarStore';
 import { SECTIONS } from '../workspace/sections';
 import { visibleSections } from '../lib/appPolicy';
-import { useAppContext, allowEntitlement } from '../store/policyStore';
-import { fetchSearch, type SearchHit } from '../lib/insight';
-import { search as searchHandbook } from '../handbook/registry';
+import { useAppContext } from '../store/policyStore';
+import { fetchSearch, type SearchHit } from '../lib/projectSearch';
 import { suggest, whenLabel, type BarItem, type BarGroup } from '../lib/commandBar';
-import { KindIcon } from './insight/parts';
+import KindIcon from './KindIcon';
 
 const GROUP_TITLE: Record<BarGroup, string> = {
   команда: 'Команда',
   раздел: 'Программы',
-  справка: 'Помощник · справочник',
   проект: 'В проекте',
-  помощник: 'Помощник · чат',
 };
 
-function ItemIcon({ icon, name }: { icon: string; name?: string }) {
+function ItemIcon({ icon }: { icon: string }) {
   const cls = 'w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500';
   switch (icon) {
     case 'open': return <AppWindow className={cls} />;
     case 'window': return <AppWindow className={cls} />;
     case 'search': return <Search className={cls} />;
-    case 'book': return <BookOpen className={cls} />;
     case 'bell': return <Bell className={cls} />;
-    case 'calendar': return <CalendarDays className={cls} />;
-    case 'note': return <StickyNote className={cls} />;
     case 'translate': return <Languages className={cls} />;
-    case 'desk': return <Monitor className={cls} />;
-    case 'check': return <ShieldCheck className={cls} />;
-    case 'history': return <History className={cls} />;
-    case 'ask': return <MessageCircleQuestion className={cls} />;
-    default: return <KindIcon kind={icon} name={name} />;
+    default: return <KindIcon kind={icon} />;
   }
 }
 
 export default function CommandBar() {
-  const open = useInsightStore((s) => s.paletteOpen);
+  const open = usePaletteStore((s) => s.paletteOpen);
   // Пока это открыто, страница браузера уступает место: родной слой Chromium
   // выше любой разметки, и без этого панель оказалась бы под страницей
   useOverlay(open);
-  const close = useInsightStore((s) => s.closePalette);
-  const toggle = useInsightStore((s) => s.togglePalette);
-  const openCheck = useInsightStore((s) => s.openCheck);
-  const openChanges = useInsightStore((s) => s.openChanges);
+  const close = usePaletteStore((s) => s.closePalette);
+  const toggle = usePaletteStore((s) => s.togglePalette);
   const activeProject = useStore((s) => s.activeProject);
-  const user = useStore((s) => s.user);
   const ctx = useAppContext();
-  const openGuideAsk = (query: string) => {
-    // Вопрос уходит в Flux Guide со своим контекстом: окно открывается на
-    // «Вопросах», и ответ строится по явно выбранному проекту Guide
-    useWindowStore.getState().open(`/guide?tab=questions&ask=${encodeURIComponent(query)}`);
-  };
   const addToast = useToastStore((s) => s.addToast);
   const addReminder = useReminderStore((s) => s.add);
   const navigate = useNavigate();
@@ -135,23 +107,7 @@ export default function CommandBar() {
     [ctx],
   );
 
-  // Подпись открытого окна: помощник ответит с оглядкой на него, и сказать об
-  // этом надо до нажатия, а не после
-  const context = useWindowStore((s) => {
-    const shown = s.windows.filter((w) => !w.minimized && w.desk === s.desk);
-    if (!shown.length) return undefined;
-    const top = shown.reduce((a, b) => (b.z > a.z ? b : a));
-    return s.titles[top.id] || undefined;
-  });
-
-  const items = React.useMemo(() => {
-    const text = q.trim();
-    const forHandbook = text.startsWith('/справка ') ? text.slice(9) : text;
-    const articles = forHandbook.length >= 2
-      ? searchHandbook(forHandbook, 6, allowEntitlement).map((h) => ({ id: h.article.id, title: h.article.title, hint: h.excerpt }))
-      : [];
-    return suggest(text, { sections, articles, hits, context });
-  }, [q, sections, hits, context]);
+  const items = React.useMemo(() => suggest(q.trim(), { sections, hits }), [q, sections, hits]);
 
   React.useEffect(() => { setCursor(0); }, [q, hits.length]);
   React.useEffect(() => {
@@ -170,11 +126,6 @@ export default function CommandBar() {
         close();
         useWindowStore.getState().openAnother(r.route);
         return;
-      case 'handbook': close(); navigate(`/guide?article=${encodeURIComponent(r.articleId)}`); return;
-      case 'ask': close(); openGuideAsk(r.query); return;
-      case 'check': close(); openCheck(); return;
-      case 'changes': close(); openChanges(); return;
-      case 'note': close(); navigate(`/notes?new=${encodeURIComponent(r.text || 'Новая заметка')}`); return;
       case 'translate': {
         // Строка отдаёт текст Переводчику, а не переводит сама: перевод нужен
         // рядом с правкой, происхождением и памятью, а в одну строку это не влезет
@@ -187,18 +138,6 @@ export default function CommandBar() {
         close();
         addReminder({ at: r.at, text: r.text, href: window.location.hash.replace(/^#/, '') });
         addToast(`Напомню ${whenLabel(r.at)}: ${r.text}`, 'success');
-        return;
-      }
-      case 'meeting': {
-        // Окно события открывает сам Календарь: заводить встречу молча, одной
-        // строкой, нельзя — участников и ссылку человек ещё не назвал
-        close();
-        useCalendarStore.getState().setDraft({
-          kind: 'meeting', title: r.title || 'Встреча',
-          startsAt: r.at, endsAt: r.at + 30 * 60000,
-          remindMin: 5, visibility: 'project', source: 'assistant',
-        });
-        useWindowStore.getState().open('/calendar');
         return;
       }
       default: close();
@@ -228,7 +167,7 @@ export default function CommandBar() {
       <button type="button" aria-label="Закрыть строку" onClick={close}
         className="absolute inset-0 cursor-default fx-backdrop" />
 
-      <div role="dialog" aria-label="Спросить или найти"
+      <div role="dialog" aria-label="Поиск и команды"
         className="relative w-full max-w-xl fx-dialog overflow-hidden">
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-100 dark:border-slate-850">
           {q.trim().startsWith('/')
@@ -239,18 +178,11 @@ export default function CommandBar() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Спросить, найти или скомандовать — / для команд"
+            placeholder="Найти или скомандовать — / для команд"
             className="flex-1 bg-transparent text-sm text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           {busy && <span className="w-3 h-3 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin shrink-0" />}
         </div>
-
-        {context && (
-          <div className="px-4 py-1.5 text-2xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950
-                          border-b border-slate-100 dark:border-slate-850 truncate">
-            Открыто: <span className="font-semibold text-slate-700 dark:text-slate-300">{context}</span> — помощник это учтёт
-          </div>
-        )}
 
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-1.5">
           {items.length === 0 ? (
@@ -276,7 +208,7 @@ export default function CommandBar() {
                     i === cursor ? 'bg-slate-100 dark:bg-slate-800' : ''
                   }`}
                 >
-                  <ItemIcon icon={it.icon} name={it.title} />
+                  <ItemIcon icon={it.icon} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm text-slate-800 dark:text-slate-150 truncate">{it.title}</span>
                     <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">{it.subtitle}</span>

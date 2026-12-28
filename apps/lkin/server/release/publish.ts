@@ -34,7 +34,6 @@ export async function build(app: string, out: string): Promise<void> {
   const steps: [string, string[]][] = [
     ['страницы программы', ['node_modules/vite/bin/vite.js', 'build', '--outDir', out, '--emptyOutDir']],
     ['сервер', bundle('server.ts', 'server.cjs')],
-    ['разбор XML', bundle('server/equipmentXmlWorker.ts', '.equipment-xml-worker.cjs')],
   ];
   for (const [what, [script, ...args]] of steps) await new Promise<void>((resolve, reject) => {
     let tail = '';

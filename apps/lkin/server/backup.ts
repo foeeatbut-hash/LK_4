@@ -22,6 +22,7 @@ import crypto from 'crypto';
 import type { Express, Request, Response } from 'express';
 import * as XLSX from 'xlsx';
 import { snapshotSqlite } from './sqliteSafety.js';
+import { readSystems } from './equipment/tree.js';
 
 interface BackupDeps {
   app: Express;
@@ -305,10 +306,7 @@ export function initBackups(deps: BackupDeps) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tagRows.length ? tagRows : [{ 'Обозначение': '' }]), 'Теги');
 
       // Оборудование: плоская таблица параметров
-      const systems = await prisma.equipmentSystem.findMany({
-        where: { projectId: proj.id },
-        include: { monoblocks: { include: { components: { include: { tags: true } } } } },
-      });
+      const systems = await readSystems(prisma, proj.id);
       const eqRows: any[] = [];
       for (const s of systems) for (const mb of (s.monoblocks || [])) for (const c of (mb.components || [])) {
         let specs: any = {}; try { specs = c.specs ? JSON.parse(c.specs) : {}; } catch (_) {}

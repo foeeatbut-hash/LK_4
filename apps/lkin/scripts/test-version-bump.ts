@@ -9,7 +9,7 @@
  *  • `update`, `updateMany`, `upsert` (ветка update) поднимают версию на 1;
  *    ветка create версию не двигает (1 по умолчанию);
  *  • то же внутри интерактивной и массивной `$transaction`;
- *  • явная версия в данных (`withBump`, сверка) уважается — двойного роста нет;
+ *  • явная версия в данных (сверка) уважается — двойного роста нет;
  *  • `keepVersion` — без роста, метка не уходит в базу;
  *  • модель вне списка (у ProjectTagPolicy своя «version» — номер настроек) не затронута;
  *  • перенос карточки тега по холсту версию не двигает, правка поля — двигает;
@@ -22,7 +22,6 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
 import { VERSIONED_MODELS, keepVersion, withVersionBump } from '../server/versionBump.js';
-import { withBump, bumpElementsOfTags } from '../server/equipmentVersion.js';
 import { writeTag } from '../server/tagWrite.js';
 import { traceDatabase } from '../server/diagnostics.js';
 import { setPrisma } from '../server/context.js';
@@ -55,6 +54,7 @@ const SPECS: Spec[] = [
   { model: 'Dictionary', delegate: 'dictionary', create: { id: 'dc1', projectId: 'p1', name: 'Словарь' }, field: 'name' },
   { model: 'DictionaryItem', delegate: 'dictionaryItem', create: { id: 'di1', dictionaryId: 'dc1', code: 'K', nameRu: 'Ключ' }, field: 'nameRu' },
   { model: 'TagTemplate', delegate: 'tagTemplate', create: { id: 'tt1', projectId: 'p1', schemaJson: '{}' }, field: 'schemaJson' },
+  { model: 'CatalogProduct', delegate: 'catalogProduct', create: { id: 'cp1', projectId: 'p1', brand: 'К-1' }, field: 'brand' },
 ];
 
 async function main() {
@@ -71,15 +71,15 @@ async function main() {
 
     // Список моделей совпадает со схемой: у каждой модели с `version Int @default(1)` расширение есть,
     // кроме двух, у кого «version» — своё доменное число (номер настроек и шаблона), а не версия записи,
-    // и ещё двух, у кого номер поднимает свой код записи: сотрудник (employeeAccess, departments) и стол (shellState).
+    // и ещё трёх, у кого номер поднимает свой код записи: сотрудник (employeeAccess, departments), стол (shellState) и настройки тегов (tags/service).
     // Новая модель с такой колонкой роняет проверку: её надо внести в список или в исключения сознательно
-    const OWN_VERSION = new Set(['ProjectTagPolicy', 'BlankTemplate', 'User', 'UserShellState']);
+    const OWN_VERSION = new Set(['ProjectTagPolicy', 'BlankTemplate', 'User', 'UserShellState', 'TagBook']);
     const schemaModels = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
       .filter((m) => /^\s*version\s+Int\s+@default\(1\)/m.test(m[2]) && !OWN_VERSION.has(m[1]))
       .map((m) => m[1]).sort();
     check('перечень моделей расширения — модели схемы с колонкой version Int @default(1), кроме исключений',
       JSON.stringify([...VERSIONED_MODELS].sort()) === JSON.stringify(schemaModels), { VERSIONED_MODELS, schemaModels });
-    check('в перечне 12 моделей', VERSIONED_MODELS.length === 12 && SPECS.length === 12);
+    check('в перечне 13 моделей', VERSIONED_MODELS.length === 13 && SPECS.length === 13);
 
     const versionOf = async (s: Spec) => (await raw[s.delegate].findUnique({ where: { id: s.create.id } })).version;
 
@@ -159,17 +159,12 @@ async function main() {
       check('ProjectTagPolicy (своя «version» — номер настроек) расширением не двигается', pol.version === 1 && after.version === 1, after.version);
     }
 
-    // ── Позиции: withBump и bumpElementsOfTags — рост один, не два ──
+    // ── Явная версия в данных: рост один, не два ──
     {
       const c = async () => (await raw.componentElement.findUnique({ where: { id: 'c1' } })).version;
       const base = await c();
-      await db.componentElement.update({ where: { id: 'c1' }, data: withBump({ name: 'бл1-а' }) });
-      check('withBump: версия позиции +1, а не +2', (await c()) === base + 1, await c());
-      // связь позиция–тег многие-ко-многим; пишем через raw: вложенная запись расширением не видна
-      await raw.componentElement.update({ where: { id: 'c1' }, data: { tags: { connect: { id: 't1' } } } });
-      const linkedBase = await c();
-      await bumpElementsOfTags(db, ['t1']);
-      check('bumpElementsOfTags: позиция тега +1, а не +2', (await c()) === linkedBase + 1, await c());
+      await db.componentElement.update({ where: { id: 'c1' }, data: { name: 'бл1-а', version: { increment: 1 } } });
+      check('явная версия: +1, а не +2', (await c()) === base + 1, await c());
     }
 
     // ── Тег: перенос карточки по холсту и правка поля ──

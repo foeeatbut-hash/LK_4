@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { guardedWrite } from './versionGuard.js';
 import { isDesignerProject, DESIGNER_PROJECT_READONLY_MESSAGE } from './portalProjects.js';
-import { issuedPositionsCount } from './tagRegistry.js';
+import { CODE_CHANGE_TIME, issuedCount, projectCodeChanged } from './tags/service.js';
 import { personName } from './personName.js';
 import { templatesUsing } from './blank/usage.js';
 import {
@@ -118,10 +118,10 @@ export async function recordFieldChanges(db: any, projectId: string, actor: Card
 export async function assertCodeMayChange(db: any, project: any, next: string): Promise<void> {
   const plain = (v: unknown) => String(v ?? '').trim().toUpperCase();
   if (plain(next) === plain(project.code)) return;
-  const issued = await issuedPositionsCount(db, project.id);
+  const issued = await issuedCount(db, project.id);
   if (!issued) return;
   throw new CardRefusal(409, 'PROJECT_CODE_LOCKED',
-    `Код проекта нельзя изменить: теги проекта уже выданы наружу (${issued}). Код «${project.code}» входит в каждый выданный тег, и документы у заказчика разошлись бы с LKIN. Сменить код после выдачи можно только миграцией тегов с журналом, а не в карточке проекта.`,
+    `Код проекта нельзя изменить: теги проекта уже выданы наружу (${issued}). Код «${project.code}» входит в каждый выданный тег, и документы у заказчика разошлись бы с LKIN.`,
     { issued });
 }
 
@@ -144,7 +144,7 @@ export async function saveProjectCard(prisma: any, input: {
   let plan: Array<{ code: string; was: string; became: string }> = [];
   try {
     const done = await guardedWrite(prisma, {
-      model: 'project', id: projectId, goneNoun: 'project', staleMessage: () => '',
+      model: 'project', id: projectId, goneNoun: 'project', staleMessage: () => '', transaction: 'code' in changes ? CODE_CHANGE_TIME : undefined,
       build: async (project, db) => {
         plan = [];
         if (project.system) throw new CardRefusal(400, 'PROJECT_SYSTEM', 'У служебного проекта карточки нет');
@@ -182,6 +182,8 @@ export async function saveProjectCard(prisma: any, input: {
           if (!count) await db.projectValue.create({ data: { ...where, value: p.became } });
         }
         await recordFieldChanges(db, projectId, actor, plan);
+        const code = plan.find((p) => p.code === 'code');
+        if (code) await projectCodeChanged(db, projectId, actor, code.was, code.became);
       },
     });
     return !!done;

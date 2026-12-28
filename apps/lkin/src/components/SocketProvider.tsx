@@ -6,8 +6,6 @@ import { isNewer } from '../../shared/versionCompare';
 import { useToastStore } from '../store/toastStore';
 import { useStore } from '../store/store';
 import { useNotificationStore } from '../store/notificationStore';
-import { useFeedbackStore } from '../store/feedbackStore';
-import { useChatStore } from '../store/chatStore';
 import { usePolicyStore } from '../store/policyStore';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useNavigate } from 'react-router-dom';
@@ -24,14 +22,12 @@ interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
   emitTagChange: (type: 'linked' | 'updated', tagId: string, details?: any) => void;
-  emitEquipmentConflict: (componentId: string, systemId: string, message: string, changeDetails: string) => void;
 }
 
 const SocketContext = createContext<SocketContextType>({
   socket: null,
   isConnected: false,
   emitTagChange: () => {},
-  emitEquipmentConflict: () => {}
 });
 
 export const useRealTimeSync = () => useContext(SocketContext);
@@ -241,8 +237,22 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     };
 
     // Шаблоны бланков или сделанные по ним документы изменили здесь или на другом компьютере
+    const handleEquipmentChanged = (data: { projectId?: string; op?: string; keys?: string[] }) => {
+      window.dispatchEvent(new CustomEvent('socket:equipment:changed', { detail: data }));
+    };
+
+    // Теги проекта изменили здесь или на другом компьютере; by — номер действия, своё окно его уже показало
+    const handleTagsChanged = (data: { projectId?: string; by?: string }) => {
+      window.dispatchEvent(new CustomEvent('socket:tags:changed', { detail: data }));
+    };
+
     const handleBlanksChanged = (data: { projectId?: string; templateId?: string }) => {
       window.dispatchEvent(new CustomEvent('socket:blanks:changed', { detail: data }));
+    };
+
+    // Записи каталога изменили здесь или на другом компьютере; projectId пуст — общая база
+    const handleCatalogChanged = (data?: { projectId?: string | null }) => {
+      window.dispatchEvent(new CustomEvent('socket:catalog:changed', { detail: data }));
     };
 
     const handleEntityIdsMigrated = (data: { migrationId: string; state?: 'APPLIED' | 'UNDONE' }) => {
@@ -253,30 +263,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       // Одно имя события объединяет локальную запись и серверную рассылку:
       // открытые окна перечитывают данные тем же безопасным путём.
       window.dispatchEvent(new CustomEvent('flux:e3-changed', { detail: data }));
-    };
-
-    const handleVdrChanged = (data: { projectId?: string; registerId?: string }) => {
-      window.dispatchEvent(new CustomEvent('socket:vdr:changed', { detail: data }));
-    };
-
-    const handleEquipmentConflict = (data: {
-      componentId: string;
-      systemId: string;
-      message: string;
-      changeDetails: string;
-    }) => {
-      window.dispatchEvent(new CustomEvent('socket:equipment:conflict', { detail: data }));
-
-      // Кликабельный тост: переход к урегулированию конфликта
-      addToast(
-        `🚨 ${data.message || 'Обнаружен конфликт оборудования! Нажмите для перехода к урегулированию.'}`,
-        'error',
-        () => {
-          localStorage.setItem('focusedConflictId', data.componentId);
-          localStorage.setItem('focusedConflictSystemId', data.systemId);
-          navigateRef.current('/equipment');
-        }
-      );
     };
 
     /**
@@ -317,22 +303,17 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('presence:offline', handlePresenceOff);
     activeSocket.on('tag:linked', handleTagLinked);
     activeSocket.on('tag:updated', handleTagUpdated);
-    activeSocket.on('equipment:conflict', handleEquipmentConflict);
     activeSocket.on('entity:changed', handleEntityChanged);
     activeSocket.on('shell:changed', handleShellChanged);
     activeSocket.on('project:changed', handleProjectChanged);
     activeSocket.on('blanks:changed', handleBlanksChanged);
+    activeSocket.on('equipment:changed', handleEquipmentChanged);
+    activeSocket.on('tags:changed', handleTagsChanged);
+    activeSocket.on('catalog:changed', handleCatalogChanged);
     activeSocket.on('entity:ids:migrated', handleEntityIdsMigrated);
     activeSocket.on('e3:changed', handleE3Changed);
-    activeSocket.on('vdr:changed', handleVdrChanged);
-    /**
-     * Обращение изменилось.
-     *
-     * Событие несёт только «что-то поменялось»: карточку из него не строим —
-     * присланному верить нельзя, да и права на видимость проверяет сервер.
-     * Открытые списки перечитают себя сами, а счётчик пересчитается из базы.
-     */
-    const handleFeedback = () => useFeedbackStore.getState().touched();
+    // В «Ошибки» пришли новые записи или администратор за другим компьютером разобрал старую
+    const handleErrors = () => window.dispatchEvent(new Event('socket:errors:changed'));
 
     /**
      * Администратор изменил доступ — перечитываем его немедленно.
@@ -351,11 +332,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       if (useDepartmentStore.getState().loaded) void useDepartmentStore.getState().load();
     };
     activeSocket.on('departments:changed', handleDepartments);
-    activeSocket.on('feedback:changed', handleFeedback);
-    activeSocket.on('feedback:unread', handleFeedback);
-    // Переписка слушается ОБЩИМ сокетом и всегда, а не только при открытом
-    // Мессенджере: своего соединения у чата больше нет
-    useChatStore.getState().bindSocket(activeSocket, userId);
+    activeSocket.on('errors:changed', handleErrors);
 
     return () => {
       clearInterval(recheckTimer);
@@ -367,21 +344,20 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('presence:offline', handlePresenceOff);
       activeSocket.off('tag:linked', handleTagLinked);
       activeSocket.off('tag:updated', handleTagUpdated);
-      activeSocket.off('equipment:conflict', handleEquipmentConflict);
       activeSocket.off('entity:changed', handleEntityChanged);
       activeSocket.off('shell:changed', handleShellChanged);
       activeSocket.off('project:changed', handleProjectChanged);
       activeSocket.off('blanks:changed', handleBlanksChanged);
+      activeSocket.off('equipment:changed', handleEquipmentChanged);
+      activeSocket.off('tags:changed', handleTagsChanged);
+      activeSocket.off('catalog:changed', handleCatalogChanged);
       activeSocket.off('entity:ids:migrated', handleEntityIdsMigrated);
       activeSocket.off('e3:changed', handleE3Changed);
-      activeSocket.off('vdr:changed', handleVdrChanged);
       activeSocket.off('notify:new', handleNotify);
       activeSocket.off('capabilities:changed', handleCapabilities);
       activeSocket.off('connect', handleCapabilities);
       activeSocket.off('departments:changed', handleDepartments);
-      activeSocket.off('feedback:changed', handleFeedback);
-      activeSocket.off('feedback:unread', handleFeedback);
-      useChatStore.getState().unbindSocket(activeSocket);
+      activeSocket.off('errors:changed', handleErrors);
       activeSocket.disconnect();
     };
   }, [addToast, userId, token, sessionKey]);
@@ -394,13 +370,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     socket.emit(eventName, { tagId, timestamp: new Date().toISOString(), details });
   };
 
-  const emitEquipmentConflict = (componentId: string, systemId: string, message: string, changeDetails: string) => {
-    if (!socket) return;
-    socket.emit('equipment:conflict', { componentId, systemId, message, changeDetails });
-  };
-
   return (
-    <SocketContext.Provider value={{ socket, isConnected, emitTagChange, emitEquipmentConflict }}>
+    <SocketContext.Provider value={{ socket, isConnected, emitTagChange }}>
       {children}
     </SocketContext.Provider>
   );

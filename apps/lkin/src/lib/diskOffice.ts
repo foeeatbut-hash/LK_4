@@ -94,6 +94,10 @@ export const withSuffix = (name: string, suffix: string) => name.replace(/(\.[^.
 
 export const parentRef = (ref: WindowsFileRef): WindowsFileRef => ({ rootId: ref.rootId, relativePath: ref.relativePath.split('/').slice(0, -1).join('/') });
 
+const ROOTS: Record<string, string> = { desktop: 'Рабочий стол', documents: 'Документы', downloads: 'Загрузки' };
+/** Имя папки для человека: «Документы › Отчёты» */
+export const folderTitle = (ref: WindowsFileRef): string => [ROOTS[ref.rootId] || ref.rootId, ...ref.relativePath.split('/').filter(Boolean)].join(' › ');
+
 /** Папка, открытая в Проводнике. Места в базе (`srv-…`) — не папка компьютера: тогда рабочий стол */
 export const currentDiskFolder = (): WindowsFileRef | null => {
   const work = currentWorkFolder();

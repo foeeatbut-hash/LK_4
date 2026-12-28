@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import express from 'express';
 import JSZip from 'jszip';
 import { NEW_DB_FILE } from './build-mariadb-sql';
-import { PASSPORT, seedBlanks } from './blankSeed';
+import { EL, PASSPORT, seedBlanks, setPower } from './blankSeed';
 import { fixtureServers, makeFixture } from './mysqlFixture';
 
 const require = createRequire(__filename);
@@ -66,29 +66,29 @@ async function suite(label: string, raw: any) {
     say('установка стоит под своим именем', pos('AHU-1')?.cls === 'УСТАНОВКА' && pos('AHU-1')?.name === 'П1', pos('AHU-1'));
     say('характеристики с числом заполненных', JSON.stringify(r.body.params.find((p: any) => p.cls === 'ШКАФ' && p.key === 'Номинальный ток')) === JSON.stringify({ cls: 'ШКАФ', group: 'Питание', key: 'Номинальный ток', unit: 'А', filled: 1, total: 2 }), r.body.params);
     const links = async (key: string) => (await call('GET', `${B}/links?key=${encodeURIComponent(key)}`)).body.links;
-    say('шкаф внутри установки управляет её приборами', JSON.stringify(await links('el:e-cab')) === JSON.stringify([{ key: 'el:e-fan', origin: 'inside' }, { key: 'el:e-valve', origin: 'inside' }, { key: 'el:e-drive', origin: 'inside' }]), await links('el:e-cab'));
-    say('подвешенное на холсте тегов', JSON.stringify(await links('tag:t-far')) === JSON.stringify([{ key: 'el:e-fan2', origin: 'canvas' }]), await links('tag:t-far'));
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan', 'el:e-fan2'] });
-    say('отмечено руками', (await links('el:e-cab')).map((l: any) => `${l.key} ${l.origin}`).join() === 'el:e-fan hand,el:e-fan2 hand', await links('el:e-cab'));
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan'] });
-    say('снятая связь внутри установки не возвращается после следующей правки', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan', await links('el:e-cab'));
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: [] });
-    say('можно убрать все связи', (await links('el:e-cab')).length === 0, await links('el:e-cab'));
+    say('шкаф внутри установки управляет её приборами', JSON.stringify(await links(EL.cab)) === JSON.stringify([{ key: EL.fan, origin: 'inside' }, { key: EL.valve, origin: 'inside' }, { key: EL.drive, origin: 'inside' }]), await links(EL.cab));
+    say('подвешенное на холсте тегов', JSON.stringify(await links('tag:t-far')) === JSON.stringify([{ key: EL.fan2, origin: 'canvas' }]), await links('tag:t-far'));
+    await call('PUT', `${B}/links`, { from: EL.cab, to: [EL.fan, EL.fan2] });
+    say('отмечено руками', (await links(EL.cab)).map((l: any) => `${l.key} ${l.origin}`).join() === `${EL.fan} hand,${EL.fan2} hand`, await links(EL.cab));
+    await call('PUT', `${B}/links`, { from: EL.cab, to: [EL.fan] });
+    say('снятая связь внутри установки не возвращается после следующей правки', (await links(EL.cab)).map((l: any) => l.key).join() === EL.fan, await links(EL.cab));
+    await call('PUT', `${B}/links`, { from: EL.cab, to: [] });
+    say('можно убрать все связи', (await links(EL.cab)).length === 0, await links(EL.cab));
     // Двое правят один шкаф: каждый видел своё, правки не стирают друг друга
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: [], to: ['el:e-fan2'] });
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: [], to: ['el:e-fan'] });
-    say('связь, добавленная соседом, не считается убранной', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan,el:e-fan2', await links('el:e-cab'));
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', was: ['el:e-fan'], to: [] });
-    say('снята только та связь, которую снял человек', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan2', await links('el:e-cab'));
+    await call('PUT', `${B}/links`, { from: EL.cab, was: [], to: [EL.fan2] });
+    await call('PUT', `${B}/links`, { from: EL.cab, was: [], to: [EL.fan] });
+    say('связь, добавленная соседом, не считается убранной', (await links(EL.cab)).map((l: any) => l.key).join() === `${EL.fan},${EL.fan2}`, await links(EL.cab));
+    await call('PUT', `${B}/links`, { from: EL.cab, was: [EL.fan], to: [] });
+    say('снята только та связь, которую снял человек', (await links(EL.cab)).map((l: any) => l.key).join() === EL.fan2, await links(EL.cab));
     const codes: number[] = [];
-    for (let n = 0; n < 12; n++) codes.push(...(await Promise.all([0, 1, 2, 3].map((q) => call('PUT', `${B}/links`, q % 2 ? { from: 'el:e-cab', was: n % 2 ? ['el:e-fan'] : [], to: n % 2 ? [] : ['el:e-fan'] } : { from: 'el:e-cab', was: n % 2 ? ['el:e-valve'] : [], to: n % 2 ? [] : ['el:e-valve'] })))).map((x) => x.status));
+    for (let n = 0; n < 12; n++) codes.push(...(await Promise.all([0, 1, 2, 3].map((q) => call('PUT', `${B}/links`, q % 2 ? { from: EL.cab, was: n % 2 ? [EL.fan] : [], to: n % 2 ? [] : [EL.fan] } : { from: EL.cab, was: n % 2 ? [EL.valve] : [], to: n % 2 ? [] : [EL.valve] })))).map((x) => x.status));
     say('одновременные сохранения связей проходят без ошибок', codes.every((c) => c === 200), codes);
-    say('после них остались связи обоих', (await links('el:e-cab')).map((l: any) => l.key).join() === 'el:e-fan2', await links('el:e-cab'));
+    say('после них остались связи обоих', (await links(EL.cab)).map((l: any) => l.key).join() === EL.fan2, await links(EL.cab));
     const twins = await Promise.all([1, 2, 3, 4].map(() => call('POST', B, { name: 'Общий', format: 'excel' })));
     say('одновременно созданные шаблоны получают разные имена', twins.map((x) => x.body?.template?.name).sort().join() === 'Общий,Общий (2),Общий (3),Общий (4)', twins.map((x) => x.body?.template?.name || x.body));
     const extra = { in: twins.map((x) => String(x.body?.template?.id)) };
     await raw.blankDocBody.deleteMany({ where: { templateId: extra } }); await raw.blankDocTemplate.deleteMany({ where: { id: extra } });
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan', 'el:e-fan2'] });
+    await call('PUT', `${B}/links`, { from: EL.cab, to: [EL.fan, EL.fan2] });
     await call('PUT', `${B}/links`, { from: 'tag:t-far', to: [] });
     say('убранная связь с холста не возвращается', (await links('tag:t-far')).length === 0);
 
@@ -110,19 +110,19 @@ async function suite(label: string, raw: any) {
     say('чужая правка настроек замечена', (await call('PUT', `${B}/${tpl.id}`, { rulesRev: 1, name: 'Х' })).status === 409);
 
     // ── Осмотр и план ──
-    r = await call('POST', `${B}/${tpl.id}/inspect`, { keys: ['el:e-cab'] });
+    r = await call('POST', `${B}/${tpl.id}/inspect`, { keys: [EL.cab] });
     say('осмотр: значения, вопросы, без бед', r.body.problems === 0 && r.body.chips.find((c: any) => c.raw === 'it.[Номинальный ток] | unit')?.value === '63 А' && r.body.questions[0]?.text === 'Место' && r.body.fileName === 'Паспорт ШУ-01 ПР-07.docx', r.body);
-    r = await call('POST', `${B}/${tpl.id}/plan`, { keys: ['el:e-cab', 'el:e-cab2', 'el:нет'] });
+    r = await call('POST', `${B}/${tpl.id}/plan`, { keys: [EL.cab, EL.cab2, 'el:нет'] });
     say('план: у второго шкафа не хватает тока', r.body.rows.length === 2 && r.body.rows[0].missing.length === 0 && r.body.rows[1].missing[0].text === 'ШУ-02, номинальный ток: не заполнено', r.body.rows);
-    say('просмотр на диск не пишет', (await textOf((await call('POST', `${B}/${tpl.id}/sample`, { keys: ['el:e-cab2'] })).bytes)).includes('ШУ-02') && fs.readdirSync(desk).length === 0);
+    say('просмотр на диск не пишет', (await textOf((await call('POST', `${B}/${tpl.id}/sample`, { keys: [EL.cab2] })).bytes)).includes('ШУ-02') && fs.readdirSync(desk).length === 0);
 
-    r = await call('POST', `${B}/${tpl.id}/sample`, { keys: ['el:e-cab2'], show: true });
+    r = await call('POST', `${B}/${tpl.id}/sample`, { keys: [EL.cab2], show: true });
     const shown = r.body.ref && `root=${r.body.ref.rootId}&path=${encodeURIComponent(r.body.ref.relativePath)}`;
     say('просмотр открывается в окне Офиса и только для чтения', r.body.name?.endsWith('.docx') && (await textOf((await call('GET', `/api/office/disk/open?${shown}`)).bytes)).includes('ШУ-02') && (await call('GET', `/api/office/disk/meta?${shown}`)).body.writable === false, r.body);
     say('чужой просмотр не открыть', (await call('GET', `/api/office/disk/open?${shown}`, undefined, { 'x-who': 'reader' })).status >= 400);
     r = await call('GET', `${B}/${tpl.id}/sketch`);
     say('вид страницы для галереи', r.body.body?.length > 2 && JSON.stringify(r.body).includes('"chip":true'), r.body);
-    r = await call('POST', `${B}/try`, { keys: ['el:e-cab'], mode: 'each', rowMark: '#row it.links.КЛАПАН', exprs: ['it.tag', 'row.tag', '#row it.links', "#show it.[Номинальный ток] > 60", 'it.[Нет такой]', 'items.tag'] });
+    r = await call('POST', `${B}/try`, { keys: [EL.cab], mode: 'each', rowMark: '#row it.links.КЛАПАН', exprs: ['it.tag', 'row.tag', '#row it.links', "#show it.[Номинальный ток] > 60", 'it.[Нет такой]', 'items.tag'] });
     const [a1, a2, a3, a4, a5, a6] = r.body.tried || [];
     say('значения для панели: позиция, строка, список, условие, ошибки', a1?.text === 'ШУ-01' && a2 && /^\d+: /.test(a3?.text) && a4?.text === 'да' && a5?.empty && a5.problems[0]?.level === 'warn' && a6?.problems[0]?.level === 'error', r.body);
     say('читать значения можно без права на шаблоны', (await call('POST', `${B}/try`, { keys: [], exprs: [] }, { 'x-who': 'reader' })).status === 200);
@@ -132,12 +132,12 @@ async function suite(label: string, raw: any) {
     // ── Сделать документы ──
     fs.mkdirSync(path.join(desk, 'Бланки'));
     const folder = { rootId: 'desktop', relativePath: 'Бланки' };
-    r = await call('POST', `${B}/${tpl.id}/make`, { keys: ['el:e-cab', 'el:e-cab2'], folder, answers: { Место: 'венткамера' } });
+    r = await call('POST', `${B}/${tpl.id}/make`, { keys: [EL.cab, EL.cab2], folder, answers: { Место: 'венткамера' } });
     say('сделан один, второй пропущен с причиной', r.body.rows.map((x: any) => x.status).join() === 'made,skipped' && r.body.rows[1].missing.length === 1, r.body);
     const file = path.join(desk, 'Бланки', 'Паспорт ШУ-01 ПР-07.docx');
     const text = await textOf(fs.readFileSync(file));
     say('в файле данные проекта с ручной правкой инженера', text.includes('венткамера') && text.includes('В-01') && text.includes('11') && !text.includes('7,5'), text);
-    r = await call('POST', `${B}/${tpl.id}/make`, { keys: ['el:e-cab2'], folder, onEmpty: 'line' });
+    r = await call('POST', `${B}/${tpl.id}/make`, { keys: [EL.cab2], folder, onEmpty: 'line' });
     say('пустое линией: документ сделан', r.body.rows[0].status === 'made' && (await textOf(fs.readFileSync(path.join(desk, 'Бланки', 'Паспорт ШУ-02 ПР-07.docx')))).includes('____'));
 
     // ── Изменилось ──
@@ -146,7 +146,7 @@ async function suite(label: string, raw: any) {
     say('список сделанного', madeList.length === 2 && mine.here && mine.ref.relativePath.endsWith('Паспорт ШУ-01 ПР-07.docx') && mine.by === 'Анна', madeList);
     const state = async () => (await call('POST', `${B}/made/check`, { ids: [mine.id] })).body.checks[0];
     say('данные те же', (await state()).state === 'ok', await state());
-    await raw.componentElement.update({ where: { id: 'e-fan' }, data: { overrides: JSON.stringify({ 'Двигатель||Мощность': '15' }) } });
+    await setPower(raw, '15');
     let st = await state();
     say('изменилось: было и стало', st.state === 'changed' && JSON.stringify(st.changes) === JSON.stringify([{ label: 'В-01: Мощность', from: '11', to: '15' }]), st);
     // Человек дописал свой текст: обновиться должно только значение
@@ -161,10 +161,10 @@ async function suite(label: string, raw: any) {
     const z2 = await JSZip.loadAsync(fs.readFileSync(file));
     z2.file('word/document.xml', (await z2.file('word/document.xml')!.async('string')).replace('>15<', '>15 (по месту)<'));
     fs.writeFileSync(file, await z2.generateAsync({ type: 'nodebuffer' }));
-    await raw.componentElement.update({ where: { id: 'e-fan' }, data: { overrides: JSON.stringify({ 'Двигатель||Мощность': '18' }) } });
+    await setPower(raw, '18');
     r = await call('POST', `${B}/made/${mine.id}/update`, {});
     say('переписанное человеком осталось', r.body.ok && (await textOf(fs.readFileSync(file))).includes('15 (по месту)'), r.body);
-    await call('PUT', `${B}/links`, { from: 'el:e-cab', to: ['el:e-fan'] });
+    await call('PUT', `${B}/links`, { from: EL.cab, to: [EL.fan] });
     st = await state();
     say('изменился состав строк', st.reshaped && st.state === 'changed', st);
     r = await call('POST', `${B}/made/${mine.id}/update`, {});
@@ -197,7 +197,7 @@ async function suite(label: string, raw: any) {
     say('возврат редакции', r.body.template?.rev === 3 && (await call('GET', `/api/office/disk/open?${at}`)).bytes.equals(src), r.body);
 
     await call('DELETE', `${B}/${tpl.id}`);
-    say('шаблон в корзине не заполняется', (await call('POST', `${B}/${tpl.id}/make`, { keys: ['el:e-cab'], folder })).status === 409 && (await call('POST', `${B}/${tpl.id}/restore`, {})).status === 200);
+    say('шаблон в корзине не заполняется', (await call('POST', `${B}/${tpl.id}/make`, { keys: [EL.cab], folder })).status === 409 && (await call('POST', `${B}/${tpl.id}/restore`, {})).status === 200);
     say('окна узнают об изменениях', events.includes('blanks:changed'));
     r = await call('POST', `${B}/script`, { text: PASSPORT });
     say('код из чата сразу показывает страницу', !!r.body.script && r.body.sketch?.body.length > 2, r.body.error);

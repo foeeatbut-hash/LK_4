@@ -16,7 +16,7 @@ import { compositionOf } from '../../equipment/composition';
 import { modelOf } from '../../equipment/classes';
 
 export interface RowComponent {
-  id: string; itemCode: string; name: string; equipType: string;
+  id: string; itemCode: string; name: string; equipType: string; model?: string;
   specs?: string; overrides?: string;
   tags?: { id?: string; identifier: string }[];
   role?: string;
@@ -66,7 +66,7 @@ export function rowsOfSystem(
       manual: !!c.manual,
       sourceOrder: c.sourceOrder ?? null,
       sourceKind: c.sourceKind ?? null,
-      model: modelOf(c.specs),
+      model: c.model || modelOf(c.specs),
     })));
 }
 

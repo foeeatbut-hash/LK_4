@@ -3,10 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
-import { VEZA_SAMPLE_XML } from './fixtures/veza.js';
-import { parseVezaXml } from '../server/vezaXml.js';
-import { detectEquipType } from '../server/equipmentParser.js';
-import { importEquipmentToDB } from '../server/equipmentImport.js';
 import { nextFieldId, nextProjectEntityId, nextProjectId, withEntityIds } from '../server/entityIds.js';
 
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
@@ -77,19 +73,7 @@ async function main() {
     assert.equal(tries, 4);
     await assert.rejects(withEntityIds(a, async () => { throw new Error('ошибка записи'); }), /ошибка записи/, 'другая ошибка не повторяется');
 
-    const importProjectId = await nextProjectId(a);
-    await a.project.create({ data: { id: importProjectId, name: 'Проект импорта' } });
-    const parsed = parseVezaXml(VEZA_SAMPLE_XML, detectEquipType);
-    const importResult = await importEquipmentToDB(a, importProjectId, 'AHU', 'synthetic.xml', { units: [parsed.units[0]] } as any, 'wait');
-    const importedSystem = await a.equipmentSystem.findFirst({ where: { projectId: importProjectId } });
-    const importedMono = await a.monoblock.findFirst({ where: { systemId: importedSystem.id } });
-    const importedComponent = await a.componentElement.findFirst({ where: { monoblockId: importedMono.id } });
-    assert.match(importedSystem.id, new RegExp(`^${importProjectId}-SYS-\\d{6}$`));
-    assert.match(importedMono.id, new RegExp(`^${importProjectId}-MB-\\d{6}$`));
-    assert.match(importedComponent.id, new RegExp(`^${importProjectId}-EQ-\\d{6}$`));
-    assert.ok(importResult.newBlocks > 0, 'вложенный импорт оборудования использует project scoped IDs');
-
-    console.log('✓ entity IDs: collision skip, concurrent SQLite allocations, project prefixes, nested transaction and equipment import writes');
+    console.log('✓ entity IDs: collision skip, concurrent SQLite allocations, project prefixes, nested transaction writes');
   } finally {
     await Promise.all([a.$disconnect(), b.$disconnect()]);
     fs.rmSync(dir, { recursive: true, force: true });

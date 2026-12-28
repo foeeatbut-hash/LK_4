@@ -1,8 +1,0 @@
-@import "../../../../src/index.css";
-@source "../../../../src";
-@source ".";
-
-html, body, #mount {
-  height: 100%;
-  overflow: hidden;
-}

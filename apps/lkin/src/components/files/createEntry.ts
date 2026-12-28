@@ -4,7 +4,7 @@
  * не разошлись; меню и окно имени — в `CreatePanel.tsx`.
  */
 import { blankBytes } from '../../lib/blankFiles';
-import { zip } from '../../../feedback/zip';
+import { zip } from '../../../shared/zip';
 import { bytesToBase64, type WindowsFileEntry, type WindowsFileRef, type WindowsFilesRequest, type WindowsFilesResponse } from '../../lib/windowsFiles';
 
 /** Осталось от прежних черновиков: оба значения создают настоящий файл в папке. */

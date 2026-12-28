@@ -84,7 +84,7 @@ export interface TranslateDeps {
  * переносил в свой проект и удалял чужие термины и сегменты, а закреплённый
  * термин снимал с замка одним полем locked:false (C17). Теперь:
  *  - запись из невидимого проекта — «не найдена»;
- *  - править и удалять — автору или по праву «Справочники и шаблоны»
+ *  - править и удалять — автору или по праву «Общий словарь перевода»
  *    (dictionaries.manage);
  *  - снять замок с термина — только по этому праву.
  */
@@ -104,7 +104,7 @@ async function mayChange(req: Request, deps: TranslateDeps, row: { authorId?: st
   return canManage(req, deps);
 }
 
-const NOT_YOURS = 'Чужую запись меняет её автор или сотрудник с правом «Справочники и шаблоны»';
+const NOT_YOURS = 'Чужую запись меняет её автор или сотрудник с правом «Общий словарь перевода»';
 
 /** Языки из запроса: только ru/en/zh; пустое — значение по умолчанию (C2). */
 function langPair(from: unknown, to: unknown): { fromLang: string; toLang: string } | null {
@@ -151,7 +151,7 @@ export function registerTranslateRoutes(app: Express, deps: TranslateDeps = {}):
         // только тем же запросом, явно, и только по праву
         if (has.locked && b.locked !== false) return sendError(res, new Error('Термин закреплён'), 409);
         if (has.locked && !(await canManage(req, deps))) {
-          return sendError(res, new Error('Снять закрепление может сотрудник с правом «Справочники и шаблоны»'), 403);
+          return sendError(res, new Error('Снять закрепление может сотрудник с правом «Общий словарь перевода»'), 403);
         }
         // Автор записи не меняется при правке
         const item = await prisma.termEntry.update({ where: { id: has.id }, data: { ...data, authorId: has.authorId ?? data.authorId } });
@@ -223,7 +223,7 @@ export function registerTranslateRoutes(app: Express, deps: TranslateDeps = {}):
         if (has) {
           if (has.dst !== dst) {
             // C17 (V2): чужой перевод этим путём тоже не переписывается — только автор
-            // или по праву «Справочники и шаблоны»; автор записи при правке не меняется
+            // или по праву «Общий словарь перевода»; автор записи при правке не меняется
             if (!(await mayChange(req, deps, has))) { kept++; continue; }
             await prisma.tmUnit.update({
               where: { id: has.id },

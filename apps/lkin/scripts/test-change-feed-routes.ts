@@ -6,10 +6,10 @@
  * сервере (`withChangeFeed` + рост версии). Звено входа повторяет server.ts: личность —
  * в `authUser` и в `runWithActor`, поэтому автор в журнале — тот, кто прислал запрос.
  *
- *  • отказ по версии (правка и удаление проекта, правка пункта справочника) несёт
+ *  • отказ по версии (правка и удаление проекта) несёт
  *    `changedBy: { userId, name, at }` — последнего автора записи из журнала, а не свой;
  *  • запись «системы» (без автора) и запись до журнала — `changedBy: null`, отказ тот же;
- *  • удаление пункта справочника с потомками и проекта с содержимым оставляет строки удаления
+ *  • удаление проекта с содержимым оставляет строки удаления
  *    детей — от имени удалившего;
  *  • record-origin: автор и время из строки `create`; запись до журнала — из колонок
  *    `createdAt`/`createdById`; нет записи — пусто; чужая закрытая запись — 404; чужая модель — 400.
@@ -29,7 +29,6 @@ import { setDialect } from '../server/ddl.js';
 import { withVersionBump } from '../server/versionBump.js';
 import { prepareChangeFeed, runWithActor, withChangeFeed } from '../server/changeFeed.js';
 import { registerProjectRoutes } from '../server/routes/projects.js';
-import { registerDictionaryRoutes } from '../server/routes/dictionaries.js';
 import { registerRecordOriginRoutes } from '../server/routes/recordOrigin.js';
 import { ensureOpenTable } from '../server/openRecords.js';
 
@@ -90,7 +89,6 @@ async function main() {
       return runWithActor({ userId: id, userName: p.name }, next);
     });
     registerProjectRoutes(app, { enforce: async () => true, notifyAll: async () => {} });
-    registerDictionaryRoutes(app);
     registerRecordOriginRoutes(app);
     // Тело, прочитанное потоком (express.raw — так сохраняются файлы Office): автор не должен теряться на чтении тела
     app.put('/api/test-raw/:id', express.raw({ type: () => true, limit: '5mb' }), async (req, res) => {
@@ -133,38 +131,22 @@ async function main() {
       check('удаление проекта по чужой версии — 409 с changedBy', del.status === 409 && del.body.changedBy?.userId === 'u-ivanov' && del.body.code === 'VERSION_CONFLICT', del);
       check('проект цел после отказа', !!(await raw.project.findUnique({ where: { id: 'P1' } })));
 
-      // Правка пункта справочника
-      const catV = (await raw.dictionaryItem.findUnique({ where: { id: 'cat-a' } })).version;
-      const itemOk = await send('PUT', '/api/dictionaries/items/cat-a', { nameRu: 'Категория А (Петрова)', expectedVersion: catV }, 'u-petrova');
-      check('пункт: правка Петровой — 200', itemOk.status === 200, itemOk);
-      const itemStale = await send('PUT', '/api/dictionaries/items/cat-a', { nameRu: 'Не пройдёт', expectedVersion: catV }, 'u-sidorov');
-      check('пункт: чужая версия — 409 с changedBy Петровой', itemStale.status === 409 && itemStale.body.changedBy?.userId === 'u-petrova', itemStale);
-      const itemDelStale = await send('DELETE', `/api/dictionaries/items/cat-a?expectedVersion=${catV}`, undefined, 'u-sidorov');
-      check('пункт: удаление по чужой версии — 409 с changedBy, потомки целы', itemDelStale.status === 409 && itemDelStale.body.changedBy?.userId === 'u-petrova' && (await raw.dictionaryItem.count({ where: { dictionaryId: 'D1' } })) === 4, itemDelStale);
-
       // Запись «системы» (вне запроса): автора нет — changedBy null, отказ прежний
-      const sysV = (await raw.dictionaryItem.findUnique({ where: { id: 'opt-a1' } })).version;
-      await db.dictionaryItem.update({ where: { id: 'opt-a1' }, data: { nameRu: 'Системная правка' } });
-      const sysStale = await send('PUT', '/api/dictionaries/items/opt-a1', { nameRu: 'Не пройдёт', expectedVersion: sysV }, 'u-sidorov');
+      const sysV = (await raw.project.findUnique({ where: { id: 'P2' } })).version;
+      await db.project.update({ where: { id: 'P2' }, data: { description: 'Системная правка' } });
+      const sysStale = await send('PUT', '/api/projects/P2', { name: 'Не пройдёт', expectedVersion: sysV }, 'u-petrova');
       check('запись без автора («система»): 409, changedBy null', sysStale.status === 409 && sysStale.body.changedBy === null && sysStale.body.code === 'VERSION_CONFLICT', sysStale);
 
-      // Запись, заведённая до журнала: строк нет — changedBy null
-      await raw.dictionaryItem.update({ where: { id: 'opt-a2' }, data: { version: { increment: 1 } } });
-      const oldStale = await send('PUT', '/api/dictionaries/items/opt-a2', { nameRu: 'Не пройдёт', expectedVersion: 1 }, 'u-sidorov');
+      // Запись, заведённая и изменённая до журнала: строк нет — changedBy null
+      await raw.project.create({ data: { id: 'P-old', name: 'До журнала', version: 2 } });
+      const oldStale = await send('PUT', '/api/projects/P-old', { name: 'Не пройдёт', expectedVersion: 1 }, 'u-petrova');
       check('запись до журнала: 409, changedBy null', oldStale.status === 409 && oldStale.body.changedBy === null, oldStale);
+
     }
 
     // ── Каскады: строки удаления детей ──
     console.log('\n── каскады');
     {
-      const cat = await raw.dictionaryItem.findUnique({ where: { id: 'cat-a' } });
-      const del = await send('DELETE', `/api/dictionaries/items/cat-a?expectedVersion=${cat.version}`, undefined, 'u-ivanov');
-      check('пункт справочника с потомками удалён', del.status === 200 && (await raw.dictionaryItem.count({ where: { dictionaryId: 'D1' } })) === 0, del);
-      const rows = await raw.changeFeed.findMany({ where: { model: 'DictionaryItem', kind: 'delete' }, orderBy: { seq: 'asc' } });
-      check('журнал: строки удаления пункта и всех трёх потомков, от Иванова, с проектом',
-        JSON.stringify(rows.map((r: any) => r.recordId).sort()) === JSON.stringify(['cat-a', 'opt-a1', 'opt-a2', 'sub-a2x'])
-        && rows.every((r: any) => r.userId === 'u-ivanov' && r.projectId === 'P1'), rows);
-
       const p2 = await raw.project.findUnique({ where: { id: 'P2' } });
       await raw.tag.create({ data: { id: 'T2', identifier: 'P2-1', projectId: 'P2', codeKey: 'P2-1' } });
       const p1 = await raw.project.findUnique({ where: { id: 'P1' } });
@@ -189,12 +171,10 @@ async function main() {
     // ── record-origin ──
     console.log('\n── record-origin');
     {
-      await send('POST', '/api/projects/P2/dictionaries/D3/items', { code: 'x', nameRu: 'x' }, 'u-petrova'); // справочника нет — 404, ничего не создаёт
-      await raw.dictionary.create({ data: { id: 'D3', projectId: 'P2', name: 'Прочий' } });
-      const made = await send('POST', '/api/projects/P2/dictionaries/D3/items', { code: 'n1', nameRu: 'Новый пункт' }, 'u-petrova');
-      const newId = made.body?.item?.id as string;
-      check('пункт создан Петровой через маршрут', made.status === 200 && !!newId, made);
-      const o = await send('GET', `/api/record-origin?model=DictionaryItem&id=${encodeURIComponent(newId)}`, undefined, 'u-petrova');
+      const made = await send('POST', '/api/projects', { name: 'Новый проект' }, 'u-petrova');
+      const newId = made.body?.project?.id as string;
+      check('проект создан Петровой через маршрут', made.status === 200 && !!newId, made);
+      const o = await send('GET', `/api/record-origin?model=Project&id=${encodeURIComponent(newId)}`, undefined, 'u-petrova');
       check('record-origin: автор и время — из строки create журнала',
         o.status === 200 && o.body.createdBy?.userId === 'u-petrova' && o.body.createdBy?.name === 'Петрова А. А.' && nearNow(o.body.createdAt) && Object.keys(o.body).sort().join() === 'createdAt,createdBy', o);
 
@@ -213,7 +193,7 @@ async function main() {
       const noId = await send('GET', '/api/record-origin?model=Tag', undefined, 'u-petrova');
       check('record-origin: без id — 400', noId.status === 400, noId);
       // Проект P2 закрыт составом (в нём только Петрова): Сидоров (не администратор) записи не видит
-      const hidden = await send('GET', `/api/record-origin?model=DictionaryItem&id=${encodeURIComponent(newId)}`, undefined, 'u-sidorov');
+      const hidden = await send('GET', `/api/record-origin?model=Tag&id=T2`, undefined, 'u-sidorov');
       check('record-origin: запись закрытого проекта чужому — 404, без автора', hidden.status === 404 && !hidden.body.createdBy, hidden);
     }
     console.log(`\nЖурнал изменений в маршрутах: ${checks} проверок пройдено`);

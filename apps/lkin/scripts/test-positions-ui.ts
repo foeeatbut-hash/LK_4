@@ -120,9 +120,9 @@ async function run() {
       check('Строки ADMIN в выборе должностей нет', await page.getByLabel('Основная должность').locator('option', { hasText: 'Администратор' }).count() === 0);
       check('Владелец видит уровень доступа; полномочий администратора пока нет', await page.getByRole('group', { name: 'Уровень доступа' }).isVisible() && await page.getByText('Добавление сотрудников').count() === 0);
       await page.getByRole('tab', { name: 'Права' }).click();
-      const e3 = page.locator('[data-permission-group="E3Flux"]');
-      await e3.getByRole('button', { name: /E3Flux/ }).click();
-      check('Право от дополнительной должности подсказано', (await e3.innerText()).includes('Выгрузка в E3.series') && (await e3.innerText()).includes('по должности'), await e3.innerText());
+      const e3 = page.locator('[data-permission-group="E3"]');
+      await e3.getByRole('button', { name: /E3/ }).click();
+      check('Право от дополнительной должности подсказано', (await e3.innerText()).includes('Выгрузка в E3') && (await e3.innerText()).includes('по должности'), await e3.innerText());
       await page.getByRole('tab', { name: 'Профиль' }).click();
       await snap(page, '-card');
       await page.getByRole('group', { name: 'Уровень доступа' }).getByRole('button', { name: 'Администратор' }).click();

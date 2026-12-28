@@ -1,12 +1,11 @@
 /** Куда ложатся документы: папка по умолчанию, её имя для человека, открыть её */
 import type { BlankDocRef } from '../../../office/blank/types';
-import { currentDiskFolder } from '../../lib/diskOffice';
+import { currentDiskFolder, folderTitle } from '../../lib/diskOffice';
 import { currentWorkFolder } from '../../store/workFolderStore';
 import { useWindowStore } from '../../store/windowStore';
 
 export interface Folder extends BlankDocRef { title: string }
-const ROOTS: Record<string, string> = { desktop: 'Рабочий стол', documents: 'Документы', downloads: 'Загрузки' };
-export const folderTitle = (ref: BlankDocRef): string => [ROOTS[ref.rootId] || ref.rootId, ...ref.relativePath.split('/').filter(Boolean)].join(' › ');
+export { folderTitle };
 
 /** Папка, открытая в Проводнике; нет такой — рабочий стол */
 export function startFolder(): Folder {

@@ -13,6 +13,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { io as connectSocket, type Socket } from 'socket.io-client';
+import { toWire } from '../equipment/units/docs';
+import { addUnit, calcUnit } from './equipmentSeed';
 import { fixtureServers, makeFixture, skipWithoutMysql } from './mysqlFixture';
 
 let failed = 0; let total = 0;
@@ -122,16 +124,16 @@ async function scenario(server: string) {
     const made = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? a : b).api('POST', '/api/projects', { name: `Объект ${i}`, code: `X${i}` })));
     check('проекты, созданные двумя сразу, все на месте', made.every((r) => r.status < 300), made.filter((r) => r.status >= 300).map((r) => r.text));
 
-    const tags = await Promise.all(Array.from({ length: 30 }, (_, i) => (i % 2 ? a : b).api('POST', '/api/tags/generate', { projectId, prefix: 'V-' })));
-    const codes = tags.map((r) => r.json?.tag?.identifier);
-    check('30 тегов с двух компьютеров получили 30 разных номеров подряд', new Set(codes).size === 30 && codes.includes('V-030'), tags.filter((r) => r.status >= 300).map((r) => r.text).slice(0, 2).concat(codes.slice(0, 5)));
+    const put = (pc: Computer, key: string, ord: number) => pc.api('POST', `/api/projects/${projectId}/equipment/changes`, { changes: toWire([addUnit(key, ord, { m: calcUnit(`П${ord}`) })]) });
+    const board = `/api/projects/${projectId}/tag-board`;
+    const units = await Promise.all(Array.from({ length: 30 }, (_, i) => put(i % 2 ? a : b, `П${i}`, i)));
+    const codes = (await base.exec(`SELECT innerCode FROM Tag WHERE projectId='${projectId}' AND innerCode REGEXP '^U[0-9]{3}$' AND innerCode<>'U000' ORDER BY innerCode`)).map((r: any) => String(r.innerCode));
+    check('30 установок с двух компьютеров получили 30 разных тегов подряд', codes.length === 30 && new Set(codes).size === 30 && codes[29] === 'U030', units.filter((r) => r.status >= 300).map((r) => r.text).slice(0, 2).concat(codes.slice(0, 5)));
 
-    const shared = tags[0].json?.tag?.id;
-    const merged = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? a : b).api('PUT', `/api/tags/${shared}`, { metadata: { [`k${i}`]: i } })));
-    const kept = JSON.parse((await base.exec(`SELECT metadata FROM Tag WHERE id='${shared}'`))[0]?.metadata || '{}');
-    // Отказ честен, молчаливая потеря — нет: что принято, то лежит в базе
-    const lost = merged.map((r, i) => (r.status < 300 && kept[`k${i}`] !== i ? i : -1)).filter((i) => i >= 0);
-    check('одновременные правки одного тега не затирают друг друга', !lost.length && merged.filter((r) => r.status < 300).length >= 10, { lost, codes: merged.map((r) => r.status) });
+    const shared = String((await base.exec(`SELECT id FROM Tag WHERE projectId='${projectId}' AND innerCode='U001'`))[0]?.id);
+    const said = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? a : b).api('POST', `${board}/tags/${encodeURIComponent(shared)}/comments`, { text: `слово ${i}`, act: 'info' })));
+    const kept = JSON.parse((await base.exec(`SELECT metadata FROM Tag WHERE id='${shared}'`))[0]?.metadata || '{}').descriptions || [];
+    check('одновременные комментарии к одному тегу не затирают друг друга', said.every((r) => r.status < 300) && kept.length === 12, { kept: kept.length, codes: said.map((r) => r.status) });
 
     await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? a : b).api('POST', '/api/settings/live_probe', { value: String(i), global: true })));
     const settings = await base.exec("SELECT COUNT(*) AS n FROM AppSetting WHERE `key`='live_probe'");
@@ -139,11 +141,12 @@ async function scenario(server: string) {
 
     const ear = await b.listen(); const own = await a.listen();
     await wait(1500);
-    const tagged = await a.api('POST', '/api/tags/generate', { projectId, prefix: 'V-' });
-    const heard = await until(async () => ear.got.find(([e, p]) => e === 'entity:changed' && p?.id === tagged.json?.tag?.id), 5000);
+    const op = 'live-probe-1', mine = ([e, p]: [string, any]) => e === 'tags:changed' && p?.by === op;
+    await a.api('POST', `${board}/action`, { action: { kind: 'approve', ids: [shared] }, op });
+    const heard = await until(async () => ear.got.find(mine), 5000);
     check('изменение видно на соседнем компьютере за секунды', !!heard, ear.got.map(([e]) => e));
     await wait(2500);
-    const echoes = (list: Array<[string, any]>) => list.filter(([e, p]) => e === 'entity:changed' && p?.id === tagged.json?.tag?.id).length;
+    const echoes = (list: Array<[string, any]>) => list.filter(mine).length;
     check('событие приходит один раз: у себя и у соседа', echoes(own.got) === 1 && echoes(ear.got) === 1, [echoes(own.got), echoes(ear.got)]);
 
     wire.cut();
@@ -155,12 +158,12 @@ async function scenario(server: string) {
     const quick = await a.api('GET', '/api/projects');
     check('пока связи нет, отказ мгновенный', quick.status === 503 && quick.ms < 500, quick.ms);
     check('сосед при этом работает', (await b.api('GET', '/api/projects')).status === 200);
-    const missed = await b.api('POST', '/api/tags/generate', { projectId, prefix: 'V-' });
+    await b.api('POST', `${board}/action`, { action: { kind: 'draft', ids: [shared] }, op: 'live-probe-2' });
     wire.restore();
     const back = await until(async () => (await a.health()).ok, 15_000);
     check('связь вернулась без перезапуска', !!back, a.log.slice(-400));
     check('сеанс человека пережил обрыв', (await a.api('GET', '/api/projects')).status === 200);
-    check('пропущенное за время обрыва событие догнало', !!await until(async () => own.got.find(([e, p]) => e === 'entity:changed' && p?.id === missed.json?.tag?.id), 8000));
+    check('пропущенное за время обрыва событие догнало', !!await until(async () => own.got.find(([e, p]) => e === 'tags:changed' && p?.by === 'live-probe-2'), 8000));
     ear.socket.close(); own.socket.close();
 
     await a.stop(); await a.start();

@@ -11,6 +11,7 @@
  */
 import { addressTarget } from './dbAddress.js';
 import { classifyDbError, dbFailure, type DbFailure, type DbFailureCode } from './dbError.js';
+import { rememberDatabase } from '../shared/errorLog/scrub.js';
 import type { ProbeResult } from './dbProbe.js';
 
 export type DbState = 'ready' | 'not_configured' | 'connecting' | 'unavailable' | 'schema';
@@ -57,6 +58,7 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
 
   /** Полностью подготовить клиента по адресу, ничего не меняя в работающем */
   const open = async (address: string): Promise<{ client: any; url: string }> => {
+    rememberDatabase(address);
     const found = await deps.probe(address);
     deps.log(`[База] сервер ${found.version}${found.empty ? ', база пустая' : ''}`);
     const fresh = deps.build(found.url);
@@ -116,6 +118,7 @@ export function createDbRuntime(deps: DbRuntimeDeps) {
     /** Запуск программы с известным адресом. Не ждёт связи: окно показывает, что происходит. */
     start(address: string): Promise<void> {
       if (!address) return Promise.resolve();
+      rememberDatabase(address);
       url = address; generation++;
       set({ state: 'connecting', code: null, message: 'Подключаемся к базе…' });
       return recover();

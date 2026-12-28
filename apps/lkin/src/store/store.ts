@@ -20,6 +20,7 @@ type User = {
 type Project = {
   id: string;
   name: string;
+  code?: string;
 };
 
 interface AppState {

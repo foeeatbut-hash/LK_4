@@ -8,22 +8,16 @@ import GeneralSection from '../components/settings/GeneralSection';
 import SignatureSection from '../components/settings/SignatureSection';
 import PasswordSection from '../components/settings/PasswordSection';
 import { useToastStore } from '../store/toastStore';
-import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
-  Settings, Database, Terminal, Bell, Briefcase, Fan, Tag, Archive, ShieldCheck, PenLine, Languages, Globe, Puzzle, KeyRound, ArrowUpCircle, FolderKanban,
+  Settings, Database, Terminal, Bell, Archive, PenLine, Languages, KeyRound, ArrowUpCircle, FolderKanban,
 } from 'lucide-react';
 import { isOwner } from '../lib/roles';
 import { canAdmin } from '../lib/permissions';
-import TagRules from '../components/settings/TagRules';
-import { useAppContext } from '../store/policyStore';
 import { SectionHead } from '../components/ui';
-import ManagementSection from '../components/settings/ManagementSection';
 import BackupSection from '../components/settings/BackupSection';
 import ReleaseSection from '../release/ReleaseSection';
-import EquipmentSection from '../components/settings/EquipmentSection';
-import TagsSection from '../components/settings/TagsSection';
 import ProjectParamsSection from '../components/settings/ProjectParamsSection';
 import DatabaseSection from '../components/settings/DatabaseSection';
 
@@ -34,12 +28,12 @@ import { canSeeSettingsSection, settingsSectionFromQuery } from '../lib/settings
 // Windows/iOS), содержимое выбранной категории справа. Сюда перенесены
 // настройки из профиля и из отдельных разделов.
 
-type SectionId = 'general' | 'signature' | 'password' | 'management' | 'equipment' | 'tags' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'tagrules' | 'designer-portal' | 'project-params';
+type SectionId = 'general' | 'signature' | 'password' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'designer-portal' | 'project-params';
 
 // Настройки делятся ровно так же, как остальные данные программы (см.
 // src/lib/projectScope.ts): часть общая для всей программы, часть — своя у
 // каждого проекта. Раньше они шли одним списком, и было непонятно, почему
-// «Правила тегов», настроенные вчера, сегодня в другом проекте пустые.
+// настроенное вчера сегодня в другом проекте пустое.
 type SettingScope = 'global' | 'project';
 
 const SECTIONS: Array<{
@@ -58,11 +52,6 @@ const SECTIONS: Array<{
   { id: 'signature', label: 'Моя подпись', icon: PenLine, desc: 'Чем подписаны документы', scope: 'global' },
   // Свой пароль человек меняет сам; у владельца входа по паролю нет (см. settingsVisibility)
   { id: 'password', label: 'Пароль', icon: KeyRound, desc: 'Смена пароля для входа', scope: 'global' },
-  { id: 'management', label: 'Менеджмент', icon: Briefcase, desc: 'Этапы закупки', scope: 'global' },
-  { id: 'equipment', label: 'Оборудование', icon: Fan, desc: 'Категории оборудования', scope: 'global' },
-  // «Теги» здесь — про способ соединять теги на холсте, а не про сами теги:
-  // настройка одна на программу. Сами теги живут в проекте.
-  { id: 'tags', label: 'Теги', icon: Tag, desc: 'Схема связей', scope: 'global' },
   { id: 'notifications', label: 'Уведомления', icon: Bell, desc: 'Какие события показывать', scope: 'global' },
   { id: 'designer-portal', label: 'Кабинет проектировщика', icon: Languages, desc: 'Проверка, лимиты, сроки', scope: 'global', adminFeature: 'designer_portal.settings' },
   { id: 'translate', label: 'Переводчик', icon: Languages, desc: 'Чем переводим', scope: 'global' },
@@ -79,10 +68,6 @@ const SECTIONS: Array<{
   // Своё в каждом проекте
   // Чего не хватает среди готовых полей карточки: название и значение задаёт администратор
   { id: 'project-params', label: 'Параметры проекта', icon: FolderKanban, desc: 'Название и значение', scope: 'project', adminFeature: 'admin.projects.manage' },
-  // Правила тегов: алфавит и приставки. Своё в каждом проекте — в одном
-  // заказчик требует кириллицу, в другом её запрещает, и общее правило
-  // сделало бы половину проектов неработающими
-  { id: 'tagrules', label: 'Правила тегов', icon: Tag, desc: 'Алфавит и приставки', scope: 'project' },
 ];
 
 const SETTING_GROUPS: Array<{ scope: SettingScope; label: string; hint: string }> = [
@@ -93,7 +78,6 @@ const SETTING_GROUPS: Array<{ scope: SettingScope; label: string; hint: string }
 export default function SettingsScreen() {
   const { user, theme, toggleTheme, density, setDensity } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, theme: s.theme, toggleTheme: s.toggleTheme, density: s.density, setDensity: s.setDensity })));
   const { addToast } = useToastStore();
-  const addLog = useLogStore((s) => s.addLog);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initial = settingsSectionFromQuery(searchParams.get('section'), user) as SectionId;
@@ -116,8 +100,7 @@ export default function SettingsScreen() {
     [owner, user],
   );
 
-  // Секция может смениться и через URL (туры ассистента, кнопка «Этапы» в
-  // Менеджменте): следим за query и переключаемся, а не только при монтировании.
+  // Секция может смениться и через URL: следим за query и переключаемся, а не только при монтировании.
   // При изменении профиля повторно проверяем прямой адрес.
   useEffect(() => {
     const fromUrl = searchParams.get('section') as SectionId | null;
@@ -183,10 +166,7 @@ export default function SettingsScreen() {
         {displayedSection === 'general' && <GeneralSection theme={theme} toggleTheme={toggleTheme} density={density} setDensity={setDensity} addToast={addToast} user={user} />}
         {displayedSection === 'signature' && <SignatureSection />}
         {displayedSection === 'password' && <PasswordSection />}
-        {displayedSection === 'management' && <ManagementSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'project-params' && <ProjectParamsSection />}
-        {displayedSection === 'equipment' && <EquipmentSection isAdmin={isAdmin} addToast={addToast} />}
-        {displayedSection === 'tags' && <TagsSection addToast={addToast} />}
         {displayedSection === 'notifications' && (
           <SectionShell title="Уведомления" desc="Какие события показывать в панели уведомлений и как оповещать.">
             <NotificationSettings />
@@ -201,8 +181,7 @@ export default function SettingsScreen() {
         {displayedSection === 'database' && <DatabaseSection />}
         {displayedSection === 'backup' && <BackupSection isAdmin={isAdmin} mayRun={canAdmin(user, 'admin.backup.run')} addToast={addToast} />}
         {displayedSection === 'update' && <ReleaseSection />}
-        {displayedSection === 'logs' && <LogsSection addLog={addLog} />}
-        {displayedSection === 'tagrules' && <TagRules addToast={addToast} />}
+        {displayedSection === 'logs' && <LogsSection />}
       </div>
       </div>
     </div>

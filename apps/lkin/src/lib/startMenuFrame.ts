@@ -14,8 +14,8 @@ export interface StartWorkRect { x: number; y: number; w: number; h: number }
  * всегда у левого края всего окна (то есть на первом мониторе).
  *
  * `barInside` — панель задач лежит внутри рабочей области монитора; в обычном
- * окне она стоит под столом, и вычитать её высоту второй раз нельзя (как и в
- * draftsPanelFrame). Меню не выходит за правый край своего монитора.
+ * окне она стоит под столом, и вычитать её высоту второй раз нельзя.
+ * Меню не выходит за правый край своего монитора.
  */
 export function startMenuFrame(o: { work: StartWorkRect; barInside: boolean; width: number }) {
   const width = Math.min(o.width, Math.max(0, o.work.w - 2 * START_GAP_X));

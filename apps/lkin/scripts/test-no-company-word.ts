@@ -16,6 +16,8 @@ const ALLOW: Allow[] = [
     why: 'корень дерева подразделений называется «Компания» — это данные, а не слово программы' },
   { file: /^src\/translate\/dict\//, why: 'словарь перевода: «компания» — переводимый текст чужих документов' },
 ];
+/** «Тег компании» — принятый владельцем термин «Тегов»: внутренний тег рядом с тегом проекта. Исключено выражение, а не файлы */
+const TERM = /(?<!\p{L})тег(а|у|ом|е|и|ов)? компании(?!\p{L})/giu;
 const ROOTS = ['src', 'server', 'studio', 'shared'];
 const SKIP_DIR = new Set(['node_modules', 'dist', '.git']);
 
@@ -35,7 +37,7 @@ const bad: string[] = [];
 for (const f of files) {
   if (ALLOW.some((a) => a.file.test(f))) continue;
   fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
-    if (/компани/i.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
+    if (/компани/i.test(l.replace(TERM, ''))) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
   });
 }
 if (bad.length) {

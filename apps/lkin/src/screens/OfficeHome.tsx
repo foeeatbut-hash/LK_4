@@ -16,7 +16,6 @@ import { visibleRecentDocs, whenLabel, type DocKind } from '../lib/recentDocs';
 import { isWordFile, isExcelFile, isPdf, openHref, type FileLike } from '../lib/fileTypes';
 import { type BlankKind } from '../lib/blankFiles';
 import { createBlankDiskFile, currentDiskFolder, diskHref, showInWindow } from '../lib/diskOffice';
-import { OFFICE_LINKS } from '../lib/officeLinks';
 import { usePaneId } from '../lib/paneTitle';
 import { recentBadge } from '../lib/fileBadge';
 import FileBadge from '../components/ui/FileBadge';
@@ -42,43 +41,12 @@ export default function OfficeHome({ kind }: { kind: OfficeHomeKind }) {
   const addToast = useToastStore((s) => s.addToast);
   const projectId = useStore((s: any) => s.activeProject?.id || null) as string | null;
   const recentAll = useRecentStore((s) => s.docs);
-  const [files, setFiles] = useState<ProjectFile[] | null>(null);
-  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setFiles(null);
-    // Файлы проекта — связь с программой: без связей окно показывает недавние
-    if (!OFFICE_LINKS || !projectId) { setFiles([]); return; }
-    fetch(`/api/projects/${encodeURIComponent(projectId)}/folders`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
-        const out: ProjectFile[] = [];
-        const take = (f: any, folderName: string) => {
-          if (!f || f.deletedAt || !FITS[kind](f)) return;
-          out.push({ id: f.id, name: f.name, type: f.type, folderId: f.folderId, folderName, updatedAt: Date.parse(f.updatedAt || f.createdAt || '') || 0 });
-        };
-        for (const folder of d?.folders || []) for (const f of folder.files || []) take(f, folder.name || '');
-        for (const f of d?.rootFiles || []) take(f, '');
-        out.sort((a, b) => b.updatedAt - a.updatedAt);
-        setFiles(out);
-      })
-      .catch(() => { if (!cancelled) setFiles([]); });
-    return () => { cancelled = true; };
-  }, [projectId, kind]);
 
   const recent = useMemo(
     () => visibleRecentDocs(recentAll, projectId).filter((d) => d.kind === RECENT_KIND[kind] && /[?&](file|root)=/.test(d.href)).slice(0, 8),
     [recentAll, projectId, kind],
   );
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = files || [];
-    return (q ? list.filter((f) => f.name.toLowerCase().includes(q) || f.folderName.toLowerCase().includes(q)) : list).slice(0, 200);
-  }, [files, query]);
 
   const create = async () => {
     if (kind === 'pdf' || busy) return;
@@ -120,34 +88,10 @@ export default function OfficeHome({ kind }: { kind: OfficeHomeKind }) {
           </section>
         )}
 
-        {!OFFICE_LINKS && recent.length === 0 && (
+        {recent.length === 0 && (
           <Empty title="Здесь появятся недавние файлы"
             text={kind === 'pdf' ? 'Откройте PDF из Проводника или с рабочего стола.' : 'Создайте новый файл или откройте готовый из Проводника или с рабочего стола.'} />
         )}
-        {OFFICE_LINKS && <section>
-          <SectionTitle right={files && files.length > 8 && (
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти по имени или папке" aria-label="Найти файл" className="w-64" />
-          )}>
-            {files ? `В проекте · ${countOf(files.length, WORD[kind])}` : 'В проекте'}
-          </SectionTitle>
-          {files === null && <p className="px-3 py-6 text-sm text-slate-400">Загрузка…</p>}
-          {files && !shown.length && (
-            <Empty
-              title={query ? 'Ничего не нашлось' : NONE[kind]}
-              text={kind === 'pdf'
-                ? 'Перенесите PDF на стол или в Проводник — он откроется здесь.'
-                : `Создайте новый или перенесите файл ${kind === 'doc' ? 'Word' : 'Excel'} на стол — он откроется здесь и останется тем же файлом.`}
-            />
-          )}
-          {shown.map((f) => (
-            <button key={f.id} type="button" onClick={() => navigate(openHref(f))} className="fx-li w-full text-left"
-              title={f.folderName ? `${f.folderName} / ${f.name}` : f.name}>
-              <FileBadge file={f} size={ICON_SIZE.row} />
-              <span className="flex-1 min-w-0 truncate">{f.name}</span>
-              {f.folderName && <span className="text-xs text-slate-400 truncate max-w-[40%] shrink-0">{f.folderName}</span>}
-            </button>
-          ))}
-        </section>}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
  * Ключ кода тега (docs/roadmap/offline-work.md, 0.3): два тега с одним кодом в
  * проекте база не принимает.
  *
- * Настоящая SQLite-база и настоящий express с маршрутами тегов, без сервера:
+ * Настоящая SQLite-база:
  * гонку не сыграть заглушкой. Что держим:
  *  • одно правило ключа (NFC, пробелы, регистр) у tagWrite, tagPolicy и заполнения;
  *  • гонка нескольких созданий одного кода (в том числе другим регистром и в NFD)
@@ -11,7 +11,6 @@
  *    NULL, второй прогон ничего не меняет и ничего не удаляет; отчёт читает;
  *  • догоняющая миграция: колонка и ключ создаются на старой базе, заполнение
  *    запускается из автомиграции;
- *  • массовые пути (импорт, захват, генератор) — понятный пропуск, а не 500;
  *  • каждое место, где создаётся тег, пишет codeKey (проверка по тексту).
  *
  * Мутации, при каждой из которых набор обязан упасть: не писать codeKey;
@@ -22,11 +21,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:http';
-import express from 'express';
-import { registerTagRoutes } from '../server/routes/tags.js';
 import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
-import { setPrisma, setBroadcaster } from '../server/context.js';
 import { tagCodeKey, backfillTagCodeKeys, tagCodeRepeats, isCodeKeyViolation, withCodeKey } from '../server/tagCodeKey.js';
 import { tagCodeKey as tagCodeKeyOfWrite } from '../server/tagWrite.js';
 import { identityKeyOf } from '../equipment/tagPolicy.js';
@@ -55,40 +50,30 @@ async function main() {
   check('ключ tagWrite, tagPolicy и заполнения — одна функция',
     tagCodeKeyOfWrite === tagCodeKey && ['  Ахе-1 ', NFD_CODE, 'AHU-1', ''].every((c) => identityKeyOf(c) === tagCodeKey(c)));
 
-  const app = express();
-  app.use(express.json());
-  app.use((req: any, _res, next) => { req.authUser = { id: 'u1', role: 'ADMIN' }; next(); });
-  const io: any = { emit() {}, to() { return { emit() {} }; } };
-  registerTagRoutes(app as any, { io, notifyAll: async () => {} });
-  const server = createServer(app);
   try {
     const schema = fs.readFileSync(path.join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
     await bootstrapLocalDatabase(dbPath, prisma, schema, () => {});
-    setPrisma(withVersionBump(prisma));
-    setBroadcaster(() => {});
+    const db = withVersionBump(prisma);
     for (const id of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) await prisma.project.create({ data: { id, name: `Проект ${id}` } });
 
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    assert.ok(address && typeof address === 'object');
-    const base = `http://127.0.0.1:${address.port}`;
-    const send = async (method: string, url: string, body?: any) => {
-      const r = await fetch(`${base}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      return { status: r.status, body: await r.json().catch(() => ({})) as any };
+    /** Запись тега, как её делает программа: ключ выводится из кода, повтор отбивает сама база */
+    const put = async (write: () => Promise<any>) => {
+      try { return { status: 200, tag: await write() }; } catch (e) { if (!isCodeKeyViolation(e)) throw e; return { status: 409, tag: null }; }
     };
-    const create = (projectId: string, identifier: string) => send('POST', `/api/projects/${projectId}/tags`, { identifier });
+    let n = 0;
+    const create = (projectId: string, identifier: string) => { const id = `t${++n}`; return put(() => db.tag.create({ data: withCodeKey({ id, projectId, identifier: identifier.trim() }) })); };
+    const rename = (id: string, identifier: string) => put(() => db.tag.update({ where: { id }, data: withCodeKey({ identifier }) }));
     const tagsOf = (projectId: string) => prisma.tag.findMany({ where: { projectId } }) as Promise<any[]>;
     const withKey = async (projectId: string, key: string) => (await tagsOf(projectId)).filter((t) => t.codeKey === key);
 
     // ── Обычный путь ──
     const solo = await create('p1', 'Solo-1');
-    check('создание пишет ключ кода', solo.status === 200 && solo.body.tag.codeKey === 'solo-1', solo.body);
+    check('создание пишет ключ кода', solo.status === 200 && solo.tag.codeKey === 'solo-1', solo);
     const same = await create('p1', ' SOLO-1 ');
-    check('повтор того же кода другим регистром и с пробелами — 409 с текстом, кодом и занявшим тегом',
-      same.status === 409 && same.body.duplicate === true && /уже заведён/.test(same.body.error) && same.body.code === 'SOLO-1' && same.body.existing?.id === solo.body.tag.id, same.body);
+    check('повтор того же кода другим регистром и с пробелами база не принимает', same.status === 409);
     check('тот же код в другом проекте — можно', (await create('p2', 'Solo-1')).status === 200);
-    const renameSelf = await send('PUT', `/api/tags/${solo.body.tag.id}`, { identifier: 'SOLO-1' });
-    check('смена регистра собственного кода — можно, ключ тот же', renameSelf.status === 200 && renameSelf.body.tag.identifier === 'SOLO-1' && renameSelf.body.tag.codeKey === 'solo-1', renameSelf.body);
+    const renameSelf = await rename(solo.tag.id, 'SOLO-1');
+    check('смена регистра собственного кода — можно, ключ тот же', renameSelf.status === 200 && renameSelf.tag.identifier === 'SOLO-1' && renameSelf.tag.codeKey === 'solo-1', renameSelf);
 
     // Ключ в самой базе: тег, созданный мимо проверок, всё равно не пройдёт
     let direct: any = null;
@@ -101,9 +86,7 @@ async function main() {
     const racers = await Promise.all(variants.map((v) => create('p3', v)));
     const won = racers.filter((r) => r.status === 200);
     check('гонка создания одного кода: один успех, остальные 409', won.length === 1 && racers.filter((r) => r.status === 409).length === variants.length - 1, racers.map((r) => r.status));
-    check('гонка создания: в базе один тег, ни одного 500', (await tagsOf('p3')).length === 1 && !racers.some((r) => r.status >= 500));
-    check('отказ гонки — тот же ответ, что у проверки: duplicate, code, existing',
-      racers.filter((r) => r.status === 409).every((r) => r.body.duplicate === true && typeof r.body.code === 'string' && r.body.existing?.id === won[0].body.tag.id), racers.map((r) => r.body));
+    check('гонка создания: в базе один тег', (await tagsOf('p3')).length === 1);
 
     // То же в NFC/NFD
     const uni = await Promise.all([create('p3', NFC_CODE), create('p3', NFD_CODE), create('p3', NFC_CODE.toLowerCase()), create('p3', NFD_CODE.toLowerCase())]);
@@ -116,7 +99,7 @@ async function main() {
       const old = await create(pid, `OLD-${round}`);
       const target = round % 2 ? `New-${round}` : (round === 2 ? `Й-${round}` : `Й-${round}`.normalize('NFD'));
       const asked = round % 2 ? `NEW-${round}` : (round === 2 ? `Й-${round}`.normalize('NFD') : `й-${round}`);
-      const [made, renamed] = await Promise.all([create(pid, target), send('PUT', `/api/tags/${old.body.tag.id}`, { identifier: asked })]);
+      const [made, renamed] = await Promise.all([create(pid, target), rename(old.tag.id, asked)]);
       const codes = (await tagsOf(pid)).map((t) => t.codeKey).filter((k) => k === tagCodeKey(asked));
       check(`создание против переименования (круг ${round}): один успех, другой 409`,
         [made.status, renamed.status].sort().join() === '200,409' && codes.length === 1, { made: made.status, renamed: renamed.status, codes });
@@ -164,13 +147,13 @@ async function main() {
     check('отчёт ничего не менял', JSON.stringify(await snapshot()) === JSON.stringify(afterFill));
 
     const clash = await create('p5', 'dUP-1');
-    check('тег с кодом старого повтора отказан: у другого из пары ключ есть', clash.status === 409 && tagCodeKey(clash.body.existing?.identifier) === 'dup-1', clash.body);
-    const freed = await send('PUT', `/api/tags/a-late`, { identifier: 'DUP-2' });
-    check('старый повтор можно переименовать в свободный код — он получает ключ', freed.status === 200 && (await keyOf('a-late')) === 'dup-2', freed.body);
-    const stuck = await send('PUT', `/api/tags/m-mid`, { identifier: 'dup-2' });
-    check('переименовать повтор в код соседа нельзя', stuck.status === 409 && (await keyOf('m-mid')) === null, stuck.body);
-    const quiet = await send('PUT', `/api/tags/m-mid`, { brand: 'Марка' });
-    check('правка другого поля повтора без ключа проходит, ключ остаётся пустым', quiet.status === 200 && (await keyOf('m-mid')) === null, quiet.body);
+    check('тег с кодом старого повтора отказан: у другого из пары ключ есть', clash.status === 409);
+    const freed = await rename('a-late', 'DUP-2');
+    check('старый повтор можно переименовать в свободный код — он получает ключ', freed.status === 200 && (await keyOf('a-late')) === 'dup-2', freed);
+    const stuck = await rename('m-mid', 'dup-2');
+    check('переименовать повтор в код соседа нельзя', stuck.status === 409 && (await keyOf('m-mid')) === null, stuck);
+    const quiet = await put(() => db.tag.update({ where: { id: 'm-mid' }, data: { brand: 'Марка' } }));
+    check('правка другого поля повтора без ключа проходит, ключ остаётся пустым', quiet.status === 200 && (await keyOf('m-mid')) === null, quiet);
 
     // ── Догоняющая миграция: старая база без колонки ──
     const old = new (require('better-sqlite3'))(dbPath);
@@ -188,27 +171,6 @@ async function main() {
     indexes.close();
     check('автомиграция старой базы: уникальный ключ создан', !!hasIndex);
 
-    // ── Массовые пути ──
-    const bulk = await send('POST', '/api/projects/p6/tags/bulk-import', { mode: 'add', rows: [{ identifier: 'B-1' }, { identifier: 'b-1' }, { identifier: 'B-2', parent: 'B-1' }, { identifier: 'DUP-1' }] });
-    check('импорт: повтор внутри файла и с базой — в списке повторов, не 500', bulk.status === 200 && bulk.body.created === 2 && bulk.body.duplicates.sort().join() === 'DUP-1,b-1', bulk.body);
-    const bulkTags = await tagsOf('p6');
-    check('импорт: в базе по одному тегу на код, у каждого ключ', bulkTags.length === 3 && bulkTags.every((t: any) => t.codeKey === tagCodeKey(t.identifier)), bulkTags.map((t: any) => t.identifier));
-    const bulk2 = await send('POST', '/api/projects/p6/tags/bulk-import', { mode: 'update', rows: [{ identifier: 'b-1', brand: 'Марка' }, { identifier: 'B-3' }, { identifier: 'b-3', brand: 'Вторая' }] });
-    const b1 = (await tagsOf('p6')).find((t: any) => t.codeKey === 'b-1');
-    check('импорт (обновление): другой регистр находит тот же тег и не переименовывает его; повтор в файле обновляет, а не создаёт',
-      bulk2.status === 200 && bulk2.body.created === 1 && bulk2.body.updated === 2 && b1.identifier === 'B-1' && b1.brand === 'Марка', bulk2.body);
-    const cap = await send('POST', '/api/projects/p6/tags/capture-apply', { rows: [
-      { identifier: 'CAP-1', action: 'create' }, { identifier: 'cap-1', action: 'duplicate' }, { identifier: 'b-1', action: 'create' }, { identifier: 'CAP-2', action: 'create' },
-    ] });
-    check('захват: занятые коды пропущены с причиной, остальные созданы', cap.status === 200 && cap.body.created.length === 2 && cap.body.refused.length === 2 && cap.body.skipped.length === 2 && cap.body.duplicated.length === 0, cap.body);
-    check('захват: в проекте нет двух тегов с одним ключом',
-      new Set((await tagsOf('p6')).map((t: any) => t.codeKey)).size === (await tagsOf('p6')).length);
-
-    const gens = await Promise.all(Array.from({ length: 6 }, () => send('POST', '/api/tags/generate', { projectId: 'p2', prefix: 'GEN-' })));
-    const genCodes = gens.map((g) => g.body.tag?.identifier);
-    check('генератор: шесть одновременных запросов — шесть разных кодов, без 500', gens.every((g) => g.status === 200) && new Set(genCodes).size === 6, gens.map((g) => [g.status, g.body.tag?.identifier]));
-    check('генератор пишет ключ', gens.every((g) => g.body.tag.codeKey === tagCodeKey(g.body.tag.identifier)));
-
     // ── Каждое место, где создаётся тег, пишет codeKey ──
     const sources: string[] = [];
     const walk = (dir: string) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.ts$/.test(e.name)) sources.push(f); } };
@@ -218,14 +180,14 @@ async function main() {
       const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
       for (const m of text.matchAll(/\.tag\.(create|createMany|upsert)\(/g)) {
         const body = text.slice(m.index!, m.index! + 700);
-        if (!body.includes('withCodeKey(')) bare.push(`${path.relative(process.cwd(), file)}:${text.slice(0, m.index!).split('\n').length}`);
+        // «Теги» пишут строку целиком: ключ ставит columns() в том же файле
+        if (!body.includes('withCodeKey(') && !(body.includes('...columns(r)') && text.includes('codeKey: '))) bare.push(`${path.relative(process.cwd(), file)}:${text.slice(0, m.index!).split('\n').length}`);
       }
     }
     check('все места создания тега пишут codeKey через withCodeKey', bare.length === 0, bare);
 
     console.log('\nКлюч кода тега — все проверки пройдены');
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
     await prisma.$disconnect().catch(() => {});
     fs.rmSync(temp, { recursive: true, force: true });
   }

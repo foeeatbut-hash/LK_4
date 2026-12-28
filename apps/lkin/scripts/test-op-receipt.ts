@@ -5,7 +5,7 @@
  * гонку двух запросов заглушкой не сыграть. Тестовые маршруты считают, сколько
  * раз выполнился обработчик, — это и есть главная величина набора: повтор с
  * тем же ключом не должен увеличивать счётчик НИКОГДА. Плюс один настоящий
- * маршрут записи (создание реестра ВДР): строка в базе должна появиться одна.
+ * маршрут записи (создание проекта): строка в базе должна появиться одна.
  *
  * Что держим:
  *  • повтор с тем же ключом — один запуск обработчика, тот же ответ, заголовок
@@ -29,7 +29,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import express from 'express';
-import { registerVdrRoutes } from '../server/routes/vdr.js';
+import { registerProjectRoutes } from '../server/routes/projects.js';
 import { bootstrapLocalDatabase } from '../server/databaseBootstrap.js';
 import { setPrisma, setBroadcaster } from '../server/context.js';
 import { opReceiptMiddleware, cleanupOpReceipts, canonicalJson, MAX_STORED_BODY, RECEIPT_TTL_MS, BODY_TTL_MS } from '../server/opReceipt.js';
@@ -91,7 +91,7 @@ async function main() {
     res.json({ n, bytes: Buffer.isBuffer(req.body) ? req.body.length : -1 });
   });
   app.get('/api/test/counter', (_req, res) => { hit('get'); res.json({ ok: true }); });
-  registerVdrRoutes(app as any, { chunkBytes: async () => 1024 });
+  registerProjectRoutes(app as any, { enforce: async () => true, notifyAll: async () => {} });
   const server = createServer(app);
 
   try {
@@ -199,20 +199,20 @@ async function main() {
 
     // ── Настоящий маршрут записи ──
     const vk = newKey();
-    const reg1 = await send('/api/vdr/registers', { key: vk, body: { projectId: 'op-project', name: 'ВДР по ключу' } });
-    const reg2 = await send('/api/vdr/registers', { key: vk, body: { projectId: 'op-project', name: 'ВДР по ключу' } });
-    const rows = await prisma.docRegister.count({ where: { name: 'ВДР по ключу' } });
-    check('настоящий маршрут (создание реестра ВДР): повтор с ключом — одна строка в базе и тот же ответ',
-      reg1.status === 200 && reg2.replayed && reg2.body.register?.id === reg1.body.register?.id && rows === 1, { reg1: reg1.status, reg2, rows });
+    const reg1 = await send('/api/projects', { key: vk, body: { name: 'Проект по ключу' } });
+    const reg2 = await send('/api/projects', { key: vk, body: { name: 'Проект по ключу' } });
+    const rows = await prisma.project.count({ where: { name: 'Проект по ключу' } });
+    check('настоящий маршрут (создание проекта): повтор с ключом — одна строка в базе и тот же ответ',
+      reg1.status === 200 && reg2.replayed && reg2.body.project?.id === reg1.body.project?.id && rows === 1, { reg1: reg1.status, reg2, rows });
     const vk2 = newKey();
     await Promise.all([
-      send('/api/vdr/registers', { key: vk2, body: { projectId: 'op-project', name: 'ВДР гонка' } }),
-      send('/api/vdr/registers', { key: vk2, body: { projectId: 'op-project', name: 'ВДР гонка' } }),
+      send('/api/projects', { key: vk2, body: { name: 'Проект гонка' } }),
+      send('/api/projects', { key: vk2, body: { name: 'Проект гонка' } }),
     ]);
-    check('настоящий маршрут: два одновременных запроса — одна строка', (await prisma.docRegister.count({ where: { name: 'ВДР гонка' } })) === 1);
-    await send('/api/vdr/registers', { body: { projectId: 'op-project', name: 'ВДР без ключа' } });
-    await send('/api/vdr/registers', { body: { projectId: 'op-project', name: 'ВДР без ключа' } });
-    check('настоящий маршрут без ключа: как раньше (имя не уникально — две строки)', (await prisma.docRegister.count({ where: { name: 'ВДР без ключа' } })) === 2);
+    check('настоящий маршрут: два одновременных запроса — одна строка', (await prisma.project.count({ where: { name: 'Проект гонка' } })) === 1);
+    await send('/api/projects', { body: { name: 'Проект без ключа' } });
+    await send('/api/projects', { body: { name: 'Проект без ключа' } });
+    check('настоящий маршрут без ключа: как раньше (имя не уникально — две строки)', (await prisma.project.count({ where: { name: 'Проект без ключа' } })) === 2);
 
     // ── Ответы разного вида ──
     const e4 = newKey();

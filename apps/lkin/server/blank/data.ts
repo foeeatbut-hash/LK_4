@@ -10,7 +10,7 @@
  *   3. ни того ни другого нет, а шкаф стоит внутри установки — всё, чем в ней управляют.
  * Убранное руками (off) не возвращается ниоткуда.
  */
-import { CLASSES, classOf, looksLikeCabinet, modelOf } from '../../equipment/classes.js';
+import { CLASSES, classOf, looksLikeCabinet } from '../../equipment/classes.js';
 import type { BlankParam, BlankPosition, BlankProjectField, BlankWorld } from '../../office/blank/types.js';
 import { getPrisma } from '../context.js';
 import { projectFieldSpecs, projectTexts } from '../projectCard.js';
@@ -74,14 +74,12 @@ export async function loadWorld(projectId: string): Promise<ProjectBlankWorld> {
     bySystem.get(e._system.id)!.push(e);
   }
   for (const e of slice.elements) {
-    // «Общие данные» моноблока — страница бланка, а не изделие
-    if (String(e.itemCode).endsWith('_общие') && !(e.tags || []).length) continue;
     const isUnit = e.itemCode === '__unit__';
     const tag = (e.tags || [])[0];
     for (const t of e.tags || []) if (!keyOfTag.has(t.id)) keyOfTag.set(t.id, elKey(e.id));
     positions.set(elKey(e.id), {
       key: elKey(e.id), tag: String(tag?.identifier || ''), name: isUnit ? String(e._system.name || '') : String(e.name || ''),
-      brand: String(tag?.brand || modelOf(e.specs) || ''), code: isUnit ? '' : String(e.itemCode || ''),
+      brand: String(tag?.brand || e.model || ''), code: isUnit ? '' : String(e.itemCode || ''),
       cls: e._class, kind: e._kind, system: String(e._system.name || ''),
       department: String(tag?.department || ''), wbs: String(tag?.wbs || ''), fluid: String(tag?.fluid || ''),
       params: paramsOf(e, aliases), unit: isUnit ? '' : unitOfSystem.get(e._system.id) || '', parent: e.parentElementId ? elKey(e.parentElementId) : '',

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const mem = new Map<string, string>([
   ['pdm_session_user', JSON.stringify({ id: 'a' })],
   ['flux_windows', JSON.stringify([
-    { id: 'draft-window', path: '/notes', href: '/notes?draft=unsaved', desk: 1, x: 240, y: 80, w: 900, h: 600, z: 3, minimized: false, maximized: false, restore: null },
+    { id: 'draft-window', path: '/registry', href: '/registry?tab=unsaved', desk: 1, x: 240, y: 80, w: 900, h: 600, z: 3, minimized: false, maximized: false, restore: null },
     { id: 'hidden-window', path: '/projects', href: '/projects?tab=recent', desk: 2, x: 40, y: 120, w: 800, h: 500, z: 4, minimized: true, maximized: false, restore: null },
   ])],
 ]);
@@ -45,7 +45,7 @@ async function main() {
   await enter('a');
   ok(st().windows.length === 2 && st().windows.every((w) => w.desk === 0), 'окна прежней версии переехали на один стол');
   const draft = st().windows.find((w) => w.id === 'draft-window')!;
-  ok(draft.href === '/notes?draft=unsaved' && draft.x === 240, 'с документом и местом');
+  ok(draft.href === '/registry?tab=unsaved' && draft.x === 240, 'с документом и местом');
   ok(st().windows.find((w) => w.id === 'hidden-window')!.minimized, 'свёрнутое осталось свёрнутым');
   ok(rows.a.windows.value.windows.length === 2, 'и записаны в общую базу');
   st().addDesk(); st().renameDesk(1, 'Расчёты');
@@ -64,7 +64,7 @@ async function main() {
   mem.clear();
   await enter(null); await enter('a');
   ok(!st().windows.length, 'окно с файлом другого компьютера здесь не показано');
-  st().openAnother('/notes'); await shell.flush();
+  st().openAnother('/explorer'); await shell.flush();
   ok(rows.a.windows.value.windows.some((w: any) => w.id === 'far') && rows.a.windows.value.windows.length === 2, 'но из раскладки не пропало');
 
   ok(desksForWindows(['Стол 1'], [{ desk: 0 }, { desk: 2 }]).length === 3, 'окна с третьего стола — столов добавляется до трёх');

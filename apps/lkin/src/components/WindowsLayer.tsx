@@ -25,7 +25,6 @@ import { appContext, useAppContext } from '../store/policyStore';
 import SectionFrame, { asHref } from './SectionFrame';
 import Desktop from './Desktop';
 import Taskbar from './Taskbar';
-import DraftsLayer from './drafts/DraftsLayer';
 import { useDisplayStore, workspaceAreas } from '../store/displayStore';
 import { displayAt, displayForRect, displaySnap, type DisplayRect } from '../../workspace/displays';
 import { shareRect } from '../lib/layouts';
@@ -378,18 +377,12 @@ export default function WindowsLayer() {
    */
   React.useLayoutEffect(() => {
     if (!isKnownSection(location.pathname)) return;
-    // «/» — начальный адрес программы, а не просьба открыть Главную. Открывали
-    // бы — поверх пустого стола всплывало бы окно, которого не просили, и
-    // закрыть его насовсем было бы нельзя: вход, выход из раздела и просто
-    // перезапуск снова приводят сюда. Главная открывается со стола, из Пуска
-    // и с панели задач — там нажатие сказано вслух
-    if (location.pathname === '/') return;
     /**
      * Адресная строка — тоже поверхность.
      *
      * Скрытый раздел окна не открывает, и раньше адрес после такой попытки
      * так и оставался адресом скрытого раздела при пустом столе: это ответ на
-     * вопрос, есть ли в программе такой раздел. Возвращаем на Главную, как
+     * вопрос, есть ли в программе такой раздел. Возвращаем на рабочий стол, как
      * будто адреса не существует, — то же самое делает рама раздела, когда
      * успевает смонтироваться
      */
@@ -530,7 +523,6 @@ export default function WindowsLayer() {
         className="absolute" style={{ left: d.workArea.x, top: d.workArea.y + d.workArea.h - BAR_H, width: d.workArea.w, height: BAR_H, zIndex: Z.taskbar }}>
         <Taskbar displayId={d.id} />
       </div>)}
-      <DraftsLayer />
 
       {/* Показываем окна этого стола, но держим смонтированными все: раздел на
           соседнем столе продолжает жить — с открытым документом, набранным и

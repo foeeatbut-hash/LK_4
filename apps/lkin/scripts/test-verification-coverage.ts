@@ -8,7 +8,10 @@ import { registeredRoutes } from '../verification/sourceInventory';
 const coverage = inventoryCoverage();
 assert.deepEqual(coverage.missingRoutes, [], 'every declared Flux route and special window must have an owner passport');
 assert.deepEqual(coverage.emptyPrograms, [], 'every program must declare actual actions');
-assert.ok(coverage.summary.programs >= 30, 'registry must include programs and Owner, not only selected visible pages');
+assert.deepEqual(coverage.programs.map(p => p.id).sort(), [
+  'archives', 'blanks', 'catalog', 'document', 'e3', 'equipment', 'errors', 'explorer', 'pdf', 'projects',
+  'registry', 'requests', 'selection', 'settings', 'shell', 'spreadsheet', 'text', 'translate', 'users', 'windows-file',
+], 'registry must cover the current programs and the desktop shell');
 assert.ok(coverage.summary.sourceBindings > 0, 'inventory must inspect source controls');
 assert.match(coverage.limitation, /INVENTORY_ONLY/, 'inventory cannot claim all buttons passed');
 const source = readFileSync('src/workspace/sections.tsx', 'utf8');
@@ -26,12 +29,12 @@ try {
   const sectionsPath = path.join(sectionsDir, 'sections.tsx');
   writeFileSync(sectionsPath, `const routes = [
   { path: '/fixture-route' },
-  { path: '/sticker' },
+  { path: '/fixture-other' },
 ];`);
   const manifest = {
     version: 1,
     group: 'coverage-fixture',
-    programs: [{ id: 'fixture', label: 'Fixture', routes: ['/fixture-route', '/sticker'], sources: ['src/fixture.tsx'] }],
+    programs: [{ id: 'fixture', label: 'Fixture', routes: ['/fixture-route', '/fixture-other'], sources: ['src/fixture.tsx'] }],
     suites: [],
     actions: [{ id: 'fixture.open', program: 'fixture', label: 'Open fixture', sources: ['src/fixture.tsx'], triggers: ['button'], risk: 'normal', expected: ['fixture route opens'], checks: [], manual: [] }],
     connections: [],
@@ -44,7 +47,7 @@ try {
   writeFileSync(sectionsPath, `const routes = [
   { path: '/fixture-route' },
   { path: '/fixture-route' },
-  { path: '/sticker' },
+  { path: '/fixture-other' },
 ];`);
   const duplicateFixture = inventoryCoverage(fixtureRoot);
   assert.equal(duplicateFixture.inventoryValid, false, 'duplicate app route registration invalidates inventory');

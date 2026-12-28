@@ -7,7 +7,6 @@ import { usePaneId, useWindowTitle } from '../lib/paneTitle';
 import { guardClose } from '../lib/closeGuard';
 import { useToastStore } from '../store/toastStore';
 import { useModalStore } from '../store/modalStore';
-import LocalOfficeEditor from '../components/office/LocalOfficeEditor';
 import { createSerializedStateWriter } from '../lib/serializedStateWriter';
 
 /** Личные байты читаются локальным мостом; адрес API Flux здесь не используется. */
@@ -17,8 +16,7 @@ export default function WindowsFileHost() {
   return <WindowsFileSession key={JSON.stringify(initial)} initial={initial} />;
 }
 
-/** Сессия файла Windows; её же встраивает панель «Офис» справа (components/office/OfficeSidePanel.tsx). */
-export function WindowsFileSession({ initial }: { initial: WindowsFileRef | null }) {
+function WindowsFileSession({ initial }: { initial: WindowsFileRef | null }) {
   const ref = useRef<WindowsFileRef | null>(initial);
   const [file, setFile] = useState<WindowsFileContent | null>(null);
   const [error, setError] = useState('');
@@ -33,7 +31,6 @@ export function WindowsFileSession({ initial }: { initial: WindowsFileRef | null
   const [decodeError, setDecodeError] = useState(false);
   const paneId = usePaneId();
   const toast = useToastStore(s => s.addToast);
-  const saveEditor = useRef<(() => Promise<boolean>) | null>(null);
   const latestFile = useRef<WindowsFileContent | null>(null);
   const queuedWrite = useRef<((bytes: Uint8Array) => Promise<WindowsFileContent>) | null>(null);
   if (!queuedWrite.current) queuedWrite.current = createSerializedStateWriter<WindowsFileContent, Uint8Array, WindowsFileContent>(
@@ -114,7 +111,6 @@ export function WindowsFileSession({ initial }: { initial: WindowsFileRef | null
   }, [paneId, document, nativeApp, dirty, savePlain]);
   const publish = async () => {
     if (!ref.current) return;
-    if (saveEditor.current && !await saveEditor.current()) return;
     if (dirty && !await savePlain()) return;
     const result = await windowsFilesRequest<{ ref: WindowsFileRef }>({ action: 'publishDraft', ref: ref.current });
     if ('error' in result) { setError(result.error.message); return; }
@@ -144,11 +140,10 @@ export function WindowsFileSession({ initial }: { initial: WindowsFileRef | null
   }}>
     <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-700">
       <span className="mr-auto truncate text-slate-500 dark:text-slate-400">{file?.storage === 'flux' ? 'Только в Flux' : onDisk ? 'Файл этого компьютера' : 'Файл программы'}{dirty ? ' · есть изменения' : ''}</span>
-      {(document || nativeApp || (face === 'plain' && !decodeError)) && <button disabled={acting || saving || decodeError} className="fx-btn fx-btn-sm" onClick={() => void runAction(() => saveEditor.current ? saveEditor.current() : savePlain())}><Save className="h-3.5 w-3.5" />Сохранить</button>}
+      {face === 'plain' && !decodeError && <button disabled={acting || saving || decodeError} className="fx-btn fx-btn-sm" onClick={() => void runAction(() => savePlain())}><Save className="h-3.5 w-3.5" />Сохранить</button>}
       {file?.storage === 'flux' && <button disabled={acting || saving} className="fx-btn fx-btn-sm" onClick={() => void runAction(publish)}><Upload className="h-3.5 w-3.5" />Отобразить в Windows</button>}
       <button disabled={acting || saving || !file} className="fx-btn fx-btn-sm" title="Обновить без потери правок" onClick={() => void runAction(async () => {
-        const save = saveEditor.current;
-        if ((save && !await save()) || (dirty && !await savePlain())) return;
+        if (dirty && !await savePlain()) return;
         setError(''); setGeneration(v => v + 1);
       })}><RefreshCw className="h-3.5 w-3.5" /></button>
       {onServer && !onDisk
@@ -156,9 +151,8 @@ export function WindowsFileSession({ initial }: { initial: WindowsFileRef | null
         : <button className="fx-btn fx-btn-sm" onClick={() => ref.current && void windowsFilesRequest({ action: 'open', ref: ref.current }).then(r => { if ('error' in r) setError(r.error.message); })}><ExternalLink className="h-3.5 w-3.5" />Открыть в Windows</button>}
     </div>
     {error && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-300"><span className="mr-auto">{error}</span>{file && !nativeApp && !decodeError && face === 'plain' && <button disabled={acting || saving} className="fx-btn fx-btn-sm" onClick={() => void runAction(() => copy(encodePlainText(text, file)))}>Сохранить мою копию</button>}</div>}
-    {!file ? <div className="p-6 text-sm text-slate-500 dark:text-slate-400">Открытие файла…</div> : (document || nativeApp) && onServer ?
-      (nativeApp === 'pdf' ? <PdfFrame file={file} /> : <div className="p-6 text-sm text-slate-500 dark:text-slate-400">{onDisk ? 'Этот файл открывается программой Windows: кнопка выше.' : 'Этот файл здесь не открывается. Его можно скачать кнопкой выше.'}</div>) : document || nativeApp ?
-      <LocalOfficeEditor key={`${file.fileId}:${generation}`} app={nativeApp || 'docs'} file={file} fileRef={ref.current!} load={load} write={write} copy={copy} saveHandle={saveEditor} /> :
+    {!file ? <div className="p-6 text-sm text-slate-500 dark:text-slate-400">Открытие файла…</div> : document || nativeApp ?
+      (nativeApp === 'pdf' ? <PdfFrame file={file} /> : <div className="p-6 text-sm text-slate-500 dark:text-slate-400">{onDisk ? 'Этот файл открывается программой Windows: кнопка выше.' : 'Этот файл здесь не открывается. Его можно скачать кнопкой выше.'}</div>) :
       face === 'plain' && !decodeError ? <textarea aria-label="Текст файла Windows" value={text} onChange={e => { textCurrent.current = e.target.value; setText(e.target.value); setDirty(true); }} spellCheck={false} className="min-h-0 flex-1 resize-none bg-white p-4 font-mono text-sm text-slate-800 outline-none dark:bg-slate-900 dark:text-slate-100" /> :
       <LocalImage file={file} />}
   </div>;

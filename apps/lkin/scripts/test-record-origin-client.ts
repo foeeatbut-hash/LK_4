@@ -21,12 +21,8 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ConflictNotice from '../src/components/ui/ConflictNotice';
-import { changedByOf, conflictOf, VERSION_CONFLICT, type WriteResult } from '../src/components/equipment/versionedWrite';
-import { refusalOf as equipmentRefusalOf } from '../src/components/equipment/conflictView';
+import { changedByOf, conflictOf, VERSION_CONFLICT } from '../src/components/conflict/versionedWrite';
 import { resultOfRefusal, projectRefusalOf } from '../src/components/projects/projectWrite';
-import { refusalOf as dictRefusalOf } from '../src/components/dictionary/dictWrite';
-import { refusalOf as vdrRefusalOf } from '../src/components/vdr/vdrWrite';
-import { refusalOf as tagRefusalOf } from '../src/components/registry/tagRefusal';
 import { createdByText, fetchRecordOrigin, originOf } from '../src/lib/recordOrigin';
 
 const root = path.resolve(__dirname, '..');
@@ -55,14 +51,8 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
     ok('без кода отказ по версии не узнаётся, автор не спасает', conflictOf(409, { error: 'x', changedBy: { name: 'Иванов' } }) === null);
   }
 
-  console.log('2. changedBy проходит до окна по всем путям');
+  console.log('2. changedBy проходит до окна');
   {
-    const conflict: WriteResult = { kind: 'conflict', message: 'Изменили.', current: { id: 'x', name: 'N', version: 2 }, changedBy: { name: 'Иванов И. И.', at: AT }, data: {} };
-    const name = (r: any) => r?.changedBy?.name;
-    ok('оборудование', name(equipmentRefusalOf(conflict, 'component' as any, { id: 'x', name: 'M' }, 'сбой')) === 'Иванов И. И.');
-    ok('справочник', name(dictRefusalOf(conflict, { id: 'x', code: 'A', nameRu: 'M' }, { parentName: () => '' } as any, 'сбой')) === 'Иванов И. И.');
-    ok('ВДР', name(vdrRefusalOf(conflict, () => [], 'сбой')) === 'Иванов И. И.');
-    ok('теги', name(tagRefusalOf(conflict as any, { id: 'x' }, {} as any, 'сбой')) === 'Иванов И. И.');
     // Проект — через настоящий разбор WriteRefusal: статус и тело целиком
     const viaProject = projectRefusalOf(resultOfRefusal(409, body(), 'сбой'), { id: 'p1', name: 'Школа №5', version: 1 }, 'сбой');
     ok('проект: из тела WriteRefusal до отказа экрана', viaProject?.kind === 'conflict' && viaProject.changedBy?.name === 'Иванов И. И.' && viaProject.changedBy.at === AT);
@@ -108,10 +98,6 @@ const body = (over: Record<string, unknown> = {}) => ({ code: VERSION_CONFLICT, 
     const src = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
     for (const [file, model] of [
       ['src/screens/ProjectsManagement.tsx', 'Project'],
-      ['src/components/registry/TagCardModal.tsx', 'Tag'],
-      ['src/components/equipment/BlockCard.tsx', 'ComponentElement'],
-      ['src/components/vdr/VdrPanel.tsx', 'DocRegisterItem'],
-      ['src/screens/DictionaryEditor.tsx', 'DictionaryItem'],
     ] as const) {
       ok(`${file}: <RecordOrigin model="${model}">`, new RegExp(`<RecordOrigin model="${model}" id=\\{`).test(src(file)));
     }

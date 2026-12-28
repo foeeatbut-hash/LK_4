@@ -6,4 +6,4 @@
  * выгрузка Word не заметила переезда: она проверяется отдельным набором
  * (`scripts/test-docx.ts`), и трогать её ради чужой задачи незачем.
  */
-export { crc32, zip, type Deflate, type ZipEntry } from '../../feedback/zip';
+export { crc32, zip, type Deflate, type ZipEntry } from '../../shared/zip';

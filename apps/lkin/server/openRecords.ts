@@ -46,6 +46,7 @@ export const NOUN_OF_MODEL: Record<string, RefusalNoun> = {
   Dictionary: 'dictionary',
   DictionaryItem: 'dictionaryItem',
   TagTemplate: 'tagTemplate',
+  CatalogProduct: 'product',
 };
 
 /** Делегат клиента → имя модели: `componentElement` → `ComponentElement` */

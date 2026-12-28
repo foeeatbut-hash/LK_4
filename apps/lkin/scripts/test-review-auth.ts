@@ -21,21 +21,16 @@ let passed = 0;
 const check = (label: string, condition: unknown, detail?: unknown) => { assert.ok(condition, `${label}${detail === undefined ? '' : `: ${JSON.stringify(detail)}`}`); passed++; console.log('✓', label); };
 
 // ── 44, 80, НОВОЕ-3: маршруты записи, которые обходили таблицу прав ──
-check('POST /api/tags/generate требует tags.manage', permRuleFor('POST', '/api/tags/generate')?.perm === 'tags.manage');
-check('то же с хвостовым слешем', permRuleFor('POST', '/api/tags/generate/')?.perm === 'tags.manage');
-check('POST resolve-conflict требует equipment.manage', permRuleFor('POST', '/api/components/c-1/resolve-conflict')?.perm === 'equipment.manage');
-check('чтение тегов права не требует', permRuleFor('GET', '/api/tags/generate') === null);
-check('PUT тега по-прежнему tags.manage', permRuleFor('PUT', '/api/tags/t1')?.perm === 'tags.manage');
+check('действие над тегами требует tags.manage', permRuleFor('POST', '/api/projects/p1/tag-board/action')?.perm === 'tags.manage');
+check('то же с хвостовым слешем', permRuleFor('POST', '/api/projects/p1/tag-board/action/')?.perm === 'tags.manage');
+check('правка «Оборудования» требует equipment.manage', permRuleFor('POST', '/api/projects/p-1/equipment/changes')?.perm === 'equipment.manage');
+check('чтение тегов права не требует', permRuleFor('GET', '/api/projects/p1/tag-board') === null);
+check('настройки тегирования — отдельное право', permRuleFor('PUT', '/api/projects/p1/tag-board/settings')?.perm === 'tags.rules');
 // 45: границы префиксов
 check('/api/filesystem/… не принимается за /api/files', permRuleFor('POST', '/api/filesystem/scan') === null);
 check('/api/files и /api/files/x — загрузка файлов', permRuleFor('POST', '/api/files')?.perm === 'files.upload' && permRuleFor('POST', '/api/files/x')?.perm === 'files.upload');
-check('/api/projects/p1/tagsx не принимается за теги проекта', permRuleFor('POST', '/api/projects/p1/tagsx') === null && permRuleFor('POST', '/api/projects/p1/tags/import')?.perm === 'tags.manage');
+check('/api/projects/p1/tag-boardx не принимается за теги проекта', permRuleFor('POST', '/api/projects/p1/tag-boardx') === null);
 check('сброс якоря времени доступен только владельцу', requiresOwner('/api/admin/time-anchor/reset', 'POST'));
-// Закупки пишут под своим правом, а не под правом правки тегов
-check('PATCH закупки тега требует procurement.manage, а не tags.manage', permRuleFor('PATCH', '/api/tags/t1/procurement')?.perm === 'procurement.manage' && permRuleFor('PATCH', '/api/tags/t1/procurement/')?.perm === 'procurement.manage');
-check('массовая запись с источником «Закупки» требует procurement.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Закупки', updates: [] })?.perm === 'procurement.manage');
-check('массовая запись без источника и с другим источником — tags.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { updates: [] })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Теги' })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata')?.perm === 'tags.manage');
-check('закупочное правило не перехватывает правку самого тега и чужие пути', permRuleFor('PUT', '/api/tags/t1', { source: 'Закупки' })?.perm === 'tags.manage' && permRuleFor('PATCH', '/api/tags/t1')?.perm === 'tags.manage' && permRuleFor('PATCH', '/api/tags/t1/procurement/x')?.perm === 'tags.manage');
 
 // ── 67: второй ответ после начала первого ──
 {
@@ -162,11 +157,11 @@ const sleepTick = () => new Promise((r) => setTimeout(r, 5));
     const routes: Array<{ path: string; handler: Function }> = [];
     const fakeApp: any = { post: (p: string, ...h: Function[]) => routes.push({ path: p, handler: h[h.length - 1] }) };
     const logged: any[] = [];
-    registerTimeAnchorRoutes(fakeApp, again, () => ({ actionLog: { create: async (x: any) => { logged.push(x); } } }));
+    registerTimeAnchorRoutes(fakeApp, again, () => ({ systemChangeLog: { create: async (x: any) => { logged.push(x); } } }));
     check('маршрут сброса якоря зарегистрирован', routes[0]?.path === '/api/admin/time-anchor/reset');
     let body: any;
     await routes[0].handler({ authUser: { id: 'flux-owner', name: 'Владелец' } }, { json: (b: any) => { body = b; }, status() { return this; } });
-    check('сброс якоря отвечает успехом и пишется в журнал действий', body?.success === true && logged[0]?.data?.what === 'Сброс якоря времени');
+    check('сброс якоря отвечает успехом и пишется в журнал действий', body?.success === true && /Сброшен якорь времени/.test(logged[0]?.data?.description));
     check('после сброса часы не считаются переведёнными назад', again.isTampered() === false);
     check('файл якоря пересоздан от текущих часов', fs.existsSync(env.file) ? parseInt(fs.readFileSync(env.file, 'utf-8'), 36) <= clock.now() : true);
   }
@@ -243,9 +238,7 @@ const sleepTick = () => new Promise((r) => setTimeout(r, 5));
       const st = fs.statSync(f);
       if (st.isDirectory()) { for (const n of fs.readdirSync(f)) if (n !== 'node_modules') walk(path.join(f, n)); return; }
       if (!/\.(ts|tsx|js|cjs|mjs|md)$/.test(f)) return;
-      // Список почтовых доменов и адрес справки Google — не запросы времени
       const text = fs.readFileSync(f, 'utf-8');
-      if (f.replace(/\\/g, '/').endsWith('server/routes/mail.ts') || f.replace(/\\/g, '/').endsWith('src/lib/browserUrl.ts')) return;
       if (banned.test(text)) hits.push(f);
     };
     roots.forEach(walk);
@@ -273,7 +266,7 @@ const sleepTick = () => new Promise((r) => setTimeout(r, 5));
     const time = createTrustedTime(env.deps);
     time.sync();
     const routes: Array<{ handler: Function }> = [];
-    registerTimeAnchorRoutes({ post: (_p: string, ...h: Function[]) => routes.push({ handler: h[h.length - 1] }) } as any, time, () => ({ actionLog: { create: async () => { throw new Error('нет таблицы'); } } }));
+    registerTimeAnchorRoutes({ post: (_p: string, ...h: Function[]) => routes.push({ handler: h[h.length - 1] }) } as any, time, () => ({ systemChangeLog: { create: async () => { throw new Error('нет таблицы'); } } }));
     let status = 200; let body: any;
     await routes[0].handler({ authUser: { id: 'o' } }, { status(c: number) { status = c; return this; }, json: (b: any) => { body = b; } });
     check('журнал не записался — 500 и якорь не сброшен', status === 500 && time.anchorMs() === T0 && /журнал/.test(body.error), { status, body });
