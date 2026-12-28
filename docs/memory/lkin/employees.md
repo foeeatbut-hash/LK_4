@@ -10,6 +10,8 @@ code:
   - apps/lkin/src/lib/permissions.ts
   - apps/lkin/src/components/users/**
   - apps/lkin/shared/positions.ts
+  - apps/lkin/src/screens/UsersManagement.tsx
+  - apps/lkin/server/routes/departments.ts
 updated: 2026-12-28
 ---
 

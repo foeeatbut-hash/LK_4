@@ -8,6 +8,7 @@ code:
   - apps/lkin/server/products.ts
   - apps/lkin/server/routes/products.ts
   - apps/lkin/src/store/productStore.ts
+  - apps/lkin/src/screens/CatalogScreen.tsx
 updated: 2026-12-28
 ---
 
@@ -69,3 +70,4 @@ updated: 2026-12-28
 ## Где смотреть
 
 - Устройство: `docs/methodology/03-programs/catalog.md`.
+- Проверка: `scripts/test-products.ts`.

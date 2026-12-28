@@ -9,6 +9,10 @@ code:
   - apps/lkin/server/diagnostics.ts
   - apps/lkin/src/lib/diagnostics.ts
   - apps/lkin/src/lib/crashLog.ts
+  - apps/lkin/src/screens/LogsManagement.tsx
+  - apps/lkin/src/screens/FeedbackScreen.tsx
+  - apps/lkin/server/routes/logs.ts
+  - apps/lkin/server/routes/feedback.ts
 updated: 2026-12-28
 ---
 

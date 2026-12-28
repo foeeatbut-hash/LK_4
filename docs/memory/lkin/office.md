@@ -9,6 +9,11 @@ code:
   - apps/lkin/src/lib/officeFiles.ts
   - apps/lkin/src/lib/officeLinks.ts
   - apps/lkin/src/components/office/**
+  - apps/lkin/src/screens/Office*.tsx
+  - apps/lkin/src/screens/DiskFileHost.tsx
+  - apps/lkin/src/screens/WindowsFileHost.tsx
+  - apps/lkin/src/screens/MdFileHost.tsx
+  - apps/lkin/server/routes/office*.ts
 updated: 2026-12-28
 ---
 

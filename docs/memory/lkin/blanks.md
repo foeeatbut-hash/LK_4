@@ -7,6 +7,7 @@ code:
   - apps/lkin/server/routes/blanks.ts
   - apps/lkin/office/blank/**
   - apps/lkin/src/components/blanks/**
+  - apps/lkin/src/screens/Blank*.tsx
 updated: 2026-12-28
 ---
 
@@ -58,3 +59,4 @@ updated: 2026-12-28
 ## Где смотреть
 
 - Устройство: `docs/methodology/03-programs/blanks.md`.
+- Проверки: `scripts/test-blank-server.ts`, `scripts/test-blank-templates.ts`, `scripts/test-blank-ui.ts`.

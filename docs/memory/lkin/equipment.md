@@ -6,6 +6,8 @@ code:
   - apps/lkin/server/equipment/**
   - apps/lkin/server/routes/equipment.ts
   - apps/lkin/equipment/units/**
+  - apps/lkin/src/screens/Equipment.tsx
+  - apps/lkin/src/screens/equipment/**
 updated: 2026-12-28
 ---
 
@@ -56,7 +58,7 @@ updated: 2026-12-28
 
 Хозяин данных оборудования — программа «Оборудование». Остальные только читают. Подробно: `docs/methodology/03-programs/equipment.md`.
 
-- Таблица `EquipmentRecord` (в номере схемы 5): строка на установку или отдельное изделие, состав и правки в `body`. Напрямую в неё не пишет никто, кроме `server/equipment/store.ts`.
+- Таблица `EquipmentRecord` (в номере схемы 5): строка на установку или отдельное изделие, состав и правки в `body`. Напрямую в неё не пишет никто, кроме `server/equipment/store.ts`. Исключение одно: удаление проекта целиком.
 - Читать список позиций: `readPositions(db, projectId)`. Читать деревом «установка, блок, позиция»: `readSystems`, `readElements`, `placeTags` из `server/equipment/tree.ts`.
 - Номер позиции постоянный, он же `Tag.positionId`.
 - Записать характеристику из своей программы: `saveChanges` со списком «было, стало». Не совпало «было» — 409.
@@ -68,3 +70,4 @@ updated: 2026-12-28
 ## Где смотреть
 
 - Устройство: `docs/methodology/03-programs/equipment.md`.
+- Проверки: `scripts/test-equipment-units.ts`, `scripts/test-equipment-model.ts`, `scripts/test-tags-db.ts`.

@@ -9,6 +9,8 @@ code:
   - apps/lkin/src/store/projectTags.ts
   - apps/lkin/server/routes/projectTags.ts
   - apps/lkin/equipment/tagPolicy.ts
+  - apps/lkin/src/screens/Tags.tsx
+  - apps/lkin/server/routes/tag*.ts
 updated: 2026-12-28
 ---
 
@@ -78,7 +80,11 @@ updated: 2026-12-28
 
 **На сервере.** `positionTags(db, projectId)` из `server/tags/service.ts`: теги по id позиции. Список `GET /api/projects/:id/tags` отдаёт живые теги, снятых там нет.
 
-**Менять оборудование.** Только `syncTags`, `giveTags`, `dropTags` из того же файла, внутри `changeTags(db, projectId, работа)`: замок `tags:<projectId>` и транзакция уже там. Пользуется этим «Оборудование».
+**Изменился состав оборудования.** Теги приводит в порядок «Оборудование» (`server/equipment/store.ts`): `syncTags`, `giveTags`, `dropTags` из `server/tags/service.ts` в одной транзакции с составом, под замком `tags:<projectId>`. Сами эти функции замок не берут. Всё остальное меняет теги через `changeTags(db, projectId, работа)`, он берёт тот же замок и открывает транзакцию.
+
+**Действия с тегами.** `act(db, projectId, actor, действие)` из `server/tags/service.ts`, по сети `POST …/action` в `server/routes/projectTags.ts`. Виды действий и отказы: `shared/tags/actions.ts`. Сопоставить тег проекта с позицией: `kind: 'match'`, пары «позиция, тег».
+
+**Отметки закупки.** `PUT /api/tags/bulk-metadata` меняет только сведения при теге, код тега не трогает.
 
 **Открыть «Теги».** `/registry?pos=<id позиции>` или `/registry?tag=<id или код>`; `/registry?dup=<код>` ищет.
 
@@ -89,4 +95,5 @@ updated: 2026-12-28
 ## Где смотреть
 
 - Устройство: `docs/methodology/03-programs/tags.md`.
+- Проверки: `scripts/test-tags-core.ts`, `scripts/test-tags-db.ts`, `scripts/test-tag-policy.ts`.
 - `docs/lkin/tagging.md` в корне репозитория описывает прежнее отдельное «Тегирование», это история.

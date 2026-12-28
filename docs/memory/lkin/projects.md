@@ -8,6 +8,8 @@ code:
   - apps/lkin/server/routes/projectCard.ts
   - apps/lkin/server/routes/projects.ts
   - apps/lkin/src/components/projects/**
+  - apps/lkin/src/screens/ProjectsManagement.tsx
+  - apps/lkin/server/routes/members.ts
 updated: 2026-12-28
 ---
 
@@ -66,3 +68,4 @@ updated: 2026-12-28
 ## Где смотреть
 
 - Устройство: `docs/methodology/03-programs/projects.md`.
+- Проверка: `scripts/test-project-card.ts`.

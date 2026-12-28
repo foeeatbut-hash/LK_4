@@ -11,6 +11,10 @@ code:
   - apps/lkin/src/lib/windowsFiles.ts
   - apps/lkin/src/lib/explorerOpen.ts
   - apps/lkin/filesystem/**
+  - apps/lkin/src/screens/Explorer.tsx
+  - apps/lkin/src/screens/Archives.tsx
+  - apps/lkin/server/routes/archives.ts
+  - apps/lkin/server/routes/file*.ts
 updated: 2026-12-28
 ---
 

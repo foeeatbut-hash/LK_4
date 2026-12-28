@@ -13,6 +13,12 @@ code:
   - apps/lkin/src/lib/deskMirror.ts
   - apps/lkin/server/routes/shellState.ts
   - apps/lkin/src/workspace/**
+  - apps/lkin/src/store/modalStore.ts
+  - apps/lkin/src/store/toastStore.ts
+  - apps/lkin/src/screens/SettingsScreen.tsx
+  - apps/lkin/src/screens/settings/**
+  - apps/lkin/server/routes/desktop.ts
+  - apps/lkin/server/routes/notifications.ts
 updated: 2026-12-28
 ---
 

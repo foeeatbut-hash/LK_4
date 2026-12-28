@@ -11,6 +11,7 @@ code:
   - apps/lkin/scripts/first-admins.ts
   - .github/workflows/portable.yml
   - local/**
+  - apps/lkin/scripts/test-release*.ts
 updated: 2026-12-28
 ---
 

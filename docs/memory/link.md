@@ -44,7 +44,7 @@ updated: 2026-12-28
 - Если LK-in не отвечает, LK-out пишет файлы проектировщика прямо SQL-запросами в таблицы LK-in `Project`, `Folder`, `FileNode`, `FileChunk` (`apps/lkout/server/storage/lkinExplorerBridge.ts`). Правка этих таблиц может сломать LK-out.
 - LK-out нужны в LK-in: `server/portal`, `server/portalProjects.ts`, `server/service`, `server/routes/serviceStorage.ts`, экраны «Заявки» и «Подбор».
 - Переписка по заявке идёт через `server/portal`. Маршрут `server/routes/serviceChat.ts` написан, но к серверу не подключён.
-- Снимок каталога LK-in принимать умеет, но никто его не публикует. LK-out подбирает по встроенному каталогу.
+- LK-in умеет отдать снимок каталога (`server/catalogSnapshot.ts`), но никто его не собирает, и LK-out получает отказ. LK-out подбирает по встроенному каталогу.
 - LK-out берёт адрес базы из файла LK-in, если своего нет. Свои таблицы LK-out в базе: `lkout_records`, `lkout_kv`, `lkout_meta`.
 - У частей разные версии TypeScript: после копирования общего кода в LK-in появляются замечания в его тестах.
 

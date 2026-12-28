@@ -11,6 +11,7 @@ code:
   - apps/lkin/server/firstAdmins.ts
   - apps/lkin/src/components/auth/**
   - apps/lkin/shared/sessionCookies.ts
+  - apps/lkin/src/screens/Login.tsx
 updated: 2026-12-28
 ---
 
@@ -61,7 +62,7 @@ updated: 2026-12-28
 **Пароли**
 - Хеш только через `hashPassword` / `verifyPassword`, их получают через deps; сам код в `server/passwords.ts`. В ответы и журналы пароль и хеш не попадают.
 - Правила нового пароля: `checkNewPassword(пароль, логин)` даёт текст отказа или null.
-- Временный пароль ставят «Профили» (`mustChangePassword`, `tempPasswordUntil`). Пока он не сменён, сервер отвечает 403 с `code: PASSWORD_CHANGE_REQUIRED` на всё, кроме `/api/auth/me`, `/api/auth/password`, `/api/logout`.
+- Временный пароль ставят «Профили» (`mustChangePassword`, `tempPasswordUntil`). Пока он не сменён, сервер отвечает 403 с `code: PASSWORD_CHANGE_REQUIRED` на всё, кроме `/api/auth/me`, `/api/auth/check`, `/api/auth/password`, `/api/logout`.
 - Свой пароль: `POST /api/auth/password { currentPassword, password }`.
 
 **Первый запуск**: пока в базе нет владельца, экран входа сам предлагает его создать. Владелец (OWNER) и есть первый админ, он один на базу. На своём рабочем месте код запуска не нужен, на сервере нужен.
