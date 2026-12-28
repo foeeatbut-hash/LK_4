@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import {
-  Bell, BellOff, Monitor, LayoutGrid, MessageCircleQuestion, ArrowUpCircle,
+  Bell, BellOff, Monitor, LayoutGrid, ArrowUpCircle,
 } from 'lucide-react';
 import { SECTIONS, sectionForPath } from '../workspace/sections';
 import { deskAction } from '../lib/deskKeys';
@@ -23,10 +23,8 @@ import { openSecondScreen, rememberSectionUse } from '../store/workspaceStore';
 import { useStore } from '../store/store';
 import { hasAdminRole } from '../lib/permissions';
 import { useNotificationStore } from '../store/notificationStore';
-import { useFeedbackStore } from '../store/feedbackStore';
 import { useShellNotifyStore } from '../store/shellNotifyStore';
 import { isQuiet, untilLabel } from '../lib/notifCenter';
-import { useMailStore } from '../store/mailStore';
 import { useWindowStore, openPaths, activeWindowPath, windowsOf } from '../store/windowStore';
 import TaskbarRunMark from './TaskbarRunMark';
 import { useDesktopStore } from '../store/desktopStore';
@@ -43,7 +41,6 @@ import '../lib/projectLive';
 import DbStatusTray from './shell/DbStatusTray';
 import AppVersionBadge from './shell/AppVersionBadge';
 import ReleaseBadge from '../release/ReleaseBadge';
-import { useAssistantDockStore } from '../store/assistantDockStore';
 import { displayForRect } from '../../workspace/displays';
 import { isSecondScreen } from '../lib/shell';
 
@@ -74,11 +71,8 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   // Тихий режим виден на самой кнопке: иначе про него забывают и решают, что
   // уведомления сломались
   const quiet = useShellNotifyStore((s) => s.quiet);
-  const chatUnread = useNotificationStore((s) => s.chatUnread);
-  const feedbackUnread = useFeedbackStore((s) => s.unread.total);
   const togglePanel = useNotificationStore((s) => s.togglePanel);
   const notifOpen = useNotificationStore((s) => s.panelOpen);
-  const unreadByAccount = useMailStore((s) => s.unreadByAccount);
   const now = useNow();
   const [menu, setMenu] = React.useState<{ x: number; y: number; path: string } | null>(null);
   const [startOpen, setStartOpen] = React.useState(false);
@@ -148,9 +142,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   const startRef = React.useRef<HTMLButtonElement>(null);
   // Список свёрнутых кнопок: открывается тем же меню, что и правая кнопка
   const [moreMenu, setMoreMenu] = React.useState<{ x: number; y: number } | null>(null);
-  // Помощник — такая же правая панель, как уведомления
-  const assistOpen = useAssistantDockStore((s) => s.open);
-  const toggleAssist = useAssistantDockStore((s) => s.toggle);
   const [width, setWidth] = React.useState(0);
   const [barWidth, setBarWidth] = React.useState(0);
   // Ширина всей панели решает, что из необязательного показывать в трее
@@ -204,11 +195,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
     [windows, desk, open],
   );
 
-  const mail = React.useMemo(
-    () => Object.values(unreadByAccount).reduce((a, b) => a + (b || 0), 0),
-    [unreadByAccount],
-  );
-
   /**
    * Что закреплено — личный список сотрудника, а не свойство раздела. Реестр
    * (`pinned` в sections.tsx) остаётся составом по умолчанию для новичка;
@@ -236,12 +222,12 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
     () => buildTaskbar(sources, {
       open,
       activePath: highlighted,
-      counts: { mail, chat: chatUnread, feedback: feedbackUnread },
+      counts: {},
       isAdmin: hasAdminRole(user as any),
       width,
       minimized: minimizedPaths,
     }),
-    [sources, open, highlighted, mail, chatUnread, feedbackUnread, user?.role, width, minimizedPaths],
+    [sources, open, highlighted, user?.role, width, minimizedPaths],
   );
 
 
@@ -455,7 +441,7 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
       )}
 
       {/* Трей, слева направо: проект, связь с базой, мониторы, обновление,
-          помощник, уведомления, часы. Часы — в самом углу, как в системе:
+          уведомления, часы. Часы — в самом углу, как в системе:
           справа налево идёт от самого нужного взгляду к редкому, и ряд не
           ломается на середине широкой меткой времени. Порядок зон не меняется
           — по нему запоминают, куда вести мышь */}
@@ -467,19 +453,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
         <AppVersionBadge />
         <ReleaseBadge />
         <DbStatusTray trayBtn={trayBtn} />
-
-        <button
-          type="button"
-          onClick={toggleAssist}
-          aria-pressed={assistOpen}
-          data-tray-toggle
-          title="Помощник: справочник, чат и данные проекта (F1 — справочник в окне)"
-          data-tour="guide-btn"
-          style={{ width: BAR_BTN, height: BAR_BTN }}
-          className={trayBtn(assistOpen)}
-        >
-          <MessageCircleQuestion size={TRAY_ICON} />
-        </button>
 
         {/* Уведомления и часы — одна группа вплотную друг к другу, как в системе:
             часы остаются в самом углу, колокольчик слева от них. Оба открывают
@@ -500,7 +473,7 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
           >
             {isQuiet(quiet) ? <BellOff size={TRAY_ICON} /> : <Bell size={TRAY_ICON} />}
             {notifUnread > 0 && (
-              <span aria-hidden className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${chatUnread > 0 ? 'bg-emerald-500' : 'bg-rose-600'}`} />
+              <span aria-hidden className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-600`} />
             )}
           </button>
 

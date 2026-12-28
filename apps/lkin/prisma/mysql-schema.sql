@@ -3102,6 +3102,64 @@ CREATE TABLE `CatalogProduct` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `ProgramError` (
+    `id` VARCHAR(191) NOT NULL,
+    `fingerprint` VARCHAR(191) NOT NULL,
+    `kind` VARCHAR(191) NOT NULL,
+    `level` VARCHAR(191) NOT NULL,
+    `section` VARCHAR(191) NOT NULL,
+    `title` TEXT NOT NULL DEFAULT (''),
+    `status` VARCHAR(191) NOT NULL DEFAULT 'new',
+    `count` INTEGER NOT NULL DEFAULT 0,
+    `maxMs` INTEGER NOT NULL DEFAULT 0,
+    `firstAt` DATETIME(3) NOT NULL,
+    `lastAt` DATETIME(3) NOT NULL,
+    `lastUser` VARCHAR(191) NOT NULL DEFAULT '',
+    `lastComputer` VARCHAR(191) NOT NULL DEFAULT '',
+    `lastVersion` VARCHAR(191) NOT NULL DEFAULT '',
+    `comment` TEXT NOT NULL DEFAULT (''),
+    `changedBy` VARCHAR(191) NOT NULL DEFAULT '',
+    `changedAt` DATETIME(3) NULL,
+    `resolvedVersion` VARCHAR(191) NOT NULL DEFAULT '',
+
+    UNIQUE INDEX `ProgramError_fingerprint_key`(`fingerprint`),
+    INDEX `ProgramError_lastAt_idx`(`lastAt`),
+    INDEX `ProgramError_section_lastAt_idx`(`section`, `lastAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ProgramLog` (
+    `id` VARCHAR(191) NOT NULL,
+    `at` DATETIME(3) NOT NULL,
+    `savedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `level` VARCHAR(191) NOT NULL,
+    `kind` VARCHAR(191) NOT NULL,
+    `section` VARCHAR(191) NOT NULL,
+    `source` VARCHAR(191) NOT NULL DEFAULT '',
+    `title` TEXT NOT NULL DEFAULT (''),
+    `route` VARCHAR(191) NOT NULL DEFAULT '',
+    `status` INTEGER NOT NULL DEFAULT 0,
+    `code` VARCHAR(191) NOT NULL DEFAULT '',
+    `durationMs` INTEGER NOT NULL DEFAULT 0,
+    `repeats` INTEGER NOT NULL DEFAULT 1,
+    `userId` VARCHAR(191) NOT NULL DEFAULT '',
+    `userName` VARCHAR(191) NOT NULL DEFAULT '',
+    `computer` VARCHAR(191) NOT NULL DEFAULT '',
+    `version` VARCHAR(191) NOT NULL DEFAULT '',
+    `trace` VARCHAR(191) NOT NULL DEFAULT '',
+    `errorId` VARCHAR(191) NOT NULL DEFAULT '',
+    `details` LONGTEXT NOT NULL DEFAULT (''),
+
+    INDEX `ProgramLog_at_idx`(`at`),
+    INDEX `ProgramLog_kind_at_idx`(`kind`, `at`),
+    INDEX `ProgramLog_section_at_idx`(`section`, `at`),
+    INDEX `ProgramLog_errorId_at_idx`(`errorId`, `at`),
+    INDEX `ProgramLog_trace_idx`(`trace`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `_FileMainTags` (
     `A` VARCHAR(191) NOT NULL,
     `B` VARCHAR(191) NOT NULL,

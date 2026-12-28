@@ -39,17 +39,9 @@ const AREA: Record<string, { word: string; route: string }> = {
   folders: { word: 'папку', route: '/explorer' },
   equipment: { word: 'оборудование', route: '/equipment' },
   components: { word: 'изделие', route: '/equipment' },
-  'project-data': { word: 'данные документа', route: '/explorer' },
-  notes: { word: 'заметку', route: '/notes' },
-  calendar: { word: 'событие календаря', route: '/calendar' },
-  chat: { word: 'сообщение', route: '/chat' },
-  mail: { word: 'письмо', route: '/mail' },
   users: { word: 'сотрудника', route: '/users' },
   departments: { word: 'подразделение', route: '/users' },
-  vdr: { word: 'строку ВДР', route: '/docflow' },
-  procurement: { word: 'закупку', route: '/management' },
   updates: { word: 'обновление', route: '/settings?section=updates' },
-  dictionaries: { word: 'справочник', route: '/directory' },
 };
 
 /**
@@ -84,7 +76,6 @@ const SPECIAL: { test: (m: string, p: string[]) => boolean; what: string; route:
  */
 const IN_PROJECT: Record<string, { word: string; route: string }> = {
   tags: AREA.tags,
-  dictionaries: AREA.dictionaries,
   'tag-board': { word: 'теги', route: '/registry' },
   systems: AREA.equipment,
   equipment: AREA.equipment,
@@ -177,14 +168,10 @@ export function describeAction(method: string, path: string, body?: any): Action
 /** Адреса, которые в журнал не пишутся: они не действия человека */
 const SKIP = [
   'logs', 'presence', 'notifications', 'health', 'limits', 'license',
-  'guide', 'assistant', 'insight', 'translate', 'project-data/fn', 'project-data/search',
-  // Куски вложения: файл на сорок мегабайт — это полторы сотни запросов, и
-  // каждый оставил бы в журнале действий свою строку. Само обращение при этом
-  // в журнал попадает: оно одно на весь файл
-  'feedback/uploads',
+  'translate',
   // Отметка «запись открыта» уходит из окна каждые 15 секунд, а сбой программа
   // сообщает сама (у него свой список — «Разбор обращений»): человек этого не делал
-  'open-records', 'feedback/automatic-incidents',
+  'open-records', 'shell',
 ];
 
 export function isNoise(path: string): boolean {
@@ -193,6 +180,6 @@ export function isNoise(path: string): boolean {
   // Предпросмотр перевода людей ничего не меняет — в журнал не пишется
   if (parts[0] === 'departments' && parts[parts.length - 1] === 'preview') return true;
   // Отметка «прочитано» ставится сама, когда открыли беседу
-  if (parts[parts.length - 1] === 'read' && ['chat', 'portal', 'feedback'].includes(parts[0])) return true;
+  if (parts[parts.length - 1] === 'read' && parts[0] === 'portal') return true;
   return SKIP.includes(parts[0]) || SKIP.includes(`${parts[0]}/${parts[1]}`);
 }

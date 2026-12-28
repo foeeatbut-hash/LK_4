@@ -70,7 +70,7 @@ async function main() {
     user('sec-eng', 'ENGINEER_VENT', off('equipment.manage', 'files.upload', 'files.delete', 'log.view'), { email: 'eng@example.invalid', birthDate: '1990-03-07T00:00:00.000Z' });
     user('sec-lead', 'SEC_LEAD', '{}', { positionCode: 'SEC_LEAD' });
     user('sec-admin', 'ADMIN', JSON.stringify({ 'admin.users.manage': { enabled: true, until: null } }));
-    user('sec-admin-plain', 'ADMIN', '{}');
+    user('sec-admin-plain', 'ADMIN', off('admin.users.manage'));
     user('sec-admin-noproj', 'ADMIN', JSON.stringify({ 'admin.projects.manage': { enabled: false, until: null } }));
     user('test.engineer', 'ENGINEER_VENT');
     db.prepare('INSERT INTO "Project" (id, name) VALUES (?, ?)').run('sec-p', 'Проект SEC');
@@ -91,12 +91,9 @@ async function main() {
     check('то же у администратора проходит шлюз (дальше 404)', (await call(admin, 'POST', '/api/sec-test/not-in-table', {})).status === 404);
     check('в журнале запуска видно, какой маршрут закрыт', /запись закрыта по умолчанию: POST \/api\/sec-test\/not-in-table/.test(output));
     check('чтение по неизвестному адресу шлюз не закрывает', (await call(eng, 'GET', '/api/sec-test/not-in-table')).status !== 403);
-    check('своё (заметки) без отдельного права проходит', (await call(eng, 'POST', '/api/notes', { title: 'x', content: 'y' })).status !== 403);
+    check('своё (уведомления) без отдельного права проходит', (await call(eng, 'POST', '/api/notifications/read', {})).status !== 403);
 
     // ── Новые правила: без права — 403, с правом от должности — проходит ──
-    const delSys = await call(eng, 'DELETE', '/api/systems/no-such-system');
-    check('E1: удалить установку без права — 403', delSys.status === 403 && delSys.body.feature === 'equipment.manage', delSys);
-    check('E1: с правом от должности шлюз пропускает', (await call(lead, 'DELETE', '/api/systems/no-such-system')).status !== 403);
     check('E-new2: общий список категорий без права — 403', (await call(eng, 'POST', '/api/equipment/categories', { categories: [] })).status === 403);
     const trash = await call(eng, 'DELETE', '/api/projects/null/trash');
     check('R2S-1: «Очистить корзину» без права удаления — 403', trash.status === 403 && trash.body.feature === 'files.delete', trash);
@@ -106,8 +103,6 @@ async function main() {
     // ── S1, U2: журнал по праву от должности ──
     check('U2: журнал изменений без права — 403', (await call(eng, 'GET', '/api/logs')).status === 403);
     check('U2+S1: журнал изменений с log.view от должности — 200', (await call(lead, 'GET', '/api/logs')).status === 200);
-    check('S1: журнал действий (userCan) с log.view от должности — 200 (раньше 403)', (await call(lead, 'GET', '/api/logs/actions')).status === 200);
-    check('S1: журнал действий без права — 403', (await call(eng, 'GET', '/api/logs/actions')).status === 403);
 
     // ── S24: адрес перехода в журнале ──
     const written = await call(eng, 'POST', '/api/logs', { description: 'проверка', targetRoute: 'javascript:alert(1)' });
@@ -138,24 +133,14 @@ async function main() {
     check('S26: первый запрос к проекту проходит', (await call(eng, 'POST', '/api/projects/sec-p/access-request', {})).status === 200);
     check('S26: повтор сразу — 429', (await call(eng, 'POST', '/api/projects/sec-p/access-request', {})).status === 429);
 
-    // ── U3: технические вложения обращения — только с правом «Технические вложения» ──
+    // ── «Ошибки»: пишет любой вошедший, читает только администратор ──
     {
-      await call(eng, 'GET', '/api/feedback/reports/00000000-0000-4000-8000-000000000000'); // создаёт таблицы обращений
-      const fdb = new Database(dbPath);
-      const now = new Date().toISOString();
-      const [rep, upl, att, chunk] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
-      fdb.prepare('INSERT INTO "FeedbackUpload" (id, ownerId, clientRequestId, originalName, sha256, expiresAt, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(upl, 'sec-eng', crypto.randomUUID(), 'diag.zip', 'x'.repeat(64), new Date(Date.now() + 86400000).toISOString(), 'COMPLETE');
-      fdb.prepare('INSERT INTO "FeedbackUploadChunk" (id, uploadId, "index", sha256, bytes) VALUES (?, ?, ?, ?, ?)').run(chunk, upl, 0, 'x'.repeat(64), Buffer.from('server-log'));
-      fdb.prepare('INSERT INTO "FeedbackReport" (id, number, authorId, authorDisplayNameSnapshot, clientRequestId, submitHash, title, description, incidentAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(rep, 1, 'sec-eng', 'sec-eng', crypto.randomUUID(), 'h', 'Сбой', 'Описание', now);
-      fdb.prepare('INSERT INTO "FeedbackAttachment" (id, reportId, uploadId, displayName, sha256, kind) VALUES (?, ?, ?, ?, ?, ?)').run(att, rep, upl, 'diag.zip', 'x'.repeat(64), 'DIAGNOSTICS');
-      fdb.close();
-      const card = await call(eng, 'GET', `/api/feedback/reports/${rep}`);
-      const listed = JSON.stringify(card.body).includes(att);
-      check('U3: автор без права не видит техническое вложение в карточке', card.status === 200 && !listed, card);
-      const download = await fetch(`${base}/api/feedback/attachments/${att}`, { headers: { Authorization: `Bearer ${eng}` } });
-      check('U3: и не скачивает его', download.status === 404, download.status);
-      const adminDownload = await fetch(`${base}/api/feedback/attachments/${att}`, { headers: { Authorization: `Bearer ${admin}` } });
-      check('U3: администратор (все рабочие права) — скачивает', adminDownload.status !== 404 && adminDownload.status !== 403, adminDownload.status);
+      const entry = { id: crypto.randomUUID(), at: new Date().toISOString(), kind: 'bug', level: 'error', section: 'mail', title: 'проверка', details: {} };
+      const sent = await call(eng, 'POST', '/api/errors/report', { entries: [entry] });
+      check('запись о сбое своего окна принята', sent.status === 200 && sent.body.taken === 1, sent);
+      check('чужие сбои сотрудник не читает', (await call(eng, 'GET', '/api/errors/groups')).status === 403 && (await call(lead, 'GET', '/api/errors/logs')).status === 403);
+      check('и не меняет', (await call(eng, 'POST', '/api/errors/groups/x', { status: 'done' })).status === 403 && (await call(eng, 'PUT', '/api/errors/settings', {})).status === 403);
+      check('администратор читает', (await call(admin, 'GET', '/api/errors/groups')).status === 200);
     }
 
     // ── U7: тестовый профиль при выключенном режиме ──

@@ -13,7 +13,7 @@ import { testCredentials } from './testCredentials';
  *
  * Запуск (нужен поднятый сервер):  npx tsx scripts/test-design-live.ts
  * SHOTS=1 — снимки окон в /tmp/flux-design; THEME=dark — тёмная тема;
- * ONLY=/logs,/users — только эти разделы.
+ * ONLY=/errors,/users — только эти разделы.
  * CLICK="Типовые решения,Подбор по проекту" — после перехода нажать эти вкладки и
  * пункты левого списка по порядку: у раздела с вложенными вкладками меряется
  * не первая из них (снимок получает суффикс по последнему нажатому).
@@ -45,11 +45,11 @@ const SECTIONS: Array<[string, string, boolean]> = [
   ['Менеджмент', '/management', true],
   ['Документооборот', '/docflow', true],
   ['Настройки', '/settings', true],
-  ['Журнал', '/logs', true],
+  ['Ошибки', '/errors', true],
   ['Сотрудники', '/users', true],
   ['Мессенджер', '/chat', true],
   ['Почта', '/mail', true],
-  ['E3Flux', '/e3flux', true],
+  ['E3', '/e3', true],
   ['Проводник', '/explorer', true],
   ['Каталог', '/catalog', true],
   ['Бланки', '/blanks', true],

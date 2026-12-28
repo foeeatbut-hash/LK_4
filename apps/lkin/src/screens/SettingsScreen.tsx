@@ -8,16 +8,14 @@ import GeneralSection from '../components/settings/GeneralSection';
 import SignatureSection from '../components/settings/SignatureSection';
 import PasswordSection from '../components/settings/PasswordSection';
 import { useToastStore } from '../store/toastStore';
-import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
-  Settings, Database, Terminal, Bell, Briefcase, Archive, PenLine, Languages, KeyRound, ArrowUpCircle, FolderKanban,
+  Settings, Database, Terminal, Bell, Archive, PenLine, Languages, KeyRound, ArrowUpCircle, FolderKanban,
 } from 'lucide-react';
 import { isOwner } from '../lib/roles';
 import { canAdmin } from '../lib/permissions';
 import { SectionHead } from '../components/ui';
-import ManagementSection from '../components/settings/ManagementSection';
 import BackupSection from '../components/settings/BackupSection';
 import ReleaseSection from '../release/ReleaseSection';
 import ProjectParamsSection from '../components/settings/ProjectParamsSection';
@@ -30,7 +28,7 @@ import { canSeeSettingsSection, settingsSectionFromQuery } from '../lib/settings
 // Windows/iOS), содержимое выбранной категории справа. Сюда перенесены
 // настройки из профиля и из отдельных разделов.
 
-type SectionId = 'general' | 'signature' | 'password' | 'management' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'designer-portal' | 'project-params';
+type SectionId = 'general' | 'signature' | 'password' | 'notifications' | 'translate' | 'database' | 'backup' | 'update' | 'logs' | 'designer-portal' | 'project-params';
 
 // Настройки делятся ровно так же, как остальные данные программы (см.
 // src/lib/projectScope.ts): часть общая для всей программы, часть — своя у
@@ -54,7 +52,6 @@ const SECTIONS: Array<{
   { id: 'signature', label: 'Моя подпись', icon: PenLine, desc: 'Чем подписаны документы', scope: 'global' },
   // Свой пароль человек меняет сам; у владельца входа по паролю нет (см. settingsVisibility)
   { id: 'password', label: 'Пароль', icon: KeyRound, desc: 'Смена пароля для входа', scope: 'global' },
-  { id: 'management', label: 'Менеджмент', icon: Briefcase, desc: 'Этапы закупки', scope: 'global' },
   { id: 'notifications', label: 'Уведомления', icon: Bell, desc: 'Какие события показывать', scope: 'global' },
   { id: 'designer-portal', label: 'Кабинет проектировщика', icon: Languages, desc: 'Проверка, лимиты, сроки', scope: 'global', adminFeature: 'designer_portal.settings' },
   { id: 'translate', label: 'Переводчик', icon: Languages, desc: 'Чем переводим', scope: 'global' },
@@ -81,7 +78,6 @@ const SETTING_GROUPS: Array<{ scope: SettingScope; label: string; hint: string }
 export default function SettingsScreen() {
   const { user, theme, toggleTheme, density, setDensity } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, theme: s.theme, toggleTheme: s.toggleTheme, density: s.density, setDensity: s.setDensity })));
   const { addToast } = useToastStore();
-  const addLog = useLogStore((s) => s.addLog);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initial = settingsSectionFromQuery(searchParams.get('section'), user) as SectionId;
@@ -104,8 +100,7 @@ export default function SettingsScreen() {
     [owner, user],
   );
 
-  // Секция может смениться и через URL (туры ассистента, кнопка «Этапы» в
-  // Менеджменте): следим за query и переключаемся, а не только при монтировании.
+  // Секция может смениться и через URL: следим за query и переключаемся, а не только при монтировании.
   // При изменении профиля повторно проверяем прямой адрес.
   useEffect(() => {
     const fromUrl = searchParams.get('section') as SectionId | null;
@@ -171,7 +166,6 @@ export default function SettingsScreen() {
         {displayedSection === 'general' && <GeneralSection theme={theme} toggleTheme={toggleTheme} density={density} setDensity={setDensity} addToast={addToast} user={user} />}
         {displayedSection === 'signature' && <SignatureSection />}
         {displayedSection === 'password' && <PasswordSection />}
-        {displayedSection === 'management' && <ManagementSection isAdmin={isAdmin} addToast={addToast} />}
         {displayedSection === 'project-params' && <ProjectParamsSection />}
         {displayedSection === 'notifications' && (
           <SectionShell title="Уведомления" desc="Какие события показывать в панели уведомлений и как оповещать.">
@@ -187,7 +181,7 @@ export default function SettingsScreen() {
         {displayedSection === 'database' && <DatabaseSection />}
         {displayedSection === 'backup' && <BackupSection isAdmin={isAdmin} mayRun={canAdmin(user, 'admin.backup.run')} addToast={addToast} />}
         {displayedSection === 'update' && <ReleaseSection />}
-        {displayedSection === 'logs' && <LogsSection addLog={addLog} />}
+        {displayedSection === 'logs' && <LogsSection />}
       </div>
       </div>
     </div>

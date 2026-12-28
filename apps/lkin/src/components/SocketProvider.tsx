@@ -6,8 +6,6 @@ import { isNewer } from '../../shared/versionCompare';
 import { useToastStore } from '../store/toastStore';
 import { useStore } from '../store/store';
 import { useNotificationStore } from '../store/notificationStore';
-import { useFeedbackStore } from '../store/feedbackStore';
-import { useChatStore } from '../store/chatStore';
 import { usePolicyStore } from '../store/policyStore';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useNavigate } from 'react-router-dom';
@@ -267,10 +265,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('flux:e3-changed', { detail: data }));
     };
 
-    const handleVdrChanged = (data: { projectId?: string; registerId?: string }) => {
-      window.dispatchEvent(new CustomEvent('socket:vdr:changed', { detail: data }));
-    };
-
     /**
      * Уведомление, толкнутое сервером.
      *
@@ -318,15 +312,8 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('catalog:changed', handleCatalogChanged);
     activeSocket.on('entity:ids:migrated', handleEntityIdsMigrated);
     activeSocket.on('e3:changed', handleE3Changed);
-    activeSocket.on('vdr:changed', handleVdrChanged);
-    /**
-     * Обращение изменилось.
-     *
-     * Событие несёт только «что-то поменялось»: карточку из него не строим —
-     * присланному верить нельзя, да и права на видимость проверяет сервер.
-     * Открытые списки перечитают себя сами, а счётчик пересчитается из базы.
-     */
-    const handleFeedback = () => useFeedbackStore.getState().touched();
+    // В «Ошибки» пришли новые записи или администратор за другим компьютером разобрал старую
+    const handleErrors = () => window.dispatchEvent(new Event('socket:errors:changed'));
 
     /**
      * Администратор изменил доступ — перечитываем его немедленно.
@@ -345,11 +332,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       if (useDepartmentStore.getState().loaded) void useDepartmentStore.getState().load();
     };
     activeSocket.on('departments:changed', handleDepartments);
-    activeSocket.on('feedback:changed', handleFeedback);
-    activeSocket.on('feedback:unread', handleFeedback);
-    // Переписка слушается ОБЩИМ сокетом и всегда, а не только при открытом
-    // Мессенджере: своего соединения у чата больше нет
-    useChatStore.getState().bindSocket(activeSocket, userId);
+    activeSocket.on('errors:changed', handleErrors);
 
     return () => {
       clearInterval(recheckTimer);
@@ -370,14 +353,11 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('catalog:changed', handleCatalogChanged);
       activeSocket.off('entity:ids:migrated', handleEntityIdsMigrated);
       activeSocket.off('e3:changed', handleE3Changed);
-      activeSocket.off('vdr:changed', handleVdrChanged);
       activeSocket.off('notify:new', handleNotify);
       activeSocket.off('capabilities:changed', handleCapabilities);
       activeSocket.off('connect', handleCapabilities);
       activeSocket.off('departments:changed', handleDepartments);
-      activeSocket.off('feedback:changed', handleFeedback);
-      activeSocket.off('feedback:unread', handleFeedback);
-      useChatStore.getState().unbindSocket(activeSocket);
+      activeSocket.off('errors:changed', handleErrors);
       activeSocket.disconnect();
     };
   }, [addToast, userId, token, sessionKey]);

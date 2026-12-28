@@ -1,10 +1,13 @@
 /** Что видно в окне, пока программы в нём нет: открывается, долго открывается, не ответила */
 import React from 'react';
+import { openedAfter } from '../../errorLog/start';
 
 /** Дольше — человек уже решил, что зависло. Говорим, что происходит, и даём выбор */
 const SLOW = 15_000;
 
-export function Opening({ onClose }: { onClose?: () => void }) {
+export function Opening({ path, onClose }: { path: string; onClose?: () => void }) {
+  // Закрыли, не дождавшись, — тоже ждали: время пишется при любом исходе
+  React.useEffect(() => { const from = performance.now(); return () => openedAfter(path, performance.now() - from); }, [path]);
   const [slow, setSlow] = React.useState(false);
   React.useEffect(() => { const t = setTimeout(() => setSlow(true), SLOW); return () => clearTimeout(t); }, []);
   return (

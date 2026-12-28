@@ -51,7 +51,7 @@ const ELECTRON: string[] = [];
 // Общий код в корне: договоры, которые читают и окно, и сервер.
 // Он лежит вне src/ и server/ — и потому раньше не попадал ни под
 // планку размера, ни под проверку на внешние сервисы
-const SHARED = [...walk('catalog'), ...walk('diagnostics'), ...walk('equipment'), ...walk('feedback'), ...walk('office'), ...walk('shared')];
+const SHARED = [...walk('catalog'), ...walk('diagnostics'), ...walk('equipment'), ...walk('office'), ...walk('shared')];
 
 console.log('1. Разделы рабочего стола независимы друг от друга');
 // Раздел — экран, зарегистрированный в SECTIONS. Файлы screens/, которых там
@@ -184,12 +184,10 @@ const LEGACY: Record<string, number> = {
   // разбор текста и операции над деревом — в хуки useRegistryTags,
   // useTagExtractor, useTagTreeOps: планка ниже.
   // Дальше — docs/refactor/registry.md
-  // Чат, теги со словарями, ядро оборудования, проекты, уведомления, база с
+  // Теги, ядро оборудования, проекты, уведомления, база с
   // лицензией и вход уехали в server/routes/*, сокеты — в server/sockets.ts,
   // догоняющая миграция SQLite — в server/localSchema.ts
   'server.ts': 1522,
-  // Пузырь сообщения уехал в components/chat/MessageBubble.tsx — планка ниже
-  'src/screens/ChatManagement.tsx': 1864,
 };
 const SLACK = 50; // мелкие правки в старых файлах не должны ронять проверку
 const all = [...SRC, ...ELECTRON, ...SHARED, ...walk('server'), ...walk('scripts'), 'server.ts'];
@@ -355,20 +353,11 @@ ok(`кегль не опускается ниже ступени 11 px (найд
 // Исключения перечисляем поимённо и с причиной: раздел, до которого нельзя
 // дотянуться, — это раздел, которого для человека нет.
 const REACHABLE_ELSEWHERE: Record<string, string> = {
-  // Оговорка была неправдой, и обход разделов упёрся в это первым шагом:
-  // «показать стол» сворачивает окна, а не открывает сводку, и значка Главной
-  // на столе по умолчанию нет. Раздел существовал, а открыть его было нечем —
-  // ровно то, за что когда-то удалили «Генератор». Теперь Главная стоит в
-  // подвале Пуска рядом с Параметрами, как и обещал комментарий в startMenu
-  '/': 'кнопка «Главная» в подвале Пуска',
   '/settings': 'кнопка «шестерёнка» в подвале Пуска',
-  '/logs': 'карточки на Главной',
-  '/guide': 'кнопка Flux Guide в трее панели задач и F1',
   // Чертёж открывается двойным нажатием по файлу PDF в Проводнике. В меню его
   // нет намеренно: без файла показывать нечего, а пустой раздел «Чертёж» —
   // это обещание, которое некому исполнить
   '/pdf': 'двойное нажатие по файлу PDF в Проводнике',
-
 };
 {
   // Единственное меню разделов — Пуск. Он раскладывает их по объявленной
@@ -446,8 +435,8 @@ console.log('\n9. Храповик дизайна (docs/methodology/01-design.md
     'курсив (italic)': 2,
     'цветная полоса слева (border-l-2/4)': 11,
     'значок в зелёном квадратике': 1,
-    'крупная тень (shadow-lg/xl/2xl)': 18,
-    'половинные оттенки (slate-503, emerald-995…)': 254,
+    'крупная тень (shadow-lg/xl/2xl)': 6,
+    'половинные оттенки (slate-503, emerald-995…)': 56,
   };
   const STD = new Set([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
   const PATTERNS: Record<string, RegExp> = {
@@ -528,8 +517,6 @@ console.log('\n10. Запись в версионные модели не обх
     'server/mysqlSchema.ts': { n: 1, why: 'AppSetting: номер схемы базы, пишется под замком до выдачи клиента программе' },
     'server/fileSharing.ts': { n: 1, why: 'FileShare — не версионная модель' },
     'server/routes/fileSharing.ts': { n: 2, why: 'FileShare — не версионная модель' },
-    'server/e3bridge/journal.ts': { n: 4, why: 'E3BridgeJournal — служебная таблица моста E3 вне Prisma, без версии записи' },
-    'server/e3bridge/pairing.ts': { n: 2, why: 'E3BridgeToken — служебная таблица моста E3 вне Prisma, без версии записи' },
   });
 
   // 2. Вложенные записи: расширение видит только корневую операцию. Одиночный `update: {` без `create:`
@@ -573,10 +560,8 @@ console.log('\n10. Запись в версионные модели не обх
     return out;
   };
   const guarded = tally((_rel, src) => callsOf(src).filter((c) => /\bopenCheck\s*:/.test(c)).length);
-  // Реестр ВДР и его строка. Убрали защиту у одного из них — число упадёт
-  ok('guardedDelete: защита открытой записи стоит у удаления реестра и строки ВДР, проекта и пункта справочника',
-    guarded['server/routes/vdr.ts'] === 2
-      && guarded['server/routes/projects.ts'] === 1 && guarded['server/routes/dictionaries.ts'] === 1, guarded);
+  // Проект. Убрали защиту — число упадёт
+  ok('guardedDelete: защита открытой записи стоит у удаления проекта', guarded['server/routes/projects.ts'] === 1, guarded);
   compare('guardedDelete без openCheck', tally((_rel, src) => callsOf(src).filter((c) => !/\bopenCheck\s*:/.test(c)).length), {
     // 'server/routes/…': { n: 1, why: 'строки 2–4 очерёдности: … (удаление вне оборудования)' },
   });

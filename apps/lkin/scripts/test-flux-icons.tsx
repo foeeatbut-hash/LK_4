@@ -37,9 +37,9 @@ for (const kind of KINDS) {
 
 const APP_PATHS = [
   '/', '/projects', '/registry', '/equipment', '/directory', '/management',
-  '/builder', '/catalog', '/e3flux', '/archives', '/explorer', '/sheet',
+  '/builder', '/catalog', '/e3', '/archives', '/explorer', '/sheet',
   '/doc', '/pdf', '/guide', '/translate', '/browser', '/calendar',
-  '/notes', '/chat', '/mail', '/feedback', '/settings', '/logs', '/users',
+  '/notes', '/chat', '/mail', '/settings', '/errors', '/users',
 ] as const;
 for (const path of APP_PATHS) {
   for (const size of [16, 24, 32, 48]) {
@@ -130,7 +130,7 @@ assert.match(shell({ name: 'Смета.xlsx', kind: 'file' }), /data-kind="sheet
 // Показ не вызывает системные значки: ни getIcon, ни placeIcon, ни <img> из data:
 for (const file of [
   'src/components/explorer/WindowsFileIcon.tsx', 'src/components/files/PlaceIcon.tsx', 'src/components/files/ContentsPane.tsx',
-  'src/components/files/SelectionPane.tsx', 'src/components/files/NavPane.tsx', 'src/components/desktop/WindowsDesktop.tsx',
+  'src/components/files/SelectionPane.tsx', 'src/components/files/NavPane.tsx', 'src/components/desktop/DeskIcon.tsx',
   'src/components/ImportFileChooser.tsx',
 ]) {
   const source = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

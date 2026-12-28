@@ -10,16 +10,15 @@ export function safeTargetRoute(raw: unknown): string {
   return /^\/(?!\/)[^\s\\<>"'`]*$/.test(route) ? route : '';
 }
 
-// Журнал системных изменений (кто что менял) — читается на «Главной» и в логах.
-// Право чтения — «Журнал действий» (log.view), как у /api/logs/actions (U2): раньше
-// сюда пускали только администратора, и выданное право не работало.
+// Кто что менял: «Последние изменения» на «Главной» и лента уведомлений. Право чтения —
+// «Последние изменения» (log.view).
 export function registerLogRoutes(app: Express, deps: { can: (user: any, feature: string) => boolean }): void {
   // Последние записи (200)
   app.get('/api/logs', async (req: Request, res: Response) => {
     try {
       const me = (req as any).authUser;
       if (!me) return res.status(401).json({ error: 'Требуется вход' });
-      if (!deps.can(me, 'log.view')) return res.status(403).json({ error: 'Журнал изменений доступен по праву «Журнал действий»' });
+      if (!deps.can(me, 'log.view')) return res.status(403).json({ error: 'Изменения видны по праву «Последние изменения»' });
       const logs = await getPrisma().systemChangeLog.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
       res.json({ logs });
     } catch (err: any) { sendError(res, err); }

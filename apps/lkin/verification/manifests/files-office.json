@@ -14,25 +14,10 @@
         "src/components/explorer/FileItems.tsx",
         "src/components/explorer/FileShareDialog.tsx",
         "src/lib/fileTypes.ts",
-        "src/lib/dropFiles.ts",
         "src/components/explorer/WindowsExplorer.tsx",
         "src/components/explorer/SharedFilesFolder.tsx",
         "src/lib/windowsFiles.ts",
         "filesystem/contracts.ts"
-      ]
-    },
-    {
-      "id": "shared-files",
-      "label": "Общий доступ",
-      "routes": [
-        "/shared-files"
-      ],
-      "sources": [
-        "src/components/explorer/SharedFilesFolder.tsx",
-        "src/components/explorer/FileShareDialog.tsx",
-        "src/components/explorer/OwnedFileShareSync.tsx",
-        "server/fileSharing.ts",
-        "server/routes/officeFiles.ts"
       ]
     },
     {
@@ -60,9 +45,6 @@
         "src/components/office/OfficeAppEditor.tsx",
         "tools/genoffice/inject/docs-collab.ts",
         "server/routes/officeFiles.ts",
-        "server/routes/projectOffice.ts",
-        "server/officeTemplateStore.ts",
-        "server/officeTemplates.ts",
         "server/officeBindings.ts"
       ]
     },
@@ -81,9 +63,6 @@
         "tools/genoffice/inject/sheets-host.ts",
         "tools/genoffice/inject/sheets-collab.ts",
         "server/routes/officeFiles.ts",
-        "server/routes/projectOffice.ts",
-        "server/officeTemplateStore.ts",
-        "server/officeTemplates.ts",
         "server/officeBindings.ts"
       ]
     },
@@ -101,34 +80,6 @@
       ]
     },
     {
-      "id": "notes",
-      "label": "Блокнот",
-      "routes": [
-        "/notes"
-      ],
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "src/screens/NoteEditorHost.tsx",
-        "src/screens/MdFileHost.tsx",
-        "src/screens/StickerWindow.tsx",
-        "src/components/NoteShareDialog.tsx",
-        "src/services/dataService.ts",
-        "tools/genoffice/inject/docs-collab.ts"
-      ]
-    },
-    {
-      "id": "sticker",
-      "label": "Стикер",
-      "routes": [
-        "/sticker"
-      ],
-      "sources": [
-        "src/screens/StickerWindow.tsx",
-        "src/screens/NoteEditorHost.tsx",
-        "src/services/dataService.ts"
-      ]
-    },
-    {
       "id": "archives",
       "label": "Архиватор",
       "routes": [
@@ -140,18 +91,33 @@
         "src/lib/fileTypes.ts",
         "server/routes/archives.ts"
       ]
+    },
+    {
+      "id": "text",
+      "label": "Текст",
+      "routes": [
+        "/notes"
+      ],
+      "sources": [
+        "src/screens/MdFileHost.tsx",
+        "src/screens/DiskFileHost.tsx"
+      ]
+    },
+    {
+      "id": "blanks",
+      "label": "Бланки",
+      "routes": [
+        "/blanks",
+        "/blank-template"
+      ],
+      "sources": [
+        "src/screens/BlanksScreen.tsx",
+        "src/screens/BlankTemplateHost.tsx",
+        "src/components/blanks/FillView.tsx"
+      ]
     }
   ],
   "suites": [
-    {
-      "id": "files-office-model",
-      "path": "scripts/test-office-model.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
     {
       "id": "files-office-bindings",
       "path": "scripts/test-office-bindings.ts",
@@ -162,106 +128,8 @@
       "timeoutMs": 900000
     },
     {
-      "id": "files-office-data",
-      "path": "scripts/test-office-data.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-template-store",
-      "path": "scripts/test-office-template-store.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-template-permissions",
-      "path": "scripts/test-office-template-permissions.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-office-addon-api-live",
-      "path": "scripts/test-office-api-live.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PEER_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PEER_PASS"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PROJECT_ID"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
-      "id": "files-office-addon-browser-live",
-      "path": "scripts/test-office-addon-owned-native.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "browser:chromium",
-        "vite-port:dynamic",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
       "id": "files-file-types",
       "path": "scripts/test-file-types.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-drop-files",
-      "path": "scripts/test-drop-files.ts",
       "layer": "unit",
       "platform": "any",
       "resources": [],
@@ -488,38 +356,6 @@
       "external": true
     },
     {
-      "id": "files-notes-live",
-      "path": "scripts/test-notes-live.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "server-3000",
-        "playwright",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
       "id": "files-archives-live",
       "path": "scripts/test-archives-live.ts",
       "layer": "browser-live",
@@ -562,80 +398,6 @@
       ],
       "prerequisites": [],
       "timeoutMs": 900000
-    },
-    {
-      "id": "files-html-to-markdown",
-      "path": "scripts/test-html-to-markdown.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-mail-note-images",
-      "path": "scripts/test-remaining-files-mail-note-images.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "server-4300",
-        "api:remaining-live-fixture",
-        "playwright"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "file",
-          "path": "public/genoffice/markdown/index.html"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
-      "id": "files-remaining-notes-api",
-      "path": "scripts/test-remaining-files-notes.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-remaining-notes-ui",
-      "path": "scripts/test-remaining-files-notes-ui.ts",
-      "layer": "component",
-      "platform": "any",
-      "resources": [
-        "files-office-vite-fixture",
-        "playwright"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "files-remaining-notes-markdown",
-      "path": "scripts/test-remaining-files-notes-markdown.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "server-4300",
-        "playwright",
-        "api:remaining-live-fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
     },
     {
       "id": "files-remaining-explorer-api",
@@ -710,6 +472,15 @@
       "resources": [],
       "prerequisites": [],
       "timeoutMs": 60000
+    },
+    {
+      "id": "files-office-blank-script",
+      "path": "scripts/test-blank-script.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 120000
     }
   ],
   "actions": [
@@ -754,8 +525,7 @@
       "program": "explorer",
       "label": "Загрузить файл через диалог, перетаскивание или вставку",
       "sources": [
-        "src/screens/Explorer.tsx",
-        "src/lib/dropFiles.ts"
+        "src/screens/Explorer.tsx"
       ],
       "triggers": [
         "button",
@@ -768,13 +538,6 @@
         "В файл проекта записаны исходные байты и имя; повторяющиеся имена получают безопасное уникальное имя; неподдерживаемые файлы получают понятный результат"
       ],
       "checks": [
-        {
-          "suite": "files-drop-files",
-          "layer": "unit",
-          "claims": [
-            "Планирование импорта, определение типа, уникальные имена и предупреждения для крупных файлов"
-          ]
-        },
         {
           "suite": "files-office-files-live",
           "layer": "api-db",
@@ -1471,155 +1234,6 @@
       ]
     },
     {
-      "id": "shared-files.open",
-      "program": "shared-files",
-      "label": "Открыть файл из списка общего доступа",
-      "sources": [
-        "src/components/explorer/SharedFilesFolder.tsx"
-      ],
-      "triggers": [
-        "button",
-        "double-click"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Открывается тот же file ID с разрешением текущего участника."
-      ],
-      "checks": [
-        {
-          "suite": "files-file-sharing",
-          "layer": "api-db",
-          "claims": [
-            "Временная SQLite проверка разрешений, версий и отзыва через API/domain"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть synthetic shared file от владельца и получателя.",
-          "expected": [
-            "Открывается тот же file ID с разрешением текущего участника."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "shared-files.hide",
-      "program": "shared-files",
-      "label": "Скрыть общий файл только у себя",
-      "sources": [
-        "src/components/explorer/SharedFilesFolder.tsx"
-      ],
-      "triggers": [
-        "button",
-        "row-action"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Файл скрывается для текущего пользователя и остаётся доступен владельцу/другим получателям."
-      ],
-      "checks": [
-        {
-          "suite": "files-file-sharing",
-          "layer": "api-db",
-          "claims": [
-            "Временная SQLite проверка разрешений, версий и отзыва через API/domain"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Скрыть synthetic file как получатель и перечитать списки обоих пользователей.",
-          "expected": [
-            "Файл скрывается для текущего пользователя и остаётся доступен владельцу/другим получателям."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "shared-files.manage-audience",
-      "program": "shared-files",
-      "label": "Просмотреть/изменить список получателей и разрешение",
-      "sources": [
-        "src/components/explorer/SharedFilesFolder.tsx",
-        "src/components/explorer/FileShareDialog.tsx"
-      ],
-      "triggers": [
-        "button",
-        "dialog"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Только владелец меняет аудиторию/право; значение после записи читается из хранилища."
-      ],
-      "checks": [
-        {
-          "suite": "files-file-sharing",
-          "layer": "api-db",
-          "claims": [
-            "Временная SQLite проверка разрешений, версий и отзыва через API/domain"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Изменить VIEW/EDIT и тестовую аудиторию, перечитать от двух сотрудников.",
-          "expected": [
-            "Только владелец меняет аудиторию/право; значение после записи читается из хранилища."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "shared-files.revoke",
-      "program": "shared-files",
-      "label": "Отозвать общий доступ к исходному файлу",
-      "sources": [
-        "src/components/explorer/FileShareDialog.tsx",
-        "server/fileSharing.ts"
-      ],
-      "triggers": [
-        "button",
-        "dialog"
-      ],
-      "risk": "critical",
-      "expected": [
-        "После отзыва получатель теряет чтение/запись; файл владельца остаётся неизменённым."
-      ],
-      "checks": [
-        {
-          "suite": "files-file-sharing",
-          "layer": "api-db",
-          "claims": [
-            "Временная SQLite проверка разрешений, версий и отзыва через API/domain"
-          ]
-        },
-        {
-          "suite": "files-file-sharing-sync",
-          "layer": "unit",
-          "claims": [
-            "Mock bridge sync, base-hash conflict, network failure and source switch"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Отозвать доступ и проверить отказ получателя через API и его пустой список.",
-          "expected": [
-            "После отзыва получатель теряет чтение/запись; файл владельца остаётся неизменённым."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
       "id": "document.save",
       "program": "document",
       "label": "Сохранить текущий DOCX (кнопка/Ctrl+S)",
@@ -2008,619 +1622,6 @@
           "scenario": "Проверить close с успешной и отказавшей записью.",
           "expected": [
             "Закрытие ждёт сохранения и оставляет редактор открытым при неуспешной записи."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.create",
-      "program": "notes",
-      "label": "Создать новую заметку",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "empty-state"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Создана одна заметка в текущей области пользователя/проекта."
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Текст заметки и sticker window синхронизированы в тестовом сценарии"
-          ]
-        },
-        {
-          "suite": "files-remaining-notes-api",
-          "layer": "api-db",
-          "claims": [
-            "API default title, owner, Markdown content, group and color persistence"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Создать заметку в test project и повторно прочитать список/ID.",
-          "expected": [
-            "Создана одна заметка в текущей области пользователя/проекта."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.from-mail",
-      "program": "notes",
-      "label": "Сохранить письмо как заметку",
-      "sources": [
-        "server/routes/mailLink.ts",
-        "src/lib/htmlToMarkdown.ts"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Текст письма сохраняется в Markdown; только ограниченные inline PNG/JPEG/GIF/WebP остаются изображениями, а прочие источники заменяются inert alt-placeholder без запроса к ним."
-      ],
-      "checks": [
-        {
-          "suite": "files-html-to-markdown",
-          "layer": "unit",
-          "claims": [
-            "Opt-in note image policy keeps bounded inline raster data and replaces remote, relative, cid, file, javascript, SVG and oversized sources with text; default generic conversion retains image behavior"
-          ]
-        },
-        {
-          "suite": "files-mail-note-images",
-          "layer": "browser-live",
-          "claims": [
-            "Seeded synthetic mail creates a note with preserved body and inert image placeholder; the exact note is independently read, opened in the Markdown iframe with no CSP/md-asset/external-image request errors, then deleted"
-          ]
-        }
-      ],
-      "manual": []
-    },
-    {
-      "id": "notes.claim",
-      "program": "notes",
-      "label": "Заявить старую общую заметку",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "server/routes/notes.ts"
-      ],
-      "triggers": [
-        "button",
-        "confirmation"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Первая заявка назначает текущего пользователя владельцем; повторный claim не меняет владельца."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-api",
-          "layer": "api-db",
-          "claims": [
-            "Synthetic legacy note can be claimed once; second claimant is rejected"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Проверить кнопку заявки в UI на безопасной legacy test note и повторно перечитать владельца.",
-          "expected": [
-            "Первая заявка назначает текущего пользователя владельцем; повторный claim не меняет владельца."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.autosave",
-      "program": "notes",
-      "label": "Автосохранить текст/заголовок заметки",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "src/screens/NoteEditorHost.tsx",
-        "src/screens/MdFileHost.tsx",
-        "server/routes/officeFiles.ts",
-        "src/services/dataService.ts"
-      ],
-      "triggers": [
-        "background-autosave"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Все изменённые поля записаны; закрытие/повторное открытие возвращает их."
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Текст заметки и sticker window синхронизированы в тестовом сценарии"
-          ]
-        },
-        {
-          "suite": "files-html-to-markdown",
-          "layer": "unit",
-          "claims": [
-            "Legacy HTML converts into expected Markdown without dropping table/list/heading text"
-          ]
-        },
-        {
-          "suite": "files-remaining-notes-api",
-          "layer": "api-db",
-          "claims": [
-            "Owner PATCH persists title, Markdown, color and group removal and independent DB readback"
-          ]
-        },
-        {
-          "suite": "files-remaining-notes-markdown",
-          "layer": "browser-live",
-          "claims": [
-            "Editor-targeted keyboard append persists the complete Markdown after the unchanged original paragraph, not a partial string or misplaced replacement",
-            "Successful Markdown save creates a recoverable prior file version",
-            "Reopening the synthetic Markdown file restores both the original paragraph and the complete appended line"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Изменить заголовок и текст, дождаться автосохранения и перечитать.",
-          "expected": [
-            "Все изменённые поля записаны; закрытие/повторное открытие возвращает их."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.pin",
-      "program": "notes",
-      "label": "Закрепить/открепить заметку",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Изменяется локальный список закреплённых для текущего пользователя; заметка остаётся той же."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Per-user pin persists; grouped note moves globally above other notes, remains visible while its group is collapsed, and returns to the group after unpin"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Переключить pin и перечитать список после перехода/повторного входа.",
-          "expected": [
-            "Изменяется локальный список закреплённых для текущего пользователя; заметка остаётся той же."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.group",
-      "program": "notes",
-      "label": "Создать группу и назначить/снять группу",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "input",
-        "keyboard-enter"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Группа и назначение привязаны к выбранной заметке; отмена не создаёт группу."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered group control updates the selected note; backend fixture independently reads persisted group"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Создать Unicode группу, назначить заметку, снять назначение.",
-          "expected": [
-            "Группа и назначение привязаны к выбранной заметке; отмена не создаёт группу."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.color",
-      "program": "notes",
-      "label": "Изменить цвет заметки",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Выбранный preset сохраняется у заметки и восстанавливается при повторном чтении."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered color preset updates the selected note; backend fixture independently reads persisted color"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Проверить каждую палитру на тестовой заметке.",
-          "expected": [
-            "Выбранный preset сохраняется у заметки и восстанавливается при повторном чтении."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.duplicate",
-      "program": "notes",
-      "label": "Дублировать выбранную заметку",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "context-menu"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Копия получает отдельный ID; изменение копии не меняет исходный текст."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered duplicate command creates a distinct fixture record and preserves source content/group"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Дублировать и отредактировать только одну из двух заметок.",
-          "expected": [
-            "Копия получает отдельный ID; изменение копии не меняет исходный текст."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.share",
-      "program": "notes",
-      "label": "Настроить доступ к заметке",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "src/components/NoteShareDialog.tsx"
-      ],
-      "triggers": [
-        "button",
-        "dialog"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Только разрешённые пользователи видят общую заметку; владелец сохраняет её исходник."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-api",
-          "layer": "api-db",
-          "claims": [
-            "VIEW and EDIT permissions, recipient access, self-sharing exclusion, recipient unlink and owner revocation"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Два test users проверить чтение до/после изменения доступа.",
-          "expected": [
-            "Только разрешённые пользователи видят общую заметку; владелец сохраняет её исходник."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.export-text",
-      "program": "notes",
-      "label": "Экспортировать заметку как текст",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "context-menu"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Скачанный текст содержит ожидаемое содержимое заметки."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Экспортировать и сравнить синтетический текст с исходной записью.",
-          "expected": [
-            "Скачанный текст содержит ожидаемое содержимое заметки."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.export-docx",
-      "program": "notes",
-      "label": "Экспортировать заметку как Word",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "src/lib/docxWrite.ts"
-      ],
-      "triggers": [
-        "button",
-        "context-menu"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Создан DOCX с текстом заметки, открываемый независимым DOCX reader."
-      ],
-      "checks": [
-        {
-          "suite": "files-docx",
-          "layer": "unit",
-          "claims": [
-            "DOCX пакет собирается и его текст читается независимым разбором"
-          ]
-        },
-        {
-          "suite": "files-docx",
-          "layer": "unit",
-          "claims": [
-            "DOCX generator creates a parseable file from independently supplied note text"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Экспортировать и проверить document.xml из DOCX.",
-          "expected": [
-            "Создан DOCX с текстом заметки, открываемый независимым DOCX reader."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.print",
-      "program": "notes",
-      "label": "Распечатать выбранную заметку",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "context-menu"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Диалог печати относится только к выбранной заметке и не меняет запись."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В браузере проверить печатное представление синтетической заметки.",
-          "expected": [
-            "Диалог печати относится только к выбранной заметке и не меняет запись."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.delete",
-      "program": "notes",
-      "label": "Удалить выбранную заметку после подтверждения",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "server/routes/notes.ts"
-      ],
-      "triggers": [
-        "button",
-        "context-menu",
-        "confirmation"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Удаляется выбранный note ID; отмена сохраняет исходную заметку."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-api",
-          "layer": "api-db",
-          "claims": [
-            "Owner deletes exactly the synthetic note and associated access grants; collaborator delete only removes own share"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "В тестовом UI подтвердить удаление и отмену на отдельной заметке; API delete проверен отдельно.",
-          "expected": [
-            "Удаляется выбранный note ID; отмена сохраняет исходную заметку."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "sticker.title",
-      "program": "sticker",
-      "label": "Изменить заголовок стикера",
-      "sources": [
-        "src/screens/StickerWindow.tsx"
-      ],
-      "triggers": [
-        "input",
-        "background-autosave"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Заголовок сохраняется в том же note ID и виден в основном списке."
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Текст заметки и sticker window синхронизированы в тестовом сценарии"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Поменять заголовок стикера и перечитать заметку в основном окне.",
-          "expected": [
-            "Заголовок сохраняется в том же note ID и виден в основном списке."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "sticker.content",
-      "program": "sticker",
-      "label": "Редактировать текст стикера",
-      "sources": [
-        "src/screens/StickerWindow.tsx",
-        "src/screens/NoteEditorHost.tsx"
-      ],
-      "triggers": [
-        "editor",
-        "background-autosave"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Содержание записано в том же note ID; синхронизация не затирает несохранённый ввод."
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Текст заметки и sticker window синхронизированы в тестовом сценарии"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Править содержимое в обоих окнах по очереди и проверить актуальную запись.",
-          "expected": [
-            "Содержание записано в том же note ID; синхронизация не затирает несохранённый ввод."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "sticker.color",
-      "program": "sticker",
-      "label": "Выбрать цвет стикера (жёлтый, красный, зелёный или серый)",
-      "sources": [
-        "src/screens/StickerWindow.tsx"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Отмечается и сохраняется ровно выбранный preset."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Проверить каждый видимый цвет в test note и сверить запись.",
-          "expected": [
-            "Отмечается и сохраняется ровно выбранный preset."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "sticker.close",
-      "program": "sticker",
-      "label": "Закрыть окно стикера",
-      "sources": [
-        "src/screens/StickerWindow.tsx"
-      ],
-      "triggers": [
-        "button",
-        "window-close"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Перед закрытием ожидаются pending field/text writes; после открытия та же заметка восстановлена."
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Текст заметки и sticker window синхронизированы в тестовом сценарии"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Закрыть стикер во время pending autosave и открыть снова.",
-          "expected": [
-            "Перед закрытием ожидаются pending field/text writes; после открытия та же заметка восстановлена."
           ],
           "status": "NOT_RUN"
         }
@@ -3752,163 +2753,6 @@
       ]
     },
     {
-      "id": "notes.search",
-      "program": "notes",
-      "label": "Искать заметки по заголовку/содержимому",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "input"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Показаны только заметки, соответствующие строке поиска; записи не меняются."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered NotesManagement search matches note content and removes non-matching cards"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Искать заметки по заголовку/содержимому",
-          "expected": [
-            "Показаны только заметки, соответствующие строке поиска; записи не меняются."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.scope",
-      "program": "notes",
-      "label": "Переключить область заметок: мои/общие/доступные",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Список соответствует выбранной области и текущему пользователю/проекту."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered mine/shared/legacy scopes display only their respective synthetic records"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Переключить область заметок: мои/общие/доступные",
-          "expected": [
-            "Список соответствует выбранной области и текущему пользователю/проекту."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.sort",
-      "program": "notes",
-      "label": "Сортировать заметки по изменению/имени/созданию",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Порядок строк соответствует выбранному ключу; значения заметок не меняются."
-      ],
-      "checks": [
-        {
-          "suite": "files-remaining-notes-ui",
-          "layer": "component",
-          "claims": [
-            "Rendered title sort orders synthetic notes alphabetically"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Сортировать заметки по изменению/имени/созданию",
-          "expected": [
-            "Порядок строк соответствует выбранному ключу; значения заметок не меняются."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.create-group",
-      "program": "notes",
-      "label": "Создать группу заметок",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "input",
-        "keyboard-enter"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Группа создаётся один раз с ожидаемым именем; пустое/отменённое значение не создаёт группу."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Создать группу Unicode и проверить пустое имя/отмену на test project.",
-          "expected": [
-            "Группа создаётся один раз с ожидаемым именем; пустое/отменённое значение не создаёт группу."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "notes.assign-group",
-      "program": "notes",
-      "label": "Назначить заметку группе или снять группу",
-      "sources": [
-        "src/screens/NotesManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "menu"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Меняется только groupId/name выбранной заметки; снятие удаляет назначение без удаления заметки."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Synthetic fixture: Назначить заметку группе или снять группу",
-          "expected": [
-            "Меняется только groupId/name выбранной заметки; снятие удаляет назначение без удаления заметки."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
       "id": "document.insert-table",
       "program": "document",
       "label": "Вставить таблицу в позицию курсора",
@@ -3932,6 +2776,94 @@
             "В точке курсора появляется таблица с указанным числом строк/столбцов."
           ],
           "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "id": "text.open",
+      "program": "text",
+      "label": "Открыть текстовый файл",
+      "sources": [
+        "src/screens/MdFileHost.tsx",
+        "src/screens/DiskFileHost.tsx"
+      ],
+      "triggers": [
+        "Открытие файла из Проводника"
+      ],
+      "risk": "normal",
+      "expected": [
+        "В каждом окне отображается содержимое выбранного файла."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть .txt с диска и .md из базы в разных окнах",
+          "expected": [
+            "В каждом окне отображается содержимое выбранного файла."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blanks.open-template",
+      "program": "blanks",
+      "label": "Открыть шаблон проекта",
+      "sources": [
+        "src/screens/BlanksScreen.tsx",
+        "src/screens/BlankTemplateHost.tsx",
+        "src/components/blanks/FillView.tsx"
+      ],
+      "triggers": [
+        "Выбор шаблона в галерее"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Редактор соответствует формату файла и показывает параметры шаблона проекта."
+      ],
+      "checks": [],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть шаблон Word и шаблон Excel из галереи выбранного проекта с правом редактирования",
+          "expected": [
+            "Редактор соответствует формату файла и показывает параметры шаблона проекта."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blanks.fill",
+      "program": "blanks",
+      "label": "Заполнить бланк",
+      "sources": [
+        "src/screens/BlanksScreen.tsx",
+        "src/screens/BlankTemplateHost.tsx",
+        "src/components/blanks/FillView.tsx"
+      ],
+      "triggers": [
+        "Запуск заполнения"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Документ содержит выбранные данные проекта."
+      ],
+      "checks": [
+        {
+          "suite": "files-office-blank-script",
+          "layer": "unit",
+          "claims": [
+            "Сборка и заполнение шаблонов Word и Excel на тестовых данных."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Выбрать данные проекта, заполнить шаблон и открыть готовый документ",
+          "expected": [
+            "Документ содержит выбранные данные проекта."
+          ]
         }
       ]
     }
@@ -3978,124 +2910,6 @@
           "scenario": "Импортировать synthetic workbook в тестовый проект оборудования",
           "expected": [
             "Загружены только выбранный файл/лист/диапазон; имя исходника сохранено"
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "files-office.builder",
-      "from": "builder",
-      "to": "explorer",
-      "status": "implemented",
-      "sources": [
-        "src/components/builder/IssuePanel.tsx"
-      ],
-      "expected": [
-        "Экспорт результата конструктора в Проводник создаёт XLSX файл, который затем может быть открыт Таблицей по маршруту типа файла."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "portable",
-          "scenario": "Экспортировать synthetic builder result в Проводник, открыть его как XLSX в Таблице и перечитать книгу.",
-          "expected": [
-            "Файл появляется в Проводнике; значения соответствуют snapshot результата конструктора."
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "files-office.mail",
-      "from": "mail",
-      "to": "explorer",
-      "status": "implemented",
-      "sources": [
-        "src/screens/Explorer.tsx"
-      ],
-      "expected": [
-        "Вложение письма сохраняется в выбранную папку отдельной операцией и совпадает с вложением"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Сохранить synthetic mail attachment в проект и в Windows папку; отменить второй выбор",
-          "expected": [
-            "Файл Flux побайтно совпадает с приложением, отмена не создаёт запись"
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "files-office.mail-notes",
-      "from": "mail",
-      "to": "notes",
-      "status": "implemented",
-      "sources": [
-        "server/routes/mailLink.ts",
-        "src/lib/htmlToMarkdown.ts"
-      ],
-      "expected": [
-        "Сохранение письма создаёт читаемую Markdown заметку; unsupported image src преобразуются в текстовые placeholders без внешнего запроса."
-      ],
-      "checks": [
-        {
-          "suite": "files-mail-note-images",
-          "layer": "browser-live",
-          "claims": [
-            "Seeded synthetic mail creates a note with preserved body and inert image placeholder; the exact note is independently read, opened in the Markdown iframe with no CSP/md-asset/external-image request errors, then deleted"
-          ]
-        }
-      ],
-      "manual": []
-    },
-    {
-      "id": "files-office.chat",
-      "from": "chat",
-      "to": "explorer",
-      "status": "implemented",
-      "sources": [
-        "src/screens/ChatManagement.tsx",
-        "src/components/chat/MessageBubble.tsx",
-        "src/screens/Explorer.tsx"
-      ],
-      "expected": [
-        "Загруженное вложение чата открывается в Проводнике по его file path; размер/имя относятся к тому же вложению."
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Отправить synthetic attachment в test chat, открыть из сообщения и сверить ID/имя/байты в Проводнике.",
-          "expected": [
-            "Наличие/отсутствие функции зафиксировано; доступный переход открывает тот же файл"
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "files-office.users",
-      "from": "shared-files",
-      "to": "users",
-      "status": "implemented",
-      "sources": [
-        "src/components/explorer/FileShareDialog.tsx",
-        "server/fileSharing.ts"
-      ],
-      "expected": [
-        "Получатель общего файла определяется участником/проектом и теряет доступ после деактивации/отзыва согласно политике"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Два synthetic сотрудника проверить видимость и отзыв после смены статуса пользователя",
-          "expected": [
-            "Скрытый сотрудник не читает/не записывает файл через UI и API"
           ],
           "status": "NOT_RUN"
         }
@@ -4209,38 +3023,6 @@
           "scenario": "Открыть synthetic локальный XLSX из тестовой папки, изменить/сохранить, затем перечитать исходный путь",
           "expected": [
             "Изменён файл по исходному пути и сохранены неизменённые workbook parts"
-          ],
-          "status": "NOT_RUN"
-        }
-      ]
-    },
-    {
-      "id": "files-office.notes-to-sticker",
-      "from": "notes",
-      "to": "sticker",
-      "status": "implemented",
-      "sources": [
-        "src/screens/NotesManagement.tsx",
-        "src/screens/StickerWindow.tsx"
-      ],
-      "expected": [
-        "Стикер и Блокнот читают/пишут один ID заметки; close и polling не создают копию заметки"
-      ],
-      "checks": [
-        {
-          "suite": "files-notes-live",
-          "layer": "browser-live",
-          "claims": [
-            "Синхронизация основного редактора и sticker window на одной заметке"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "portable",
-          "scenario": "Править тестовую заметку последовательно в Блокноте и стикере с повторным чтением",
-          "expected": [
-            "Обе поверхности показывают последнюю сохранённую версию"
           ],
           "status": "NOT_RUN"
         }

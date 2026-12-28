@@ -4,8 +4,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import { applyChanges, Clash, joinState, stamp, type Change, type OwnerRow, type ProjectState } from '../../equipment/units/docs.js';
-import { positionsOf } from '../../equipment/units/positions.js';
-import { boundElements, notifyExporters } from '../e3Impact.js';
 import { AppError, broadcast, getPrisma, onDatabaseSwapped } from '../context.js';
 import { withDbLock } from '../dbLock.js';
 import { dropTags, giveTags, syncTags } from '../tags/service.js';
@@ -77,22 +75,13 @@ export function cleanChanges(raw: unknown): Change[] {
 /** Принесены ли данные из файлов: на это отдельное право «Импорт из бланков» */
 export const fromFiles = (list: Change[]): boolean => list.some((c) => (c.op === 'new' ? !!(c.doc.src.o || c.doc.src.m) : c.op === 'src' && !!(c.src.o || c.src.m)));
 
-/** Загрузка файла задела позиции, стоящие в схеме E3: об этом узнаёт тот, кто их выгружал */
-async function tellExporters(projectId: string, before: ProjectState, after: ProjectState, actorId: string | null): Promise<void> {
-  const db = getPrisma();
-  if (!(await boundElements(db, projectId)).length) return;
-  const marks = (S: ProjectState) => new Map(positionsOf(projectId, S).map((p) => [p.id, stamp([p.name, p.brand, p.groups, p.insideId])]));
-  const a = marks(before), b = marks(after);
-  await notifyExporters(db, projectId, new Set([...a].filter(([id, m]) => b.get(id) !== m).map(([id]) => id)), actorId);
-}
-
 export interface SaveInput { changes: Change[]; give: string[]; drop: string[]; /** Номер правки: своё окно узнаёт по нему себя */ op?: string }
 
 /**
  * Записать изменения состава внутри чужой транзакции, под замком `tags:<проект>`.
- * Теги после этого приводит тот, кто звал. `tell` вызывают, когда транзакция закончилась.
+ * Теги после этого приводит тот, кто звал.
  */
-export async function writeChanges(tx: any, projectId: string, changes: Change[], actor: Actor): Promise<{ revs: Record<string, string>; same: Record<string, any>; tell: (() => Promise<unknown>) | null }> {
+export async function writeChanges(tx: any, projectId: string, changes: Change[], actor: Actor): Promise<{ revs: Record<string, string>; same: Record<string, any> }> {
   const rows = new Map((await readRows(tx, projectId)).map((r) => [r.key, r]));
   let next: Map<string, OwnerRow | null>;
   try { next = applyChanges(rows, changes); } catch (e) {
@@ -117,8 +106,7 @@ export async function writeChanges(tx: any, projectId: string, changes: Change[]
   for (const m of made) { if (batch.length >= CHUNK || size + m.body.length * 2 > PACK_BYTES) await flush(); batch.push(m); size += m.body.length * 2; }
   await flush();
   const after = joinState([...new Map<string, OwnerRow | null>([...rows, ...next]).values()].filter((r): r is OwnerRow => !!r)), same = after.same;
-  const tell = fromFiles(changes) ? () => tellExporters(projectId, joinState([...rows.values()]), after, actor.id) : null;
-  return { revs, same, tell };
+  return { revs, same };
 }
 /** Окна «Оборудования» перечитывают задетое */
 export function announceChanges(projectId: string, changes: Change[], actor: Actor, op = ''): void {
@@ -132,7 +120,7 @@ export function announceChanges(projectId: string, changes: Change[], actor: Act
  */
 export async function saveChanges(projectId: string, input: SaveInput, actor: Actor): Promise<{ revs: Record<string, string> }> {
   // Замок общий с «Тегами»: номера тегов считаются по составу, и двое сразу дали бы один номер дважды
-  const { revs, tell } = await withDbLock<Awaited<ReturnType<typeof writeChanges>>>(`tags:${projectId}`, () => getPrisma().$transaction(async (tx: any) => {
+  const { revs } = await withDbLock<Awaited<ReturnType<typeof writeChanges>>>(`tags:${projectId}`, () => getPrisma().$transaction(async (tx: any) => {
     const done = await writeChanges(tx, projectId, input.changes, actor);
     const ids = (keys: string[]) => keys.map((k) => posId(projectId, done.same[k] || k));
     if (input.drop.length) await dropTags(tx, projectId, ids(input.drop), actor);
@@ -140,7 +128,6 @@ export async function saveChanges(projectId: string, input: SaveInput, actor: Ac
     if (input.give.length) await giveTags(tx, projectId, ids(input.give), actor);
     return done;
   }, { timeout: 120_000, maxWait: 20_000 }));
-  void tell?.().catch((e) => console.error('[E3] Уведомление о загрузке не отправлено:', e?.message || e));
   announceChanges(projectId, input.changes, actor, input.op);
   broadcast('tags:changed', { projectId });
   return { revs };

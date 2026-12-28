@@ -9,10 +9,6 @@ import { useStore } from '../../src/store/store';
 import { useDisplayStore } from '../../src/store/displayStore';
 import { useDesktopStore } from '../../src/store/desktopStore';
 import { ENV_CONFIG } from '../../src/config/env';
-import DocflowScreen from '../../src/screens/DocflowScreen';
-import FileCell from '../../src/components/vdr/RowFileCells';
-import { CREATE_STAND, createStand, createBridge, createFetch } from './docflow-create-stand';
-import { DOCFLOW, docflowBindings, docflowFetch, docflowFiles, posts as docflowPosts, classStand, kitStand, issueStand, waitClassStand } from './docflow-stand';
 import type { WindowsFileEntry, WindowsFileRef, WindowsFilesRequest, WindowsFilesResponse, WindowsRoot, WindowsVolume } from '../../filesystem/contracts';
 
 const root: WindowsRoot = { id: 'desktop-id', name: 'Рабочий стол', kind: 'desktop', available: true };
@@ -26,7 +22,6 @@ const nested: WindowsFileEntry[] = [
   { name: 'Заметка.txt', relativePath: 'Проекты/Заметка.txt', storage: 'windows', kind: 'file', fileId: 'file-4', size: 6, modifiedAt: '2026-09-22T09:00:00.000Z', linked: false },
   { name: 'Архив', relativePath: 'Проекты/Архив', storage: 'windows', kind: 'directory', fileId: 'folder-2', size: 0, modifiedAt: '2026-09-18T09:00:00.000Z', linked: false },
 ];
-nested.push(...docflowFiles);
 // ?mix=1 — на столе и в «Проекты» лежат файлы разных форматов: так снимают значки (scripts/shoot-icons-stand.ts)
 if (new URLSearchParams(location.search).get('mix')) {
   const mixed = ['Договор.docx', 'Смета.xlsx', 'Чертёж АР-01.pdf', 'Схема щита.dwg', 'Проект.e3s', 'Заметки.md', 'Фото узла.png', 'Архив.zip', 'Данные.json',
@@ -95,8 +90,6 @@ function childFolders(ref: WindowsFileRef, peek = false) {
 }
 async function invoke(request: WindowsFilesRequest): Promise<WindowsFilesResponse<any>> {
   calls.push(request);
-  const createAnswer = await createBridge(request);
-  if (createAnswer) return createAnswer;
   if (request.action === 'shellMenu' && shellMenuOpenDelayMs) await new Promise((resolve) => setTimeout(resolve, shellMenuOpenDelayMs));
   if (request.action === 'shellMenuInvoke' && shellMenuInvokeDelayMs) await new Promise((resolve) => setTimeout(resolve, shellMenuInvokeDelayMs));
   if (request.action === 'list' && request.ref.relativePath === delayedListPath) await new Promise((resolve) => setTimeout(resolve, 350));
@@ -214,8 +207,7 @@ async function invoke(request: WindowsFilesRequest): Promise<WindowsFilesRespons
     case 'shellMenu': return { ok: true, data: { token: `fixture-shell-menu-${++shellMenuSequence}`, items: [{ id: 1, label: 'Проверить пункт оболочки', enabled: true, verb: 'open' }] } };
     case 'shellMenuInvoke': case 'shellMenuClose': return { ok: true, data: {} };
     case 'rename': case 'open': case 'reveal': case 'watch': case 'unwatch': return { ok: true, data: {} };
-    // Переносимое место привязанной папки → папка этого «компьютера» (документооборот переносит и сверяет файлы)
-    case 'resolvePortableFolder': return { ok: true, data: docflowBindings.some((b) => b.locationKey === request.locator.folderKey) ? { rootId: 'desktop-id', relativePath: 'Проекты' } : null };
+    case 'resolvePortableFolder': return { ok: true, data: null };
     case 'addRoot': return { ok: true, data: { ...root, id: 'custom-id', kind: 'custom' } };
     default: return { ok: false, error: { code: 'INVALID_ACTION', message: 'Команда не поддержана стендом.' } };
   }
@@ -256,20 +248,9 @@ useDisplayStore.setState({ workspace: { enabled: true, displays: [
   { id: 1, label: 'Основной', primary: true, scaleFactor: 1, bounds: { x: 0, y: 0, w: 1920, h: 1080 }, workArea: { x: 0, y: 0, w: 1920, h: 1040 } },
 ], bounds: { x: -1280, y: -200, w: 3200, h: 1280 }, primaryId: 1, mixedScale: true }, available: true });
 useDesktopStore.getState().pinApp('/registry');
-(window as any).__bindings = (window as any).__bindings || docflowBindings;
-(window as any).__docflowPosts = docflowPosts;
-(window as any).__issueStand = issueStand;
-(window as any).__classStand = classStand;
-(window as any).__kitStand = kitStand;
-(window as any).__createStand = createStand;
-if (DOCFLOW) useStore.setState({ user: { id: 'admin', role: 'ADMIN', name: 'Администратор' } as any });
+(window as any).__bindings = (window as any).__bindings || [];
 (window as any).fetch = async (url: string, init?: RequestInit) => {
   const path = String(url);
-  const createAnswer = await createFetch(path, init);
-  if (createAnswer) return createAnswer;
-  await waitClassStand(path);
-  const docflow = docflowFetch(path, init);
-  if (docflow) return docflow;
   // Общий журнал привязок: стенд управляется флагами страницы (__canManageBindings, __bindings).
   const body = path.includes('/api/explorer/project-bindings') ? { revision: 0, canManage: (window as any).__canManageBindings !== false, bindings: (window as any).__bindings || [], undo: [] }
     : path.includes('/file-sharing/received') ? { files: [] }
@@ -281,7 +262,6 @@ useStore.getState().setActiveProject({ id: 'project-1', name: 'Проект 1' }
 
 function LocationDebug() { const location = useLocation(); const navigate = useNavigate(); (window as any).__go = navigate; return <output style={{ display: 'block', overflow: 'hidden', whiteSpace: 'nowrap' }} data-testid="route">{location.pathname}{location.search}</output>; }
 function Fixture() {
-  const route = useLocation();
   const [desktop, setDesktop] = useState<false | 'ready' | 'fallback'>(false);
   (window as any).__showWindowsDesktop = (mode: 'ready' | 'fallback' = 'ready') => { (window as any).__desktopShellMode = mode; setDesktop(mode); };
   (window as any).__seedExplorerSharedSource = () => {
@@ -290,10 +270,8 @@ function Fixture() {
     useStore.setState({ user: { id } as any });
   };
   return <div style={{ position: 'absolute', inset: 0, width: '100vw', height: '100vh' }}>
-    {/* Переход между программами должен менять экран: оставшийся Проводник
-        иначе прочтёт параметры ДО как своё пустое место и перепишет адрес. */}
-    {desktop ? <Desktop key={desktop} /> : <div className="h-full"><LocationDebug />{CREATE_STAND && new URLSearchParams(location.search).get('screen') === 'filecell' ? <FileCell projectId="project-1" itemId="i1" revision="B" role="file" links={[{ id: 'old', itemId: 'i1', revision: 'A', role: 'file', fileName: 'old_A.docx' } as any]} bindings={[]} canAssign onAssign={() => undefined} onChanged={() => undefined} /> : route.pathname === '/docflow' ? <DocflowScreen /> : <Explorer />}</div>}
+    {desktop ? <Desktop key={desktop} /> : <div className="h-full"><LocationDebug /><Explorer /></div>}
     <ToastProvider />
   </div>;
 }
-createRoot(document.getElementById('mount')!).render(<MemoryRouter initialEntries={[new URLSearchParams(location.search).get('screen') === 'docflow' ? `/docflow?tab=${new URLSearchParams(location.search).get('tab') || 'registry'}` : '/explorer?root=desktop-id&path=']}><Fixture /></MemoryRouter>);
+createRoot(document.getElementById('mount')!).render(<MemoryRouter initialEntries={['/explorer?root=desktop-id&path=']}><Fixture /></MemoryRouter>);

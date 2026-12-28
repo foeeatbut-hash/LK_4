@@ -38,7 +38,6 @@ import { registerDesktopRoutes } from '../server/routes/desktop.js';
 import { registerArchiveRoutes } from '../server/routes/archives.js';
 import { registerFileChunkRoutes, rewriteDraftId } from '../server/routes/fileChunks.js';
 import { registerServiceStorageRoutes } from '../server/routes/serviceStorage.js';
-import { registerModuleAttachRoutes } from '../server/routes/moduleAttach.js';
 import { ensureDiskProject, ensureDeskFolder } from '../server/systemFolders.js';
 import { fileWriteRefusal } from '../server/fileWriteGuard.js';
 import { resetUndo } from '../server/explorerUndo.js';
@@ -106,7 +105,6 @@ async function main() {
     registerExplorerRpcRoutes(app, { can, chunkBytes: async () => 64 * 1024 });
     registerExplorerDownloadRoutes(app, { can, chunkBytes: async () => 64 * 1024 });
     registerExplorerSettingsRoutes(app);
-    registerModuleAttachRoutes(app, { can });
     const keyStore: any = { verifyIncomingKey: () => true };
     registerServiceStorageRoutes(app, { keyStore, outbox: { enqueue: () => {} } as any, chunkBytes: async () => 64 * 1024 });
     // Второй сервер той же базы: только скачивание
@@ -306,16 +304,6 @@ async function main() {
     const replace = await storage('upload', 'Работа', { phase: 'start', name: 'ВЕЗА.pdf', size: 4, conflict: 'replace' });
     check('заменить файл ВЕЗА загрузкой — 403', replace.status === 403, replace.body);
     void own;
-
-    // ── M6: прикрепление результата программы
-    console.log('\n── прикрепление результата программы');
-    const attach = (projectId: string, perms: string[]) => send('POST', '/api/modules/attach', { projectId, name: 'итог.txt', program: 'Расчёт', data: b64('итог') }, ME, perms);
-    const noUp = await attach('P1', []);
-    check('без права «Загрузка файлов» — 403 NO_RIGHT', noUp.status === 403 && noUp.body.code === 'NO_RIGHT', noUp.body);
-    const okAttach = await attach('P1', [UP]);
-    check('с правом — файл лёг', okAttach.status === 200 && okAttach.body.ok, okAttach.body);
-    const archAttach = await attach('P3', [UP]);
-    check('в архивный проект — 403 ARCHIVED', archAttach.status === 403 && archAttach.body.code === 'ARCHIVED', archAttach.body);
 
     console.log(`\nПроверок: ${checks}`);
   } finally {

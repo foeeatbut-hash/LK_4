@@ -1,15 +1,8 @@
 /**
- * Строка «Спросить или найти»: что показать на набранное.
+ * Строка поиска и команд (Ctrl+K): что показать на набранное.
  *
- * Строк было две: Ctrl+K звал помощника, Ctrl+Shift+F искал по проекту. Человек
- * же не знает заранее, чем окажется его мысль — вопросом, поиском или командой:
- * «3700-K02» это поиск, «покажи дубли» — вопрос, «открой почту» — команда. Две
- * строки заставляли выбирать до того, как есть что выбирать.
- *
- * Здесь одна строка и один разбор. Сначала — команда (со слэша или словом),
- * потом разделы и статьи руководства (они известны сразу, без сети), потом
- * найденное в проекте (приходит с сервера), и последней строкой — вопрос
- * помощнику: он отвечает на то, что не разобралось ничем другим.
+ * Сначала — команда (со слэша или словом), потом программы (они известны
+ * сразу, без сети), потом найденное в проекте (приходит с сервера).
  *
  * Здесь только счёт, без React и без DOM: что делать с выбранной строкой,
  * решает оболочка, а этот разбор проверяется скриптом (scripts/test-command-bar).
@@ -19,18 +12,12 @@
 export type BarRun =
   | { kind: 'navigate'; route: string }
   | { kind: 'newWindow'; route: string }
-  | { kind: 'handbook'; articleId: string; at?: string }
-  | { kind: 'ask'; query: string }
-  | { kind: 'where'; usageKind: string; id: string }
-  | { kind: 'check' }
   | { kind: 'remind'; at: number; text: string }
-  | { kind: 'note'; text: string }
   | { kind: 'fill'; text: string }
-  | { kind: 'translate'; text: string }
-  | { kind: 'meeting'; at: number; title: string };
+  | { kind: 'translate'; text: string };
 
 /** Группа задаёт порядок и подпись; порядок здесь — порядок в списке */
-export type BarGroup = 'команда' | 'раздел' | 'справка' | 'проект' | 'помощник';
+export type BarGroup = 'команда' | 'раздел' | 'проект';
 
 export interface BarItem {
   key: string;
@@ -58,12 +45,8 @@ export const SLASH: SlashCmd[] = [
   { name: 'открой', hint: 'раздел или программу', about: 'Открыть программу', icon: 'open', needsRest: true },
   { name: 'окно', hint: 'раздел', about: 'Ещё одно окно программы', icon: 'window', needsRest: true },
   { name: 'найди', hint: 'что искать', about: 'Искать по проекту', icon: 'search', needsRest: true },
-  { name: 'справка', hint: 'о чём', about: 'Найти в руководстве', icon: 'book', needsRest: true },
   { name: 'напомни', hint: 'когда и о чём', about: 'Напоминание придёт уведомлением', icon: 'bell', needsRest: true },
-  { name: 'встреча', hint: 'когда и о чём', about: 'Откроется окно события — останется позвать людей', icon: 'calendar', needsRest: true },
-  { name: 'заметка', hint: 'текст', about: 'Новая заметка в Блокноте', icon: 'note', needsRest: true },
   { name: 'переведи', hint: 'текст', about: 'Перевести в Переводчике', icon: 'translate', needsRest: true },
-  { name: 'проверка', hint: '', about: 'Проверка проекта перед выпуском', icon: 'check', needsRest: false },
 ];
 
 /** Разбор строки на команду и остаток. Не команда — null */
@@ -187,17 +170,13 @@ export function whenLabel(at: number, now = Date.now()): string {
 export interface BarSource {
   /** Разделы, доступные этому человеку */
   sections: { path: string; title: string; multi?: boolean }[];
-  /** Статьи руководства, уже отобранные поиском руководства */
-  articles: { id: string; title: string; hint: string }[];
   /** Найденное в проекте — приходит с сервера */
   hits: { kind: string; id: string; title: string; subtitle: string; route: string }[];
-  /** На чём стоит курсор в оболочке: подпись активного окна */
-  context?: string;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();
 
-/** Раздел по названию: «почт» → Почта. Нужен и команде «/открой» */
+/** Раздел по названию: «обор» → «Оборудование». Нужен и команде «/открой» */
 export function sectionByWord(word: string, sections: BarSource['sections']) {
   const w = norm(word);
   if (!w) return null;
@@ -210,9 +189,7 @@ export function sectionByWord(word: string, sections: BarSource['sections']) {
 /**
  * Строки списка на набранный текст.
  *
- * Порядок групп неизменен: команда, разделы, справка, проект, помощник.
- * Помощник всегда последний — иначе Enter означал бы то одно, то другое в
- * зависимости от того, нашлось ли что-то в проекте.
+ * Порядок групп неизменен: команда, программы, проект.
  */
 export function suggest(text: string, src: BarSource, now = Date.now()): BarItem[] {
   const out: BarItem[] = [];
@@ -238,7 +215,7 @@ export function suggest(text: string, src: BarSource, now = Date.now()): BarItem
     // Пустая строка — не пустой список: показываем, с чего начать
     out.push({
       key: 'hint-slash', group: 'команда', icon: 'open',
-      title: 'Наберите / — список команд', subtitle: 'открыть, найти, напомнить, справка',
+      title: 'Наберите / — список команд', subtitle: 'открыть, найти, перевести, напомнить',
       run: { kind: 'fill', text: '/' },
     });
     return out;
@@ -253,16 +230,7 @@ export function suggest(text: string, src: BarSource, now = Date.now()): BarItem
     });
   }
 
-  // 3. Руководство
-  for (const a of src.articles.slice(0, 4)) {
-    out.push({
-      key: `hb-${a.id}`, group: 'справка', icon: 'book',
-      title: a.title, subtitle: a.hint || 'статья руководства',
-      run: { kind: 'handbook', articleId: a.id },
-    });
-  }
-
-  // 4. Найденное в проекте
+  // 3. Найденное в проекте
   for (const h of src.hits) {
     out.push({
       key: `hit-${h.kind}-${h.id}`, group: 'проект', icon: h.kind,
@@ -270,36 +238,19 @@ export function suggest(text: string, src: BarSource, now = Date.now()): BarItem
     });
   }
 
-  // 5. Помощник — последней строкой
-  if (q.length >= 2) {
-    out.push({
-      key: 'ask', group: 'помощник', icon: 'ask',
-      title: `Спросить: «${raw}»`,
-      subtitle: src.context ? `с учётом того, что открыто: ${src.context}` : 'ответит по данным проекта',
-      run: { kind: 'ask', query: raw },
-    });
-  }
   return out;
 }
 
-/** Что делает команда с остатком строки */
+/** Что делает команда с остатком строки. Не разобрали — оставляем в поле, чтобы человек дописал */
 function runOf(cmd: SlashCmd, rest: string, src: BarSource, now: number): BarRun {
+  const again: BarRun = { kind: 'fill', text: `/${cmd.name} ${rest}` };
   switch (cmd.name) {
-    case 'проверка': return { kind: 'check' };
-    case 'найди': return { kind: 'ask', query: rest };
-    case 'заметка': return { kind: 'note', text: rest };
+    case 'найди': return { kind: 'fill', text: rest };
     case 'переведи': return { kind: 'translate', text: rest };
-    case 'открой': {
-      const s = sectionByWord(rest, src.sections);
-      return s ? { kind: 'navigate', route: s.path } : { kind: 'ask', query: rest };
-    }
+    case 'открой':
     case 'окно': {
       const s = sectionByWord(rest, src.sections);
-      return s ? { kind: 'newWindow', route: s.path } : { kind: 'ask', query: rest };
-    }
-    case 'справка': {
-      const a = src.articles[0];
-      return a ? { kind: 'handbook', articleId: a.id } : { kind: 'ask', query: rest };
+      return s ? { kind: cmd.name === 'окно' ? 'newWindow' : 'navigate', route: s.path } : again;
     }
     case 'напомни': {
       const when = parseWhen(rest, now);
@@ -307,15 +258,7 @@ function runOf(cmd: SlashCmd, rest: string, src: BarSource, now: number): BarRun
         ? { kind: 'remind', at: when.at, text: when.rest }
         : { kind: 'fill', text: `/напомни завтра в 9 ${rest}` };
     }
-    case 'встреча': {
-      // Время разбирается тем же разборщиком, что и напоминание: два разных
-      // понимания «в понедельник» — это два разных понедельника
-      const when = parseWhen(rest, now);
-      return when.at
-        ? { kind: 'meeting', at: when.at, title: when.rest }
-        : { kind: 'fill', text: `/встреча завтра в 10 ${rest}` };
-    }
-    default: return { kind: 'ask', query: rest };
+    default: return again;
   }
 }
 
@@ -334,32 +277,6 @@ function commandItems(cmd: SlashCmd, rest: string, src: BarSource, now: number):
       });
     }
     if (items.length) return items;
-  }
-
-  if (cmd.name === 'справка' && rest) {
-    for (const a of src.articles.slice(0, 6)) {
-      items.push({
-        key: `cmd-hb-${a.id}`, group: 'команда', icon: 'book',
-        title: a.title, subtitle: a.hint || 'статья руководства',
-        run: { kind: 'handbook', articleId: a.id },
-      });
-    }
-    if (items.length) return items;
-  }
-
-  if (cmd.name === 'встреча') {
-    const when = parseWhen(rest, now);
-    items.push({
-      key: 'cmd-meeting', group: 'команда', icon: 'calendar',
-      title: when.at ? `Встреча ${whenLabel(when.at, now)}` : 'Встреча — когда?',
-      subtitle: when.at
-        ? (when.rest || 'название допишите — участников позовёте в окне')
-        : 'например: /встреча в понедельник в 10 планёрка по АВО-2',
-      run: when.at
-        ? { kind: 'meeting', at: when.at, title: when.rest }
-        : { kind: 'fill', text: `/встреча ${rest}`.trimEnd() + ' ' },
-    });
-    return items;
   }
 
   if (cmd.name === 'напомни') {

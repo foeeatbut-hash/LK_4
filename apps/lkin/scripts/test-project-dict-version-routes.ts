@@ -1,5 +1,5 @@
 /**
- * Сверка версии и отказ общего вида в маршрутах проектов и справочников
+ * Сверка версии и отказ общего вида в маршрутах проектов
  * (общее место —
  * docs/methodology/03-programs/shell.md, «Отказ записи»).
  *
@@ -14,15 +14,9 @@
  *    запись внутри проекта (все семь моделей) не дают удалить; каскад и строка проекта — одна
  *    транзакция (сломали удаление строки — данные проекта целы); служебный проект — 400;
  *    повтор — 200 `alreadyGone`; чужие проекты нетронуты;
- *  • PUT/DELETE /api/dictionaries/items/:itemId: версия, открытые пункты (сам и потомки),
- *    потомки и перенос значений тегов при переименовании категории — в той же транзакции;
- *  • POST …/dictionaries/:id/items в справочник, которого нет, — 404 `RECORD_GONE`;
- *  • PUT …/tag-template: есть — сверка версии, нет — создание, ответ отдаёт `version`.
  *
- * Мутации, которыми набор проверен (каждая роняет его): убрать сверку версии у удаления проекта,
- * у правки проекта, у пункта, у шаблона; убрать `openCheck` у удаления проекта и пункта; убрать
- * `cascade` из `openCheck` проекта и пункта; вынести каскад проекта из транзакции; потомков
- * пункта из транзакции; перенос значений тегов из транзакции; POST пункта без 404.
+ * Мутации, которыми набор проверен (каждая роняет его): убрать сверку версии у удаления и правки
+ * проекта; убрать `openCheck` или `cascade` у удаления проекта; вынести каскад проекта из транзакции.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +29,6 @@ import { setPrisma, setBroadcaster } from '../server/context.js';
 import { setDialect } from '../server/ddl.js';
 import { withVersionBump } from '../server/versionBump.js';
 import { registerProjectRoutes } from '../server/routes/projects.js';
-import { registerDictionaryRoutes } from '../server/routes/dictionaries.js';
 import { ensureOpenTable } from '../server/openRecords.js';
 import {
   editChangedText, editGoneText, deleteChangedText, deleteOpenText, deleteOpenNestedText, createInsideGoneText,
@@ -44,7 +37,7 @@ import {
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('../prisma-clients/client-sqlite');
 const { PrismaBetterSqlite3 } = require('@prisma/adapter-better-sqlite3');
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-project-dict-version-routes-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-project-version-routes-'));
 const dbPath = path.join(root, 'fixture.sqlite');
 const raw = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${dbPath}` }) });
 let checks = 0;
@@ -131,7 +124,6 @@ async function main() {
     app.use(express.json({ limit: '10mb' }));
     app.use((req, _res, next) => { (req as any).authUser = { id: req.header('x-test-user') || 'fixture-user', name: 'Инженер', role: 'ADMIN', isActive: true }; next(); });
     registerProjectRoutes(app, { enforce: async () => true, notifyAll: async (_c, title) => { notified.push(title); } });
-    registerDictionaryRoutes(app);
     server = await new Promise<any>((resolve) => { const l = app.listen(0, '127.0.0.1', () => resolve(l)); });
     const origin = `http://127.0.0.1:${server.address().port}`;
     const send = async (method: string, url: string, body?: unknown, as?: string) => {
@@ -358,240 +350,6 @@ async function main() {
       }
     }
 
-    // ───────────────────────── PUT /api/dictionaries/items/:itemId ─────────────────────────
-    console.log('\n── PUT /api/dictionaries/items/:itemId');
-    const putItem = (id: string, body: Record<string, unknown>, as?: string) => send('PUT', `/api/dictionaries/items/${id}`, body, as);
-    {
-      await seed();
-      events.length = 0;
-      let before = await world();
-      const stale = await putItem('opt-a1', { code: 'opt-a1', nameRu: 'Моё имя', expectedVersion: 7 });
-      check('пункт: чужая версия — 409 VERSION_CONFLICT', stale.status === 409 && stale.body?.code === 'VERSION_CONFLICT', stale);
-      check('пункт: текст словаря с названием, в отказе текущая запись', stale.body?.error === editChangedText('dictionaryItem', 'Вариант 1') && isPlainRefusal(stale.body)
-        && stale.body?.current?.id === 'opt-a1' && stale.body.current.version === 1, stale.body);
-      check('пункт: чужая версия — в базе не изменилось ничего, событие не отправлено', same(before, await world()) && events.length === 0, events);
-      for (const bad of badVersions) {
-        const r = await putItem('opt-a1', { nameRu: 'x', expectedVersion: bad });
-        check(`пункт: версия ${JSON.stringify(bad)} — 400`, r.status === 400 && typeof r.body?.error === 'string', r);
-      }
-      check('пункт: нечитаемая версия — в базе не изменилось ничего', same(before, await world()));
-
-      const ok = await putItem('opt-a1', { code: 'a1-new', nameRu: 'Вариант 1б', parentId: 'cat-b', expectedVersion: 1 });
-      check('пункт: своя версия — 200, поля записаны, версия выросла и отдана', ok.status === 200 && ok.body?.item?.nameRu === 'Вариант 1б' && ok.body.item.code === 'a1-new' && ok.body.item.parentId === 'cat-b' && ok.body.item.version === 2, ok);
-      check('пункт: правка сообщена проекту', events.some((e) => e.kind === 'dictionary' && e.projectId === 'P1'), events);
-      const part = await putItem('opt-a1', { nameRu: 'Вариант 1в', expectedVersion: 2 });
-      check('пункт: поля, которых нет в запросе, не тронуты (код и родитель)', part.status === 200 && part.body.item.code === 'a1-new' && part.body.item.parentId === 'cat-b', part);
-      const noVersion = await putItem('opt-a1', { nameRu: 'Без версии' });
-      check('пункт: без версии (клиент без сверки) — 200', noVersion.status === 200 && (await item('opt-a1'))?.nameRu === 'Без версии', noVersion);
-
-      await sleep(5);
-      const colleague = await putItem('opt-b1', { nameRu: 'Правка коллеги' }, 'u-petrova');
-      before = await world();
-      const lost = await putItem('opt-b1', { nameRu: 'Затираю', expectedVersion: 1 });
-      check('пункт: версия до правки коллеги — 409, его правка цела', colleague.status === 200 && lost.status === 409 && lost.body?.current?.nameRu === 'Правка коллеги' && same(before, await world()), lost);
-
-      before = await world();
-      const gone = await putItem('нет-такого', { nameRu: 'x', expectedVersion: 1 });
-      check('пункта нет — 404 RECORD_GONE', gone.status === 404 && gone.body?.code === 'RECORD_GONE', gone);
-      check('пункта нет — текст словаря без кода, в базе не изменилось ничего', gone.body?.error === editGoneText('dictionaryItem') && isPlainRefusal(gone.body) && same(before, await world()), gone.body);
-
-      const v = (await item('opt-a2'))!.version;
-      const [a, b] = await Promise.all([putItem('opt-a2', { nameRu: 'А', expectedVersion: v }), putItem('opt-a2', { nameRu: 'Б', expectedVersion: v })]);
-      check('пункт: две правки с одной версией — прошла ровно одна, вторая 409', [a, b].filter((r) => r.status === 200).length === 1 && [a, b].filter((r) => r.status === 409 && r.body?.code === 'VERSION_CONFLICT').length === 1, [a.status, b.status]);
-    }
-    console.log('\n── PUT пункта: переименование категории переносит значения тегов');
-    {
-      const seedTags = async () => {
-        await seed();
-        await raw.tag.update({ where: { id: 'T1' }, data: { metadata: META({ dynamicFields: { 'Категория А': 'значение 1', 'другая': 'x' }, keep: true }) } });
-        await raw.tag.update({ where: { id: 'T2' }, data: { metadata: META({ dynamicFields: { 'cat-a': 'уже по id', 'Категория А': 'старое' } }) } });
-        await raw.tag.update({ where: { id: 'X1' }, data: { metadata: META({ dynamicFields: { 'Категория А': 'чужой проект' } }) } });
-      };
-      await seedTags();
-      let before = await world();
-      const stale = await putItem('cat-a', { code: 'cat-a', nameRu: 'Категория А2', expectedVersion: 1 });
-      check('переименование по чужой версии — 409, значения тегов не перенесены', stale.status === 409 && same(before, await world()), stale);
-
-      const ok = await putItem('cat-a', { code: 'cat-a', nameRu: 'Категория А2', expectedVersion: 4 });
-      check('переименование категории — 200, версия выросла', ok.status === 200 && ok.body?.item?.nameRu === 'Категория А2' && ok.body.item.version === 5, ok);
-      const t1 = metaOf(await raw.tag.findUnique({ where: { id: 'T1' } }));
-      const t2 = metaOf(await raw.tag.findUnique({ where: { id: 'T2' } }));
-      const x1 = metaOf(await raw.tag.findUnique({ where: { id: 'X1' } }));
-      check('значение тега перенесено на id категории, старый ключ остался', t1.dynamicFields['cat-a'] === 'значение 1' && t1.dynamicFields['Категория А'] === 'значение 1' && t1.keep === true && t1.dynamicFields.другая === 'x', t1);
-      check('значение по id главнее старого ключа (не затёрто)', t2.dynamicFields['cat-a'] === 'уже по id', t2);
-      check('теги другого проекта не тронуты', x1.dynamicFields['cat-a'] === undefined && x1.dynamicFields['Категория А'] === 'чужой проект', x1);
-
-      // Вариант (с родителем) и неконфигурационный справочник значения тегов не переносят
-      await seedTags();
-      before = await world();
-      const variant = await putItem('opt-a1', { nameRu: 'Вариант 1 новый', expectedVersion: 1 });
-      check('переименование варианта значения тегов не переносит', variant.status === 200 && same(before.tags, (await world()).tags), variant);
-
-      // Перенос и правка пункта — одна транзакция: сбой записи тега откатывает и переименование
-      await seedTags();
-      await raw.$executeRawUnsafe(`CREATE TRIGGER fail_tag_update BEFORE UPDATE ON "Tag" BEGIN SELECT RAISE(ABORT, 'forced failure'); END;`);
-      try {
-        before = await world();
-        const failed = await putItem('cat-a', { code: 'cat-a', nameRu: 'Категория А3', expectedVersion: 4 });
-        check('сбой переноса значений — 500', failed.status === 500, failed);
-        check('…и переименование откатилось вместе с ним (пункт, версия, теги)', same(before, await world()) && (await item('cat-a'))?.nameRu === 'Категория А', await item('cat-a'));
-      } finally {
-        await raw.$executeRawUnsafe('DROP TRIGGER IF EXISTS fail_tag_update');
-      }
-    }
-
-    // ───────────────────────── DELETE /api/dictionaries/items/:itemId ─────────────────────────
-    console.log('\n── DELETE /api/dictionaries/items/:itemId');
-    const delItem = (id: string, version?: unknown, as?: string) =>
-      send('DELETE', `/api/dictionaries/items/${id}${version === undefined ? '' : `?expectedVersion=${encodeURIComponent(String(version))}`}`, undefined, as);
-    {
-      await seed();
-      events.length = 0;
-      let before = await world();
-      const stale = await delItem('cat-a', 3);
-      check('удаление пункта: чужая версия — 409 VERSION_CONFLICT', stale.status === 409 && stale.body?.code === 'VERSION_CONFLICT', stale);
-      check('удаление пункта: текст словаря, в отказе текущая запись', stale.body?.error === deleteChangedText('dictionaryItem', 'Категория А') && isPlainRefusal(stale.body)
-        && stale.body?.current?.id === 'cat-a' && stale.body.current.version === 4, stale.body);
-      check('удаление пункта: чужая версия — в базе не изменилось ничего (потомки целы), событие не отправлено', same(before, await world()) && events.length === 0, events);
-      for (const bad of badVersions) {
-        const r = await delItem('cat-a', bad);
-        check(`удаление пункта: версия ${JSON.stringify(bad)} — 400`, r.status === 400 && typeof r.body?.error === 'string', r);
-      }
-      check('удаление пункта: нечитаемая версия — в базе не изменилось ничего', same(before, await world()));
-
-      const ok = await delItem('cat-a', 4);
-      check('удаление пункта: своя версия — 200 {success}, событие проекту', ok.status === 200 && ok.body?.success === true && !ok.body?.alreadyGone && events.some((e) => e.kind === 'dictionary' && e.projectId === 'P1'), [ok, events]);
-      const left = (await raw.dictionaryItem.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map((r: any) => r.id);
-      check('удаление пункта: категория и все потомки (варианты, вложенные) ушли, остальное цело', same(left, ['cat-b', 'foreign', 'opt-b1']), left);
-      const again = await delItem('cat-a', 4);
-      check('повторное удаление — 200 alreadyGone', again.status === 200 && again.body?.alreadyGone === true, again);
-      const none = await delItem('нет-такого', 1);
-      check('пункта с таким id нет — 200 alreadyGone', none.status === 200 && none.body?.alreadyGone === true, none);
-
-      await seed();
-      const noVersion = await delItem('opt-b1');
-      check('удаление пункта без версии (клиент без сверки) — 200', noVersion.status === 200 && !(await item('opt-b1')), noVersion);
-
-      await seed();
-      await sleep(5);
-      await putItem('opt-b1', { nameRu: 'Правка коллеги' }, 'u-petrova');
-      before = await world();
-      const lost = await delItem('opt-b1', 1);
-      check('удаление пункта: версия до правки коллеги — 409, пункт цел', lost.status === 409 && lost.body?.code === 'VERSION_CONFLICT' && same(before, await world()), lost);
-
-      await seed();
-      const [a, b] = await Promise.all([delItem('cat-b', 2), delItem('cat-b', 2)]);
-      check('два удаления с одной версией: удалило ровно одно', [a, b].filter((r) => r.status === 200 && !r.body?.alreadyGone).length === 1 && !(await item('cat-b')) && !(await item('opt-b1')), [a, b]);
-    }
-    console.log('\n── DELETE пункта: открытые записи, потомки, откат');
-    {
-      await seed();
-      await holds('u-petrova', 'DictionaryItem', 'cat-a');
-      const before = await world();
-      const r = await delItem('cat-a', 4);
-      check('пункт открыт у коллеги: 409 RECORD_OPEN, запись названа', open409(r) && same(r.body?.record, { model: 'DictionaryItem', id: 'cat-a', name: 'Категория А' }) && same(r.body?.holders, petrova), r);
-      check('пункт открыт у коллеги: текст словаря, в базе не изменилось ничего', r.body?.error === deleteOpenText('dictionaryItem', 'Категория А', petrova) && isPlainRefusal(r.body) && same(before, await world()), r.body?.error);
-      const stale = await delItem('cat-a', 3);
-      check('и изменён, и открыт: отказ по версии идёт первым', stale.status === 409 && stale.body?.code === 'VERSION_CONFLICT', stale);
-    }
-    for (const child of ['opt-a1', 'sub-a2x']) {
-      await seed();
-      await holds('u-sidorov', 'DictionaryItem', child);
-      const before = await world();
-      const r = await delItem('cat-a', 4);
-      const name = child === 'opt-a1' ? 'Вариант 1' : 'Вложенный';
-      check(`у категории открыт потомок ${child}: 409 RECORD_OPEN, назван потомок`, open409(r) && same(r.body?.record, { model: 'DictionaryItem', id: child, name }), r);
-      check(`у категории открыт потомок ${child}: текст «в … открыт…», в базе не изменилось ничего`,
-        r.body?.error === deleteOpenNestedText({ noun: 'dictionaryItem', name: 'Категория А' }, { noun: 'dictionaryItem', name }, [{ userId: 'u-sidorov', name: 'Сидоров С. С.' }]) && same(before, await world()), r.body?.error);
-    }
-    {
-      await seed();
-      await holds('u-petrova', 'DictionaryItem', 'cat-b');
-      const r = await delItem('cat-a', 4);
-      check('открыт другой пункт — удаление проходит', r.status === 200 && !(await item('cat-a')), r);
-    }
-    {
-      await seed();
-      await holds('fixture-user', 'DictionaryItem', 'opt-a1');
-      const r = await delItem('cat-a', 4);
-      check('своё окно удалению не мешает', r.status === 200 && !(await item('cat-a')), r);
-    }
-    {
-      await seed();
-      await holds('u-petrova', 'DictionaryItem', 'opt-a1', new Date(Date.now() - 100_000));
-      const r = await delItem('cat-a', 4);
-      check('несвежая отметка (100 с) потомка не держит', r.status === 200 && !(await item('cat-a')), r);
-    }
-    {
-      // Потомки уходят в той же транзакции, что и пункт: сбой удаления пункта возвращает и потомков
-      await seed();
-      await raw.$executeRawUnsafe(`CREATE TRIGGER fail_item_row BEFORE DELETE ON "DictionaryItem" WHEN old.id = 'cat-a' BEGIN SELECT RAISE(ABORT, 'forced failure'); END;`);
-      try {
-        const before = await world();
-        const r = await delItem('cat-a', 4);
-        check('пункт не удалился — 500', r.status === 500, r);
-        check('…и потомки вернулись вместе с ним (удаление потомков — в той же транзакции)', same(before, await world()));
-      } finally {
-        await raw.$executeRawUnsafe('DROP TRIGGER IF EXISTS fail_item_row');
-      }
-    }
-    {
-      await seed();
-      await raw.$executeRawUnsafe('ALTER TABLE "OpenRecord" RENAME TO "OpenRecord_off"');
-      try {
-        const r = await delItem('cat-b', 2);
-        check('таблицы открытых записей нет — удаление пункта идёт', r.status === 200 && !(await item('cat-b')), r);
-      } finally {
-        await raw.$executeRawUnsafe('ALTER TABLE "OpenRecord_off" RENAME TO "OpenRecord"');
-      }
-    }
-
-    // ───────────────────────── POST пункта в справочник ─────────────────────────
-    console.log('\n── POST /api/projects/:projectId/dictionaries/:dictionaryId/items');
-    {
-      await seed();
-      const before = await world();
-      const gone = await send('POST', '/api/projects/P1/dictionaries/D-нет/items', { code: 'n1', nameRu: 'Новый' });
-      check('справочника нет — 404 RECORD_GONE, а не 500', gone.status === 404 && gone.body?.code === 'RECORD_GONE', gone);
-      check('справочника нет — текст словаря «в который вы добавляете…», без кода', gone.body?.error === createInsideGoneText('dictionary') && isPlainRefusal(gone.body), gone.body);
-      check('справочника нет — в базе не изменилось ничего', same(before, await world()));
-      const ok = await send('POST', '/api/projects/P1/dictionaries/D1/items', { code: 'n1', nameRu: 'Новый', parentId: 'cat-b' });
-      check('справочник есть — 200, пункт создан с версией 1', ok.status === 200 && ok.body?.item?.nameRu === 'Новый' && ok.body.item.version === 1 && !!(await item(ok.body.item.id)), ok);
-    }
-
-    // ───────────────────────── PUT tag-template ─────────────────────────
-    console.log('\n── PUT /api/projects/:projectId/tag-template');
-    const putTemplate = (projectId: string, body: Record<string, unknown>) => send('PUT', `/api/projects/${projectId}/tag-template`, body);
-    {
-      await seed();
-      let before = await world();
-      const stale = await putTemplate('P1', { schemaJson: '{"a":2}', expectedVersion: 5 });
-      check('шаблон: чужая версия — 409 VERSION_CONFLICT с текущим шаблоном', stale.status === 409 && stale.body?.code === 'VERSION_CONFLICT' && stale.body?.current?.version === 6 && stale.body.current.schemaJson === '{"a":1}', stale);
-      check('шаблон: текст словаря без кода, в базе не изменилось ничего', stale.body?.error === editChangedText('tagTemplate') && isPlainRefusal(stale.body) && same(before, await world()), stale.body);
-      for (const bad of badVersions) {
-        const r = await putTemplate('P1', { schemaJson: '{"a":9}', expectedVersion: bad });
-        check(`шаблон: версия ${JSON.stringify(bad)} — 400`, r.status === 400 && typeof r.body?.error === 'string', r);
-      }
-      check('шаблон: нечитаемая версия — в базе не изменилось ничего', same(before, await world()));
-      const ok = await putTemplate('P1', { schemaJson: '{"a":2}', expectedVersion: 6 });
-      check('шаблон: своя версия — 200, версия выросла и отдана', ok.status === 200 && ok.body?.template?.schemaJson === '{"a":2}' && ok.body.template.version === 7, ok);
-      const noVersion = await putTemplate('P1', { schemaJson: '{"a":3}' });
-      check('шаблон: без версии — 200 (сверка с чтением сервера)', noVersion.status === 200 && noVersion.body.template.version === 8, noVersion);
-      check('шаблон один на проект — строка не размножилась', (await raw.tagTemplate.count({ where: { projectId: 'P1' } })) === 1);
-
-      const created = await putTemplate('P2', { schemaJson: '{"b":1}' });
-      check('шаблона нет — создание, версия 1 в ответе', created.status === 200 && created.body?.template?.version === 1 && created.body.template.projectId === 'P2', created);
-      before = await world();
-      const goneVersion = await (async () => { await raw.tagTemplate.deleteMany({ where: { projectId: 'P2' } }); return putTemplate('P2', { schemaJson: '{"b":2}', expectedVersion: 1 }); })();
-      check('версия пришла, а шаблона уже нет — 404 RECORD_GONE, шаблон не создан', goneVersion.status === 404 && goneVersion.body?.code === 'RECORD_GONE' && goneVersion.body.error === editGoneText('tagTemplate') && (await raw.tagTemplate.count({ where: { projectId: 'P2' } })) === 0, goneVersion);
-
-      const v = (await raw.tagTemplate.findUnique({ where: { projectId: 'P1' } }))!.version;
-      const [a, b] = await Promise.all([putTemplate('P1', { schemaJson: '{"c":1}', expectedVersion: v }), putTemplate('P1', { schemaJson: '{"c":2}', expectedVersion: v })]);
-      check('шаблон: две правки с одной версией — прошла ровно одна, вторая 409', [a, b].filter((r) => r.status === 200).length === 1 && [a, b].filter((r) => r.status === 409 && r.body?.code === 'VERSION_CONFLICT').length === 1, [a.status, b.status]);
-      const [c, d] = await Promise.all([putTemplate('P2', { schemaJson: '{"d":1}' }), putTemplate('P2', { schemaJson: '{"d":2}' })]);
-      check('шаблон: два создания разом — оба 200, строка одна', c.status === 200 && d.status === 200 && (await raw.tagTemplate.count({ where: { projectId: 'P2' } })) === 1, [c.status, d.status]);
-    }
-    
     console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ (${checks})`);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

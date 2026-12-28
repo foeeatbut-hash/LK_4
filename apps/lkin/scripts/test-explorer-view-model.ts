@@ -47,5 +47,5 @@ check(grouped.filter((row) => row.kind === 'group').length === 4, 'Заголо�
 check(source[0].name === 'zeta.txt', 'Построение модели не меняет исходный массив');
 const named = { ...source[0], projectNames: ['Проект Б', 'Проект А'] };
 check(groupLabel(named, 'project') === 'Проект А, Проект Б' && groupLabel(source[0], 'project') === 'Без проекта' && normalizeFolderView({ group: 'project' }).group === 'project', 'Группировка проектов берёт названия из привязки папки и сохраняется в настройках вида');
-check(normalizeFolderView({ group: 'tags', columns: ['name', 'tags', 'revision', 'responsible', 'cipher'] }).group === 'none' && normalizeFolderView({ columns: ['name', 'tags', 'revision', 'responsible', 'cipher'] }).columns.join() === 'name,cipher', 'Сохранённые столбцы и группировка прежних свойств файла отбрасываются, столбцы документооборота остаются');
+check(normalizeFolderView({ group: 'tags', columns: ['name', 'tags', 'revision', 'responsible', 'cipher'] }).group === 'none' && normalizeFolderView({ columns: ['name', 'tags', 'revision', 'responsible', 'cipher'] }).columns.join() === 'name', 'Сохранённые столбцы и группировка прежних свойств файла и документооборота отбрасываются');
 console.log(`ALL TESTS PASSED (${passed})`);

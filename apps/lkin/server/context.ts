@@ -11,6 +11,7 @@ import type { Response } from 'express';
 import { nextProjectId } from './entityIds.js';
 import { isCodeKeyViolation } from './tagCodeKey.js';
 import { classifyDbError } from './dbError.js';
+import { noteError } from './errorLog/trail.js';
 
 let _prisma: any = null;
 
@@ -108,6 +109,7 @@ export function setDbFailureListener(fn: (code: string) => void): void { onDbFai
 // ERR_HTTP_HEADERS_SENT из catch и дал необработанный отказ — обрываем соединение,
 // чтобы клиент увидел обрыв, а не «успешно» оборванный файл.
 export function sendError(res: Response, err: any, code = 500): void {
+  noteError(err);
   if (res.headersSent) {
     console.error('[sendError] ответ уже начат, соединение закрыто:', err?.message || err);
     try { res.destroy(); } catch (_) { /* сокет уже закрыт */ }

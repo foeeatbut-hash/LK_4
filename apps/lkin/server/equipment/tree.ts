@@ -15,7 +15,7 @@ export interface TreeComponent {
   name: string; itemCode: string; equipType: ClassId; equipClass: ClassId; role: string; model: string;
   /** JSON: { groups: [{ title, params: [{ key, value, unit }] }] } */
   specs: string;
-  tags: PositionTagRow[]; parentElementId: string | null; sourceOrder: number; sourceKind: string; manual: boolean; status: 'OK';
+  tags: PositionTagRow[]; parentElementId: string | null; sourceOrder: number; /** Линия воздуха из расчёта */ line: '' | 'supply' | 'exhaust'; sourceKind: string; manual: boolean; status: 'OK';
 }
 export interface TreeSystem { id: string; name: string; category: string; fileName: string; projectId: string; monoblocks: Array<{ id: string; name: string; components: TreeComponent[] }> }
 
@@ -42,7 +42,7 @@ export async function readSystems(db: any, projectId: string): Promise<TreeSyste
     block.components.push({
       id: p.id, key: p.key, name: p.name, itemCode: p.kind === 'U' ? UNIT_CODE : p.kks, equipType: cls, equipClass: cls, role: cls, model: p.brand,
       specs: JSON.stringify({ groups: p.groups.map(([title, rows]) => ({ title, params: rows.map(([key, value, unit]) => ({ key, value, unit: unit || '' })) })) }),
-      tags: tags.get(p.id) || [], parentElementId: p.insideId, sourceOrder: p.order, sourceKind: p.from, manual: p.from === 'cat' || p.from === 'hand', status: 'OK',
+      tags: tags.get(p.id) || [], parentElementId: p.insideId, sourceOrder: p.order, line: p.line, sourceKind: p.from, manual: p.from === 'cat' || p.from === 'hand', status: 'OK',
     });
   }
   return [...systems.values()];

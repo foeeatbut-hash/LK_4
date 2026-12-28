@@ -3,7 +3,7 @@ import { initPwa } from './lib/pwa';
 import { initializeAuthToken, getAuthSessionKey } from './config/env'; // должен загружаться первым: ставит fetch-прокси для Electron (file://)
 import { restoreStartupUser } from './lib/startupAuth';
 import { startDiagnostics } from './lib/diagnostics';
-import { registerEmergencySave } from './lib/emergencySave';
+import { startErrorLog } from './errorLog/start';
 import React, {Component, ErrorInfo, ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
@@ -15,10 +15,7 @@ import { isBenignUniverDisposeError, isResizeObserverNoise } from './lib/logNois
 
 // === GLOBAL INTERCEPTORS ===
 startDiagnostics();
-// Аварийная запись журнала жила в жизненном цикле виджета журнала — того
-// самого, который убран из верхней панели. Здесь она не зависит от того, какой
-// интерфейс сейчас на экране и есть ли он вообще
-registerEmergencySave();
+startErrorLog();
 // Одно место, где аргументы console превращаются в строку журнала. Длина
 // ограничена: JSON большого объекта (список файлов, ответ сервера) раньше
 // целиком попадал в журнал и раздувал его

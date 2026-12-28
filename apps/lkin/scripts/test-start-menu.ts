@@ -23,11 +23,10 @@ const check = (name: string, cond: boolean, got?: unknown) => {
 };
 
 const S: StartSource[] = [
-  { path: '/', title: 'Главная', scope: 'mixed' },
   { path: '/registry', title: 'Теги', scope: 'project' },
   { path: '/equipment', title: 'Оборудование', scope: 'project' },
   { path: '/explorer', title: 'Проводник', scope: 'global' },
-  { path: '/mail', title: 'Почта', scope: 'global' },
+  { path: '/translate', title: 'Переводчик', scope: 'global' },
   { path: '/doc', title: 'Документ', scope: 'project', fileOnly: true },
   { path: '/sheet', title: 'Таблица', scope: 'project', fileOnly: true },
   { path: '/pdf', title: 'PDF', scope: 'global', fileOnly: true },
@@ -50,9 +49,9 @@ console.log('Группы');
   const g = groupSections(S, true);
   check('две группы: проектная и общая', g.map((x) => x.id).join(',') === 'project,global', g.map((x) => x.id));
   check('Теги в проектной', g[0].items.some((i) => i.path === '/registry'));
-  check('Почта в общей', g[1].items.some((i) => i.path === '/mail'));
+  check('Переводчик в общей', g[1].items.some((i) => i.path === '/translate'));
   const flat = g.flatMap((x) => x.items.map((i) => i.path));
-  check('смешанные в группы не попали', !flat.includes('/') && !flat.includes('/settings'), flat);
+  check('смешанные в группы не попали', !flat.includes('/settings'), flat);
   const empty = groupSections([{ path: '/a', title: 'А', scope: 'global' }], false);
   check('пустая группа не показывается', empty.length === 1 && empty[0].id === 'global');
 }
@@ -66,7 +65,7 @@ console.log('Поиск');
   check('раскладка: ntub → теги', toRu('ntub') === 'теги', toRu('ntub'));
   check('поиск понимает чужую раскладку', matches('Теги', 'ntub'));
   check('раскладка не ломает обычный запрос', matches('Почта', 'почт'));
-  const g = groupSections(S, true, 'по');
+  const g = groupSections(S, true, 'пере');
   check('поиск сузил список', countFound(g) === 1, g.flatMap((x) => x.items.map((i) => i.title)));
   check('ничего не нашлось — групп нет', countFound(groupSections(S, true, 'ъъъ')) === 0);
 }
@@ -75,18 +74,18 @@ console.log('Недавние');
 {
   // Сам список ведёт рабочий стол; здесь проверяется только то, что меню
   // показывает из него, — и это ровно то место, где ошибка не видна глазом
-  const r = visibleRecent(['/users', '/mail', '/нет-такого', '/registry'], S, false);
+  const r = visibleRecent(['/users', '/translate', '/нет-такого', '/registry'], S, false);
   check('недоступное по правам выпало', !r.some((s) => s.path === '/users'), r.map((s) => s.path));
   check('несуществующий путь выпал', !r.some((s) => s.path === '/нет-такого'));
-  check('порядок сохранён', r.map((s) => s.path).join(',') === '/mail,/registry', r.map((s) => s.path));
+  check('порядок сохранён', r.map((s) => s.path).join(',') === '/translate,/registry', r.map((s) => s.path));
   check('администратору свой раздел виден', visibleRecent(['/users'], S, true).length === 1);
-  const dup = visibleRecent(['/mail', '/mail', '/registry'], S, false);
+  const dup = visibleRecent(['/translate', '/translate', '/registry'], S, false);
   check('повтор не задваивается', dup.length === 2, dup.map((s) => s.path));
-  const many = Array.from({ length: RECENT_SHOWN + 4 }, () => '/mail');
+  const many = Array.from({ length: RECENT_SHOWN + 4 }, () => '/translate');
   check(`показываем не больше ${RECENT_SHOWN}`, visibleRecent(many, S, false).length <= RECENT_SHOWN);
   check('пустой список не ломает', visibleRecent([], S, false).length === 0);
-  const files = visibleRecent(['/doc', '/sheet', '/pdf', '/archives', '/mail'], S, true);
-  check('недавние скрывают устаревшие fileOnly записи', files.map((s) => s.path).join(',') === '/mail', files.map((s) => s.path));
+  const files = visibleRecent(['/doc', '/sheet', '/pdf', '/archives', '/translate'], S, true);
+  check('недавние скрывают устаревшие fileOnly записи', files.map((s) => s.path).join(',') === '/translate', files.map((s) => s.path));
 }
 
 console.log('Файловые редакторы не являются программами Пуска');
@@ -100,20 +99,18 @@ console.log('Файловые редакторы не являются прог�
   check('поиск не возвращает fileOnly редакторы',
     filePaths.every((p) => !groupSections(SECTIONS as any, false, (SECTIONS as any).find((s: any) => s.path === p)?.title)
       .some((g) => g.items.some((i) => i.path === p))));
-  check('Блокнот остался в группе Общее',
-    groups.some((g) => g.id === 'global' && g.items.some((i) => i.path === '/notes')));
   check('поиск по названию Документа не показывает файловый маршрут',
     !groupSections(S, true, 'документ').some((g) => g.items.some((i) => i.path === '/doc')));
   const all = groupSections(SECTIONS as any, true);
   const seen = all.flatMap((g) => g.items.map((i) => i.path));
   check('ни один раздел не показан дважды', new Set(seen).size === seen.length,
     seen.filter((p, i) => seen.indexOf(p) !== i));
-  check('Блокнот показывается ровно один раз', seen.filter((p) => p === '/notes').length === 1, seen);
+  check('окно текста в Пуске не показано', !seen.includes('/notes'), seen);
 }
 
 console.log('Закреплённое');
 {
-  const pin = pinnedTiles(['/mail', '/users', '/нет', '/mail'], S, false);
+  const pin = pinnedTiles(['/translate', '/users', '/нет', '/translate'], S, false);
   check('чужое по правам не закрепляется', !pin.some((s) => s.path === '/users'), pin.map((s) => s.path));
   check('несуществующее выпало', !pin.some((s) => s.path === '/нет'));
   check('повтор не двоится', pin.length === 1, pin.map((s) => s.path));
