@@ -1,0 +1,27 @@
+name: Память проекта
+
+# Напоминает: код изменён, а docs/memory нет. Заодно ловит мёртвые ссылки и секреты в памяти.
+# Правила: docs/memory/README.md
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  memory:
+    name: Память обновлена вместе с кодом
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Нужна общая точка с целевой веткой, а не только последний коммит
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/test-memory.mjs
+      - run: node scripts/memory.mjs check --base "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
