@@ -190,3 +190,17 @@
 @media (prefers-reduced-motion: reduce) { .tg-tip { animation: none; } .tg-field.go > .tg-t, .tg-over button, .tg .b { transition: none; } }
 /* Под настройками поля нет: ни мышью, ни клавиатурой до него не достать */
 .tg-app:has(> .tg-set) > :not(.tg-set) { visibility: hidden; }
+
+/* Загрузка из Excel: окно одного размера на всех шагах, прокручивается внутри */
+.tg-dlg.tg-load { height: min(560px, 68vh); }
+.tg-load .box { flex: 1; max-height: none; }
+.tg .tg-drop { display: grid; flex: 1; place-content: center; gap: 4px; min-height: 96px; padding: 12px; border: 1px dashed var(--flux-line-strong); border-radius: 6px; background: var(--flux-surface); text-align: center; }
+.tg .tg-drop:hover, .tg .tg-drop[data-over="true"] { border-color: var(--flux-accent); background: var(--tg-press); }
+.tg-load .tg-vr { display: grid; grid-template-columns: 56px 130px 180px 140px 140px minmax(280px, 1fr); align-items: center; min-width: 926px; min-height: 32px; border-bottom: 1px solid var(--flux-line); }
+.tg-load .tg-vr > * { min-width: 0; padding: 3px 8px; overflow-wrap: anywhere; }
+.tg-load .tg-vr.head { position: sticky; top: 0; z-index: 1; min-height: 28px; background: var(--flux-bg); color: var(--tg-muted); font-size: 12px; font-weight: 500; }
+.tg-load .tg-vr.ask-kind { grid-template-columns: minmax(0, 1fr) 280px; background: var(--tg-warn); color: var(--tg-warn-text); }
+.tg-load .tg-vr select.f { width: auto; max-width: 100%; height: 24px; }
+.tg-load .tg-vr.ask-kind select.f { width: 100%; color: var(--flux-text); }
+.tg-load .bad { color: var(--flux-bad-text); }
+.dark .tg-load .bad { color: #ffb0bd; }
