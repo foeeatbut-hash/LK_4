@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { applyJsonPatch, emptyJsonDoc, JSON_DEFAULTS, readJsonDoc, type JsonDoc } from '../e3/jsonSettings';
 import type { E3Solution, E3SolutionBook } from '../e3/solutionTypes';
-import { buildScheme } from '../src/lib/e3Scheme';
+import { buildScheme, optionsFor } from '../src/lib/e3Scheme';
 import { tagListText } from '../src/lib/e3Files';
 import { setBroadcaster, setPrisma } from '../server/context';
 import { registerE3JsonRoutes } from '../server/routes/e3Json';
@@ -73,6 +73,15 @@ const doc = (change: any): JsonDoc => { const r = applyJsonPatch(emptyJsonDoc(),
   const code = build(doc({ settings: { description: 'Схема {код}, {код}', template: 'A3_последующий', tagsInDescription: false } })).units[0].result!.install;
   eq('Описание и шаблон из настроек', [code.Description, code.Template, code.Line1.some((e) => e.Description.includes('T-'))], ['Схема A-2, A-2', 'A3_последующий', false]);
   ok('Теги узлов в описании по умолчанию', build(emptyJsonDoc()).units[0].text.includes('Тег: T-f1'));
+}
+
+{
+  // Вариант «Влево» не делает выбор неоднозначным и не предлагается руками, а на вытяжке встаёт сам
+  const turn = { ...book, features: [{ id: 'filter.turn', mainClass: 'Фильтры', title: 'Поворот', values: ['нет', 'да'], kind: 'layout', hint: '' }],
+    solutions: [...book.solutions.map((x) => (x.id === '1' ? { ...x, features: { 'filter.turn': 'нет' } } : x)), sol('9', 'Фильтры', 'Фильтр_А_влево', { features: { 'filter.turn': 'да' } })] } as unknown as E3SolutionBook;
+  const u = build(emptyJsonDoc(), systems, turn).units[0], named = (line: any[]) => line.map((e) => e.SchemaName).filter((x) => x.startsWith('Фильтр'));
+  eq('Влево: приток обычный, вытяжка повёрнута', [named(u.result!.install.Line1), named(u.result!.install.Line2)], [['Фильтр_А'], ['Фильтр_А_влево']]);
+  eq('Влево: руками предлагается только обычный', optionsFor(turn, 'ФИЛЬТР').map((x) => x.id), ['1']);
 }
 
 // ── Настройки ──

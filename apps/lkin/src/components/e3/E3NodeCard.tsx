@@ -21,7 +21,7 @@ export default function E3NodeCard({ node, all, book, mayEdit, busy, onPatch }: 
   const [why, setWhy] = useState(false);
   const like = useMemo(() => { const key = likeKey(node); return all.filter((n) => n.state !== 'off' && likeKey(n) === key); }, [all, node]);
   const options = useMemo(() => {
-    const first = new Set([...node.selection.candidates, ...node.selection.nearest.map((x) => x.solution)].map((s) => s.id));
+    const first = new Map([...node.selection.nearest.map((x) => [x.solution.id, 'ближайшее'] as const), ...node.selection.candidates.map((s) => [s.id, 'подходит'] as const)]);
     const low = q.trim().toLocaleLowerCase('ru');
     const list = optionsFor(book, node.cls).filter((s) => !low || `${s.id} ${s.name} ${s.subclass} ${s.description}`.toLocaleLowerCase('ru').includes(low));
     return { list: [...list.filter((s) => first.has(s.id)), ...list.filter((s) => !first.has(s.id))], first };
@@ -29,6 +29,7 @@ export default function E3NodeCard({ node, all, book, mayEdit, busy, onPatch }: 
   const others = like.filter((n) => n.id !== node.id && n.solution?.id !== node.solution?.id);
   const pickedLike = like.filter((n) => n.state === 'picked');
   const choose = (s: E3Solution) => onPatch({ pick: { [node.id]: s.id } });
+  const asked = node.selection.missingFeature === '@class' ? 'Основной класс' : book.features.find((f) => f.id === node.selection.missingFeature)?.title;
   const st = NODE_STATE[node.state], locked = !mayEdit || busy;
 
   return (
@@ -37,6 +38,7 @@ export default function E3NodeCard({ node, all, book, mayEdit, busy, onPatch }: 
         <div className="break-all font-mono text-sm font-semibold">{nodeTitle(node)}</div>
         <div className={`text-xs ${muted}`}>{classTitle(node.cls)}{node.label && node.name ? ` · ${node.name}` : ''}{node.line ? ` · ${node.line === 'supply' ? 'приток' : 'вытяжка'}` : ''}</div>
         <div className="mt-2 text-xs"><Status tone={st.tone}>{st.text}</Status></div>
+        {node.state === 'many' && asked && <p className={`mt-1 text-xs ${muted}`}>Не хватает ответа «{asked}». Выберите решение ниже или ответьте сразу за весь проект в «Настройках», если признак там есть.</p>}
         {node.note && <p className={`mt-1 text-xs ${muted}`}>{node.note}</p>}
         {node.solution && <p className="mt-2 text-xs"><span className="break-all font-mono">{node.solution.name}</span>{node.solution.description && <span className={`mt-0.5 block ${muted}`}>{node.solution.description}</span>}</p>}
       </div>
@@ -54,7 +56,7 @@ export default function E3NodeCard({ node, all, book, mayEdit, busy, onPatch }: 
             <button key={s.id} type="button" disabled={locked} aria-pressed={node.solution?.id === s.id} onClick={() => choose(s)} title={s.description || undefined}
               className={`block w-full cursor-pointer rounded px-2 py-1.5 text-left text-xs hover:bg-slate-100 disabled:cursor-default dark:hover:bg-slate-800 ${node.solution?.id === s.id ? 'bg-emerald-50 dark:bg-emerald-500/10' : ''}`}>
               <span className="block break-all font-mono">{s.name}</span>
-              <span className={`block truncate ${muted}`}>{options.first.has(s.id) ? 'подходит · ' : ''}{s.subclass || s.mainClass}</span>
+              <span className={`block truncate ${muted}`}>{options.first.has(s.id) ? `${options.first.get(s.id)} · ` : ''}{s.subclass || s.mainClass}</span>
             </button>
           ))}
           {!options.list.length && <p className={`text-xs ${muted}`}>{q ? 'Ничего не найдено.' : 'В каталоге нет решений для этого типа. Их добавляют на вкладке «Решения».'}</p>}

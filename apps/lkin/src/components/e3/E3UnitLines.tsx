@@ -31,7 +31,7 @@ export default function E3UnitLines({ unit, byNode, active, onPick }: { unit: Sc
     ...(r.install.UseLine2 ? [{ title: 'Вытяжка', line: r.install.Line2, ids: r.columns.line2 }] : []),
   ] : [];
   const groups: Array<[string, SchemeNode[]]> = [
-    ['Нужно выбрать решение, иначе в файле их не будет', unit.missing],
+    ['Нужно выбрать решение', unit.missing],
     ['Отдельным блоком не идут', unit.nodes.filter((n) => n.state === 'covered')],
     ['Сняты с выгрузки', unit.nodes.filter((n) => n.state === 'off')],
   ];
@@ -54,9 +54,9 @@ export default function E3UnitLines({ unit, byNode, active, onPick }: { unit: Sc
           <SectionTitle right={<span className={`text-xs ${muted}`}>{nodes.length}</span>}>{title}</SectionTitle>
           {nodes.map((n) => (
             <button key={n.id} type="button" className="fx-li w-full" aria-current={n.id === active} onClick={() => onPick(n.id)}>
-              <span className="w-40 shrink-0 truncate text-left font-mono" title={nodeTitle(n)}>{nodeTitle(n)}</span>
-              <span className={`w-32 shrink-0 truncate text-left ${muted}`}>{classTitle(n.cls)}</span>
-              <span className="min-w-0 truncate text-left"><Status tone={NODE_STATE[n.state].tone}>{n.note || NODE_STATE[n.state].text}</Status></span>
+              <span className="w-36 shrink-0 truncate text-left font-mono" title={nodeTitle(n)}>{nodeTitle(n)}</span>
+              <span className="min-w-0 flex-1 truncate text-left" title={n.note || NODE_STATE[n.state].text}><Status tone={NODE_STATE[n.state].tone}>{n.note || NODE_STATE[n.state].text}</Status></span>
+              <span className={`min-w-0 shrink-[9] truncate text-left ${muted}`}>{classTitle(n.cls)}</span>
             </button>
           ))}
         </section>

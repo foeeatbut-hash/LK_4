@@ -99,7 +99,7 @@ export default function E3ExportTab({ data, projectId, projectName, mayEdit, foc
       </Toolbar>
       {!scheme.units.length ? <div className="p-4"><Empty title="Установок пока нет" text="Загрузите расчёт установок в программе «Оборудование». Отдельные вентиляторы и клапаны в схемы E3 не идут." /></div> : (
         <div className="flex min-h-0 flex-1">
-          <nav className="fx-side flex w-64 shrink-0 flex-col overflow-hidden" aria-label="Установки">
+          <nav className="fx-side flex w-56 shrink-0 flex-col overflow-hidden" aria-label="Установки">
             <label className={`flex shrink-0 cursor-pointer items-center gap-2 px-3 py-2 text-xs ${muted}`}>
               <input type="checkbox" className="accent-emerald-600" checked={allOn} disabled={!shown.length} ref={(el) => { if (el) el.indeterminate = !allOn && chosen.length > 0; }}
                 onChange={() => setSkip((s) => { const n = new Set(s); for (const u of shown) if (allOn) n.add(u.id); else n.delete(u.id); return n; })} />
@@ -126,7 +126,7 @@ export default function E3ExportTab({ data, projectId, projectName, mayEdit, foc
             {!book.solutions.some((s) => !s.removed) ? <div className="p-4"><Empty title="Каталог решений пуст" text="Без него E3 не знает, какой блок поставить узлу. Загрузите «Классификатор типовых решений» из Excel."><Btn onClick={onOpenSolutions}>Открыть решения</Btn></Empty></div>
               : unit ? <E3UnitLines unit={unit} byNode={scheme.byNode} active={node?.id || ''} onPick={setNodeId} /> : null}
           </div>
-          {node && <aside className="w-72 shrink-0 border-l border-slate-200 dark:border-slate-800" aria-label="Узел"><E3NodeCard key={node.id} node={node} all={all} book={book} mayEdit={mayEdit} busy={busy} onPatch={(p) => void change(p)} /></aside>}
+          {node && <aside className="w-64 shrink-0 border-l border-slate-200 dark:border-slate-800" aria-label="Узел"><E3NodeCard key={node.id} node={node} all={all} book={book} mayEdit={mayEdit} busy={busy} onPatch={(p) => { setNodeId(node.id); void change(p); }} /></aside>}
         </div>
       )}
       {ask && <Dialog title="Выгрузить не всё?" onClose={() => setAsk(null)} width="max-w-xl" footer={<>

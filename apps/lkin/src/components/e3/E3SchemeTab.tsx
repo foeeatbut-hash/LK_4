@@ -1,4 +1,7 @@
 /**
+ * СЕЙЧАС НЕ ПОДКЛЮЧЕНА: прямая запись в E3 мостом убрана с экрана, файлы JSON выгружает E3ExportTab. Судьбу решает
+ * владелец (docs/methodology/03-programs/e3.md, «Прямая запись»).
+ *
  * Вкладка «Схема» (docs/e3-integration.md, раздел 6): слева что выгружать,
  * в середине холст листа, справа свойства выбранного. Шапка (6.1) показывает
  * связь с E3: в браузере и без моста выгрузка и демонстрация закрыты с
@@ -13,7 +16,6 @@ import { checkPlacements, layoutUnits, type LayoutUnit } from '../../../e3/layou
 import { SHEET_SIZES, defaultOccupied, sheetFor } from '../../../e3/sheetFormats';
 import { Btn, Empty, Select, Seg, Status, Toolbar } from '../ui';
 import E3ExportBar from './E3ExportBar';
-import E3UnitrButton from './E3UnitrButton';
 import E3ExportDialog, { type RunView } from './E3ExportDialog';
 import { useStore } from '../../store/store';
 import { can } from '../../lib/permissions';
@@ -161,7 +163,6 @@ export default function E3SchemeTab({ projectId, onOpenProfile, focusId = '' }: 
         {fake ? <Status tone="emerald" title="Подставной мост: проект E3 живёт в памяти страницы (dev-режим)">Подставной E3 · {fake.options.projectName} · {fake.options.sheet}</Status>
           : <Status tone="slate" title="Связь с E3.series">{LINK_TEXT[link]}</Status>}
         <div className="ml-auto flex items-center gap-2">
-          <E3UnitrButton units={units.filter((u) => u.id !== '__removed')} off={off} book={data.book!} />
           <Btn tone="ghost" disabled title={fake ? 'Демонстрация — следующий этап' : 'Нужна настольная версия Flux на компьютере с E3.series'}>Демонстрация</Btn>
           <Btn tone="primary" disabled={!fake || working || !nodes.length || !mayEdit} onClick={() => void openPlan()} title={!fake ? 'Нужна настольная версия Flux на компьютере с E3.series' : !mayEdit ? 'Нужно право «Выгрузка в E3.series»' : 'Показать план выгрузки в подставной E3'}>Выгрузить в E3.series</Btn>
         </div>

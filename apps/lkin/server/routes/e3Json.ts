@@ -44,7 +44,7 @@ export function registerE3JsonRoutes(
       const raw = await catalogSettingRaw(db, keyOf(projectId));
       const next = applyJsonPatch(readJsonDoc(raw ? JSON.parse(raw) : null), req.body, { by: String(user.name || user.symbol || 'Сотрудник'), at: new Date().toISOString() });
       if ('error' in next) return next;
-      try { await claimCatalogSetting(db, keyOf(projectId), raw, next.doc, CONFLICT); } catch (e: any) { if (e?.status === 409 && turn < 5) continue; throw e; }
+      try { await claimCatalogSetting(db, keyOf(projectId), raw, next.doc, CONFLICT); } catch (e: any) { if (e?.status !== 409 || turn >= 20) throw e; await new Promise((r) => setTimeout(r, Math.random() * 20 * (turn + 1))); continue; }
       broadcast('e3:changed', { entity: 'json', projectId });
       return next.doc;
     }

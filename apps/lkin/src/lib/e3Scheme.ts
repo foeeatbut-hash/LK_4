@@ -9,6 +9,7 @@
  * вентиляторов, клапанов и изделий спецификации функциональной схемы нет.
  */
 import type { JsonDoc, JsonDone, JsonSettings } from '../../e3/jsonSettings';
+import { normText } from '../../e3/solutionDefaults';
 import { selectSolution } from '../../e3/solutionSelect';
 import type { E3Position, E3Profile, E3Selection, E3Solution, E3SolutionBook } from '../../e3/solutionTypes';
 import { buildUnitrInstall, componentTagIndex, unitrFileName, unitrText, type UnitrResult } from '../../e3/unitrJson';
@@ -57,10 +58,12 @@ export function markOf(text: string): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-/** Решения, которые можно поставить типу руками */
+/** Решения, которые можно поставить типу руками. «…_Влево» не предлагается, когда есть обычный вариант: на вытяжке его ставит сборка файла */
 export const optionsFor = (book: E3SolutionBook, cls: string): E3Solution[] => {
   const classes = (book.classMap || {})[cls] || [];
-  return (book.solutions || []).filter((s) => !s.removed && s.name?.trim() && classes.includes(s.mainClass));
+  const list = (book.solutions || []).filter((s) => !s.removed && s.name?.trim() && classes.includes(s.mainClass));
+  const names = new Set(list.map((s) => normText(s.name)));
+  return list.filter((s) => !names.has(normText(s.name).replace(/_влево$/, '')) || !normText(s.name).endsWith('_влево'));
 };
 
 const unitOptions = (s: JsonSettings, name: string, at: number) => ({
