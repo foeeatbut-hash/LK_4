@@ -17,6 +17,7 @@ import NoProject from '../components/NoProject';
 import { Btn, Empty } from '../components/ui';
 import { Field } from '../components/tags/Field';
 import { CheckDialog, ExportDialog, LogDialog, MatchDialog, RetagDialog } from '../components/tags/Dialogs';
+import { LoadDialog } from '../components/tags/LoadDialog';
 import { inSight, isFull, pick, spread } from '../components/tags/filter';
 import { layoutTags, wholeOf } from '../components/tags/layout';
 import { HOWS, PAINTS, readPrefs, type TagPrefs } from '../components/tags/look';
@@ -130,6 +131,7 @@ function Screen({ projectId, board }: { projectId: string; board: BoardState }) 
         {s.popup === 'how' && <div className="tg-pop tg-list" role="menu" style={{ left: 200, top: 44 }}>{HOWS.map((h) => <button key={h[0]} type="button" role="menuitemradio" aria-checked={prefs.how === h[0]} aria-pressed={prefs.how === h[0]} onClick={() => { scrollTop(); setPrefs({ how: h[0] }); set(calm({ popup: '' })); }}>{h[1]}<small>{h[2]}</small></button>)}</div>}
         {s.popup === 'more' && <div className="tg-pop tg-list" role="menu" style={{ right: 8, top: 44 }}>
           <button type="button" role="menuitem" onClick={panel('export')}>Выгрузить<small>{partial ? 'только показанное' : ''}</small></button>
+          {board.canEdit && <button type="button" role="menuitem" onClick={panel('load')}>Загрузить из Excel</button>}
           {!m.solo && board.canEdit && <button type="button" role="menuitem" onClick={panel('match')}>Сопоставить с тегами проекта</button>}
           {board.undo > 0 && board.canEdit && <button type="button" role="menuitem" onClick={() => { set({ popup: '' }); void run({ kind: 'undo' }); }}>Отменить перетегирование<small>{count(board.undo, 'установка', 'установки', 'установок')}</small></button>}
           <button type="button" role="menuitem" onClick={panel('log')}>Журнал</button>
@@ -146,6 +148,7 @@ function Screen({ projectId, board }: { projectId: string; board: BoardState }) 
       <Foot />
       {s.menu && <TagMenu />}
       {s.panel === 'export' && <ExportDialog />}{s.panel === 'match' && <MatchDialog />}{s.panel === 'check' && <CheckDialog />}{s.panel === 'retag' && <RetagDialog />}{s.panel === 'log' && <LogDialog />}
+      {s.panel === 'load' && board.canEdit && <LoadDialog />}
       {s.panel === 'settings' && board.canRules && <Settings />}
     </div>
   </TagContext.Provider>;

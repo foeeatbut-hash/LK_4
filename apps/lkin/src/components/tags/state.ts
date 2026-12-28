@@ -11,7 +11,7 @@ import type { TagPrefs } from './look';
 import type { Sections } from './sections';
 
 /** Диалог поверх поля */
-export type Panel = '' | 'export' | 'match' | 'check' | 'retag' | 'log' | 'settings';
+export type Panel = '' | 'export' | 'match' | 'check' | 'retag' | 'log' | 'load' | 'settings';
 export type Popup = '' | 'filter' | 'how' | 'view' | 'more';
 type Step = Pick<Scope, 'filter' | 'query' | 'only' | 'hidden'>;
 export interface ViewState extends Scope {

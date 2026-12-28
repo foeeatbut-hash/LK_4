@@ -89,7 +89,8 @@ export function fillProjectTags(rows: readonly TagRow[], s: TagSettings, prefix:
     if (r.state !== 'void') { at.set(r.code, i); if (!solo) taken.add(prefix + shownCode(r.code, s.letters)); }
     if (r.ruleNumber) last.set(r.rulePrefix, Math.max(last.get(r.rulePrefix) ?? 0, r.ruleNumber));
   });
-  const free = (r: TagRow) => !r.proj && r.state !== 'out' && r.state !== 'void';
+  // Тег сняли вручную: правило его не возвращает
+  const free = (r: TagRow) => !r.proj && r.origin !== 'hand' && r.state !== 'out' && r.state !== 'void';
   const give = (i: number, tag: string, o: Partial<TagRow>) => { taken.add(tag); put(i, { ...clear, proj: tag, ...o }); };
 
   out.forEach((r, i) => {
