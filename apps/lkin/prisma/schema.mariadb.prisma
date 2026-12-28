@@ -3541,3 +3541,71 @@ model CatalogProduct {
   @@unique([projectId, baseId])
   @@index([projectId])
 }
+
+/// «Ошибки»: одинаковые сбои одной строкой (server/errorLog). Отпечаток не зависит от
+/// чисел, имён и номера строки, поэтому один сбой с разных компьютеров ложится сюда же
+model ProgramError {
+  id              String   @id @default(uuid())
+  fingerprint     String   @unique
+  /// bug / freeze / lag / refusal / report (shared/errorLog/model.ts)
+  kind            String
+  level           String
+  /// Раздел: программа, в которой работали, либо interface, login, database, server…
+  section         String
+  title           String   @default("") @db.Text
+  /// new / work / done / ignored
+  status          String   @default("new")
+  count           Int      @default(0)
+  /// Самая долгая задержка, мс: для фризов и лагов
+  maxMs           Int      @default(0)
+  firstAt         DateTime
+  lastAt          DateTime
+  lastUser        String   @default("")
+  lastComputer    String   @default("")
+  lastVersion     String   @default("")
+  comment         String   @default("") @db.Text
+  changedBy       String   @default("")
+  changedAt       DateTime?
+  resolvedVersion String   @default("")
+
+  @@index([lastAt])
+  @@index([section, lastAt])
+}
+
+/// «Ошибки»: каждая запись программы — сбой, фриз, лаг, отказ, действие. Старое
+/// стирается по сроку (server/errorLog/store.ts). Номер записи назначает компьютер,
+/// где она появилась: повторная отправка после обрыва связи второй строки не даёт
+model ProgramLog {
+  id         String   @id @default(uuid())
+  /// Когда случилось — по часам того компьютера
+  at         DateTime
+  savedAt    DateTime @default(now())
+  level      String
+  kind       String
+  section    String
+  /// window / server
+  source     String   @default("")
+  title      String   @default("") @db.Text
+  /// Метод и адрес запроса
+  route      String   @default("")
+  status     Int      @default(0)
+  code       String   @default("")
+  durationMs Int      @default(0)
+  /// Сколько одинаковых подряд сведено в эту строку
+  repeats    Int      @default(1)
+  userId     String   @default("")
+  userName   String   @default("")
+  computer   String   @default("")
+  version    String   @default("")
+  /// Общая метка окна и сервера: по ней собирается путь «кнопка → запрос → база»
+  trace      String   @default("")
+  errorId    String   @default("")
+  /// JSON: шаги, стек, запрос, ответ, состояние окна
+  details    String   @default("") @db.LongText
+
+  @@index([at])
+  @@index([kind, at])
+  @@index([section, at])
+  @@index([errorId, at])
+  @@index([trace])
+}

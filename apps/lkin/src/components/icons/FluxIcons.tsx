@@ -13,7 +13,7 @@ export {
   HomeAppIcon, ProjectsAppIcon, RegistryAppIcon, EquipmentAppIcon, DirectoryAppIcon,
   ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3AppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, BrowserAppIcon, CalendarAppIcon,
-  ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon,
+  ChatAppIcon, MailAppIcon, SettingsAppIcon, ErrorsAppIcon, UsersAppIcon,
   RequestsAppIcon, SelectionAppIcon,
 } from './AppIcons';
 

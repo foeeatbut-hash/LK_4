@@ -24,6 +24,7 @@ function CategoryIcon({ category, source }: { category?: string; source: string 
   switch (category) {
     case 'ЧАТ': return <MessageSquare className={`${cls} text-emerald-600 dark:text-emerald-400`} />;
     case 'ДОКУМЕНТЫ': return <FileText className={`${cls} text-sky-600 dark:text-sky-400`} />;
+    case 'ОШИБКИ':
     case 'ДОСТУП': return <ShieldAlert className={`${cls} text-rose-600 dark:text-rose-400`} />;
     case 'ПОЧТА': return <Mail className={`${cls} text-emerald-600 dark:text-emerald-400`} />;
     default: return <Bell className={`${cls} text-amber-600 dark:text-amber-400`} />;

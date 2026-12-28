@@ -45,7 +45,6 @@ const routes: Route[] = [];
 const unresolved: string[] = [];
 // Маршруты, которые регистрируются в цикле по списку действий: путь в коде — шаблон
 const LOOPS: Record<string, string[]> = {
-  '/api/feedback/reports/:id/${action}': ['module-routing', 'module-known'],
   '/api/equipment/projects/:projectId/catalog-classes/${action}': ['plan', 'apply', 'undo'],
 };
 for (const file of files) {

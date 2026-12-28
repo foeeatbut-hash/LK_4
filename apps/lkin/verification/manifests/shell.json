@@ -1751,8 +1751,7 @@
       "program": "shell",
       "label": "Пульт захвата /capture: начать/отменить захват экрана и вернуть результат в исходный экран",
       "sources": [
-        "src/App.tsx",
-        "src/feedback/capture.ts"
+        "src/App.tsx"
       ],
       "triggers": [
         "button",

@@ -209,6 +209,7 @@ export const PERSONAL_GROUPS: { key: string; title: string }[] = [
   { key: 'ДОСТУП', title: 'Доступ' },
   { key: 'ПРОЕКТЫ', title: 'Проекты' },
   { key: 'ОБОРУДОВАНИЕ', title: 'Оборудование' },
+  { key: 'ОШИБКИ', title: 'Ошибки программы' },
   { key: 'СИСТЕМА', title: 'Система' },
 ];
 

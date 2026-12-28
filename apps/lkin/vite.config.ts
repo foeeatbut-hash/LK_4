@@ -29,6 +29,9 @@ export default defineConfig(() => {
         for (const [fileName, source] of Object.entries(assets)) this.emitFile({ type: 'asset', fileName, source });
       },
     }],
+    // Имена функций остаются в сборке: по ним «Ошибки» называют место сбоя и виновника фриза.
+    // Сервер стоит на том же компьютере, лишние килобайты ничего не стоят
+    esbuild: { minifyIdentifiers: false },
     resolve: {
       alias: {
       '@veza/core': path.resolve(__dirname, '../../packages/core/src/index.ts'),

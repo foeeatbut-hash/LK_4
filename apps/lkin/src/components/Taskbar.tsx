@@ -23,7 +23,6 @@ import { openSecondScreen, rememberSectionUse } from '../store/workspaceStore';
 import { useStore } from '../store/store';
 import { hasAdminRole } from '../lib/permissions';
 import { useNotificationStore } from '../store/notificationStore';
-import { useFeedbackStore } from '../store/feedbackStore';
 import { useShellNotifyStore } from '../store/shellNotifyStore';
 import { isQuiet, untilLabel } from '../lib/notifCenter';
 import { useMailStore } from '../store/mailStore';
@@ -75,7 +74,6 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
   // уведомления сломались
   const quiet = useShellNotifyStore((s) => s.quiet);
   const chatUnread = useNotificationStore((s) => s.chatUnread);
-  const feedbackUnread = useFeedbackStore((s) => s.unread.total);
   const togglePanel = useNotificationStore((s) => s.togglePanel);
   const notifOpen = useNotificationStore((s) => s.panelOpen);
   const unreadByAccount = useMailStore((s) => s.unreadByAccount);
@@ -236,12 +234,12 @@ export default function Taskbar({ displayId }: { displayId?: number } = {}) {
     () => buildTaskbar(sources, {
       open,
       activePath: highlighted,
-      counts: { mail, chat: chatUnread, feedback: feedbackUnread },
+      counts: { mail, chat: chatUnread },
       isAdmin: hasAdminRole(user as any),
       width,
       minimized: minimizedPaths,
     }),
-    [sources, open, highlighted, mail, chatUnread, feedbackUnread, user?.role, width, minimizedPaths],
+    [sources, open, highlighted, mail, chatUnread, user?.role, width, minimizedPaths],
   );
 
 

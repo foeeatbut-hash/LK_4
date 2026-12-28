@@ -2599,24 +2599,24 @@
       ]
     },
     {
-      "id": "builder-model-to-feedback",
+      "id": "builder-model-to-errors",
       "from": "builder",
-      "to": "feedback",
-      "status": "conditional",
+      "to": "errors",
+      "status": "implemented",
       "sources": [
-        "src/components/catalog/DataIssueDialog.tsx",
-        "src/components/catalog/dataIssue.ts"
+        "src/components/builder/ItemPanel.tsx",
+        "src/components/errors/ReportDialog.tsx"
       ],
       "expected": [
-        "Сообщение о проблеме содержит ID семейства и версии, выбранные в Конструкторе."
+        "Сообщение о неточности содержит код и обозначение изделия и приходит в «Ошибки»"
       ],
       "checks": [],
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Отправить синтетическое замечание о модели из Конструктора и открыть его в замечаниях.",
+          "scenario": "Отправить сообщение о неточности из Конструктора и открыть его в «Ошибках»",
           "expected": [
-            "Замечание связано с тем же семейством и версией; секретные/чужие данные отсутствуют."
+            "В сообщении то же изделие"
           ]
         }
       ]

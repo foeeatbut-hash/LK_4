@@ -17,8 +17,7 @@ import FamilyPicker from '../catalog/FamilyPicker';
 import DescribeMatch, { type Accepted } from '../catalog/DescribeMatch';
 import type { Learned } from '../../../catalog/match';
 import { Area, Btn, Chip, Confidence, Field, Input, SectionTitle } from '../catalog/ui';
-import DataIssueDialog from '../catalog/DataIssueDialog';
-import type { CatalogDataIssueContext } from '../../../feedback/catalogDataIssue';
+import { openReport } from '../errors/ReportDialog';
 
 function parseQtyInput(raw: string): number | null {
   const normalized = raw.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
@@ -43,7 +42,6 @@ export default function ItemPanel({ catalog, item, learned, onSave, onClose, onR
   const [picking, setPicking] = useState(!item.familyId);
   const [saving, setSaving] = useState(false);
   const [matching, setMatching] = useState(false);
-  const [issueOpen, setIssueOpen] = useState(false);
   const draftRef = React.useRef(draft); draftRef.current = draft;
   const tagsRef = React.useRef(tagsText); tagsRef.current = tagsText;
   const qtyRef = React.useRef(qtyText); qtyRef.current = qtyText;
@@ -232,7 +230,7 @@ export default function ItemPanel({ catalog, item, learned, onSave, onClose, onR
         {family && <div className="mt-2 flex items-center gap-2 flex-wrap">
           <span className="text-2xs text-slate-400">{textOf(family.title)}{family.catalog ? ` · ${family.catalog.file}, стр. ${family.catalog.pages || '—'}` : ''}</span>
           <span className="flex-1" />
-          <Btn tone="ghost" onClick={() => setIssueOpen(true)}>Сообщить о неточности</Btn>
+          <Btn tone="ghost" onClick={() => { if (family) openReport(aboutItem(family, draft.values, item.tags)); }}>Сообщить о неточности</Btn>
         </div>}
       </div>
       <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -242,21 +240,11 @@ export default function ItemPanel({ catalog, item, learned, onSave, onClose, onR
           ? <span className="text-2xs text-rose-600 dark:text-rose-400">позицию изменили, пока вы правили: «Сохранить» запишет ваше, «Вернуть» покажет свежее</span>
           : dirty && <span className="text-2xs text-amber-700 dark:text-amber-400">есть несохранённые правки</span>}
       </div>
-      {issueOpen && family && <DataIssueDialog context={dataIssueContext(family, draft.values, item.tags)} onClose={() => setIssueOpen(false)} />}
     </div>
   );
 }
 
-function dataIssueContext(family: Family, values: SelectionItemData['values'], tags: string[]): CatalogDataIssueContext {
-  const designation = buildDesignation(family, values).text;
-  const catalog = family.catalog;
-  return {
-    program: 'builder',
-    entityId: family.id,
-    entityTitle: `${family.code} · ${textOf(family.title)}${tags.length ? ` · позиция ${tags.slice(0, 3).join(', ')}${tags.length > 3 ? ` и ещё ${tags.length - 3}` : ''}` : ''}`.slice(0, 400),
-    field: [family.designationMode === 'article' || family.designationMode === 'free' ? 'Артикул или марка' : 'Обозначение изделия', tags.length ? `позиция ${tags.slice(0, 3).join(', ')}` : ''].filter(Boolean).join(' · ').slice(0, 200),
-    currentValue: designation,
-    ...(family.version !== undefined ? { revision: String(family.version) } : {}),
-    ...(catalog?.file?.trim() ? { source: { file: catalog.file, ...(catalog.pages ? { pages: catalog.pages } : {}), ...(catalog.edition ? { edition: catalog.edition } : {}) } } : {}),
-  };
+/** О каком изделии речь: администратор увидит обозначение и источник, не спрашивая */
+function aboutItem(family: Family, values: SelectionItemData['values'], tags: string[]): string {
+  return [`Неточность в каталоге: ${family.code} · ${textOf(family.title)}`, buildDesignation(family, values).text, tags.length ? `позиция ${tags.slice(0, 3).join(', ')}` : '', family.catalog?.file ? `источник ${family.catalog.file}${family.catalog.pages ? `, стр. ${family.catalog.pages}` : ''}` : ''].filter(Boolean).join(' · ').slice(0, 300);
 }

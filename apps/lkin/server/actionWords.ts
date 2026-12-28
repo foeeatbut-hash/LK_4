@@ -178,13 +178,9 @@ export function describeAction(method: string, path: string, body?: any): Action
 const SKIP = [
   'logs', 'presence', 'notifications', 'health', 'limits', 'license',
   'guide', 'assistant', 'insight', 'translate', 'project-data/fn', 'project-data/search',
-  // Куски вложения: файл на сорок мегабайт — это полторы сотни запросов, и
-  // каждый оставил бы в журнале действий свою строку. Само обращение при этом
-  // в журнал попадает: оно одно на весь файл
-  'feedback/uploads',
   // Отметка «запись открыта» уходит из окна каждые 15 секунд, а сбой программа
   // сообщает сама (у него свой список — «Разбор обращений»): человек этого не делал
-  'open-records', 'feedback/automatic-incidents',
+  'open-records', 'shell',
 ];
 
 export function isNoise(path: string): boolean {
@@ -193,6 +189,6 @@ export function isNoise(path: string): boolean {
   // Предпросмотр перевода людей ничего не меняет — в журнал не пишется
   if (parts[0] === 'departments' && parts[parts.length - 1] === 'preview') return true;
   // Отметка «прочитано» ставится сама, когда открыли беседу
-  if (parts[parts.length - 1] === 'read' && ['chat', 'portal', 'feedback'].includes(parts[0])) return true;
+  if (parts[parts.length - 1] === 'read' && ['chat', 'portal'].includes(parts[0])) return true;
   return SKIP.includes(parts[0]) || SKIP.includes(`${parts[0]}/${parts[1]}`);
 }

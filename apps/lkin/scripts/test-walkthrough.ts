@@ -131,8 +131,8 @@ const NAME = `Проба сквозного пути ${stamp}`;
     ok('содержимое читается обратно', String(got.json?.file?.content || '').includes('base64'), got.status);
 
     console.log('8. Журнал записал сделанное');
-    const actions = await api('GET', '/api/logs/actions?take=50');
-    const said = (actions.json?.actions || []).map((a: any) => a.what);
+    const actions = await api('GET', '/api/errors/logs?kind=action');
+    const said = (actions.json?.logs || []).map((a: any) => a.title);
     ok('журнал доступен администратору', actions.status === 200, actions.status);
     ok('создание проекта записано', said.some((w: string) => /проект/i.test(w)), said.slice(0, 6));
     ok('создание тега записано', said.some((w: string) => /тег/i.test(w)), said.slice(0, 6));

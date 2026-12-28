@@ -27,6 +27,8 @@ import { appDataDir } from './dataDir.js';
 import { FileWriter } from '../diagnostics/node/writer';
 import { monitorRuntime } from '../diagnostics/node/runtime';
 import { createJournal } from '../../../packages/core/journal/server';
+import { databaseStep } from './errorLog/trail';
+import { recordFailure } from './errorLog/index';
 import { newTraceId, reasonText, routeName, safeError, safeName } from '../diagnostics/event';
 
 /** Куда пишем: FLUX_DIAGNOSTICS_DIR или logs/diagnostics в папке данных сервера. */
@@ -85,6 +87,8 @@ export function currentTrace(): Context | undefined {
 
 /** Класс, код и безопасные кадры ошибки без сообщения драйвера и значений. */
 export function recordServerError(location: string, error: unknown): void {
+  const fatal = location === 'process.uncaughtException';
+  recordFailure(location === 'auth.session' ? 'login' : 'server', fatal ? 'Сервер программы упал' : 'Сбой вне запроса', error, fatal);
   if (OFF) return;
   try {
     const store = currentTrace();
@@ -217,6 +221,7 @@ export function traceDatabase<T>(client: T): T {
           const store = context.getStore();
           try {
             const result = await query(args);
+            databaseStep(model, operation, args, performance.now() - start, Array.isArray(result) ? result.length : undefined);
             if (journal.on && JOURNAL_WRITES.test(operation) && !JOURNAL_SKIP.test(model || '')) {
               journal.data({ model, operation, args, result, ms: Math.round(performance.now() - start) });
             }
@@ -232,6 +237,7 @@ export function traceDatabase<T>(client: T): T {
             } catch (_) { /* запись не влияет на результат операции */ }
             return result;
           } catch (error: any) {
+            databaseStep(model, operation, args, performance.now() - start, undefined, error);
             if (journal.on) journal.data({ model: model || 'raw', operation, failed: safeError(error) });
             try {
               // Сообщение драйвера содержит SQL и значения — берём только код

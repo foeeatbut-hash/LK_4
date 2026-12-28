@@ -9,7 +9,7 @@ import { useDesktopStore } from '../src/store/desktopStore';
 let checks = 0;
 const check = (name: string, value: unknown) => { assert.ok(value, name); checks++; console.log('✓', name); };
 const ctx = { user: { role: 'OWNER', isActive: true }, platform: PLATFORM_OFF };
-const counts = { mail: 0, chat: 0, feedback: 0 };
+const counts = { mail: 0, chat: 0 };
 const oldPins = ['/doc', '/sheet', '/pdf', '/archives', '/mail'];
 const panel = (open: string[]) => buildTaskbar(
   visibleSections(SECTIONS, ctx, open).map(s => ({ ...s, pinned: !s.fileOnly && oldPins.includes(s.path) })),

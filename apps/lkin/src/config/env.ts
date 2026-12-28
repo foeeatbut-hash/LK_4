@@ -110,6 +110,8 @@ if (typeof window !== 'undefined') {
    * текстом — вместе с паролем от общей базы отдела.
    */
   const logApi = (level: 'INFO' | 'ERROR', ctx: string, msg: string) => {
+    // Доставка самих записей об ошибках: её сбой новой записи не порождает
+    if (msg.includes('/api/errors')) return;
     try {
       // ленивый импорт, чтобы не создавать циклов на этапе модуля
       const store = (window as any).__pdmLogStore;

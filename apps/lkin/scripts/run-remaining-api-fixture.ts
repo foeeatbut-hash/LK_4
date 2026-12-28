@@ -12,8 +12,6 @@ const mailSeeder = path.join(repo, 'scripts/fixtures/remaining-collaboration/see
 const targets = [
   'collab-chat-privacy',
   'collab-mail-shared-api',
-  'collab-feedback-privacy-api',
-  'collab-feedback-read-api',
   'files-office-files-live',
   'eng-remaining-engineering-api-live',
   'eng-builder-live-regressions',

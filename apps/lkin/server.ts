@@ -27,7 +27,6 @@ import { registerSockets } from './server/sockets.js';
 import { registerLimitRoutes } from './server/limits.js';
 import { registerJournalRoutes } from './server/moduleJournal.js';
 import { MODULE_ROOT_KEY_HEX } from './server/moduleStore.js';
-import { registerFeedbackRoutes } from './server/routes/feedback.js';
 import { registerPolicyRoutes } from './server/routes/policy.js';
 import { registerServiceRoutes } from './server/service/routes.js';
 import { registerServiceStorageRoutes } from './server/routes/serviceStorage.js';
@@ -51,7 +50,11 @@ import { registerProjectDataRoutes } from './server/routes/projectData.js';
 import { ensureDiskProject } from './server/systemFolders.js';
 import { canWriteFile, FILE_NOT_FOUND } from './server/fileAccess.js';
 import { projectWriteRefusal } from './server/fileWriteGuard.js';
-import { registerActionLog } from './server/actionLog.js';
+import { runErrorLog } from './server/errorLog/start.js';
+import { errorLogRequest } from './server/errorLog/request.js';
+import { registerErrorRoutes } from './server/errorLog/routes.js';
+import { noteError } from './server/errorLog/trail.js';
+import { rememberDatabase, rememberSecret } from './shared/errorLog/scrub.js';
 import { opReceiptMiddleware, startOpReceiptCleanup } from './server/opReceipt.js';
 import { officeHub } from './server/officeRooms.js';
 import { registerEquipmentRoutes } from './server/routes/equipment.js';
@@ -151,6 +154,7 @@ const ventAppDataPath = appDataDir();
 try { fs.mkdirSync(ventAppDataPath, { recursive: true }); } catch (_) { /* ошибка видна ниже, в журнале запуска */ }
 setSecretDataDir(ventAppDataPath);
 const logFilePath = path.join(ventAppDataPath, 'backend-init.log');
+runErrorLog(ventAppDataPath, readAppVersion(__dirname));
 
 function logInit(message: string) {
   const timestamp = new Date().toISOString();
@@ -371,6 +375,7 @@ if (appConfig.current_db_type === 'LOCAL') {
 }
 
 // 2. Принудительно переписываем DATABASE_URL
+rememberDatabase(startupDbUrl);
 const mysqlMode = appConfig.current_db_type === 'REMOTE' && (!startupDbUrl || dialectOf('REMOTE', startupDbUrl) === 'mysql');
 if (mysqlMode) { delete process.env.DATABASE_URL; delete process.env.LKIN_DATABASE_URL; setDialect('mysql'); }
 else process.env.DATABASE_URL = startupDbUrl;
@@ -531,6 +536,7 @@ try {
 }
 // Сессия действует только в той базе, где выдана: тот же номер человека в другой базе — другой человек
 let sessionSecret = authSecret;
+rememberSecret(authSecret, 'ключ сеансов');
 function useSessionDatabase(url: string) {
   const target = new URL(url);
   sessionSecret = crypto.createHmac('sha256', authSecret).update(JSON.stringify([target.protocol, target.host, target.pathname])).digest('hex');
@@ -648,6 +654,7 @@ const cookieAuth = createCookieAuth(authSecret);
 app.use(journalRequest);
 app.use(cookieAuth.middleware);
 app.use(traceRequest);
+app.use(errorLogRequest);
 // Порт из окружения, но по умолчанию тот же: программа и её оболочка ждут
 // именно 3000. Настройка нужна затем, чтобы поднять второй сервер на той же
 // базе — так проверяется работа отдела, где у каждого свой встроенный сервер,
@@ -941,7 +948,7 @@ app.use(opReceiptMiddleware({ getPrisma: () => prisma, log: logInit }));
 // окно, обходится закрытием окна. Стоит ДО всех маршрутов: ответ, законченный
 // раньше подключённым обработчиком, до позднего журнала не доходил, и вход,
 // сотрудники, обновления и файлы в него не попадали
-registerActionLog(app, { getPrisma: () => prisma, can: userCan });
+registerErrorRoutes(app);
 
 registerSystemRoutes(app, {
   appVersion: APP_VERSION,
@@ -1045,7 +1052,6 @@ registerPortalRoutes(app, {
   effectivePermsOf,
   now: trustedNowSync,
 });
-registerFeedbackRoutes(app, { can: userCan, feedbackChunkBytes: limits.feedbackChunkBytes, appVersion: () => APP_VERSION });
 // Содержимое файла едет кусками: предела на размер больше нет. Право записи на
 // общий диск считается тем же способом, что и для остальных действий с файлами
 // Право записи файла — одно для кусков Проводника и для сохранения из Flux
@@ -1240,7 +1246,7 @@ registerTagProcurementRoutes(app);
 // 1. Get all notes
 // Заметки (/api/notes) и журнал (/api/logs) — вынесены в модули-роуты
 registerNoteRoutes(app);
-registerLogRoutes(app, { can: userCan }); // чтение — по праву «Журнал действий» (U2)
+registerLogRoutes(app, { can: userCan });
 // Почта: ящики по IMAP/SMTP, синхронизация, чтение (server/routes/mail.ts)
 registerMailRoutes(app, { userDataPath, enforce, mayFeature });
 registerMailSharedRoutes(app);
@@ -1379,6 +1385,7 @@ async function startServer() {
   app.use((err: any, req: Request, res: Response, next: any) => {
     // Ответ уже начат (например, соединение оборвано после 413): второй ответ невозможен
     if (res.headersSent) return isClientAbort(err) ? undefined : next(err);
+    noteError(err);
     if (classifyDbError(err)) return sendError(res, err);
     const { status, message: friendly } = describeApiError(err, { databaseReady: !!prisma && isPrismaAvailable });
     logInit(`[API ERROR] ${req.method} ${req.originalUrl}: ${friendly}`);

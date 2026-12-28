@@ -15,12 +15,10 @@ const StickerWindow = lazy(() => import('./screens/StickerWindow'));
 
 import { SocketProvider } from './components/SocketProvider';
 import { ServerGate } from './components/BootSplash';
-import ProblemPanel from './components/feedback/ProblemPanel';
+import ReportDialog, { openReport } from './components/errors/ReportDialog';
 import DeveloperContact from './components/DeveloperContact';
 import FloatingFrame from './components/window/FloatingFrame';
-import AutomaticIncidentWatcher from './components/feedback/AutomaticIncidentWatcher';
 import TagNavigationPanel from './components/TagNavigationPanel';
-import { useProblemPanel, openProblemPanel, closeProblemPanel } from './feedback/problemPanel';
 import GuideSpotlight from './components/guide/GuideSpotlight';
 import { useGuideStore } from './guide/store';
 import { setSessionNotice } from './lib/sessionNotice';
@@ -51,39 +49,21 @@ function ScreenLoader() {
 function AppTitleBar() {
   const getLane = () => ({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
   const location = useLocation();
-  // Журнал переехал сюда из круглой нашлёпки у правого края: она висела поверх
-  // содержимого, закрывала его углом и жила отдельно от всего остального
-  // управления программой
-  const problemOpen = useProblemPanel((s) => s.open);
-  const reportBtn = React.useRef<HTMLButtonElement>(null);
   return (
     <FloatingFrame
-      label="Flux" ariaLabel="Управление окном Flux" closeTitle="Закрыть Flux" getLane={getLane} forceVisible={problemOpen}
+      label="Flux" ariaLabel="Управление окном Flux" closeTitle="Закрыть Flux" getLane={getLane}
       hidden={location.pathname === '/sticker'}
       extra={({ btn, btnBox, noDrag }) => (
         <>
-          {/* Единственная дверь к сообщению о сбое. Раньше эта же кнопка
-              открывала журнал с фильтрами и складывала его текст в чат-канал
-              «Ошибки» — обращение жило там обычной репликой, без номера и без
-              ответа. Панель выдвигается отсюда, поэтому кнопка отдаёт свой
-              прямоугольник: панель встаёт под ней, а не посреди экрана */}
+          {/* Единственная дверь к сообщению о сбое: слова человека уходят администратору в «Ошибки» */}
           <button
             type="button"
-            ref={reportBtn}
-            onClick={() => {
-              if (problemOpen) { closeProblemPanel(); return; }
-              const rect = reportBtn.current?.getBoundingClientRect();
-              openProblemPanel(
-                { sectionKey: window.location.hash.replace(/^#/, '') },
-                rect ? { top: Math.round(rect.bottom + 6), right: Math.round(window.innerWidth - rect.right) } : undefined,
-              );
-            }}
+            onClick={() => openReport()}
             title="Сообщить о проблеме"
             aria-label="Сообщить о проблеме"
-            aria-expanded={problemOpen}
             data-problem-toggle
             style={{ ...noDrag, ...btnBox }}
-            className={`${btn} relative rounded-lg ${problemOpen ? 'bg-slate-700 text-white' : 'hover:bg-slate-800'}`}
+            className={`${btn} relative rounded-lg hover:bg-slate-800`}
           >
             <Bug className="w-3.5 h-3.5" />
           </button>
@@ -179,12 +159,11 @@ export default function App() {
               <LinkLockSync />
               <AnimatedRoutes />
               <TagNavigationPanel />
-              <AutomaticIncidentWatcher />
               <OwnedFileShareSync />
             </ServerGate>
           </div>
         </div>
-        <ProblemPanel />
+        <ReportDialog />
         <GuideSpotlight />
       </SocketProvider>
     </Router>

@@ -19,7 +19,7 @@ import {
   HomeAppIcon, ProjectsAppIcon, RegistryAppIcon, EquipmentAppIcon, DirectoryAppIcon,
   ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3AppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, CalendarAppIcon,
-  ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon,
+  ChatAppIcon, MailAppIcon, SettingsAppIcon, ErrorsAppIcon, UsersAppIcon,
   RequestsAppIcon, SelectionAppIcon, BlanksAppIcon,
 } from '../components/icons/AppIcons';
 
@@ -48,11 +48,10 @@ const RequestsScreen = lazy(() => import('../screens/requests/RequestsScreen'));
 const SelectionScreen = lazy(() => import('../screens/selection/SelectionScreen'));
 const ChatManagement = lazy(() => import('../screens/ChatManagement'));
 const MailScreen = lazy(() => import('../screens/Mail'));
-const LogsManagement = lazy(() => import('../screens/LogsManagement'));
+const ErrorsScreen = lazy(() => import('../screens/ErrorsScreen'));
 const ProcurementManagement = lazy(() => import('../screens/ProcurementManagement'));
 const DocflowScreen = lazy(() => import('../screens/DocflowScreen'));
 const SettingsScreen = lazy(() => import('../screens/SettingsScreen'));
-const FeedbackScreen = lazy(() => import('../screens/FeedbackScreen'));
 const OfficeHost = lazy(() => import('../screens/OfficeHost'));
 // PDF и Таблица Flux Office: один экран, редактор выбирается параметром
 const OfficePdf = lazy(() => import('../screens/OfficeAppHost').then((m) => ({ default: () => <m.default app="pdf" /> })));
@@ -99,7 +98,7 @@ export type SectionScope = 'project' | 'global' | 'mixed';
  * разобрать», поэтому его нет у разделов, где число — это просто «сколько
  * открыто»: разбирать там нечего.
  */
-export type SectionBadge = 'mail' | 'chat' | 'feedback';
+export type SectionBadge = 'mail' | 'chat';
 
 export interface SectionDef {
   path: string;
@@ -206,11 +205,8 @@ export const SECTIONS: SectionDef[] = [
   { path: '/chat', title: 'Мессенджер', icon: ChatAppIcon, scope: 'global', scroll: 'fixed', pad: false, badge: 'chat', Component: ChatManagement },
   // Почта занимает всю высоту и прокручивает списки внутри — как Чат и Теги
   { path: '/mail', title: 'Почта', icon: MailAppIcon, scope: 'global', scroll: 'fixed', pad: false, pinned: true, badge: 'mail', Component: MailScreen },
-  // Обращения — общий раздел: обращение живёт не в проекте, а в программе, и
-  // после переключения проекта не должно пропадать из списка
-  { path: '/feedback', title: 'Замечания и предложения', icon: FeedbackAppIcon, scope: 'global', scroll: 'fixed', pad: false, badge: 'feedback', feature: 'feedback.create', Component: FeedbackScreen },
   { path: '/settings', title: 'Настройки', icon: SettingsAppIcon, scope: 'mixed', scroll: 'fixed', pad: false, Component: SettingsScreen },
-  { path: '/logs', title: 'Журнал', icon: LogsAppIcon, scope: 'global', scroll: 'fixed', pad: false, feature: 'log.view', Component: LogsManagement },
+  { path: '/errors', title: 'Ошибки', icon: ErrorsAppIcon, scope: 'global', scroll: 'fixed', pad: false, adminOnly: true, Component: ErrorsScreen },
   { path: '/users', title: 'Сотрудники', icon: UsersAppIcon, scope: 'global', scroll: 'fixed', pad: false, adminOnly: true, Component: UsersManagement },
   ...bundledModules.map((manifest) => ({ path: moduleHref(manifest.id), title: manifest.name, icon: BuilderAppIcon, scope: 'global' as const, scroll: 'fixed' as const, pad: false, multi: true, fileOnly: !manifest.entries.includes('start'), Component: ModuleHost })),
 ];

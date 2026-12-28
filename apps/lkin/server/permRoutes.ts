@@ -79,8 +79,6 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^DELETE$/, path: /^\/api\/projects\/[^/]+\/trash\/?$/, perm: 'files.delete', title: 'Удаление файлов и папок' },
   // Писать обращения и прикладывать к ним файлы — одно право: вложение без
   // обращения никому не нужно, а обращение без вложения бывает часто
-  { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/feedback\/(reports|uploads|drafts)/,
-    perm: 'feedback.create', title: 'Писать обращения' },
   { method: /^DELETE$/, path: /^\/api\/(files|folders)(?:\/|$)/, perm: 'files.delete', title: 'Удаление файлов и папок' },
   { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/settings\/(procurement_stages|procurement_templates|stage_templates)/,
     perm: 'procurement.setup', title: 'Настройка этапов закупки' },
@@ -137,6 +135,8 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   // ── своё ──
   { method: ANY, path: /^\/api\/chat\//, kind: 'своё', why: 'Мессенджер: свои сообщения и беседы; автора и участника проверяет обработчик' },
   { method: ANY, path: /^\/api\/notes(?:\/|$)/, kind: 'своё', why: 'Блокнот: свои заметки и выданный к ним доступ' },
+  { method: /^POST$/, path: /^\/api\/errors\/report$/, kind: 'своё', why: 'Записи о сбоях своего окна; имя и раздел ставит и проверяет обработчик' },
+  { method: /^(POST|PUT)$/, path: /^\/api\/errors\/(groups|settings)(?:\/|$)/, kind: 'обработчик', why: 'Разбор ошибок: только владелец и администратор' },
   { method: /^POST$/, path: /^\/api\/logs$/, kind: 'своё', why: 'Запись в журнал изменений от своего имени; описание и адрес перехода проверяет обработчик (S24)' },
   { method: /^POST$/, path: /^\/api\/notifications\/read$/, kind: 'своё', why: 'Отметить свои уведомления прочитанными' },
   { method: /^PUT$/, path: /^\/api\/(notif-prefs|presence\/visibility)$/, kind: 'своё', why: 'Свои настройки уведомлений и видимости «в сети»' },
@@ -157,7 +157,6 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/calendar\/events\/[^/]+\/answer$/, kind: 'своё', why: 'Свой ответ на приглашение' },
   { method: /^POST$/, path: /^\/api\/modules\/(crashes|journal)$/, kind: 'своё', why: 'Обезличенные счётчики сбоев и журнал своих программ' },
   { method: /^PUT$/, path: /^\/api\/modules\/connection-policy\/rules$/, kind: 'обработчик', why: 'Правила подключений программ: только администратор (moduleJournal.ts)' },
-  { method: ANY, path: /^\/api\/feedback\/automatic-incidents(?:\/|$)/, kind: 'обработчик', why: 'Автоматические сбои: пишет программа, разбирает — «Разбор обращений»' },
   // ── только чтение, хоть и POST ──
   { method: /^POST$/, path: /^\/api\/archives\/[^/]+\/(list|test|edit-preview|extract-preview)$/, kind: 'чтение', why: 'Содержимое архива и предпросмотр правки или распаковки' },
   { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/tag-plan$/, kind: 'чтение', why: 'План тегов ведомости' },

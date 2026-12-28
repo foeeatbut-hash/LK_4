@@ -8,7 +8,6 @@ import GeneralSection from '../components/settings/GeneralSection';
 import SignatureSection from '../components/settings/SignatureSection';
 import PasswordSection from '../components/settings/PasswordSection';
 import { useToastStore } from '../store/toastStore';
-import { useLogStore } from '../store/logStore';
 import NotificationSettings from '../components/NotificationSettings';
 import TranslateEngineSection from '../components/settings/TranslateEngineSection';
 import {
@@ -81,7 +80,6 @@ const SETTING_GROUPS: Array<{ scope: SettingScope; label: string; hint: string }
 export default function SettingsScreen() {
   const { user, theme, toggleTheme, density, setDensity } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, theme: s.theme, toggleTheme: s.toggleTheme, density: s.density, setDensity: s.setDensity })));
   const { addToast } = useToastStore();
-  const addLog = useLogStore((s) => s.addLog);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initial = settingsSectionFromQuery(searchParams.get('section'), user) as SectionId;
@@ -187,7 +185,7 @@ export default function SettingsScreen() {
         {displayedSection === 'database' && <DatabaseSection />}
         {displayedSection === 'backup' && <BackupSection isAdmin={isAdmin} mayRun={canAdmin(user, 'admin.backup.run')} addToast={addToast} />}
         {displayedSection === 'update' && <ReleaseSection />}
-        {displayedSection === 'logs' && <LogsSection addLog={addLog} />}
+        {displayedSection === 'logs' && <LogsSection />}
       </div>
       </div>
     </div>

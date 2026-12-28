@@ -51,7 +51,7 @@ const ELECTRON: string[] = [];
 // Общий код в корне: договоры, которые читают и окно, и сервер.
 // Он лежит вне src/ и server/ — и потому раньше не попадал ни под
 // планку размера, ни под проверку на внешние сервисы
-const SHARED = [...walk('catalog'), ...walk('diagnostics'), ...walk('equipment'), ...walk('feedback'), ...walk('office'), ...walk('shared')];
+const SHARED = [...walk('catalog'), ...walk('diagnostics'), ...walk('equipment'), ...walk('office'), ...walk('shared')];
 
 console.log('1. Разделы рабочего стола независимы друг от друга');
 // Раздел — экран, зарегистрированный в SECTIONS. Файлы screens/, которых там
@@ -362,7 +362,6 @@ const REACHABLE_ELSEWHERE: Record<string, string> = {
   // подвале Пуска рядом с Параметрами, как и обещал комментарий в startMenu
   '/': 'кнопка «Главная» в подвале Пуска',
   '/settings': 'кнопка «шестерёнка» в подвале Пуска',
-  '/logs': 'карточки на Главной',
   '/guide': 'кнопка Flux Guide в трее панели задач и F1',
   // Чертёж открывается двойным нажатием по файлу PDF в Проводнике. В меню его
   // нет намеренно: без файла показывать нечего, а пустой раздел «Чертёж» —
@@ -446,8 +445,8 @@ console.log('\n9. Храповик дизайна (docs/methodology/01-design.md
     'курсив (italic)': 2,
     'цветная полоса слева (border-l-2/4)': 11,
     'значок в зелёном квадратике': 1,
-    'крупная тень (shadow-lg/xl/2xl)': 18,
-    'половинные оттенки (slate-503, emerald-995…)': 254,
+    'крупная тень (shadow-lg/xl/2xl)': 7,
+    'половинные оттенки (slate-503, emerald-995…)': 218,
   };
   const STD = new Set([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
   const PATTERNS: Record<string, RegExp> = {
