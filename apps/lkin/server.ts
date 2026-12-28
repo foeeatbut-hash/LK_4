@@ -78,6 +78,7 @@ import { registerProductRoutes } from './server/routes/products.js';
 import { registerE3AttributeRoutes } from './server/routes/e3Attributes.js';
 import { registerE3SolutionRoutes } from './server/routes/e3Solutions.js';
 import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUpload.js';
+import { registerE3JsonRoutes } from './server/routes/e3Json.js';
 import { registerE3ExportRoutes } from './server/routes/e3Exports.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
 import { registerBuilderRoutes } from './server/routes/builder.js';
@@ -1255,6 +1256,7 @@ registerE3AttributeRoutes(app, userCan);
 registerE3SolutionRoutes(app, userCan);
 registerE3AttributeUploadRoutes(app);
 registerE3ExportRoutes(app, userCan);
+registerE3JsonRoutes(app, userCan);
 const e3BridgeHub = attachE3BridgeHub(httpServer);
 registerE3BridgeRoutes(app, e3BridgeHub);
 registerProductRoutes(app); // до общего POST /api/catalog/*

@@ -60,6 +60,8 @@ export interface UnitrNode {
   solution?: E3Solution | null;
   /** Владелец позиции в дереве оборудования */
   parentId?: string | null;
+  /** Блок установки, где стоит позиция: по нему узел регулирующий находит свой теплообменник */
+  block?: string;
   /** Тег Flux — для замечаний */
   tag?: string;
   /** Идентификаторы из карточки. Пустой массив исключает подстановку подписи. */
@@ -150,22 +152,44 @@ const element = (sol: Pick<E3Solution, 'mainClass' | 'subclass' | 'name' | 'desc
 });
 
 /** Копия двухуровневого блока на второй линии: без тега и без второго этажа */
-const shadow = (e: UnitrElement): UnitrElement => ({ ...e, IsTwoStory: false, EquipmentTag: null, EquipmentName: null });
+const shadow = (e: UnitrElement): UnitrElement => ({ ...e, [NODE]: null, IsTwoStory: false, EquipmentTag: null, EquipmentName: null });
+
+/** Чей это столбец схемы. Символ не попадает в JSON, но переживает копирование элемента */
+const NODE = Symbol('node');
+const HEAT = ['НАГРЕВАТЕЛЬ', 'ОХЛАДИТЕЛЬ'];
+const isRegulator = (n: UnitrNode) => !!n.solution && normText(canonicalMainClass(n.solution.mainClass)) === 'узел регулирующий';
+
+/** Позиция без своего столбца: её рисует другой узел (`by`) */
+export interface UnitrCovered { node: UnitrNode; why: string; by: string[]; /** Датчик внутри узла: так и должно быть, говорить об этом не нужно */ quiet?: boolean }
 
 /**
  * Узлы, которые в схему UniTR не идут отдельным блоком:
+ * - датчик, который стоит на другом узле схемы (реле на фильтре, термостат на нагревателе) — он часть решения этого узла;
  * - блок, у которого есть подпозиция того же типа (панель с клапаном и сам клапан) — остаётся подпозиция;
  * - нагреватель или охладитель, у которого есть свой узел регулирующий с решением — схема узла его и рисует
  *   (образец: водяной нагреватель — «УР_ВЕКТОР…» с тегом ТО).
  */
-function dropCovered(nodes: UnitrNode[]): { kept: UnitrNode[]; dropped: { node: UnitrNode; why: string }[] } {
+export function dropCovered(nodes: UnitrNode[]): { kept: UnitrNode[]; dropped: UnitrCovered[] } {
+  const ids = new Set(nodes.map((n) => n.id));
   const children = new Map<string, UnitrNode[]>();
   for (const n of nodes) if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) || []), n]);
-  const dropped: { node: UnitrNode; why: string }[] = [];
+  // В расчёте узел регулирующий стоит рядом с теплообменником, а не внутри него: связь видна только по блоку
+  const inBlock = new Map<string, UnitrNode[]>();
+  for (const n of nodes) if (n.block) inBlock.set(n.block, [...(inBlock.get(n.block) || []), n]);
+  const dropped: UnitrCovered[] = [];
   const kept = nodes.filter((n) => {
+    if (n.cls === 'ДАТЧИК' && n.parentId && ids.has(n.parentId)) { dropped.push({ node: n, why: 'входит в решение узла, на котором стоит', by: [n.parentId], quiet: true }); return false; }
     const kids = children.get(n.id) || [];
-    if (kids.some((k) => k.cls === n.cls && k.solution)) { dropped.push({ node: n, why: 'есть подпозиция того же типа' }); return false; }
-    if (['НАГРЕВАТЕЛЬ', 'ОХЛАДИТЕЛЬ'].includes(n.cls) && kids.some((k) => k.solution && normText(canonicalMainClass(k.solution.mainClass)) === 'узел регулирующий')) { dropped.push({ node: n, why: 'его рисует узел регулирующий' }); return false; }
+    const same = kids.filter((k) => k.cls === n.cls && k.solution);
+    if (same.length) { dropped.push({ node: n, why: 'есть подпозиция того же типа', by: same.map((k) => k.id) }); return false; }
+    if (HEAT.includes(n.cls)) {
+      let own = kids.filter(isRegulator);
+      if (!own.length && n.block) {
+        const near = inBlock.get(n.block)!;
+        if (near.filter((x) => HEAT.includes(x.cls)).length === 1) own = near.filter((x) => isRegulator(x) && !ids.has(x.parentId || ''));
+      }
+      if (own.length) { dropped.push({ node: n, why: 'его рисует узел регулирующий', by: own.map((k) => k.id) }); return false; }
+    }
     return true;
   });
   return { kept, dropped };
@@ -199,7 +223,16 @@ function leftOf(book: Pick<E3SolutionBook, 'solutions'>, sol: E3Solution): E3Sol
   return (book.solutions || []).find((s) => !s.removed && normText(s.name) === want && normText(canonicalMainClass(s.mainClass)) === cls) || null;
 }
 
-export interface UnitrResult { install: UnitrInstall; warnings: string[] }
+export interface UnitrResult {
+  install: UnitrInstall;
+  warnings: string[];
+  /** Чей столбец: id узла; null — начало, конец, проход или повтор общего блока */
+  columns: { line1: Array<string | null>; line2: Array<string | null> };
+  /** Узлы без решения: в файл не попали */
+  missing: string[];
+  /** Позиции, которые рисует другой узел */
+  covered: Record<string, string>;
+}
 
 /**
  * Собрать JSON одной установки.
@@ -215,7 +248,7 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
     return { ...n, solution: null };
   }).sort((a, b) => a.order - b.order);
   const { kept, dropped } = dropCovered(ordered);
-  for (const d of dropped) if (d.node.solution) warnings.push(`${label(d.node)}: не выгружен отдельным блоком — ${d.why}`);
+  for (const d of dropped) if (d.node.solution && !d.quiet) warnings.push(`${label(d.node)}: не выгружен отдельным блоком — ${d.why}`);
   const noSolution = kept.filter((n) => !n.solution);
   if (noSolution.length) warnings.push(`Без типового решения, в JSON не попали: ${noSolution.map(label).join(', ')}`);
   const nodes = kept.filter((n) => n.solution);
@@ -229,24 +262,26 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
   const two = exhaust.length > 0 || common.length > 0;
   const counters = new Map<string, number>();
 
-  // Если панель или теплообменник рисуется подпозицией, сохраняем и тег родителя.
-  const covered = new Map(dropped.map(({ node }) => [node.id, node]));
+  // Если панель или теплообменник рисует другой узел, их теги и детали переходят к нему
+  const behind = new Map<string, UnitrCovered[]>();
+  for (const d of dropped) for (const id of d.by) behind.set(id, [...(behind.get(id) || []), d]);
+  const tagsOf = (n: UnitrNode) => [...(n.projectTags ?? [n.tag])].map((x) => (x || '').trim()).filter(Boolean);
   const projectDescription = (n: UnitrNode, description: string): string => {
     if (!opts.includeProjectTags) return description;
     const tags = new Set<string>();
     const parts = new Set<string>();
     const seen = new Set<string>();
-    let current: UnitrNode | undefined = n;
-    while (current && !seen.has(current.id)) {
-      seen.add(current.id);
-      for (const part of current.componentTags || []) parts.add(part);
-      for (const tag of current.projectTags ?? [current.tag]) {
-        if (tag?.trim()) tags.add(tag.trim());
+    const take = (x: UnitrNode) => {
+      if (seen.has(x.id)) return;
+      seen.add(x.id);
+      for (const part of x.componentTags || []) parts.add(part);
+      for (const tag of tagsOf(x)) tags.add(tag);
+      for (const d of behind.get(x.id) || []) {
+        if (!d.quiet) take(d.node);
+        else if (tagsOf(d.node).length) parts.add(`${d.node.cls}: ${tagsOf(d.node).join(', ')}`);
       }
-      const owner: UnitrNode | undefined = current.parentId ? covered.get(current.parentId) : undefined;
-      if (!owner || !(owner.cls === current.cls || normText(canonicalMainClass(current.solution?.mainClass || '')) === 'узел регулирующий')) break;
-      current = owner;
-    }
+    };
+    take(n);
     return [description, tags.size ? `Тег: ${[...tags].join(', ')}` : '', ...parts].filter(Boolean).join(' — ');
   };
 
@@ -259,7 +294,7 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
     }
     const block = element(sol, two && lineFinal(n) === 'common', unitrTag(sol, n, line, counters), equipName(sol));
     block.Description = projectDescription(n, block.Description);
-    return block;
+    return Object.assign(block, { [NODE]: n.id });
   };
 
   const recup = common.some((n) => n.cls === 'РЕКУПЕРАТОР' || normText(canonicalMainClass(n.solution!.mainClass)) === 'теплоутилизатор');
@@ -303,6 +338,8 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
     line1.push(endEl); line2.push(shadow(endEl));
   }
 
+  const plain = (line: UnitrElement[]) => line.map((e): UnitrElement => { const { [NODE]: _n, ...x } = e as any; return x; });
+  const whose = (line: UnitrElement[]) => line.map((e) => ((e as any)[NODE] as string | null | undefined) ?? null);
   const install: UnitrInstall = {
     InstallCode: installCode,
     SheetName: opts.sheetName || '1',
@@ -314,10 +351,13 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
     UseLine2: two,
     Line2OffsetY: opts.line2OffsetY ?? UNITR_DEFAULTS.line2OffsetY,
     Template: opts.template || UNITR_DEFAULTS.template,
-    Line1: line1,
-    Line2: line2,
+    Line1: plain(line1),
+    Line2: plain(line2),
   };
-  return { install, warnings };
+  return {
+    install, warnings, columns: { line1: whose(line1), line2: whose(line2) },
+    missing: noSolution.map((n) => n.id), covered: Object.fromEntries(dropped.map((d) => [d.node.id, d.why])),
+  };
 }
 
 /** Имя файла для плагина: тег установки, без символов, которых не любит Windows */
