@@ -29,7 +29,7 @@ export async function tagCall<T>(url: string, method = 'GET', body?: unknown): P
     res = await fetch(url, { method, cache: 'no-store', ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
   } catch { throw new Error('LK-in на этом компьютере не отвечает'); }
   const d = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(String(d?.error || `Сервер ответил ${res.status}`));
+  if (!res.ok) throw Object.assign(new Error(String(d?.error || `Сервер ответил ${res.status}`)), { status: res.status });
   return d as T;
 }
 
@@ -71,16 +71,19 @@ function apply(id: string, r: TagReply): void {
 }
 
 export const newOp = (): string => { const op = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; mine.add(op); if (mine.size > 200) mine.delete(mine.values().next().value!); return op; };
-/** Возвращает слова о том, что сделано. Отказ приходит исключением, и доска при нём перечитывается */
-async function write(id: string, tail: string, method: string, body: object): Promise<string> {
+/** Отказ приходит исключением, и доска при нём перечитывается */
+async function write(id: string, tail: string, method: string, body: object): Promise<TagReply> {
   try {
     const r = await tagCall<TagReply>(tagUrl(id, tail), method, { ...body, op: newOp() });
     apply(id, r);
-    return r.note;
+    return r;
   } catch (e) { refresh(id); throw e; }
 }
-export const runTagAction = (id: string, action: TagAction): Promise<string> => write(id, '/action', 'POST', { action });
-export const saveTagSettings = (id: string, settings: TagSettings, version: number): Promise<string> => write(id, '/settings', 'PUT', { settings, version });
+/** Возвращают слова о том, что сделано */
+export const runTagAction = async (id: string, action: TagAction): Promise<string> => (await write(id, '/action', 'POST', { action })).note;
+export const saveTagSettings = async (id: string, settings: TagSettings, version: number): Promise<string> => (await write(id, '/settings', 'PUT', { settings, version })).note;
+/** Запись и отмена загрузки из Excel: окну нужен весь ответ, в нём файл с незагруженными строками */
+export const writeTagLoad = (id: string, tail: string, body: object): Promise<TagReply> => write(id, tail, 'POST', body);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('socket:tags:changed', (e) => { const d = (e as CustomEvent).detail; if (d?.projectId && !(d.by && mine.has(d.by))) refresh(String(d.projectId)); });

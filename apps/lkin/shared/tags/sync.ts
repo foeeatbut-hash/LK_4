@@ -27,7 +27,7 @@ export interface DroppedTag { code: string; proj: string; origin: TagRow['origin
 const said = (v: string | null | undefined): string => String(v ?? '').trim();
 
 /** Чтобы в проекте не было тегов на коробки и свет, пока администратор их не включил */
-const wanted = (p: Position, s: TagSettings): boolean => isLetter(p.letter) && !(p.letter === 'XT' && !s.also.box) && !(p.letter === 'EL' && !s.also.light);
+export const wanted = (p: Position, s: TagSettings): boolean => isLetter(p.letter) && !(p.letter === 'XT' && !s.also.box) && !(p.letter === 'EL' && !s.also.light);
 
 export function syncTags(was: readonly TagRow[], positions: readonly Position[], o: SyncOptions): SyncResult {
   const { settings } = o, pos = new Map(positions.map((p) => [p.id, p])), give = new Set(o.give ?? []), off = new Set(o.drop ?? []);

@@ -24,7 +24,10 @@ export interface TagBoard {
   canRules: boolean;
 }
 /** Ответ на действие: только то, что изменилось */
-export interface TagReply { changed: WireRow[]; removed: string[]; note: string; undo: number; version: number; settings?: TagSettings }
+export interface TagReply {
+  /** Файл «Осталось исправить», base64: строки, которые не загрузились */
+  restFile?: string;
+  restCount?: number; changed: WireRow[]; removed: string[]; note: string; undo: number; version: number; settings?: TagSettings }
 export interface TagLogLine { id: string; at: string; who: string; tagId: string; tag: string; what: string }
 export interface TagComment { id: string; text: string; act: string; by: string; at: string; mine: boolean }
 /** Событие «теги проекта изменились»; `by` — номер действия: своё окно его уже показало */

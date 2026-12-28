@@ -15,7 +15,14 @@
         "server/tags/service.ts",
         "shared/tags/projectTags.ts",
         "shared/tags/actions.ts",
-        "src/store/projectTags.ts"
+        "src/store/projectTags.ts",
+        "src/components/tags/LoadDialog.tsx",
+        "src/components/tags/LoadStart.tsx",
+        "src/components/tags/LoadCheck.tsx",
+        "shared/tags/excel.ts",
+        "server/tags/loadFile.ts",
+        "server/tags/load.ts",
+        "equipment/units/addElement.ts"
       ]
     },
     {
@@ -319,6 +326,35 @@
       ],
       "prerequisites": [],
       "timeoutMs": 900000
+    },
+    {
+      "id": "eng-tags-excel",
+      "path": "scripts/test-tags-excel.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-tags-excel-file",
+      "path": "scripts/test-tags-excel-file.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 900000
+    },
+    {
+      "id": "eng-tags-excel-db",
+      "path": "scripts/test-tags-excel-db.ts",
+      "layer": "api-db",
+      "platform": "any",
+      "resources": [
+        "sqlite-fixture"
+      ],
+      "prerequisites": [],
+      "timeoutMs": 900000
     }
   ],
   "actions": [
@@ -347,6 +383,62 @@
           "scenario": "Открыть тег и перейти к позиции и обратно.",
           "expected": [
             "Карточка относится к выбранному тегу; переход открывает ту же позицию в «Оборудовании»."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registry.excel",
+      "program": "registry",
+      "label": "Загрузить теги из Excel и отменить загрузку",
+      "sources": [
+        "src/components/tags/LoadDialog.tsx",
+        "src/components/tags/LoadStart.tsx",
+        "src/components/tags/LoadCheck.tsx",
+        "shared/tags/excel.ts",
+        "server/tags/loadFile.ts",
+        "server/tags/load.ts",
+        "equipment/units/addElement.ts",
+        "server/routes/projectTags.ts"
+      ],
+      "triggers": [
+        "menu",
+        "file",
+        "dialog"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Перед записью видны изменения и ошибки. Выданные теги сохраняются. Отмена оставляет правки коллег."
+      ],
+      "checks": [
+        {
+          "suite": "eng-tags-excel",
+          "layer": "unit",
+          "claims": [
+            "Расчёт учитывает снимок выгрузки и проверяет повторы по итоговым тегам."
+          ]
+        },
+        {
+          "suite": "eng-tags-excel-file",
+          "layer": "unit",
+          "claims": [
+            "Шаблон читается после сохранения, повреждённый файл отклоняется."
+          ]
+        },
+        {
+          "suite": "eng-tags-excel-db",
+          "layer": "api-db",
+          "claims": [
+            "Загрузка и отмена проверяют права, сохраняют чужие правки и откатывают запись при сбое."
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "В «Ещё» скачать шаблон, сменить тег установки, проверить состав и повторяющийся тег, загрузить верные строки и отменить их из истории.",
+          "expected": [
+            "Проверка показывает новые теги до записи. Строки с ошибками можно скачать. После отмены неизменённые позиции вернулись к исходным значениям."
           ]
         }
       ]

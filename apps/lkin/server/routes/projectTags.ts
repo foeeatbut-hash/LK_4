@@ -10,13 +10,16 @@ import { can, type PermUser } from '../../src/lib/permissions.js';
 import type { TagAction } from '../../shared/tags/actions.js';
 import { ACT_NAMES } from '../../shared/tags/model.js';
 import { packRow, type TagBoard, type TagLogLine, type TagReply } from '../../shared/tags/wire.js';
+import type { LoadChoice, LoadInput, SheetColumns } from '../../shared/tags/excel.js';
+import { announceChanges, type Actor } from '../equipment/store.js';
+import * as load from '../tags/load.js';
 import { changeComments, commentsOf } from '../tags/comments.js';
 import { projectLog } from '../tags/log.js';
 import { readRows, rowOf } from '../tags/rows.js';
 import { act, changeTags, readBook, saveSettings, type TagActor, type TagChanges } from '../tags/service.js';
 
 export interface ProjectTagDeps { enforce: (req: Request, res: Response, feature: string) => Promise<boolean> }
-const EDIT = 'tags.manage', RULES = 'tags.rules';
+const EDIT = 'tags.manage', RULES = 'tags.rules', CREATE = 'equipment.manage';
 
 const strings = (v: unknown, max = 50_000): string[] => (Array.isArray(v) ? v.slice(0, max).filter((x): x is string => typeof x === 'string' && x.length < 200) : []);
 const bad = (): never => { throw new AppError(400, 'Действие не прочитано. Обновите окно и повторите.'); };
@@ -34,6 +37,14 @@ function actionOf(b: any): TagAction {
   }
 }
 
+const texts = (v: unknown): Record<string, string> => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 50_000).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length < 200));
+function loadOf(b: any): LoadInput {
+  if (typeof b?.file !== 'string' || typeof b?.name !== 'string') bad();
+  const c = b.choice || {}, col = (k: keyof SheetColumns) => (Number.isInteger(b.columns?.[k]) ? Number(b.columns[k]) : -1);
+  const choice: LoadChoice = { rows: texts(c.rows), kinds: texts(c.kinds), approved: c.approved === true, follow: c.follow !== false, order: c.order === true };
+  return { name: b.name.slice(0, 180), file: b.file, choice, ...(b.columns ? { columns: { unit: col('unit'), name: col('name'), no: col('no'), tag: col('tag') } } : {}) };
+}
+
 export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): void {
   const base = '/api/projects/:projectId/tag-board';
   const user = (req: Request) => (req as any).authUser as (PermUser & { id: string; name?: string; symbol?: string }) | undefined;
@@ -46,10 +57,10 @@ export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): vo
     broadcast('tags:changed', { projectId, by: String(req.body?.op || '').slice(0, 60) });
     emitProjectDataChanged('tag', projectId, { userId: actor(req).id });
   };
-  const reply = async (req: Request, res: Response, projectId: string, done: TagChanges, withSettings = false) => {
+  const reply = async (req: Request, res: Response, projectId: string, done: TagChanges, withSettings = false, more: Pick<TagReply, 'restFile' | 'restCount'> = {}) => {
     if (done.changed.length || done.removed.length || withSettings) announce(req, projectId);
     const book = await readBook(getPrisma(), projectId);
-    const body: TagReply = { changed: done.changed.map(packRow), removed: done.removed, note: done.note, undo: book.undoUnits, version: book.version, ...(withSettings ? { settings: book.settings } : {}) };
+    const body: TagReply = { changed: done.changed.map(packRow), removed: done.removed, note: done.note, undo: book.undoUnits, version: book.version, ...(withSettings ? { settings: book.settings } : {}), ...more };
     res.json(body);
   };
 
@@ -64,6 +75,20 @@ export function registerProjectTagRoutes(app: Express, deps: ProjectTagDeps): vo
   }));
   app.post(`${base}/action`, route(async (req, res, projectId) => reply(req, res, projectId, await act(getPrisma(), projectId, actor(req), actionOf(req.body?.action))), EDIT));
   app.put(`${base}/settings`, route(async (req, res, projectId) => reply(req, res, projectId, await saveSettings(getPrisma(), projectId, actor(req), req.body?.settings, Number(req.body?.version) || 0), true), RULES));
+
+  // ── загрузка из Excel ──
+  const person = (req: Request): Actor => ({ id: actor(req).id, name: String(user(req)?.name || user(req)?.symbol || '') });
+  const mayCreate = (req: Request): boolean => can(user(req), CREATE);
+  const loaded = async (req: Request, res: Response, projectId: string, done: load.LoadDone) => {
+    if (done.equipment.length) announceChanges(projectId, done.equipment, person(req));
+    await reply(req, res, projectId, done, false, { restFile: done.restFile, restCount: done.restCount });
+  };
+  app.post(`${base}/load/template`, route(async (req, res, projectId) => { const scope = req.body?.scope; res.json(await load.template(getPrisma(), projectId, scope === 'empty' || scope === 'pick' ? scope : 'all', strings(req.body?.pick))); }, EDIT));
+  app.post(`${base}/load/plan`, route(async (req, res, projectId) => { res.json(await load.plan(getPrisma(), projectId, loadOf(req.body), mayCreate(req))); }, EDIT));
+  app.post(`${base}/load/apply`, route(async (req, res, projectId) => loaded(req, res, projectId, await load.apply(getPrisma(), projectId, loadOf(req.body), String(req.body?.mark || ''), person(req), mayCreate(req))), EDIT));
+  app.get(`${base}/load`, route(async (_req, res, projectId) => { res.json({ list: await load.history(getPrisma(), projectId) }); }));
+  app.get(`${base}/load/:loadId/undo`, route(async (req, res, projectId) => { res.json(await load.undoCount(getPrisma(), projectId, req.params.loadId)); }));
+  app.post(`${base}/load/:loadId/undo`, route(async (req, res, projectId) => loaded(req, res, projectId, await load.undo(getPrisma(), projectId, req.params.loadId, { back: Number(req.body?.back) || 0, kept: Number(req.body?.kept) || 0, mark: String(req.body?.mark || '') }, person(req), mayCreate(req))), EDIT));
 
   app.get(`${base}/log`, route(async (req, res, projectId) => { const lines: TagLogLine[] = await projectLog(getPrisma(), projectId, 300, String(req.query.tag || '')); res.json({ lines }); }));
 

@@ -52,6 +52,8 @@ export interface Position {
   id: string;
   parentId: string | null;
   unitId: string;
+  /** Где стоит на самом деле; у изделия со своим кодом это чужая установка */
+  insideId?: string | null;
   letter: string;
   kind?: string | null;
   name?: string | null;
