@@ -16,7 +16,7 @@ import { count } from '../../lib/plural';
 import { reportSaveError, saveBlob } from '../../lib/saveToWindows';
 import { Btn, Chip, Empty, FilterSeg, Input, SectionHead, Select, Toolbar } from '../ui';
 import ImportFileChooser from '../ImportFileChooser';
-import { confirmAsk } from '../catalog/ui';
+import { confirmAsk } from './confirm';
 import E3SolutionDialog from './E3SolutionDialog';
 import E3SolutionsImport, { readSolutionFile, type ParsedFile } from './E3SolutionsImport';
 import { useJump, type JumpProps } from './e3Jump';

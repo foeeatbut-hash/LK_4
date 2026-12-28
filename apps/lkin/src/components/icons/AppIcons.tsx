@@ -199,8 +199,8 @@ export function CatalogAppIcon(props: FluxAppIconProps) {
   );
 }
 
-/** 9. E3Flux (`/e3flux`) */
-export function E3FluxAppIcon(props: FluxAppIconProps) {
+/** 9. E3 (`/e3`) */
+export function E3AppIcon(props: FluxAppIconProps) {
   return (
     <SvgBox {...props}>
       {/* Шины связей */}
@@ -439,7 +439,7 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/blank-template': BlanksAppIcon,
   '/builder': BuilderAppIcon,
   '/catalog': CatalogAppIcon,
-  '/e3flux': E3FluxAppIcon,
+  '/e3': E3AppIcon,
   '/archives': ArchivesAppIcon,
   '/explorer': ExplorerAppIcon,
   '/sheet': SheetAppIcon,

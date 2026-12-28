@@ -16,7 +16,7 @@ import { canOpenInFlux } from '../src/lib/fileTypes';
 
 const TITLES: Record<string, string> = {
   '/': 'Главная', '/projects': 'Проекты', '/registry': 'Теги', '/equipment': 'Оборудование', '/directory': 'Справочник',
-  '/management': 'Менеджмент', '/builder': 'Конструктор', '/catalog': 'Каталог', '/e3flux': 'E3Flux', '/archives': 'Архив',
+  '/management': 'Менеджмент', '/builder': 'Конструктор', '/catalog': 'Каталог', '/e3': 'E3', '/archives': 'Архив',
   '/explorer': 'Проводник', '/sheet': 'Таблица', '/doc': 'Документ', '/pdf': 'PDF', '/guide': 'Flux Guide', '/translate': 'Переводчик',
   '/browser': 'Браузер', '/calendar': 'Календарь', '/notes': 'Блокнот', '/chat': 'Мессенджер', '/mail': 'Почта',
   '/feedback': 'Замечания', '/settings': 'Настройки', '/logs': 'Журнал', '/users': 'Сотрудники',

@@ -189,7 +189,7 @@ export function registerE3ExportRoutes(app: Express, can: (user: any, feature: s
     const project = await storeOf(db).getProject(e.e3ProjectId);
     const placed = bindings.filter((b) => b.state === 'PLACED');
     try {
-      await db.actionLog?.create({ data: { userId: String(user.id), userName: String(user.name || user.symbol || 'Сотрудник'), what: 'Выгрузка в E3', target: `${project?.name || 'проект E3'} · ${e.sheet} · узлов: ${placed.length}`.slice(0, 180), route: '/e3flux' } });
+      await db.actionLog?.create({ data: { userId: String(user.id), userName: String(user.name || user.symbol || 'Сотрудник'), what: 'Выгрузка в E3', target: `${project?.name || 'проект E3'} · ${e.sheet} · узлов: ${placed.length}`.slice(0, 180), route: '/e3' } });
     } catch (err: any) { console.error('[E3] Журнал действий не записан:', err?.message || err); }
   };
 

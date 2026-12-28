@@ -6,8 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { E3_FIELD_KEYS, E3_FIELD_TITLES, type E3Attribute, type E3FieldKey, type E3Source } from '../../../e3/attributes';
 import { classTitle } from '../../../equipment/classes';
 import { e3AttributesService, type E3ClassParam, type E3ItemPatch } from '../../services/e3AttributesService';
-import { Btn, Field, Input, Select } from './ui';
-import { Dialog } from '../ui';
+import { Btn, Field, Input, Select, Dialog } from '../ui';
 import { sourceText } from './e3AttributeText';
 
 type Kind = 'inherit' | E3Source['kind'];

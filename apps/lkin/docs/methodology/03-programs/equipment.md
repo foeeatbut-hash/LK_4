@@ -55,7 +55,7 @@
 
 - `readPositions` (`server/equipment/positions.ts`) — плоский список позиций;
 - `readSystems`, `readElements`, `placeTags` (`server/equipment/tree.ts`) — дерево
-  «установка → блок → позиция» для E3Flux, «Документооборота», «Бланков» и поиска.
+  «установка → блок → позиция» для E3, «Документооборота», «Бланков» и поиска.
 
 Загрузка книги атрибутов E3 пишет группу «КИП» через тот же `saveChanges`.
 

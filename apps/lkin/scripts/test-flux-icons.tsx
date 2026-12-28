@@ -37,7 +37,7 @@ for (const kind of KINDS) {
 
 const APP_PATHS = [
   '/', '/projects', '/registry', '/equipment', '/directory', '/management',
-  '/builder', '/catalog', '/e3flux', '/archives', '/explorer', '/sheet',
+  '/builder', '/catalog', '/e3', '/archives', '/explorer', '/sheet',
   '/doc', '/pdf', '/guide', '/translate', '/browser', '/calendar',
   '/notes', '/chat', '/mail', '/feedback', '/settings', '/logs', '/users',
 ] as const;

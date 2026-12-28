@@ -12,7 +12,7 @@ import type { E3FeatureRule, E3RuleSource } from '../../../e3/solutionTypes';
 import { e3SolutionsService as svc } from '../../services/e3SolutionsService';
 import { count } from '../../lib/plural';
 import { Area, Btn, Dialog, Empty, Field, Input, SectionHead, Select } from '../ui';
-import { confirmAsk } from '../catalog/ui';
+import { confirmAsk } from './confirm';
 import { ruleSourceText, ruleTableText } from './e3SolutionText';
 import type { SolutionBookState } from './useSolutionBook';
 

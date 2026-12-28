@@ -1,5 +1,5 @@
 /**
- * E3Flux — отдельная программа Flux для всего, что связано с E3.series.
+ * E3 — отдельная программа Flux для всего, что связано с E3.series.
  *
  * Прежняя «Выгрузка данных» удалена (решение владельца), поэтому
  * атрибуты E3 живут здесь, а не в Каталоге. Готовы
@@ -11,13 +11,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SectionErrorBoundary from '../components/SectionErrorBoundary';
-import E3AttributesPanel from '../components/catalog/E3AttributesPanel';
-import E3GapsTab from '../components/e3flux/E3GapsTab';
-import { jumpFor, type E3Jump } from '../components/e3flux/e3Jump';
-import { useGapsData } from '../components/e3flux/useGapsData';
-import E3ProjectTable from '../components/e3flux/E3ProjectTable';
-import E3SchemeTab from '../components/e3flux/E3SchemeTab';
-import E3SolutionsTab from '../components/e3flux/E3SolutionsTab';
+import E3AttributesPanel from '../components/e3/E3AttributesPanel';
+import E3GapsTab from '../components/e3/E3GapsTab';
+import { jumpFor, type E3Jump } from '../components/e3/e3Jump';
+import { useGapsData } from '../components/e3/useGapsData';
+import E3ProjectTable from '../components/e3/E3ProjectTable';
+import E3SchemeTab from '../components/e3/E3SchemeTab';
+import E3SolutionsTab from '../components/e3/E3SolutionsTab';
 import type { GapWhere } from '../../e3/gaps';
 import { gapCount } from '../../e3/gaps';
 import NoProject from '../components/NoProject';
@@ -28,7 +28,7 @@ import { useToastStore } from '../store/toastStore';
 
 type Tab = 'project' | 'book' | 'solutions' | 'scheme' | 'gaps';
 
-export default function E3FluxScreen() {
+export default function E3Screen() {
   const project = useStore((s) => s.activeProject);
   const say = useToastStore((s) => s.addToast);
   // Из карточки позиции («В схеме E3 …») окно открывается на схеме и на этой позиции (docs/e3-integration.md, 6.5)
@@ -52,9 +52,9 @@ export default function E3FluxScreen() {
     return () => { alive = false; };
   }, []);
 
-  return <SectionErrorBoundary title="E3Flux"><div className="fx-page">
-    <SectionHead title={project ? `E3Flux · ${project.name}` : 'E3Flux'}>
-      <Tabs label="Разделы E3Flux" value={tab} onChange={pick} tabs={[
+  return <SectionErrorBoundary title="E3"><div className="fx-page">
+    <SectionHead title={project ? `E3 · ${project.name}` : 'E3'}>
+      <Tabs label="Разделы E3" value={tab} onChange={pick} tabs={[
         { value: 'project', label: 'Атрибуты проекта' }, { value: 'book', label: 'Справочник атрибутов' },
         { value: 'solutions', label: 'Типовые решения' }, { value: 'scheme', label: 'Схема' },
         { value: 'gaps', label: 'Нет данных', count: gapsData.ready ? gapCount(gapsData.gaps) : undefined, title: 'Где не хватает данных: справочник атрибутов, каталог решений, позиции проекта' },

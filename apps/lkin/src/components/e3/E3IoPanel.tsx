@@ -13,7 +13,7 @@ import { IO_KEYS } from '../../../e3/ioTable';
 import type { E3IoRow, E3IoRule } from '../../../e3/solutionTypes';
 import { e3SolutionsService as svc } from '../../services/e3SolutionsService';
 import { Btn, Empty, Input, SectionHead, Tabs, Toolbar } from '../ui';
-import { confirmAsk } from '../catalog/ui';
+import { confirmAsk } from './confirm';
 import E3IoRowDialog from './E3IoRowDialog';
 import E3IoRuleDialog from './E3IoRuleDialog';
 import { ioCountText, ioRefText, ioWhenText } from './e3IoText';

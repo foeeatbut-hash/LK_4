@@ -17,7 +17,7 @@ import { resolveSectionPath } from '../lib/sectionAliases';
 import { DocAppIcon, SheetAppIcon, PdfAppIcon, NotesAppIcon } from '../components/ui/FileBadge';
 import {
   HomeAppIcon, ProjectsAppIcon, RegistryAppIcon, EquipmentAppIcon, DirectoryAppIcon,
-  ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3FluxAppIcon, ArchivesAppIcon,
+  ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3AppIcon, ArchivesAppIcon,
   ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, CalendarAppIcon,
   ChatAppIcon, MailAppIcon, FeedbackAppIcon, SettingsAppIcon, LogsAppIcon, UsersAppIcon,
   RequestsAppIcon, SelectionAppIcon, BlanksAppIcon,
@@ -77,7 +77,7 @@ const TranslateScreen = lazy(() => import('../screens/TranslateScreen'));
 const CalendarScreen = lazy(() => import('../screens/CalendarScreen'));
 // Flux Guide — единая справка/вопросы/обучение (замена старого Помощника)
 const FluxGuide = lazy(() => import('../screens/FluxGuide'));
-const E3FluxScreen = lazy(() => import('../screens/E3FluxScreen'));
+const E3Screen = lazy(() => import('../screens/E3Screen'));
 const BuilderScreen = lazy(() => import('../screens/BuilderScreen'));
 const ArchivesScreen = lazy(() => import('../screens/Archives'));
 
@@ -175,9 +175,9 @@ export const SECTIONS: SectionDef[] = [
   { path: '/blank-template', title: 'Шаблон бланка', icon: BlanksAppIcon, scope: 'global', scroll: 'fixed', pad: false, fileOnly: true, multi: true, Component: BlankTemplateHost },
   // Каталог — справочник оборудования программы, а не проекта
   { path: '/catalog', title: 'Каталог', icon: CatalogAppIcon, scope: 'global', scroll: 'fixed', pad: false, Component: CatalogScreen },
-  // E3Flux — всё про E3.series: атрибуты проекта, справочник атрибутов, дальше
+  // E3 — всё про E3.series: атрибуты проекта, справочник атрибутов, дальше
   // типовые решения и схема. Проектная область: таблица строится по проекту
-  { path: '/e3flux', title: 'E3Flux', icon: E3FluxAppIcon, scope: 'project', scroll: 'fixed', pad: false, Component: E3FluxScreen },
+  { path: '/e3', title: 'E3', icon: E3AppIcon, scope: 'project', scroll: 'fixed', pad: false, Component: E3Screen },
   { path: '/archives', title: 'Архив', icon: ArchivesAppIcon, scope: 'project', scroll: 'fixed', pad: false, fileOnly: true, Component: ArchivesScreen },
   { path: '/explorer', title: 'Проводник', icon: ExplorerAppIcon, scope: 'global', scroll: 'fixed', pad: false, pinned: true, multi: true, Component: Explorer },
   // Редакторы остаются маршрутами для существующих файлов и создания новых,

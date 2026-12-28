@@ -1,5 +1,5 @@
 /**
- * «Атрибуты проекта» в E3Flux: позиции проекта × атрибуты E3 из справочника.
+ * «Атрибуты проекта» в E3: позиции проекта × атрибуты E3 из справочника.
  *
  * Таблица показывает, что Flux подставит в книгу, и где данных не хватает.
  * Заполняют книгу руками в Excel: «Скачать Excel» отдаёт её, «Загрузить Excel»
@@ -92,7 +92,7 @@ export default function E3ProjectTable({ projectId, projectName, onOpenBook, say
 
   React.useEffect(() => { if (hot) hotRef.current?.scrollIntoView?.({ block: 'center' }); }, [hot, table]);
 
-  if (error) return <Empty title="E3Flux недоступен" text={error} />;
+  if (error) return <Empty title="E3 недоступен" text={error} />;
   if (!systems || !book) return <div role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">Подготовка данных проекта…</div>;
   if (!live.length) return <div className="p-4"><Empty title="Справочник атрибутов пуст" text="Сначала загрузите «Список атрибутов» из Excel на вкладке «Справочник атрибутов»."><Btn onClick={onOpenBook}>Открыть справочник</Btn></Empty></div>;
 

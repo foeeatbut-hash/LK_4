@@ -8,8 +8,7 @@ import React, { useState } from 'react';
 import { E3_CONFLICTS, E3_FIELD_KEYS, E3_FIELD_TITLES, type E3Attribute, type E3FieldKey, type E3Source } from '../../../e3/attributes';
 import { CLASSES } from '../../../equipment/classes';
 import type { E3ItemPatch } from '../../services/e3AttributesService';
-import { Btn, Field, Input, Select } from './ui';
-import { Dialog } from '../ui';
+import { Btn, Field, Input, Select, Dialog } from '../ui';
 import { CONFLICT_TITLES, SOURCE_KINDS, defaultClassesText } from './e3AttributeText';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

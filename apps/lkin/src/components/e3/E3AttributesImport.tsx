@@ -8,8 +8,7 @@
  */
 import React, { useState } from 'react';
 import { parseAttributeSheet, type E3Attribute, type E3Plan } from '../../../e3/attributes';
-import { Btn } from './ui';
-import { Dialog } from '../ui';
+import { Btn, Dialog } from '../ui';
 import { FILE_FIELD_TITLES, fieldValueText } from './e3AttributeText';
 
 /** Лист «Список атрибутов» или первый: владелец может переименовать лист, а файл с одним листом всё равно его */

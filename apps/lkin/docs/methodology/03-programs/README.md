@@ -58,7 +58,7 @@
 | Почта | [mail.md](mail.md) | 1.15 |
 | Блокнот | [notes.md](notes.md) | 1.15 |
 | Проводник | [explorer.md](explorer.md) | 1.20 |
-| E3Flux | [e3flux.md](e3flux.md) | 1.20 |
+| E3 | [e3.md](e3.md) | 1.20 |
 | Flux Office: Документ, Таблица, Переводчик | [office.md](office.md) | после 1.20 |
 | Бланки: шаблоны документов и окно шаблона | [blanks.md](blanks.md) | LK_4 |
 | Каталог: просмотр и панель разработчика | [catalog.md](catalog.md) | после 1.20 |

@@ -66,38 +66,38 @@
       ]
     },
     {
-      "id": "e3flux",
-      "label": "E3Flux",
+      "id": "e3",
+      "label": "E3",
       "routes": [
-        "/e3flux"
+        "/e3"
       ],
       "sources": [
-        "src/screens/E3FluxScreen.tsx",
-        "src/components/e3flux/E3ProjectTable.tsx",
-        "src/components/e3flux/E3SolutionsTab.tsx",
-        "src/components/e3flux/E3SolutionsPanel.tsx",
-        "src/components/e3flux/E3SolutionDialog.tsx",
-        "src/components/e3flux/E3SolutionsImport.tsx",
-        "src/components/e3flux/E3FeaturesPanel.tsx",
-        "src/components/e3flux/E3RulesPanel.tsx",
-        "src/components/e3flux/E3DictionaryPanel.tsx",
-        "src/components/e3flux/E3SelectionPanel.tsx",
-        "src/components/e3flux/E3SelectionDialog.tsx",
-        "src/components/e3flux/E3ProfileForm.tsx",
-        "src/components/e3flux/useSolutionBook.ts",
-        "src/components/e3flux/e3SolutionText.ts",
-        "src/components/e3flux/E3SchemeTab.tsx",
-        "src/components/e3flux/E3SchemeList.tsx",
-        "src/components/e3flux/E3SchemeCanvas.tsx",
-        "src/components/e3flux/E3SchemeCard.tsx",
-        "src/components/e3flux/E3ClassMapPanel.tsx",
-        "src/components/e3flux/useSchemeData.ts",
-        "src/components/e3flux/useSchemeState.ts",
-        "src/components/e3flux/E3PlanQuestions.tsx",
+        "src/screens/E3Screen.tsx",
+        "src/components/e3/E3ProjectTable.tsx",
+        "src/components/e3/E3SolutionsTab.tsx",
+        "src/components/e3/E3SolutionsPanel.tsx",
+        "src/components/e3/E3SolutionDialog.tsx",
+        "src/components/e3/E3SolutionsImport.tsx",
+        "src/components/e3/E3FeaturesPanel.tsx",
+        "src/components/e3/E3RulesPanel.tsx",
+        "src/components/e3/E3DictionaryPanel.tsx",
+        "src/components/e3/E3SelectionPanel.tsx",
+        "src/components/e3/E3SelectionDialog.tsx",
+        "src/components/e3/E3ProfileForm.tsx",
+        "src/components/e3/useSolutionBook.ts",
+        "src/components/e3/e3SolutionText.ts",
+        "src/components/e3/E3SchemeTab.tsx",
+        "src/components/e3/E3SchemeList.tsx",
+        "src/components/e3/E3SchemeCanvas.tsx",
+        "src/components/e3/E3SchemeCard.tsx",
+        "src/components/e3/E3ClassMapPanel.tsx",
+        "src/components/e3/useSchemeData.ts",
+        "src/components/e3/useSchemeState.ts",
+        "src/components/e3/E3PlanQuestions.tsx",
         "server/e3Impact.ts",
-        "src/components/e3flux/E3ExportDialog.tsx",
-        "src/components/e3flux/E3ExportBar.tsx",
-        "src/components/e3flux/useE3Export.ts",
+        "src/components/e3/E3ExportDialog.tsx",
+        "src/components/e3/E3ExportBar.tsx",
+        "src/components/e3/useE3Export.ts",
         "e3/exportPlan.ts",
         "e3/exportCompare.ts",
         "e3/exportRun.ts",
@@ -110,9 +110,9 @@
         "e3/nodeState.ts",
         "e3/bridgeTypes.ts",
         "e3/sheetFormats.ts",
-        "src/components/catalog/E3AttributesPanel.tsx",
-        "src/components/catalog/E3AttributeDialog.tsx",
-        "src/components/catalog/E3AttributesImport.tsx",
+        "src/components/e3/E3AttributesPanel.tsx",
+        "src/components/e3/E3AttributeDialog.tsx",
+        "src/components/e3/E3AttributesImport.tsx",
         "e3/attributes.ts",
         "e3/attributeWorkbook.ts",
         "e3/solutions.ts",
@@ -794,11 +794,11 @@
       ]
     },
     {
-      "id": "e3flux.import-attributes",
-      "program": "e3flux",
+      "id": "e3.import-attributes",
+      "program": "e3",
       "label": "Загрузить справочник атрибутов E3 из Excel",
       "sources": [
-        "src/components/catalog/E3AttributesImport.tsx",
+        "src/components/e3/E3AttributesImport.tsx",
         "server/routes/e3Attributes.ts",
         "e3/attributes.ts"
       ],
@@ -828,7 +828,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В E3Flux загрузить «Список атрибутов» из Excel, проверить план, записать и отменить загрузку.",
+          "scenario": "В E3 загрузить «Список атрибутов» из Excel, проверить план, записать и отменить загрузку.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -836,11 +836,11 @@
       ]
     },
     {
-      "id": "e3flux.edit-attribute",
-      "program": "e3flux",
+      "id": "e3.edit-attribute",
+      "program": "e3",
       "label": "Настроить источник значения атрибута",
       "sources": [
-        "src/components/catalog/E3AttributeDialog.tsx",
+        "src/components/e3/E3AttributeDialog.tsx",
         "server/routes/e3Attributes.ts"
       ],
       "triggers": [
@@ -870,11 +870,11 @@
       ]
     },
     {
-      "id": "e3flux.download-project-attributes",
-      "program": "e3flux",
+      "id": "e3.download-project-attributes",
+      "program": "e3",
       "label": "Скачать атрибуты проекта в Excel",
       "sources": [
-        "src/components/e3flux/E3ProjectTable.tsx",
+        "src/components/e3/E3ProjectTable.tsx",
         "e3/attributeWorkbook.ts",
         "src/lib/e3Table.ts"
       ],
@@ -897,7 +897,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В E3Flux на проекте с оборудованием скачать Excel и открыть книгу.",
+          "scenario": "В E3 на проекте с оборудованием скачать Excel и открыть книгу.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -905,12 +905,12 @@
       ]
     },
     {
-      "id": "e3flux.import-solutions",
-      "program": "e3flux",
+      "id": "e3.import-solutions",
+      "program": "e3",
       "label": "Загрузить классификатор типовых решений из Excel",
       "sources": [
-        "src/components/e3flux/E3SolutionsImport.tsx",
-        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "src/components/e3/E3SolutionsImport.tsx",
+        "src/components/e3/E3SolutionsPanel.tsx",
         "server/routes/e3Solutions.ts",
         "e3/solutions.ts"
       ],
@@ -941,7 +941,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В E3Flux на вкладке «Типовые решения» загрузить классификатор из Excel, проверить план, записать и отменить загрузку.",
+          "scenario": "В E3 на вкладке «Типовые решения» загрузить классификатор из Excel, проверить план, записать и отменить загрузку.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -949,12 +949,12 @@
       ]
     },
     {
-      "id": "e3flux.edit-solution",
-      "program": "e3flux",
+      "id": "e3.edit-solution",
+      "program": "e3",
       "label": "Править или добавить типовое решение",
       "sources": [
-        "src/components/e3flux/E3SolutionDialog.tsx",
-        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "src/components/e3/E3SolutionDialog.tsx",
+        "src/components/e3/E3SolutionsPanel.tsx",
         "server/routes/e3Solutions.ts"
       ],
       "triggers": [
@@ -985,11 +985,11 @@
       ]
     },
     {
-      "id": "e3flux.download-solutions",
-      "program": "e3flux",
+      "id": "e3.download-solutions",
+      "program": "e3",
       "label": "Скачать каталог типовых решений в Excel",
       "sources": [
-        "src/components/e3flux/E3SolutionsPanel.tsx",
+        "src/components/e3/E3SolutionsPanel.tsx",
         "e3/solutionWorkbook.ts"
       ],
       "triggers": [
@@ -1012,7 +1012,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В E3Flux скачать каталог и загрузить скачанный файл обратно: план должен показать «без изменений».",
+          "scenario": "В E3 скачать каталог и загрузить скачанный файл обратно: план должен показать «без изменений».",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -1020,13 +1020,13 @@
       ]
     },
     {
-      "id": "e3flux.edit-features",
-      "program": "e3flux",
+      "id": "e3.edit-features",
+      "program": "e3",
       "label": "Править признаки, правила и обозначения каталога",
       "sources": [
-        "src/components/e3flux/E3FeaturesPanel.tsx",
-        "src/components/e3flux/E3RulesPanel.tsx",
-        "src/components/e3flux/E3DictionaryPanel.tsx",
+        "src/components/e3/E3FeaturesPanel.tsx",
+        "src/components/e3/E3RulesPanel.tsx",
+        "src/components/e3/E3DictionaryPanel.tsx",
         "server/routes/e3Solutions.ts"
       ],
       "triggers": [
@@ -1065,12 +1065,12 @@
       ]
     },
     {
-      "id": "e3flux.select-by-project",
-      "program": "e3flux",
+      "id": "e3.select-by-project",
+      "program": "e3",
       "label": "Подобрать типовые решения по позициям проекта",
       "sources": [
-        "src/components/e3flux/E3SelectionPanel.tsx",
-        "src/components/e3flux/E3SelectionDialog.tsx",
+        "src/components/e3/E3SelectionPanel.tsx",
+        "src/components/e3/E3SelectionDialog.tsx",
         "e3/solutionSelect.ts",
         "src/lib/e3Positions.ts"
       ],
@@ -1102,12 +1102,12 @@
       ]
     },
     {
-      "id": "e3flux.edit-profile",
-      "program": "e3flux",
+      "id": "e3.edit-profile",
+      "program": "e3",
       "label": "Задать профиль автоматизации проекта",
       "sources": [
-        "src/components/e3flux/E3ProfileForm.tsx",
-        "src/components/e3flux/E3SelectionPanel.tsx",
+        "src/components/e3/E3ProfileForm.tsx",
+        "src/components/e3/E3SelectionPanel.tsx",
         "server/routes/e3Solutions.ts"
       ],
       "triggers": [
@@ -1137,12 +1137,12 @@
       ]
     },
     {
-      "id": "e3flux.scheme-layout",
-      "program": "e3flux",
+      "id": "e3.scheme-layout",
+      "program": "e3",
       "label": "Разложить узлы установки на листе по ходу воздуха",
       "sources": [
-        "src/components/e3flux/E3SchemeTab.tsx",
-        "src/components/e3flux/E3SchemeCanvas.tsx",
+        "src/components/e3/E3SchemeTab.tsx",
+        "src/components/e3/E3SchemeCanvas.tsx",
         "e3/layout.ts",
         "e3/sheetFormats.ts"
       ],
@@ -1166,7 +1166,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "В E3Flux на вкладке «Схема» нажать «Разложить», перетащить блок и нажать «Разложить» ещё раз: перетащенный блок не двигается.",
+          "scenario": "В E3 на вкладке «Схема» нажать «Разложить», перетащить блок и нажать «Разложить» ещё раз: перетащенный блок не двигается.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -1174,12 +1174,12 @@
       ]
     },
     {
-      "id": "e3flux.scheme-list",
-      "program": "e3flux",
+      "id": "e3.scheme-list",
+      "program": "e3",
       "label": "Выбрать узлы схемы и посмотреть их состояние",
       "sources": [
-        "src/components/e3flux/E3SchemeList.tsx",
-        "src/components/e3flux/E3SchemeCard.tsx",
+        "src/components/e3/E3SchemeList.tsx",
+        "src/components/e3/E3SchemeCard.tsx",
         "e3/nodeState.ts"
       ],
       "triggers": [
@@ -1210,11 +1210,11 @@
       ]
     },
     {
-      "id": "e3flux.scheme-export-disabled",
-      "program": "e3flux",
+      "id": "e3.scheme-export-disabled",
+      "program": "e3",
       "label": "Выгрузка в E3 и демонстрация закрыты без настольной версии",
       "sources": [
-        "src/components/e3flux/E3SchemeTab.tsx",
+        "src/components/e3/E3SchemeTab.tsx",
         "e3/bridgeTypes.ts"
       ],
       "triggers": [
@@ -1236,11 +1236,11 @@
       ]
     },
     {
-      "id": "e3flux.edit-classmap",
-      "program": "e3flux",
+      "id": "e3.edit-classmap",
+      "program": "e3",
       "label": "Связать типы Flux с классами классификатора",
       "sources": [
-        "src/components/e3flux/E3ClassMapPanel.tsx",
+        "src/components/e3/E3ClassMapPanel.tsx",
         "server/routes/e3Solutions.ts"
       ],
       "triggers": [
@@ -1270,12 +1270,12 @@
       ]
     },
     {
-      "id": "e3flux.export",
-      "program": "e3flux",
+      "id": "e3.export",
+      "program": "e3",
       "label": "Выгрузить узлы схемы в проект E3 по плану",
       "sources": [
-        "src/components/e3flux/E3ExportDialog.tsx",
-        "src/components/e3flux/useE3Export.ts",
+        "src/components/e3/E3ExportDialog.tsx",
+        "src/components/e3/useE3Export.ts",
         "e3/exportPlan.ts",
         "e3/exportCompare.ts",
         "server/routes/e3Exports.ts"
@@ -1315,12 +1315,12 @@
       ]
     },
     {
-      "id": "e3flux.export-resume",
-      "program": "e3flux",
+      "id": "e3.export-resume",
+      "program": "e3",
       "label": "Продолжить или убрать прерванную выгрузку",
       "sources": [
-        "src/components/e3flux/E3ExportBar.tsx",
-        "src/components/e3flux/useE3Export.ts",
+        "src/components/e3/E3ExportBar.tsx",
+        "src/components/e3/useE3Export.ts",
         "e3/exportRun.ts",
         "server/routes/e3Exports.ts"
       ],
@@ -1359,11 +1359,11 @@
       ]
     },
     {
-      "id": "e3flux.export-queue",
-      "program": "e3flux",
+      "id": "e3.export-queue",
+      "program": "e3",
       "label": "Подождать, пока в проект E3 идёт другая выгрузка",
       "sources": [
-        "src/components/e3flux/useE3Export.ts",
+        "src/components/e3/useE3Export.ts",
         "server/routes/e3Exports.ts"
       ],
       "triggers": [
@@ -1393,12 +1393,12 @@
       ]
     },
     {
-      "id": "e3flux.resolve-reexport",
-      "program": "e3flux",
+      "id": "e3.resolve-reexport",
+      "program": "e3",
       "label": "Решить спорные случаи повторной выгрузки в окне плана",
       "sources": [
-        "src/components/e3flux/E3PlanQuestions.tsx",
-        "src/components/e3flux/E3ExportDialog.tsx",
+        "src/components/e3/E3PlanQuestions.tsx",
+        "src/components/e3/E3ExportDialog.tsx",
         "e3/exportCompare.ts",
         "e3/exportPlan.ts"
       ],
@@ -1429,11 +1429,11 @@
       ]
     },
     {
-      "id": "e3flux.scheme-saved",
-      "program": "e3flux",
+      "id": "e3.scheme-saved",
+      "program": "e3",
       "label": "Раскладка схемы хранится за проектом",
       "sources": [
-        "src/components/e3flux/useSchemeState.ts",
+        "src/components/e3/useSchemeState.ts",
         "server/routes/e3Solutions.ts"
       ],
       "triggers": [
@@ -1455,7 +1455,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Передвинуть блок, закрыть и открыть E3Flux на другом компьютере: блок стоит там же.",
+          "scenario": "Передвинуть блок, закрыть и открыть E3 на другом компьютере: блок стоит там же.",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]
@@ -1464,7 +1464,7 @@
     },
     {
       "id": "equipment.import-in-scheme-warning",
-      "program": "e3flux",
+      "program": "e3",
       "label": "Уведомление о позициях, уже стоящих в схеме КИП",
       "sources": [
         "server/e3Impact.ts",

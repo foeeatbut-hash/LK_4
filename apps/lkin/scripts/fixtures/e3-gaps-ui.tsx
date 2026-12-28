@@ -1,11 +1,11 @@
 /**
- * Стенд для проверки раздела «Нет данных»: целиком экран E3Flux, сервер подменён
+ * Стенд для проверки раздела «Нет данных»: целиком экран E3, сервер подменён
  * запросами в самом тесте. Проект выбран здесь же, до отрисовки.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import E3FluxScreen from '../../src/screens/E3FluxScreen';
+import E3Screen from '../../src/screens/E3Screen';
 import ModalProvider from '../../src/components/ModalProvider';
 import { PaneContext } from '../../src/lib/paneTitle';
 import { useStore } from '../../src/store/store';
@@ -17,7 +17,7 @@ useStore.setState({ activeProject: { id: 'p1', name: 'Тестовый прое�
 
 createRoot(document.getElementById('mount')!).render(
   <PaneContext.Provider value="win:e3-gaps-ui">
-    <MemoryRouter><div className="h-full"><E3FluxScreen /></div></MemoryRouter>
+    <MemoryRouter><div className="h-full"><E3Screen /></div></MemoryRouter>
     <ModalProvider />
   </PaneContext.Provider>,
 );

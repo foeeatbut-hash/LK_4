@@ -49,7 +49,7 @@ const SECTIONS: Array<[string, string, boolean]> = [
   ['Сотрудники', '/users', true],
   ['Мессенджер', '/chat', true],
   ['Почта', '/mail', true],
-  ['E3Flux', '/e3flux', true],
+  ['E3', '/e3', true],
   ['Проводник', '/explorer', true],
   ['Каталог', '/catalog', true],
   ['Бланки', '/blanks', true],

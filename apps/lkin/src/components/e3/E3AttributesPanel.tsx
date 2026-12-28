@@ -11,8 +11,8 @@ import { Undo2 } from 'lucide-react';
 import type { E3Attribute, E3AttributeBook, E3Plan } from '../../../e3/attributes';
 import { e3AttributesService as svc, E3VersionError, type E3ItemPatch } from '../../services/e3AttributesService';
 import { useToastStore } from '../../store/toastStore';
-import { Btn, Chip, Empty, Input, Select, confirmAsk } from './ui';
-import { FilterSeg, Seg, SectionHead, Toolbar } from '../ui';
+import { Btn, Chip, Empty, Input, Select, FilterSeg, Seg, SectionHead, Toolbar } from '../ui';
+import { confirmAsk } from './confirm';
 import { count } from '../../lib/plural';
 import E3AttributesByClass from './E3AttributesByClass';
 import E3AttributeDialog from './E3AttributeDialog';
@@ -28,7 +28,7 @@ const muted = 'text-slate-500 dark:text-slate-400';
 const cell = 'truncate max-w-[200px]';
 const when = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Переход из E3Flux «Нет данных»: структурно совпадает с E3Jump, но каталог от E3Flux не зависит */
+/** Переход из E3 «Нет данных»: структурно совпадает с E3Jump, но каталог от E3 не зависит */
 export interface AttributesJump { jump: { section?: string; id?: string; cls?: string } | null; done: () => void }
 
 export default function E3AttributesPanel({ rights, jump }: { rights: { edit: boolean; import: boolean }; jump?: AttributesJump }) {

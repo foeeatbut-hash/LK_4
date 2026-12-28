@@ -1,15 +1,15 @@
 import type { HandbookArticle } from './model';
 
 /**
- * Статья об E3Flux — программе для всего, что связано с E3.series.
- * Вкладки и кнопки сверены с src/screens/E3FluxScreen.tsx и
- * src/components/e3flux/* 20.12.2026.
+ * Статья об E3 — программе для всего, что связано с E3.series.
+ * Вкладки и кнопки сверены с src/screens/E3Screen.tsx и
+ * src/components/e3/* 20.12.2026.
  */
 export const E3_ARTICLES: HandbookArticle[] = [
   {
-    id: 'e3flux',
-    title: 'E3Flux',
-    route: '/e3flux',
+    id: 'e3',
+    title: 'E3',
+    route: '/e3',
     group: 'sections',
     lead: 'Всё для E3.series по оборудованию проекта: справочник атрибутов, книга атрибутов в Excel, каталог типовых решений и схема для выгрузки в E3.',
     why:

@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { attributesForClass, sourceFor, type E3Attribute } from '../../../e3/attributes';
 import { CLASSES, classTitle } from '../../../equipment/classes';
 import type { E3ItemPatch } from '../../services/e3AttributesService';
-import { Chip, Empty } from './ui';
+import { Chip, Empty } from '../ui';
 import E3ClassSourceDialog from './E3ClassSourceDialog';
 import { sourceText } from './e3AttributeText';
 

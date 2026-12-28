@@ -59,9 +59,9 @@ export async function notifyExporters(prisma: any, projectId: string, touched: S
     const total = [...projects.values()].reduce((a, b) => a + b, 0);
     const names = [...projects.keys()].map((id) => `«${byProject.get(id)![0].e3Name || 'проект E3'}»`).join(', ');
     await prisma.notification.create({ data: {
-      userId, category: 'ОБОРУДОВАНИЕ', targetRoute: '/e3flux',
+      userId, category: 'ОБОРУДОВАНИЕ', targetRoute: '/e3',
       title: `${total % 10 === 1 && total % 100 !== 11 ? 'Изменилась' : 'Изменились'} ${total} ${plural(total, 'позиция', 'позиции', 'позиций')}, выгруженн${total % 10 === 1 && total % 100 !== 11 ? 'ая' : 'ые'} в ${names}`,
-      body: 'Загрузка файлов в «Оборудование» задела позиции, которые уже стоят в схеме E3. Откройте E3Flux: они отмечены как изменившиеся после выгрузки.',
+      body: 'Загрузка файлов в «Оборудование» задела позиции, которые уже стоят в схеме E3. Откройте E3: они отмечены как изменившиеся после выгрузки.',
     } });
     made++;
   }

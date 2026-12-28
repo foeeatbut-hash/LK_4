@@ -13,7 +13,7 @@ import { e3SolutionsService as svc } from '../../services/e3SolutionsService';
 import { useToastStore } from '../../store/toastStore';
 import { count } from '../../lib/plural';
 import { Area, Btn, Dialog, Empty, Field, Input, SectionHead, Select, Toolbar } from '../ui';
-import { confirmAsk } from '../catalog/ui';
+import { confirmAsk } from './confirm';
 import { KIND_TITLES } from './e3SolutionText';
 import type { SolutionBookState } from './useSolutionBook';
 
