@@ -152,7 +152,7 @@ export default function ProjectsManagement() {
   const row = (p: Project) => {
     const working = activeProject?.id === p.id;
     return (
-      <button key={p.id} type="button" data-share-route="/projects" data-share-focus={`project:${p.id}`} data-share-label={`Проект: ${p.name}`}
+      <button key={p.id} type="button"
         aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => { void select(p.id); }}
         title={[p.name, p.customer && `Заказчик: ${p.customer}`, p.description].filter(Boolean).join('\n')} className="fx-li w-full text-left">
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${working ? 'bg-emerald-500' : 'bg-transparent'}`} aria-label={working ? 'в работе' : undefined} />

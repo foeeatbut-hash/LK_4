@@ -104,7 +104,6 @@ export function translateRibbon(caps: TranslateRibbonCaps): RibbonTab[] {
           weight: 100,
           organs: [
             { id: 'tr.seed', kind: 'big', label: 'Собрать словарь', icon: 'data', flux: true, hint: 'Взять пары названий из строк ВДР и типов документов стандарта' },
-            { id: 'tr.vdrFill', kind: 'label', label: 'Названия ВДР', icon: 'doc', flux: true, hint: 'Заполнить пустые английские названия в реестре документации' },
           ],
         },
       ],

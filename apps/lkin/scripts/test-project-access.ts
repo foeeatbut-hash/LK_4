@@ -1,5 +1,5 @@
 /**
- * Права на проекты, настройки, уведомления и группы чата — чистая логика.
+ * Права на проекты и настройки — чистая логика.
  *
  * Закрываем дефекты внешней проверки безопасности: состав проекта менял любой
  * вошедший, пустой состав и сбой проверки открывали закрытый проект, общие
@@ -12,7 +12,7 @@
 import {
   visibleByMembers, hiddenProjectIds, projectIdsOfRequest, malformedIdField, settingProjectOf, isRealProjectId, actorMay,
   judgeMembersChange, isTrustKey, isServerKey, validSettingKey, globalWriteRule,
-  bookmarksProjectOf, settingScope, mayEditGroup, ownerForNewGroup, isAdminActor,
+  bookmarksProjectOf, settingScope, isAdminActor,
 } from '../server/projectAccess';
 
 let ok = 0;
@@ -101,7 +101,6 @@ async function main() {
   eq('слишком длинный ключ', validSettingKey('a'.repeat(121)), false);
   eq('ключ вида equip_view:AHU проходит', validSettingKey('equip_view:AHU'), true);
   eq('закладки — общее право проекта', globalWriteRule('browser_bookmarks_p1'), { project: true });
-  eq('этапы закупки — право procurement.setup', globalWriteRule('procurement_templates'), { perm: 'procurement.setup' });
   eq('переключатель конфликтов — только администратор', globalWriteRule('equip_conflict_mode'), null);
   eq('проект из ключа закладок', bookmarksProjectOf('browser_bookmarks_p1'), 'p1');
 
@@ -111,17 +110,6 @@ async function main() {
   eq('свой userId — личная', settingScope('me', false, 'me'), { kind: 'personal', userId: 'me' });
   eq('чужой userId от сотрудника — своя', settingScope('me', false, 'other'), { kind: 'personal', userId: 'me' });
   eq('чужой userId от администратора — чужая', settingScope('adm', true, 'other'), { kind: 'personal', userId: 'other' });
-
-  console.log('Группы чата');
-  eq('владелец правит', mayEditGroup('o', false, 'o'), true);
-  eq('чужой не правит', mayEditGroup('x', false, 'o'), false);
-  eq('администратор правит любую', mayEditGroup('adm', true, 'o'), true);
-  eq('группа без владельца — не сотруднику', mayEditGroup('x', false, null), false);
-  eq('группа без владельца — администратору', mayEditGroup('adm', true, null), true);
-  eq('без личности не правит', mayEditGroup('', false, ''), false);
-  eq('владелец новой группы — создающий', ownerForNewGroup('me', false, 'other'), 'me');
-  eq('администратор назначает другого', ownerForNewGroup('adm', true, 'other'), 'other');
-  eq('администратор без выбора — сам', ownerForNewGroup('adm', true, ''), 'adm');
 
   console.log(fail ? `\nПровалено: ${fail}, пройдено: ${ok}` : `\nВсё в порядке: ${ok}`);
   process.exit(fail ? 1 : 0);

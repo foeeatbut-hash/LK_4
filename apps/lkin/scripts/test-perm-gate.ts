@@ -7,7 +7,7 @@
  *    умолчанию» отвечает 403 всем, кроме администратора — набор это ловит,
  *    пока ни один сотрудник на это не наткнулся.
  * 2. Новые правила (E4, E6, E11, E-new, R2S-1, R2S-4,
- *    R2S-5, R2S-9, M6): без права — отказ, с правом — проходит. Право
+ *    R2S-5): без права — отказ, с правом — проходит. Право
  *    считается так же, как в окне (can из src/lib/permissions.ts): от должности
  *    и лично. Так проверяется и то, что кнопка у человека с правом проходит шлюз.
  * 3. Неизвестная запись закрыта, чтение открыто.
@@ -46,7 +46,6 @@ const unresolved: string[] = [];
 // Маршруты, которые регистрируются в цикле по списку действий: путь в коде — шаблон
 const LOOPS: Record<string, string[]> = {
   '/api/feedback/reports/:id/${action}': ['module-routing', 'module-known'],
-  '/api/equipment/projects/:projectId/catalog-classes/${action}': ['plan', 'apply', 'undo'],
 };
 for (const file of files) {
   const src = fs.readFileSync(path.join(root, file), 'utf8');
@@ -72,7 +71,7 @@ for (const file of files) {
 const sample = (p: string) => p.toLowerCase().replace(/:[a-z0-9_]+\??/g, 'x1').replace(/\*/g, 'x1').replace(/\/+$/, '');
 
 check('все пути маршрутов записи прочитаны', unresolved.length === 0, unresolved);
-check('маршрутов записи найдено столько, сколько ожидается (больше 350)', routes.length > 350, routes.length);
+check('маршрутов записи найдено столько, сколько ожидается (больше 200)', routes.length > 200, routes.length);
 const denied = routes.filter(r => gateVerdict(r.method, sample(r.path), {}).kind === 'deny');
 check('каждый маршрут записи — в правиле или в явном исключении', denied.length === 0,
   denied.map(r => `${r.method} ${r.path} (${r.where})`));
@@ -84,7 +83,7 @@ check('у каждого правила есть название права д�
 
 // ── 2. Новые правила: без права — отказ, с правом — проходит ──
 const ALL_OFF = ['equipment.manage', 'equipment.import', 'tags.manage', 'dictionaries.manage', 'files.upload',
-  'files.delete', 'tags.rules', 'project.manage', 'builder.edit'];
+  'files.delete', 'tags.rules', 'project.manage'];
 const offMap = Object.fromEntries(ALL_OFF.map(f => [f, { enabled: false, until: null }]));
 const userWith = (perms: string[], from: 'role' | 'personal'): PermUser => {
   const on = Object.fromEntries(perms.map(f => [f, { enabled: true, until: null }]));
@@ -105,12 +104,9 @@ const cases: Array<{ id: string; method: string; route: string; perms: string[];
   { id: 'R2S-1', method: 'DELETE', route: '/api/projects/null/trash', perms: ['files.delete'] },
   { id: 'R2S-5', method: 'POST', route: '/api/desktop/move', perms: ['files.upload'] },
   { id: 'R2S-5', method: 'POST', route: '/api/desktop/folder', perms: ['files.upload'] },
-  { id: 'M6', method: 'POST', route: '/api/modules/attach', perms: ['files.upload'] },
   { id: 'R2S (переименование)', method: 'PATCH', route: '/api/files/f1', perms: ['files.upload'] },
   { id: 'R2S (переименование)', method: 'PATCH', route: '/api/folders/f1', perms: ['files.upload'] },
   { id: 'E6', method: 'PUT', route: '/api/projects/p1/tag-board/settings', perms: ['tags.rules'] },
-  { id: 'R2S-9', method: 'POST', route: '/api/insight/mute', perms: ['project.manage'] },
-  { id: 'R2S-9', method: 'POST', route: '/api/import-profiles', perms: ['builder.edit'] },
 ];
 for (const c of cases) {
   const label = `${c.id}: ${c.method} ${c.route}`;
@@ -128,8 +124,6 @@ check('правило с хвостовым слешем', permRuleFor('POST', '
 check('R2S-4: план книги E3 без права', passes(userWith([], 'role'), 'POST', '/api/projects/p1/e3-attribute-upload/plan'));
 // C6 и R2S-8 — вопросы к владельцу: поведение прежнее
 check('C6: распаковка архива пока без «Загрузки файлов»', writeExemptionFor('POST', '/api/archives/a1/extract')?.kind === 'вопрос');
-check('C6: «Вложение → в Проводник» пока без «Загрузки файлов»', writeExemptionFor('POST', '/api/mail/attachments/a1/to-explorer')?.kind === 'вопрос');
-check('R2S-8: выпуск ревизии Офиса оставлен как был', writeExemptionFor('POST', '/api/office/revisions/f1/issue')?.kind === 'вопрос');
 
 // ── 3. Закрыто по умолчанию ──
 check('неизвестная запись закрыта', gateVerdict('POST', '/api/something/new').kind === 'deny');
@@ -137,7 +131,7 @@ check('неизвестный DELETE закрыт', gateVerdict('DELETE', '/api/
 check('чтение по неизвестному адресу открыто таблицей (видимость проверяют стражи)', gateVerdict('GET', '/api/something/new').kind === 'exempt');
 check('RPC Проводника: чтение без права', passes(userWith([], 'role'), 'POST', '/api/explorer/rpc', { action: 'list' }));
 check('RPC Проводника: удаление — по праву удаления', !passes(userWith(['files.upload'], 'role'), 'POST', '/api/explorer/rpc', { action: 'trash' }));
-check('своё: мессенджер и заметки без отдельного права', passes(userWith([], 'role'), 'POST', '/api/chat/messages') && passes(userWith([], 'role'), 'PATCH', '/api/notes/n1'));
+check('своё: уведомления и рабочий стол без отдельного права', passes(userWith([], 'role'), 'POST', '/api/notifications/read') && passes(userWith([], 'role'), 'PUT', '/api/shell/windows'));
 check('исключение не перехватывает правило: архивы — вопрос, но /api/files — правило', permRuleFor('POST', '/api/files')?.perm === 'files.upload');
 
 if (failed) {

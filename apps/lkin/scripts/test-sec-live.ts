@@ -70,7 +70,7 @@ async function main() {
     user('sec-eng', 'ENGINEER_VENT', off('equipment.manage', 'files.upload', 'files.delete', 'log.view'), { email: 'eng@example.invalid', birthDate: '1990-03-07T00:00:00.000Z' });
     user('sec-lead', 'SEC_LEAD', '{}', { positionCode: 'SEC_LEAD' });
     user('sec-admin', 'ADMIN', JSON.stringify({ 'admin.users.manage': { enabled: true, until: null } }));
-    user('sec-admin-plain', 'ADMIN', '{}');
+    user('sec-admin-plain', 'ADMIN', off('admin.users.manage'));
     user('sec-admin-noproj', 'ADMIN', JSON.stringify({ 'admin.projects.manage': { enabled: false, until: null } }));
     user('test.engineer', 'ENGINEER_VENT');
     db.prepare('INSERT INTO "Project" (id, name) VALUES (?, ?)').run('sec-p', 'Проект SEC');
@@ -91,12 +91,9 @@ async function main() {
     check('то же у администратора проходит шлюз (дальше 404)', (await call(admin, 'POST', '/api/sec-test/not-in-table', {})).status === 404);
     check('в журнале запуска видно, какой маршрут закрыт', /запись закрыта по умолчанию: POST \/api\/sec-test\/not-in-table/.test(output));
     check('чтение по неизвестному адресу шлюз не закрывает', (await call(eng, 'GET', '/api/sec-test/not-in-table')).status !== 403);
-    check('своё (заметки) без отдельного права проходит', (await call(eng, 'POST', '/api/notes', { title: 'x', content: 'y' })).status !== 403);
+    check('своё (уведомления) без отдельного права проходит', (await call(eng, 'POST', '/api/notifications/read', {})).status !== 403);
 
     // ── Новые правила: без права — 403, с правом от должности — проходит ──
-    const delSys = await call(eng, 'DELETE', '/api/systems/no-such-system');
-    check('E1: удалить установку без права — 403', delSys.status === 403 && delSys.body.feature === 'equipment.manage', delSys);
-    check('E1: с правом от должности шлюз пропускает', (await call(lead, 'DELETE', '/api/systems/no-such-system')).status !== 403);
     check('E-new2: общий список категорий без права — 403', (await call(eng, 'POST', '/api/equipment/categories', { categories: [] })).status === 403);
     const trash = await call(eng, 'DELETE', '/api/projects/null/trash');
     check('R2S-1: «Очистить корзину» без права удаления — 403', trash.status === 403 && trash.body.feature === 'files.delete', trash);

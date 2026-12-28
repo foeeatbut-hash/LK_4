@@ -93,46 +93,6 @@ export function EquipmentAppIcon(props: FluxAppIconProps) {
   );
 }
 
-/** 5. Справочник (`/directory`) */
-export function DirectoryAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <rect x="3.5" y="7.2" width="25" height="18.6" rx="1.8" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.15" />
-      <path d="M5 6c3.8 0 8.2.7 11 2.4V25c-2.8-1.6-7.2-2.2-11-2.2z" fill="#f8fafc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M27 6c-3.8 0-8.2.7-11 2.4V25c2.8-1.6 7.2-2.2 11-2.2z" fill="#dbe6f0" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M7.6 10.5c2.2.1 4.4.5 6.2 1.3M7.6 13.3c2.2.1 4.4.5 6.2 1.3M7.6 16.1c2.2.1 4.4.5 6.2 1.3" stroke="#10b981" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M24.4 10.5c-2.2.1-4.4.5-6.2 1.3M24.4 13.3c-2.2.1-4.4.5-6.2 1.3M24.4 16.1c-2.2.1-4.4.5-6.2 1.3" stroke="#10b981" strokeWidth="1.2" strokeLinecap="round" />
-    </SvgBox>
-  );
-}
-
-/** 6. Менеджмент (`/management`) */
-export function ManagementAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <path d="M12 8.2V5.8A1.6 1.6 0 0 1 13.6 4.2h4.8A1.6 1.6 0 0 1 20 5.8v2.4" stroke="#475569" strokeWidth="1.5" strokeLinecap="round" />
-      <rect x="4" y="8.2" width="24" height="18.2" rx="2.4" fill="#94a3b8" stroke="#475569" strokeWidth="1.25" />
-      <path d="M16 8.2h9.6a2.4 2.4 0 0 1 2.4 2.4V24a2.4 2.4 0 0 1-2.4 2.4H11z" fill="#7c8ea3" />
-      <path d="M4 10.6A2.4 2.4 0 0 1 6.4 8.2h19.2A2.4 2.4 0 0 1 28 10.6v4.6a2.2 2.2 0 0 1-2.2 2.2H6.2A2.2 2.2 0 0 1 4 15.2z" fill="#b4c3d2" stroke="#475569" strokeWidth="1.2" />
-      <rect x="4" y="8.2" width="24" height="18.2" rx="2.4" stroke="#475569" strokeWidth="1.25" />
-      <rect x="9.6" y="15.2" width="2.8" height="4.2" rx="0.7" fill="#f5d06f" stroke="#475569" strokeWidth="1.05" />
-      <rect x="19.6" y="15.2" width="2.8" height="4.2" rx="0.7" fill="#f5d06f" stroke="#475569" strokeWidth="1.05" />
-    </SvgBox>
-  );
-}
-
-/** Документооборот (`/docflow`) */
-export function DocflowAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <path d="M4 8a2 2 0 0 1 2-2h6l2.2 2.4H26a2 2 0 0 1 2 2v14.2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M8 10.5h10l3 3v10.2H8z" fill="#f8fafc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M18 10.5v3h3M10.5 16h7M10.5 19h5" stroke="#64748b" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M18.5 22.8l2.1-2.1a2.4 2.4 0 0 1 3.4 3.4l-2.1 2.1M23.5 20.2l-2.1 2.1a2.4 2.4 0 0 1-3.4-3.4l2.1-2.1" stroke="#0f9f8d" strokeWidth="1.7" strokeLinecap="round" />
-    </SvgBox>
-  );
-}
-
 /** Заявки (`/requests`): лист заявки во входящем лотке */
 export function RequestsAppIcon(props: FluxAppIconProps) {
   return (
@@ -154,25 +114,6 @@ export function SelectionAppIcon(props: FluxAppIconProps) {
         <path key={a} transform={`rotate(${a} 13.5 13.5)`} d="M13.5 12c-2.6-1.4-2.8-4.6-.2-5.7 2.4-.6 3.6 2.6.2 5.7z" fill="#10b981" stroke="#0f766e" strokeWidth="0.9" strokeLinejoin="round" />
       ))}
       <circle cx="13.5" cy="13.5" r="1.7" fill="#f8fafc" stroke="#475569" strokeWidth="1.1" />
-    </SvgBox>
-  );
-}
-
-/** 7. Конструктор (`/builder`) */
-export function BuilderAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      {/* Верхний левый синий модуль */}
-      <path d="M5 8.5h8.5v3a1.5 1.5 0 0 1 0 3v2H5z" fill="#93c5fd" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      {/* Нижний левый и правый изумрудные модули */}
-      <path d="M5 16.5h8.5v9.5H5z" fill="#86efac" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M13.5 16.5h9.5v9.5h-9.5v-3.2a1.5 1.5 0 0 0 0-3.1z" fill="#6ee7b7" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      {/* Отдельный верхний правый подключаемый модуль */}
-      <path d="M19.5 5h7.5v8.2h-7.5v-2.6a1.4 1.4 0 0 1 0-2.8z" fill="#7dd3fc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <circle cx="7.2" cy="10.6" r="0.65" fill="#475569" />
-      <circle cx="7.2" cy="23.8" r="0.65" fill="#475569" />
-      <circle cx="20.8" cy="23.8" r="0.65" fill="#475569" />
-      <circle cx="24.8" cy="7.2" r="0.65" fill="#475569" />
     </SvgBox>
   );
 }
@@ -231,22 +172,6 @@ export function ExplorerAppIcon({ size, className = '' }: FluxAppIconProps) {
   return <FileIcon kind="folder" size={resolveIconSize(size, className)} className={className} />;
 }
 
-/** 12. Flux Guide (`/guide`) */
-export function GuideAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <rect x="3.5" y="7.2" width="25" height="18.6" rx="1.8" fill="#94a3b8" stroke="#475569" strokeWidth="1.15" />
-      <path d="M5 6c3.8 0 8.2.7 11 2.4V25c-2.8-1.6-7.2-2.2-11-2.2z" fill="#f8fafc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M27 6c-3.8 0-8.2.7-11 2.4V25c2.8-1.6 7.2-2.2 11-2.2z" fill="#e2e8f0" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      {/* Строки руководства слева */}
-      <path d="M7.5 10h6M7.5 12.6h6M7.5 15.2h6M7.5 17.8h6M7.5 20.4h4.2" stroke="#64748b" strokeWidth="1.1" strokeLinecap="round" />
-      {/* Янтарная закладка и изумрудная волна Flux справа */}
-      <path d="M20.2 5.8h3.4v7.6l-1.7-1.4-1.7 1.4z" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.05" strokeLinejoin="round" />
-      <path d="M18.6 19.8c1.2-1.8 2.6-1.8 3.6 0s2.4 1.8 3.6 0" stroke="#059669" strokeWidth="1.5" strokeLinecap="round" />
-    </SvgBox>
-  );
-}
-
 /** 13. Переводчик (`/translate`) */
 export function TranslateAppIcon(props: FluxAppIconProps) {
   return (
@@ -270,58 +195,6 @@ export function BrowserAppIcon(props: FluxAppIconProps) {
       <ellipse cx="16" cy="16" rx="5.4" ry="12" stroke="#334155" strokeWidth="1.15" />
       <path d="M16 4v24M4 16h24M6 10.5c3 1.4 6.3 2.1 10 2.1s7-.7 10-2.1M6 21.5c3-1.4 6.3-2.1 10-2.1s7 .7 10 2.1" stroke="#334155" strokeWidth="1.1" />
       <circle cx="16" cy="16" r="12" stroke="#334155" strokeWidth="1.25" />
-    </SvgBox>
-  );
-}
-
-/** 15. Календарь (`/calendar`) */
-export function CalendarAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <rect x="4.5" y="6.5" width="23" height="21" rx="2.8" fill="#f8fafc" stroke="#475569" strokeWidth="1.25" />
-      <path d="M18 27.5h6.7a2.8 2.8 0 0 0 2.8-2.8V11.8L14 27.5z" fill="#dce5ef" />
-      <path d="M4.5 9.3A2.8 2.8 0 0 1 7.3 6.5h17.4a2.8 2.8 0 0 1 2.8 2.8v3H4.5z" fill="#10b981" stroke="#475569" strokeWidth="1.2" />
-      <rect x="4.5" y="6.5" width="23" height="21" rx="2.8" stroke="#475569" strokeWidth="1.25" />
-      <rect x="9.5" y="4.2" width="2.4" height="4.6" rx="1.1" fill="#cbd5e1" stroke="#475569" strokeWidth="1.1" />
-      <rect x="20.1" y="4.2" width="2.4" height="4.6" rx="1.1" fill="#cbd5e1" stroke="#475569" strokeWidth="1.1" />
-      <circle cx="14.2" cy="16" r="1.05" fill="#10b981" />
-      <circle cx="17.8" cy="16" r="1.05" fill="#f59e0b" />
-      <circle cx="21.4" cy="16" r="1.05" fill="#64748b" />
-      <circle cx="10.6" cy="19.6" r="1.05" fill="#10b981" />
-      <circle cx="14.2" cy="19.6" r="1.05" fill="#10b981" />
-      <circle cx="17.8" cy="19.6" r="1.05" fill="#64748b" />
-      <circle cx="21.4" cy="19.6" r="1.05" fill="#64748b" />
-      <circle cx="10.6" cy="23.2" r="1.05" fill="#64748b" />
-      <circle cx="14.2" cy="23.2" r="1.05" fill="#64748b" />
-      <circle cx="17.8" cy="23.2" r="1.05" fill="#64748b" />
-      <circle cx="21.4" cy="23.2" r="1.05" fill="#64748b" />
-    </SvgBox>
-  );
-}
-
-/** 16. Мессенджер (`/chat`) */
-export function ChatAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      {/* Заднее синее облачко */}
-      <path d="M12.5 11.2h13.2a2.2 2.2 0 0 1 2.2 2.2v9a2.2 2.2 0 0 1-2.2 2.2h-2.1v3.2l-3.6-3.2h-7.5a2.2 2.2 0 0 1-2.2-2.2v-9a2.2 2.2 0 0 1 2.2-2.2z" fill="#7dd3fc" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      {/* Переднее светлое облачко с диагональной тенью */}
-      <path d="M6.2 5.5h14.6a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1-2.2 2.2H11.4l-3.8 3.4v-3.4H6.2A2.2 2.2 0 0 1 4 17.3V7.7a2.2 2.2 0 0 1 2.2-2.2z" fill="#f8fafc" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-      <path d="M13 19.5h7.8a2.2 2.2 0 0 0 2.2-2.2V7.7L11 19.5z" fill="#dbe6f0" />
-      <path d="M6.2 5.5h14.6a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1-2.2 2.2H11.4l-3.8 3.4v-3.4H6.2A2.2 2.2 0 0 1 4 17.3V7.7a2.2 2.2 0 0 1 2.2-2.2z" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-      <path d="M8.2 10.5h10.2M8.2 14h6.8" stroke="#64748b" strokeWidth="1.3" strokeLinecap="round" />
-    </SvgBox>
-  );
-}
-
-/** 17. Почта (`/mail`) */
-export function MailAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <rect x="3.5" y="7" width="25" height="18" rx="2.2" fill="#94a3b8" stroke="#475569" strokeWidth="1.25" />
-      <path d="M4.2 24.2l8.5-7.6M27.8 24.2l-8.5-7.6" stroke="#475569" strokeWidth="1.15" strokeLinecap="round" />
-      <path d="M4.2 7.8L16 17l11.8-9.2A2 2 0 0 0 26.3 7H5.7a2 2 0 0 0-1.5.8z" fill="#bae6fd" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round" />
-      <rect x="3.5" y="7" width="25" height="18" rx="2.2" stroke="#475569" strokeWidth="1.25" />
     </SvgBox>
   );
 }
@@ -425,19 +298,14 @@ export function BlanksAppIcon(props: FluxAppIconProps) {
 }
 
 export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconProps>> = {
-  '/': HomeAppIcon,
   '/projects': ProjectsAppIcon,
   '/registry': RegistryAppIcon,
   '/equipment': EquipmentAppIcon,
   '/windows-file': DocAppIcon,
-  '/directory': DirectoryAppIcon,
-  '/management': ManagementAppIcon,
-  '/docflow': DocflowAppIcon,
   '/requests': RequestsAppIcon,
   '/selection': SelectionAppIcon,
   '/blanks': BlanksAppIcon,
   '/blank-template': BlanksAppIcon,
-  '/builder': BuilderAppIcon,
   '/catalog': CatalogAppIcon,
   '/e3flux': E3FluxAppIcon,
   '/archives': ArchivesAppIcon,
@@ -451,12 +319,8 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/pdf': PdfAppIcon,
   '/office/pdf': PdfAppIcon,
   '/office-pdf': PdfAppIcon,
-  '/guide': GuideAppIcon,
   '/translate': TranslateAppIcon,
-  '/calendar': CalendarAppIcon,
   '/notes': NotesAppIcon,
-  '/chat': ChatAppIcon,
-  '/mail': MailAppIcon,
   '/feedback': FeedbackAppIcon,
   '/settings': SettingsAppIcon,
   '/logs': LogsAppIcon,

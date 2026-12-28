@@ -83,8 +83,6 @@ async function main() {
     check('действие над тегами без права tags.manage — 403', noMark.status === 403 && noMark.body.feature === 'tags.manage', noMark);
     check('с правом tags.manage действие принято', (await call(granted, 'POST', board, mark)).status === 200);
     check('непонятное действие — 400, а не 500', (await call(granted, 'POST', board, { action: { kind: 'нет' } })).status === 400);
-    check('снятие конфликта без права equipment.manage — 403', (await call(denied, 'POST', '/api/components/nope/resolve-conflict', {})).status === 403);
-    check('с правом: несуществующий компонент — 404, а не 500', (await call(granted, 'POST', '/api/components/nope/resolve-conflict', {})).status === 404);
 
     // ── Самоправка администратора и смена своего пароля (52, 53) ──
     const rename = await call(admin2, 'PUT', '/api/users/rv-admin2', { name: 'Админ Второй' });

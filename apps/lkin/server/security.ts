@@ -108,73 +108,11 @@ export function blockPrivateBuildFiles(req: Request, res: Response, next: NextFu
 export const FILE_SANDBOX_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
 const isPdfType = (type: string) => /^application\/pdf\b/i.test(type);
-const isPdfPath = (filePath: string) => /\.pdf$/i.test(filePath);
 
 export function hardenFileResponse(res: Response, contentType?: string) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const type = contentType || String(res.getHeader('Content-Type') || '');
   if (!isPdfType(type)) res.setHeader('Content-Security-Policy', FILE_SANDBOX_CSP);
-}
-
-/**
- * Раздача папок с файлами пользователей (express.static). Content-Type в
- * setHeaders ещё не выставлен, поэтому решаем по имени: всё, кроме .pdf, — в
- * песочнице.
- */
-export const staticUploadOptions = {
-  setHeaders: (res: Response, filePath: string) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (!isPdfPath(filePath)) res.setHeader('Content-Security-Policy', FILE_SANDBOX_CSP);
-  },
-};
-
-// ── Подписанные ссылки на файлы ─────────────────────────────────────────────
-//
-// Вложение чата открывается во внешнем браузере — туда токен входа не
-// передать. Раньше адрес вложения был открыт всем, кто его знал, навсегда.
-// Теперь сервер выдаёт ссылку на несколько минут, и только участнику
-// переписки. Подпись — HMAC тем же секретом сервера, что и у токена сессии.
-let linkSecret = '';
-export function setLinkSecret(secret: string) { linkSecret = String(secret || ''); }
-
-const LINK_TTL_MS = 10 * 60 * 1000;
-
-const linkMac = (pathname: string, exp: number) =>
-  crypto.createHmac('sha256', linkSecret).update(`link|${pathname}|${exp}`).digest('base64url');
-
-export function signLink(pathname: string, now = Date.now()): string {
-  if (!linkSecret) throw new Error('секрет подписи ссылок не задан');
-  // Подпись берётся по пути без query, а проверка видит именно путь: подписанный
-  // адрес с «?» никогда бы не прошёл проверку
-  if (pathname.includes('?') || pathname.includes('#')) throw new Error('путь для подписи ссылки не должен содержать query');
-  const exp = now + LINK_TTL_MS;
-  return `${pathname}?s=${exp}.${linkMac(pathname, exp)}`;
-}
-
-export function linkValid(pathname: string, s: unknown, now = Date.now()): boolean {
-  if (!linkSecret) return false;
-  const [expRaw, mac] = String(s || '').split('.');
-  const exp = Number(expRaw);
-  if (!mac || !Number.isFinite(exp) || exp < now || exp > now + LINK_TTL_MS + 60000) return false;
-  const want = Buffer.from(linkMac(pathname, exp));
-  const got = Buffer.from(mac);
-  return want.length === got.length && crypto.timingSafeEqual(want, got);
-}
-
-/**
- * Вход к вложениям чата — только по подписанной ссылке.
- *
- * Токен входа сюда не годится: он говорит, КТО пришёл, но не что этот человек
- * участвует в переписке, — и с ним любой вошедший забирал чужое вложение по
- * номеру. Ссылку выдаёт /api/chat/file-link после проверки участия, и путь в
- * ней подписан целиком, с /chat_files.
- */
-export function chatFileGate() {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const pathname = (req.baseUrl || '') + req.path;
-    if (linkValid(pathname, req.query.s)) return next();
-    res.status(401).json({ error: 'Ссылка на файл устарела. Откройте вложение из чата заново.' });
-  };
 }
 
 // ── Ограничение попыток входа ───────────────────────────────────────────────

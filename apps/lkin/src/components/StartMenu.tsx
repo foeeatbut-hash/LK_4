@@ -20,7 +20,7 @@ import { useStore } from '../store/store';
 import { rememberSectionUse } from '../store/workspaceStore';
 import { useWindowStore } from '../store/windowStore';
 import { useDesktopStore } from '../store/desktopStore';
-import { useInsightStore } from '../store/insightStore';
+import { usePaletteStore } from '../store/paletteStore';
 import { hasAdminRole } from '../lib/permissions';
 import { groupSections, countFound, pinnedTiles, stepFocus } from '../lib/startMenu';
 import FileBadge from './ui/FileBadge';
@@ -47,7 +47,7 @@ export default function StartMenu({ onClose: closeNow, displayId }: { onClose: (
   const setUser = useStore((s) => s.setUser);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
-  const togglePalette = useInsightStore((s) => s.togglePalette);
+  const togglePalette = usePaletteStore((s) => s.togglePalette);
   const addToast = useToastStore((s) => s.addToast);
   const navigate = useNavigate();
   const apps = useDesktopStore((s) => s.apps);
@@ -144,16 +144,6 @@ export default function StartMenu({ onClose: closeNow, displayId }: { onClose: (
   // оконной оболочке нажатие в Пуске не открывало ничего
   const go = (path: string) => { rememberSectionUse(path); navigate(path); onClose(); };
 
-  /**
-   * Открыть Главную окном.
-   *
-   * Обычным переходом её не открыть намеренно: «/» — начальный адрес
-   * программы, и оболочка на него окон не заводит (иначе окно всплывало бы
-   * само после каждого входа и перезапуска, а закрыть его насовсем было бы
-   * нельзя). Но нажатие по кнопке «Главная» — это как раз просьба, сказанная
-   * вслух, и отвечать на неё надо окном.
-   */
-  const openHome = () => { rememberSectionUse('/'); useWindowStore.getState().open('/'); onClose(); };
   const iconOf = (path: string) => SECTIONS.find((s) => s.path === path)?.icon;
   const titleOf = (path: string) => SECTIONS.find((s) => s.path === path)?.title || path;
 
@@ -385,20 +375,6 @@ export default function StartMenu({ onClose: closeNow, displayId }: { onClose: (
             {user?.role === 'OWNER' ? 'Владелец Flux' : isAdmin ? 'Администратор' : 'Сотрудник'}
           </span>
         </span>
-        {/* Главная — в подвале, рядом с Параметрами.
-            Раздел «смешанной» области в группы Пуска не попадает, и это верно:
-            он не про выбор области. Но в подвал его при этом никто не положил,
-            а на столе и на панели задач по умолчанию его тоже нет. Выходило,
-            что сводка по проекту существует, а открыть её человеку нечем —
-            обход разделов упёрся в это первым же шагом */}
-        <button
-          type="button" onClick={openHome} title="Главная — сводка по проекту"
-          style={{ width: FOOT_BTN, height: FOOT_BTN }}
-          className="rounded-lg cursor-pointer flex items-center justify-center text-slate-500
-                     hover:bg-slate-200 dark:hover:bg-slate-850 transition-colors"
-        >
-          <Home className="w-4 h-4" />
-        </button>
         <button
           type="button" onClick={toggleTheme} title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
           style={{ width: FOOT_BTN, height: FOOT_BTN }}

@@ -26,12 +26,11 @@ const S: TaskbarSource[] = [
   { path: '/registry', title: 'Теги', pinned: true },
   { path: '/equipment', title: 'Оборудование', pinned: true },
   { path: '/explorer', title: 'Проводник', pinned: true },
-  { path: '/mail', title: 'Почта', pinned: true, badge: 'mail' },
-  { path: '/chat', title: 'Чат', badge: 'chat' },
+  { path: '/feedback', title: 'Замечания', pinned: true, badge: 'feedback' },
   { path: '/notes', title: 'Блокнот' },
   { path: '/users', title: 'Сотрудники', adminOnly: true },
 ];
-const NONE = { mail: 0, chat: 0, feedback: 0 };
+const NONE = { feedback: 0 };
 
 console.log('Состав панели');
 {
@@ -122,13 +121,11 @@ console.log('Переполнение');
 
 console.log('Счётчики');
 {
-  check('почта берёт своё число', badgeCount('mail', { mail: 3, chat: 9, feedback: 4 }) === 3);
-  check('чат берёт своё число', badgeCount('chat', { mail: 3, chat: 9, feedback: 4 }) === 9);
-  check('обращения берут своё число', badgeCount('feedback', { mail: 3, chat: 9, feedback: 4 }) === 4);
-  check('без источника счётчика нет', badgeCount(undefined, { mail: 3, chat: 9, feedback: 4 }) === 0);
-  check('отрицательное не показываем', badgeCount('mail', { mail: -2, chat: 0, feedback: 0 }) === 0);
-  const v = buildTaskbar(S, { open: [], activePath: '/', counts: { mail: 4, chat: 0, feedback: 0 } });
-  check('счётчик доехал до кнопки', v.buttons.find((b) => b.path === '/mail')?.badge === 4);
+  check('обращения берут своё число', badgeCount('feedback', { feedback: 4 }) === 4);
+  check('без источника счётчика нет', badgeCount(undefined, { feedback: 4 }) === 0);
+  check('отрицательное не показываем', badgeCount('feedback', { feedback: -2 }) === 0);
+  const v = buildTaskbar(S, { open: [], activePath: '/', counts: { feedback: 4 } });
+  check('счётчик доехал до кнопки', v.buttons.find((b) => b.path === '/feedback')?.badge === 4);
   check('у Проводника счётчика нет', v.buttons.find((b) => b.path === '/explorer')?.badge === 0);
   check('трёхзначное сворачивается', badgeLabel(128) === '99+');
   check('двузначное остаётся как есть', badgeLabel(42) === '42');
@@ -152,14 +149,14 @@ console.log('Часы и срок');
 console.log('Реестр разделов');
 {
   const pinned = SECTIONS.filter((s) => s.pinned);
-  check('закреплены четыре самостоятельные программы', pinned.length === 4, pinned.map((s) => s.path));
+  check('закреплены три рабочие программы', pinned.length === 3, pinned.map((s) => s.path));
   check('закреплённое не помечено adminOnly', pinned.every((s) => !s.adminOnly));
   check('у всех закреплённых есть значок', pinned.every((s) => !!s.icon));
   const badged = SECTIONS.filter((s) => s.badge);
   // Красный кружок означает «надо разобрать». Он есть там, где человек кому-то
   // должен ответить: письмо, сообщение, обращение, — и больше нигде
   check('счётчики только там, где ждут ответа',
-    badged.map((s) => s.path).sort().join(',') === '/chat,/feedback,/mail', badged.map((s) => s.path));
+    badged.map((s) => s.path).sort().join(',') === '/feedback', badged.map((s) => s.path));
   const v = buildTaskbar(SECTIONS as any, { open: [], activePath: '/', counts: NONE });
   check('настоящий реестр даёт компактные кнопки значков', v.visible.length === v.buttons.length, v.buttons.length);
 }
@@ -180,15 +177,15 @@ console.log('Тесная панель');
 
 console.log('Метка запуска: открыта, активна, свёрнута');
 {
-  const v = buildTaskbar(S, { open: ['/registry', '/mail', '/notes'], activePath: '/registry', counts: NONE, minimized: ['/mail'] });
+  const v = buildTaskbar(S, { open: ['/registry', '/feedback', '/notes'], activePath: '/registry', counts: NONE, minimized: ['/feedback'] });
   const by = (p: string) => v.buttons.find((b) => b.path === p)!;
   check('активная — длинная акцентная', runState(by('/registry')) === 'active');
   check('открытая неактивная — короткая серая', runState(by('/notes')) === 'open');
-  check('свёрнутая — самая бледная', runState(by('/mail')) === 'min' && by('/mail').minimized);
+  check('свёрнутая — самая бледная', runState(by('/feedback')) === 'min' && by('/feedback').minimized);
   check('закрытая метки не имеет', runState(by('/equipment')) === null);
   check('закрытая не бывает свёрнутой', !by('/equipment').minimized);
-  const both = buildTaskbar(S, { open: ['/mail'], activePath: '/mail', counts: NONE, minimized: ['/mail'] });
-  check('активная важнее свёрнутой', runState(both.buttons.find((b) => b.path === '/mail')!) === 'active');
+  const both = buildTaskbar(S, { open: ['/feedback'], activePath: '/feedback', counts: NONE, minimized: ['/feedback'] });
+  check('активная важнее свёрнутой', runState(both.buttons.find((b) => b.path === '/feedback')!) === 'active');
 }
 
 console.log('Где встают карточки окон над кнопкой');

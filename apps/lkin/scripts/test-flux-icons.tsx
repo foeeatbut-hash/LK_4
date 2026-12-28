@@ -130,7 +130,7 @@ assert.match(shell({ name: 'Смета.xlsx', kind: 'file' }), /data-kind="sheet
 // Показ не вызывает системные значки: ни getIcon, ни placeIcon, ни <img> из data:
 for (const file of [
   'src/components/explorer/WindowsFileIcon.tsx', 'src/components/files/PlaceIcon.tsx', 'src/components/files/ContentsPane.tsx',
-  'src/components/files/SelectionPane.tsx', 'src/components/files/NavPane.tsx', 'src/components/desktop/WindowsDesktop.tsx',
+  'src/components/files/SelectionPane.tsx', 'src/components/files/NavPane.tsx', 'src/components/desktop/DeskIcon.tsx',
   'src/components/ImportFileChooser.tsx',
 ]) {
   const source = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

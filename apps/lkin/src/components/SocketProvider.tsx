@@ -7,7 +7,6 @@ import { useToastStore } from '../store/toastStore';
 import { useStore } from '../store/store';
 import { useNotificationStore } from '../store/notificationStore';
 import { useFeedbackStore } from '../store/feedbackStore';
-import { useChatStore } from '../store/chatStore';
 import { usePolicyStore } from '../store/policyStore';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useNavigate } from 'react-router-dom';
@@ -267,10 +266,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       window.dispatchEvent(new CustomEvent('flux:e3-changed', { detail: data }));
     };
 
-    const handleVdrChanged = (data: { projectId?: string; registerId?: string }) => {
-      window.dispatchEvent(new CustomEvent('socket:vdr:changed', { detail: data }));
-    };
-
     /**
      * Уведомление, толкнутое сервером.
      *
@@ -318,7 +313,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('catalog:changed', handleCatalogChanged);
     activeSocket.on('entity:ids:migrated', handleEntityIdsMigrated);
     activeSocket.on('e3:changed', handleE3Changed);
-    activeSocket.on('vdr:changed', handleVdrChanged);
     /**
      * Обращение изменилось.
      *
@@ -347,9 +341,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     activeSocket.on('departments:changed', handleDepartments);
     activeSocket.on('feedback:changed', handleFeedback);
     activeSocket.on('feedback:unread', handleFeedback);
-    // Переписка слушается ОБЩИМ сокетом и всегда, а не только при открытом
-    // Мессенджере: своего соединения у чата больше нет
-    useChatStore.getState().bindSocket(activeSocket, userId);
 
     return () => {
       clearInterval(recheckTimer);
@@ -370,14 +361,12 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
       activeSocket.off('catalog:changed', handleCatalogChanged);
       activeSocket.off('entity:ids:migrated', handleEntityIdsMigrated);
       activeSocket.off('e3:changed', handleE3Changed);
-      activeSocket.off('vdr:changed', handleVdrChanged);
       activeSocket.off('notify:new', handleNotify);
       activeSocket.off('capabilities:changed', handleCapabilities);
       activeSocket.off('connect', handleCapabilities);
       activeSocket.off('departments:changed', handleDepartments);
       activeSocket.off('feedback:changed', handleFeedback);
       activeSocket.off('feedback:unread', handleFeedback);
-      useChatStore.getState().unbindSocket(activeSocket);
       activeSocket.disconnect();
     };
   }, [addToast, userId, token, sessionKey]);

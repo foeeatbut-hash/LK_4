@@ -63,8 +63,6 @@ console.log('Проводник, проект и заявки названы п�
   check('новая папка: где и какая', rpc({ action: 'mkdir', parent: { rootId: 'srv-shared', relativePath: 'Проекты' }, name: 'Новая' })?.target === 'Проекты/Новая');
   check('имён личных файлов в журнале нет', rpc({ action: 'trash', ref: { rootId: 'srv-personal', relativePath: 'x.docx' } })?.target === 'личные файлы');
   check('незнакомая команда не теряется', !!rpc({ action: 'нечто' })?.what.includes('нечто'));
-  check('запись справочника — не проект', describeAction('POST', '/api/projects/PRJ-1/dictionaries')?.what === 'Создал справочник');
-  check('новое значение меняет справочник', describeAction('POST', '/api/projects/PRJ-1/dictionaries/D-1/items')?.what === 'Изменил справочник');
   check('тег внутри проекта', describeAction('POST', '/api/projects/PRJ-1/tags')?.what === 'Создал тег');
   check('сам проект', describeAction('POST', '/api/projects')?.what === 'Создал проект');
   check('заявка принята', describeAction('POST', '/api/portal/requests/req-1/accept')?.what === 'Принял заявку');
@@ -80,7 +78,6 @@ console.log('Чего в журнале быть не должно');
   check('присутствие — шум', isNoise('/api/presence'));
   check('сам журнал — шум', isNoise('/api/logs'));
   check('проверка здоровья — шум', isNoise('/api/health'));
-  check('история Guide в журнал не пишется', isNoise('/api/guide/chats'));
   check('а работа с файлами — не шум', !isNoise('/api/files'));
   check('и с тегами тоже', !isNoise('/api/tags'));
 }

@@ -18,7 +18,7 @@ import { deskFile, deskFiles, deskId, deskRoots, trimCells, type DeskFile } from
 import { DeskPatches, keepSame, windowsCells } from '../lib/deskMirror';
 import { deskMetric, DESK_DEFAULT, DESK_SCALES, type DeskScale } from '../lib/metrics';
 import { moveInList } from '../lib/startMenu';
-import { resolveSectionPath } from '../lib/sectionAliases';
+import { isRemovedHref, resolveSectionPath } from '../lib/sectionAliases';
 import { isFileToolPath } from '../lib/fileToolSections';
 import { legacyValue, shell } from '../lib/shell';
 import { windowsFilesRequest, type WindowsDeskPlaces, type WindowsFileEntry, type WindowsRecycleBin, type WindowsRoot } from '../lib/windowsFiles';
@@ -27,7 +27,7 @@ import './shellBinding';
 /** Закреплено в «Пуске» у нового сотрудника */
 const DEFAULT_APPS = ['/explorer', '/registry', '/equipment'];
 /** На панели задач */
-const DEFAULT_BAR = ['/registry', '/equipment', '/explorer', '/mail'];
+const DEFAULT_BAR = ['/registry', '/equipment', '/explorer'];
 /** Значками на столе, рядом с файлами */
 const DEFAULT_ICONS = ['/explorer', '/registry', '/equipment', '/catalog'];
 const VIEWS = ['icons', 'list'] as const;
@@ -43,7 +43,7 @@ const paths = (value: unknown, fallback: string[]): string[] => {
   if (!Array.isArray(value)) return fallback;
   // Закреплённое сотрудник расставлял руками — переименование программы не
   // должно стирать его набор: старый путь переводим, а не выбрасываем
-  return [...new Set(value.filter((p) => typeof p === 'string').map(resolveSectionPath).filter((p) => !isFileToolPath(p)))];
+  return [...new Set(value.filter((p) => typeof p === 'string').map(resolveSectionPath).filter((p) => !isFileToolPath(p) && !isRemovedHref(p)))];
 };
 const cellsOf = (value: any): Record<string, Cell> => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {})
   .filter(([, c]: any) => Number.isInteger(c?.col) && Number.isInteger(c?.row) && c.col >= 0 && c.row >= 0)) as Record<string, Cell>;

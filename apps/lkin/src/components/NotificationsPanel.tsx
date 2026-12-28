@@ -1,7 +1,7 @@
 /**
  * Центр уведомлений: что пришло, сгруппированное по программам.
  *
- * Верхняя карточка правой панели (components/RightDock), под ней календарь.
+ * Верхняя карточка правой панели (components/RightDock), под ней месяц.
  * Как в Windows 11: программа — заголовок группы со значком и счётчиком, под
  * ней её уведомления; «Удалить все» очищает ленту разом, «Очистить» у группы —
  * только эту программу.
@@ -42,7 +42,7 @@ const FILTERS: { id: FeedFilter; label: string }[] = [
 ];
 
 /** Название программы по адресу перехода; адрес без раздела — сама оболочка */
-const titleOf = (route: string) => (isKnownSection(route) && route !== '/' ? sectionForPath(route).title : 'Flux');
+const titleOf = (route: string) => (isKnownSection(route) ? sectionForPath(route).title : 'Flux');
 
 export default function NotificationsPanel() {
   const user = useStore((s) => s.user);

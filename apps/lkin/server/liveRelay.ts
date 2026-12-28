@@ -17,17 +17,12 @@ import { getPrisma, onDatabaseSwapped } from './context.js';
 
 /** Новое событие впишите сюда, иначе его увидят только окна того же компьютера */
 export const RELAYED_EVENTS: ReadonlySet<string> = new Set([
-  'blanks:changed', 'builder:list', 'capabilities:changed', 'catalog:changed', 'departments:changed', 'e3:changed',
+  'blanks:changed', 'capabilities:changed', 'catalog:changed', 'departments:changed', 'e3:changed',
   'entity:changed', 'entity:ids:migrated', 'equipment:changed', 'explorer:changed', 'feedback:changed', 'feedback:unread',
-  'file-sharing:changed', 'notify:new', 'project:changed', 'shell:changed', 'tags:changed', 'vdr:changed',
+  'file-sharing:changed', 'notify:new', 'project:changed', 'shell:changed', 'tags:changed',
 ]);
-/** Разделы, у которых через базу идут все события */
-const RELAYED_PREFIXES = ['chat:'];
-/** Набор текста и тому подобное: важно только сейчас, в базе не нужно */
-const LOCAL_ONLY = new Set(['chat:typing']);
 
-export const isRelayed = (event: string): boolean => !LOCAL_ONLY.has(event)
-  && (RELAYED_EVENTS.has(event) || RELAYED_PREFIXES.some((prefix) => event.startsWith(prefix)));
+export const isRelayed = (event: string): boolean => RELAYED_EVENTS.has(event);
 
 const POLL_MS = 1200;
 /** Окон на этом компьютере нет — спешить некуда */

@@ -198,11 +198,6 @@ export const MAX_SETTING_BYTES = 2 * 1024 * 1024;
  */
 export type GlobalWriteRule = { perm?: string; project?: boolean } | null;
 export function globalWriteRule(key: string): GlobalWriteRule {
-  // Этапы и шаблоны закупки — право procurement.setup. В таблице маршрутов
-  // server.ts шаблоны названы иначе, чем их пишет экран, и остались без стража
-  if (key === 'procurement_stages' || key === 'procurement_templates' || key === 'stage_templates') {
-    return { perm: 'procurement.setup' };
-  }
   // Закладки браузера общие на проект: их ведёт каждый участник проекта
   if (/^browser_bookmarks_/.test(key)) return { project: true };
   return null;
@@ -235,24 +230,4 @@ export function settingScope(actorId: string, isAdmin: boolean, bodyUserId: unkn
   if (!asked) return { kind: 'global' };
   if (isAdmin && asked !== actorId) return { kind: 'personal', userId: asked };
   return { kind: 'personal', userId: actorId };
-}
-
-// ── Группы чата ──────────────────────────────────────────────────────────────
-
-/**
- * Можно ли менять или удалять группу чата (в том числе передавать владение).
- *
- * Раньше проверка владельца пропускалась, если клиент не прислал userId, и
- * чужую группу можно было переименовать, забрать себе (ownerId) или удалить.
- * Группа без владельца (служебный канал) — только администратору.
- */
-export function mayEditGroup(actorId: string, isAdmin: boolean, groupOwnerId: string | null | undefined): boolean {
-  if (isAdmin) return true;
-  return !!actorId && !!groupOwnerId && String(groupOwnerId) === actorId;
-}
-
-/** Владелец новой группы: сам создающий; назвать другого может только администратор */
-export function ownerForNewGroup(actorId: string, isAdmin: boolean, askedOwnerId: unknown): string {
-  const asked = askedOwnerId ? String(askedOwnerId) : '';
-  return isAdmin && asked ? asked : actorId;
 }

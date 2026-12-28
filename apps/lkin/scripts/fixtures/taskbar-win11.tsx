@@ -20,7 +20,6 @@ import { useDesktopStore } from '../../src/store/desktopStore';
 import { usePolicyStore } from '../../src/store/policyStore';
 import { useWindowStore } from '../../src/store/windowStore';
 import { useNotificationStore } from '../../src/store/notificationStore';
-import { useAssistantDockStore } from '../../src/store/assistantDockStore';
 
 const params = new URLSearchParams(location.search);
 const dark = params.get('theme') === 'dark';
@@ -70,7 +69,7 @@ const json = (value: unknown) => new Response(JSON.stringify(value), { status: 2
   if (url.includes('/notifications?')) return json({ notifications: NOTIFICATIONS });
   return json([]);
 };
-(window as any).__fx = { windows: useWindowStore, notif: useNotificationStore, assistant: useAssistantDockStore, thumbCalls };
+(window as any).__fx = { windows: useWindowStore, notif: useNotificationStore, thumbCalls };
 
 function Shell() {
   return <div className="flux-app-window flex h-full w-full bg-slate-50 dark:bg-dark-bg overflow-hidden">
