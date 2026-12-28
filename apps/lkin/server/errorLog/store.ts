@@ -20,6 +20,18 @@ export function olderVersion(a: string, b: string): boolean {
 }
 
 export async function saveEntries(prisma: any, entries: LogEntry[]): Promise<Fresh[]> {
+  // Два сервера могут одновременно не найти одну и ту же группу и начать её создание.
+  // После отката читаем заново и группу, и уже принятые id, чтобы не удвоить повторы.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await saveBatch(prisma, entries);
+    } catch (error: any) {
+      if (attempt >= 3 || !['P2002', 'P2034'].includes(error?.code)) throw error;
+    }
+  }
+}
+
+async function saveBatch(prisma: any, entries: LogEntry[]): Promise<Fresh[]> {
   return prisma.$transaction(async (tx: any) => {
     const known = new Set((await tx.programLog.findMany({ where: { id: { in: entries.map((e) => e.id) } }, select: { id: true } })).map((r: any) => r.id));
     const seen = new Set<string>();

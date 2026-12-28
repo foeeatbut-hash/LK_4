@@ -26,6 +26,10 @@ updated: 2026-12-28
 
 Тестовые входы: `docs/test-profiles.md`.
 
+## Отдельный запуск LK-in в облаке
+
+На Linux с Node 24 проверен отдельный запуск из `apps/lkin` после сборки. Для временной SQLite задайте `LKIN_DB=sqlite`, пустой каталог `LKIN_DATA_DIR`, `FLUX_LISTEN_HOST=127.0.0.1`, `PORT=3500` и запустите `npm start`. Убедитесь, что `/api/health` возвращает `ok: true` и `dialect: sqlite`. Без LK-out недоступен обмен заявками.
+
 ## Какие проверки запускать
 
 - Своей части: `npx tsx scripts/test-<имя>.ts`. Типы: `npx tsc --noEmit`.
