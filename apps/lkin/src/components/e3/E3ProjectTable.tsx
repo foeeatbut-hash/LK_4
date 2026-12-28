@@ -14,7 +14,7 @@ import { e3AttributesService } from '../../services/e3AttributesService';
 import { buildExportSources, type ExportSystem } from '../../lib/exportWorkspace';
 import { e3Rows } from '../../lib/e3Table';
 import { fileName } from '../../lib/exchange';
-import { onE3Changed } from '../../lib/e3Changed';
+import { onE3Changed, onProjectEquipment } from '../../lib/e3Changed';
 import { count } from '../../lib/plural';
 import { reportSaveError, saveBlob } from '../../lib/saveToWindows';
 import { Btn, Empty, Field, Seg, Select, Toolbar } from '../ui';
@@ -65,15 +65,7 @@ export default function E3ProjectTable({ projectId, projectName, onOpenBook, say
     if (detail?.entity && detail.entity !== 'attributes') return;
     if (!previewRef.current) setReload((n) => n + 1);
   }), [projectId]);
-  React.useEffect(() => {
-    const onEntity = (event: Event) => {
-      const detail = (event as CustomEvent<{ kind?: string; projectId?: string }>).detail;
-      if (detail?.projectId && detail.projectId !== projectId) return;
-      if ((detail?.kind === 'tag' || detail?.kind === 'element') && !previewRef.current) setReload((n) => n + 1);
-    };
-    window.addEventListener('socket:entity:changed', onEntity);
-    return () => window.removeEventListener('socket:entity:changed', onEntity);
-  }, [projectId]);
+  React.useEffect(() => onProjectEquipment(projectId, () => { if (!previewRef.current) setReload((n) => n + 1); }), [projectId]);
 
   const sources = React.useMemo(() => buildExportSources(systems || [], []), [systems]);
   const units = sources.scopes.filter((s) => s.id.startsWith('unit:'));

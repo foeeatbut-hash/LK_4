@@ -8,7 +8,7 @@
 import React from 'react';
 import type { E3Feature, E3Profile } from '../../../e3/solutionTypes';
 import { ruleSourceText } from './e3SolutionText';
-import { Btn, Select } from '../ui';
+import { Btn, SectionTitle, Select, SettingRow } from '../ui';
 
 export default function E3ProfileForm({ features, answers, dirty, busy, error, canSave, onChange, onSave }: {
   features: E3Feature[]; answers: E3Profile; dirty: boolean; busy: boolean; error: string; canSave: boolean;
@@ -16,26 +16,23 @@ export default function E3ProfileForm({ features, answers, dirty, busy, error, c
 }) {
   const mine = features.filter((f) => f.kind === 'profile');
   return (
-    <section aria-label="Профиль проекта" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="fx-label shrink-0">Профиль проекта</div>
-      {!mine.length ? <p className="text-xs text-slate-500 dark:text-slate-400">В каталоге нет признаков «из профиля».</p> : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
-          {mine.map((f) => {
-            const a = answers[f.id];
-            return (
-              <label key={f.id} className="fx-field" title={f.hint || undefined}>
-                <span className="fx-label truncate">{f.title} · {f.mainClass}</span>
-                {a !== undefined && typeof a !== 'string'
-                  ? <span className="text-xs text-slate-500 dark:text-slate-400">порог по «{ruleSourceText(a.source)}»: {a.steps.map((s) => `до ${s.upTo} — ${s.answer}`).join(', ')}, выше — {a.above}</span>
-                  : <Select value={typeof a === 'string' ? a : ''} disabled={!canSave || busy} aria-label={`${f.title} (${f.mainClass})`} onChange={(v) => onChange(f.id, v)}
-                    options={[{ value: '', label: 'не задано' }, ...f.values.map((v) => ({ value: v, label: v }))]} />}
-              </label>
-            );
-          })}
-        </div>
-      )}
-      {error && <p role="alert" className="fx-error shrink-0">{error}</p>}
-      <Btn tone="primary" className="shrink-0" disabled={!canSave || !dirty || busy} onClick={onSave} title={canSave ? undefined : 'Профиль правит участник проекта'}>Сохранить профиль</Btn>
+    <section aria-label="Профиль проекта">
+      <SectionTitle>Профиль проекта: один ответ на все установки</SectionTitle>
+      {!mine.length ? <p className="fx-hint">В каталоге решений нет признаков «из профиля».</p> : mine.map((f) => {
+        const a = answers[f.id];
+        return (
+          <SettingRow key={`${f.mainClass}|${f.id}`} title={f.title} desc={[f.mainClass, f.hint].filter(Boolean).join('. ')}>
+            {a !== undefined && typeof a !== 'string'
+              ? <span className="fx-hint">порог по «{ruleSourceText(a.source)}»: {a.steps.map((s) => `до ${s.upTo} — ${s.answer}`).join(', ')}, выше — {a.above}</span>
+              : <Select value={typeof a === 'string' ? a : ''} disabled={!canSave || busy} aria-label={`${f.title} (${f.mainClass})`} className="w-52" onChange={(v) => onChange(f.id, v)}
+                options={[{ value: '', label: 'не задано' }, ...f.values.map((v) => ({ value: v, label: v }))]} />}
+          </SettingRow>
+        );
+      })}
+      <div className="mt-3 flex items-center justify-end gap-2">
+        {error && <span role="alert" className="fx-error mr-auto">{error}</span>}
+        <Btn tone="primary" disabled={!canSave || !dirty || busy} onClick={onSave} title={canSave ? undefined : 'Нужно право «Выгрузка в E3»'}>Сохранить профиль</Btn>
+      </div>
     </section>
   );
 }

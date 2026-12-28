@@ -2,7 +2,7 @@
  * Вкладка «Нет данных» в E3: живой список мест, где E3 не хватает
  * данных, со ссылкой прямо на запись. Слева группы (атрибуты, каталог, проект),
  * справа «что · где · почему» и кнопка-ссылка. Список ничего не хранит и
- * пересчитывается из тех же загрузок, что у соседних вкладок (`useGapsData`).
+ * пересчитывается из тех же загрузок, что у соседних вкладок (`useE3Project`).
  */
 import React, { useMemo, useState } from 'react';
 import { BookMarked, FolderKanban, Layers, ListChecks, type LucideIcon } from 'lucide-react';
@@ -14,7 +14,7 @@ const muted = 'text-slate-500 dark:text-slate-400';
 /** Больше строк в окне не рисуем: список для просмотра, поиск и отбор сужают его */
 const SHOWN = 500;
 type Part = 'all' | GapGroup;
-const PARTS: Array<[Part, string, LucideIcon]> = [['all', 'Все', ListChecks], ['attributes', 'Атрибуты', BookMarked], ['catalog', 'Каталог', Layers], ['project', 'Проект', FolderKanban]];
+const PARTS: Array<[Part, string, LucideIcon]> = [['all', 'Все', ListChecks], ['attributes', 'Атрибуты', BookMarked], ['catalog', 'Решения', Layers], ['project', 'Проект', FolderKanban]];
 const SEVERITY: Record<GapSeverity, { tone: 'rose' | 'amber' | 'slate'; text: string }> = {
   error: { tone: 'rose', text: 'Ошибка' }, warn: { tone: 'amber', text: 'Не хватает' }, info: { tone: 'slate', text: 'Справка' },
 };

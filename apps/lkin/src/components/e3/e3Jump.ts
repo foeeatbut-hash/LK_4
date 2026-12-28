@@ -9,8 +9,8 @@ import type { GapWhere } from '../../../e3/gaps';
 
 export interface E3Jump {
   n: number;
-  tab: 'project' | 'book' | 'solutions';
-  /** Раздел «Типовых решений»: solutions, features, rules, io, io-rules, classmap, selection */
+  tab: 'export' | 'project' | 'book' | 'solutions';
+  /** Раздел вкладки «Решения»: solutions, features, rules, io, io-rules, classmap */
   section?: string;
   id?: string;
   /** Тип Flux в виде «По типам» */
@@ -20,7 +20,7 @@ export interface E3Jump {
 export type JumpProps = { jump: E3Jump | null; done: () => void };
 
 export function jumpFor(where: GapWhere, n: number): E3Jump {
-  if ('positionId' in where) return where.view === 'attributes' ? { n, tab: 'project', section: 'project', positionId: where.positionId } : { n, tab: 'solutions', section: 'selection', positionId: where.positionId };
+  if ('positionId' in where) return where.view === 'attributes' ? { n, tab: 'project', section: 'project', positionId: where.positionId } : { n, tab: 'export', section: 'node', positionId: where.positionId };
   return { n, ...where };
 }
 

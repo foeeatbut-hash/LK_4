@@ -362,7 +362,7 @@ export function registerE3SolutionRoutes(
   /** Профиль и раскладку ведёт инженер КИП: право `e3.export` (раздел 11), а не право каталога */
   const kipOnly = (res: Response, user: any): boolean => {
     if (can(user, 'e3.export')) return true;
-    res.status(403).json({ error: 'Нет права вести профиль и раскладку E3: нужно право «Выгрузка в E3.series»' });
+    res.status(403).json({ error: 'Нет права вести профиль и раскладку E3: нужно право «Выгрузка в E3»' });
     return false;
   };
 

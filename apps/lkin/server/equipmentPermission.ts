@@ -12,7 +12,7 @@ export const EQUIPMENT_PERM_TITLES: Record<string, string> = {
   'equipment.manage': 'Правка характеристик оборудования',
   'equipment.import': 'Импорт из бланков',
   'tags.manage': 'Создание и правка тегов',
-  'e3.export': 'Выгрузка в E3.series',
+  'e3.export': 'Выгрузка в E3',
 };
 
 export function equipmentPermText(perm: string): string {

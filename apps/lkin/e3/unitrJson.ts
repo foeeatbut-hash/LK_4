@@ -151,11 +151,13 @@ const element = (sol: Pick<E3Solution, 'mainClass' | 'subclass' | 'name' | 'desc
   MainClass: canonicalMainClass(sol.mainClass), SubClass: sol.subclass, SchemaName: sol.name, IsTwoStory: two, EquipmentTag: tag, EquipmentName: name, Description: sol.description || '',
 });
 
-/** Копия двухуровневого блока на второй линии: без тега и без второго этажа */
-const shadow = (e: UnitrElement): UnitrElement => ({ ...e, [NODE]: null, IsTwoStory: false, EquipmentTag: null, EquipmentName: null });
-
 /** Чей это столбец схемы. Символ не попадает в JSON, но переживает копирование элемента */
-const NODE = Symbol('node');
+const NODE: unique symbol = Symbol('node');
+type Column = UnitrElement & { [NODE]?: string | null };
+
+/** Копия двухуровневого блока на второй линии: без тега и без второго этажа */
+const shadow = (e: UnitrElement): Column => ({ ...e, [NODE]: null, IsTwoStory: false, EquipmentTag: null, EquipmentName: null });
+
 const HEAT = ['НАГРЕВАТЕЛЬ', 'ОХЛАДИТЕЛЬ'];
 const isRegulator = (n: UnitrNode) => !!n.solution && normText(canonicalMainClass(n.solution.mainClass)) === 'узел регулирующий';
 
@@ -338,8 +340,8 @@ export function buildUnitrInstall(installCode: string, input: UnitrNode[], book:
     line1.push(endEl); line2.push(shadow(endEl));
   }
 
-  const plain = (line: UnitrElement[]) => line.map((e): UnitrElement => { const { [NODE]: _n, ...x } = e as any; return x; });
-  const whose = (line: UnitrElement[]) => line.map((e) => ((e as any)[NODE] as string | null | undefined) ?? null);
+  const plain = (line: UnitrElement[]) => line.map((e): UnitrElement => { const { [NODE]: _node, ...rest } = e as Column; return rest; });
+  const whose = (line: UnitrElement[]) => line.map((e) => (e as Column)[NODE] ?? null);
   const install: UnitrInstall = {
     InstallCode: installCode,
     SheetName: opts.sheetName || '1',

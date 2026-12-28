@@ -27,7 +27,7 @@ function Dialog() {
 
 createRoot(document.getElementById('mount')!).render(
   <PaneContext.Provider value="win:e3-io-ui">
-    <div className="h-full">{params.get('view') === 'dialog' ? <Dialog /> : <E3SolutionsTab rights={{ edit: true, import: true }} projectId="" />}</div>
+    <div className="h-full">{params.get('view') === 'dialog' ? <Dialog /> : <E3SolutionsTab rights={{ edit: true, import: true }} />}</div>
     <ModalProvider />
   </PaneContext.Provider>,
 );
