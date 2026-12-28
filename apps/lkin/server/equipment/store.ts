@@ -89,47 +89,59 @@ async function tellExporters(projectId: string, before: ProjectState, after: Pro
 export interface SaveInput { changes: Change[]; give: string[]; drop: string[]; /** Номер правки: своё окно узнаёт по нему себя */ op?: string }
 
 /**
+ * Записать изменения состава внутри чужой транзакции, под замком `tags:<проект>`.
+ * Теги после этого приводит тот, кто звал. `tell` вызывают, когда транзакция закончилась.
+ */
+export async function writeChanges(tx: any, projectId: string, changes: Change[], actor: Actor): Promise<{ revs: Record<string, string>; same: Record<string, any>; tell: (() => Promise<unknown>) | null }> {
+  const rows = new Map((await readRows(tx, projectId)).map((r) => [r.key, r]));
+  let next: Map<string, OwnerRow | null>;
+  try { next = applyChanges(rows, changes); } catch (e) {
+    if (e instanceof Clash) throw new AppError(409, `Это место уже изменил другой сотрудник: ${e.key}. Показаны свежие данные, повторите правку`);
+    throw e;
+  }
+  const lost = () => new AppError(409, 'Состав только что изменил другой сотрудник. Показаны свежие данные, повторите правку');
+  const revs: Record<string, string> = {}, gone: string[] = [], made: any[] = [], now = new Date();
+  for (const [key, r] of next) {
+    const was = rows.get(key);
+    if (!r) { if (was) gone.push(was.rev); continue; }
+    const rev = randomUUID(), body = JSON.stringify(r.doc);
+    if (Buffer.byteLength(body) > MAX_BODY) throw new AppError(413, `Установка ${key} слишком большая для записи`);
+    revs[key] = rev;
+    if (!was) { made.push({ projectId, key, ord: r.ord, rev, body, updatedByName: actor.name, createdAt: now, updatedAt: now }); continue; }
+    const done = await tx.equipmentRecord.updateMany({ where: { projectId, key, rev: was.rev }, data: { rev, body, updatedByName: actor.name, updatedAt: now } });
+    if (done.count !== 1) throw lost();
+  }
+  for (const part of parts(gone)) if ((await tx.equipmentRecord.deleteMany({ where: { projectId, rev: { in: part } } })).count !== part.length) throw lost();
+  let batch: any[] = [], size = 0;
+  const flush = async () => { if (!batch.length) return; try { await tx.equipmentRecord.createMany({ data: batch }); } catch (e: any) { if (e?.code === 'P2002') throw lost(); throw e; } batch = []; size = 0; };
+  for (const m of made) { if (batch.length >= CHUNK || size + m.body.length * 2 > PACK_BYTES) await flush(); batch.push(m); size += m.body.length * 2; }
+  await flush();
+  const after = joinState([...new Map<string, OwnerRow | null>([...rows, ...next]).values()].filter((r): r is OwnerRow => !!r)), same = after.same;
+  const tell = fromFiles(changes) ? () => tellExporters(projectId, joinState([...rows.values()]), after, actor.id) : null;
+  return { revs, same, tell };
+}
+/** Окна «Оборудования» перечитывают задетое */
+export function announceChanges(projectId: string, changes: Change[], actor: Actor, op = ''): void {
+  const keys = [...new Set(changes.map((c) => c.key))];
+  broadcast('equipment:changed', { projectId, by: actor.name, op, keys: keys.length <= 60 ? keys : [] });
+}
+
+/**
  * Записать правку целиком или не записать ничего. Разошлось с коллегой — 409,
  * окно перечитывает состав и говорит, где.
  */
 export async function saveChanges(projectId: string, input: SaveInput, actor: Actor): Promise<{ revs: Record<string, string> }> {
   // Замок общий с «Тегами»: номера тегов считаются по составу, и двое сразу дали бы один номер дважды
-  let notify: () => Promise<unknown> = async () => 0;
-  const revs = await withDbLock<Record<string, string>>(`tags:${projectId}`, () => getPrisma().$transaction(async (tx: any) => {
-    const rows = new Map((await readRows(tx, projectId)).map((r) => [r.key, r]));
-    let next: Map<string, OwnerRow | null>;
-    try { next = applyChanges(rows, input.changes); } catch (e) {
-      if (e instanceof Clash) throw new AppError(409, `Это место уже изменил другой сотрудник: ${e.key}. Показаны свежие данные, повторите правку`);
-      throw e;
-    }
-    const lost = () => new AppError(409, 'Состав только что изменил другой сотрудник. Показаны свежие данные, повторите правку');
-    const revs: Record<string, string> = {}, gone: string[] = [], made: any[] = [], now = new Date();
-    for (const [key, r] of next) {
-      const was = rows.get(key);
-      if (!r) { if (was) gone.push(was.rev); continue; }
-      const rev = randomUUID(), body = JSON.stringify(r.doc);
-      if (Buffer.byteLength(body) > MAX_BODY) throw new AppError(413, `Установка ${key} слишком большая для записи`);
-      revs[key] = rev;
-      if (!was) { made.push({ projectId, key, ord: r.ord, rev, body, updatedByName: actor.name, createdAt: now, updatedAt: now }); continue; }
-      const done = await tx.equipmentRecord.updateMany({ where: { projectId, key, rev: was.rev }, data: { rev, body, updatedByName: actor.name, updatedAt: now } });
-      if (done.count !== 1) throw lost();
-    }
-    for (const part of parts(gone)) if ((await tx.equipmentRecord.deleteMany({ where: { projectId, rev: { in: part } } })).count !== part.length) throw lost();
-    let batch: any[] = [], size = 0;
-    const flush = async () => { if (!batch.length) return; try { await tx.equipmentRecord.createMany({ data: batch }); } catch (e: any) { if (e?.code === 'P2002') throw lost(); throw e; } batch = []; size = 0; };
-    for (const m of made) { if (batch.length >= CHUNK || size + m.body.length * 2 > PACK_BYTES) await flush(); batch.push(m); size += m.body.length * 2; }
-    await flush();
-    const after = joinState([...new Map<string, OwnerRow | null>([...rows, ...next]).values()].filter((r): r is OwnerRow => !!r)), same = after.same;
-    if (fromFiles(input.changes)) notify = () => tellExporters(projectId, joinState([...rows.values()]), after, actor.id);
-    const ids = (keys: string[]) => keys.map((k) => posId(projectId, same[k] || k));
+  const { revs, tell } = await withDbLock<Awaited<ReturnType<typeof writeChanges>>>(`tags:${projectId}`, () => getPrisma().$transaction(async (tx: any) => {
+    const done = await writeChanges(tx, projectId, input.changes, actor);
+    const ids = (keys: string[]) => keys.map((k) => posId(projectId, done.same[k] || k));
     if (input.drop.length) await dropTags(tx, projectId, ids(input.drop), actor);
     await syncTags(tx, projectId, actor);
     if (input.give.length) await giveTags(tx, projectId, ids(input.give), actor);
-    return revs;
+    return done;
   }, { timeout: 120_000, maxWait: 20_000 }));
-  void notify().catch((e) => console.error('[E3] Уведомление о загрузке не отправлено:', e?.message || e));
-  const keys = [...new Set(input.changes.map((c) => c.key))];
-  broadcast('equipment:changed', { projectId, by: actor.name, op: input.op || '', keys: keys.length <= 60 ? keys : [] });
+  void tell?.().catch((e) => console.error('[E3] Уведомление о загрузке не отправлено:', e?.message || e));
+  announceChanges(projectId, input.changes, actor, input.op);
   broadcast('tags:changed', { projectId });
   return { revs };
 }
