@@ -8,7 +8,7 @@ import { FOLDER_COLUMNS, contentsRows, nextSort, type ContentsRow, type FolderCo
 import { displayName } from './entryText';
 import { entryMetadataKey, requestSystemProperties, systemPropertiesCache, type SystemProperties } from './thumbnails';
 import { fitWidth } from './columnFit';
-import EntryItem, { type EntryActions, type EntryDoc } from './EntryItem';
+import EntryItem, { type EntryActions } from './EntryItem';
 import { entryKey, type useSelection } from './useSelection';
 
 type Selection = ReturnType<typeof useSelection>;
@@ -34,8 +34,6 @@ export interface ContentsPaneProps {
   initialScroll?: number;
   onScrolled?: (top: number) => void;
   faded?: ReadonlySet<string>;
-  /** Документооборот: значения своих столбцов и значок «имя не по маске» (docs/docflow-program.md, 3.2). */
-  doc?: EntryDoc;
   editing?: { fileId: string; value: string; onChange: (name: string) => void; onCommit: (left?: boolean, next?: 1 | -1) => void; onCancel: () => void };
 }
 
@@ -63,7 +61,7 @@ function rowsForView(source: ContentsRow[], layout: FolderLayout, columns: numbe
   return rows;
 }
 
-export default function ContentsPane({ entries, rootId, selection, view, onViewChange, onOpen, onOpenAside, onPress, onContext, onDragStart, onDrop, onRename, scrollRef, initialScroll = 0, onScrolled, faded, editing, doc }: ContentsPaneProps) {
+export default function ContentsPane({ entries, rootId, selection, view, onViewChange, onOpen, onOpenAside, onPress, onContext, onDragStart, onDrop, onRename, scrollRef, initialScroll = 0, onScrolled, faded, editing }: ContentsPaneProps) {
   const pane = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -277,7 +275,7 @@ export default function ContentsPane({ entries, rootId, selection, view, onViewC
   const item = (entry: WindowsFileEntry) => {
     const key = entryKey(entry);
     return <EntryItem key={key} entry={entry} rootId={rootId} layout={view.layout} columns={columns} extensions={view.extensions} checkboxes={view.checkboxes} selected={selection.isSelected(entry)} focused={focusedId === key}
-      faded={!!faded?.has(`${entry.rootId || rootId}\0${entry.relativePath}`)} editing={editing?.fileId === entry.fileId ? editing.value : undefined} doc={doc} system={systemOf(entry)} act={act} />;
+      faded={!!faded?.has(`${entry.rootId || rootId}\0${entry.relativePath}`)} editing={editing?.fileId === entry.fileId ? editing.value : undefined} system={systemOf(entry)} act={act} />;
   };
 
   return <section ref={pane} tabIndex={-1} className={`flex min-h-0 min-w-0 flex-1 flex-col outline-none ${T.pane} ${T.text}`} style={{ fontFamily: FONT_STACK, ...widthVars }} onKeyDown={onKeyDown}>

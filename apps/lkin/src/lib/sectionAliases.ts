@@ -4,9 +4,9 @@
  * Путь раздела — это не только адрес. Он записан у КАЖДОГО сотрудника: в его
  * открытых окнах (`flux_windows`), в значках рабочего стола (`flux_desk_apps`),
  * в закреплённых кнопках панели задач (`flux_bar_apps`) и в счёте
- * использований. Неизвестный путь реестр разделов молча уводит на Главную —
- * то есть после обновления у человека пропали бы окна и значки, а виноватым
- * выглядело бы обновление, а не переименование.
+ * использований. Неизвестный путь окна не открывает — то есть после
+ * обновления у человека пропали бы окна и значки, а виноватым выглядело бы
+ * обновление, а не переименование.
  *
  * Поэтому старый путь не выбрасывается, а переводится в новый — здесь, в одном
  * месте, а не в четырёх хранилищах по отдельности.
@@ -14,8 +14,6 @@
  * Файл-лист: не тянет ни реестра разделов, ни React. Иначе хранилища, которые
  * обязаны читаться без интерфейса, потянули бы за собой все экраны программы.
  */
-
-import { docflowRedirect } from './docflowNavigation';
 
 const ALIASES: Record<string, string> = {
   // Конструктор разделён на две программы семьи Flux Office: «Таблица» и
@@ -29,12 +27,22 @@ const ALIASES: Record<string, string> = {
   '/tagging': '/registry',
   // Программа E3 раньше называлась E3Flux
   '/e3flux': '/e3',
-  // Старый «Помощник» и отдельное «Руководство» стали одной программой
-  // Flux Guide. Параметры совместимы: ?article= / ?at= / ?for= Guide понимает
-  // те же, поэтому переводится только путь
-  '/assistant': '/guide',
-  '/handbook': '/guide',
 };
+
+/**
+ * Программы, которых в LK-in больше нет и которым нет замены. Их окна, значки и
+ * закрепления у сотрудника молча снимаются: пустое окно хуже отсутствующего.
+ */
+const REMOVED = new Set([
+  '/', '/assistant', '/handbook', '/guide', '/directory', '/management', '/docflow', '/builder', '/calendar', '/chat', '/mail',
+]);
+
+/** Адрес ведёт в убранную программу. `/notes` без файла — прежние заметки Блокнота, с файлом — редактор текста */
+export function isRemovedHref(href: string): boolean {
+  const [path, query = ''] = String(href || '').split('#')[0].split('?');
+  if (path === '/notes') return !/(^|&)(file|path)=/.test(query);
+  return REMOVED.has(path) || path.startsWith('/module/');
+}
 
 /** Действующий путь раздела: старый адрес переводится в новый */
 export function resolveSectionPath(pathname: string): string {
@@ -55,14 +63,6 @@ export function resolveSectionHref(href: string): string {
     const params = new URLSearchParams(rest.startsWith('?') ? rest.slice(1) : '');
     params.set('view', 'shared');
     return `/explorer?${params.toString()}`;
-  }
-  // ВДР и настройки документооборота переехали из «Менеджмента» в свою
-  // программу. Переводим адрес до открытия окна: иначе окно «Менеджмента»
-  // открывалось бы пустым и при каждом выходе на передний план снова уводило
-  // бы в Документооборот
-  if (path === '/management') {
-    const moved = docflowRedirect(new URLSearchParams(rest.startsWith('?') ? rest.slice(1).split('#')[0] : ''));
-    if (moved) return moved;
   }
   return resolveSectionPath(path) + rest;
 }

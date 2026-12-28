@@ -10,7 +10,7 @@ import { createCookieAuth, validCsrf } from '../server/authCookies';
 import { csrfCookieName, sessionCookieName } from '../shared/sessionCookies';
 import {
   earlyBodyGate, blockPrivateBuildFiles,
-  corsOriginAllowed, isPrivateBuildFile, setLinkSecret, signLink, linkValid,
+  corsOriginAllowed, isPrivateBuildFile,
   loginWait, loginFailed, loginSucceeded, resetLoginLimits,
   maskDbUrl, unmaskDbUrl, DB_PASSWORD_MASK, listenHost, accountRefusal, pwaStaticOptions, PWA_APP_CSP,
 } from '../server/security';
@@ -41,18 +41,6 @@ eq('зависимости разработки из /node_modules/.vite не з
 eq('обычный бандл окна раздаётся', isPrivateBuildFile('/assets/index-abc.js'), false);
 eq('index.html раздаётся', isPrivateBuildFile('/index.html'), false);
 
-// ── Подписанные ссылки ──
-setLinkSecret('проверочный-секрет');
-const now = 1_800_000_000_000;
-const link = signLink('/chat_files/abc/file.pdf', now);
-const s = new URL('http://x' + link).searchParams.get('s');
-eq('свежая ссылка действует', linkValid('/chat_files/abc/file.pdf', s, now + 1000), true);
-eq('ссылка не подходит к другому файлу', linkValid('/chat_files/xyz/file.pdf', s, now + 1000), false);
-eq('через 11 минут ссылка не действует', linkValid('/chat_files/abc/file.pdf', s, now + 11 * 60 * 1000), false);
-eq('подделанная подпись не действует', linkValid('/chat_files/abc/file.pdf', `${now + 60000}.AAAA`, now), false);
-eq('ссылка «на год вперёд» не действует', linkValid('/chat_files/abc/file.pdf', `${now + 365 * 864e5}.x`, now), false);
-setLinkSecret('другой-секрет');
-eq('после смены секрета старая ссылка не действует', linkValid('/chat_files/abc/file.pdf', s, now + 1000), false);
 
 // ── Лимит входа ──
 resetLoginLimits();
@@ -102,10 +90,7 @@ eq('отключённый профиль не пропускается', !!acco
 eq('удалённый профиль не пропускается', !!accountRefusal(null), true);
 eq('просроченный профиль не пропускается', !!accountRefusal({ validUntil: '2000-01-01' }), true);
 
-// ── Ссылки, адреса, пути ──
-setLinkSecret('проверочный-секрет');
-let threw = false; try { signLink('/chat_files/a.pdf?x=1'); } catch (_) { threw = true; }
-eq('путь с query в подписанную ссылку не принимается', threw, true);
+// ── Адреса, пути ──
 eq('адрес без изменений в пароле: ?host= меняет получателя — пароль не подставляется',
   unmaskDbUrl(`postgresql://flux:${encodeURIComponent(DB_PASSWORD_MASK)}@db.local:5432/flux?host=evil`, url).includes('S3cret'), false);
 eq('битая запись %E0%A4%A в пути не бросает исключение', (() => { try { return isPrivateBuildFile('/%E0%A4%A'); } catch (_) { return 'бросило'; } })(), false);
@@ -186,10 +171,6 @@ async function httpChecks() {
   eq('у самой программы connect-src прежний', runHeaders('/dist/index.html')['content-security-policy'], PWA_APP_CSP);
   eq('PWA CSP запрещает object-src и задаёт frame-ancestors', PWA_APP_CSP.includes("object-src 'none'") && PWA_APP_CSP.includes("frame-ancestors 'self'"), true);
 }
-
-// ── Цитата письма ──
-const compose = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'mailCompose.ts'), 'utf-8');
-eq('имя отправителя в цитате экранируется', /escapeHtml\(src\.fromName\)/.test(compose), true);
 
 httpChecks().then(() => {
   console.log(`\n${ok} проверок пройдено, ${fail} провалено`);

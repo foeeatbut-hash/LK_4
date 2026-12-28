@@ -33,12 +33,13 @@ export function sectionOfPath(path: unknown): string {
 
 /** Первая часть адреса API → раздел. Порядок важен: частное раньше общего */
 const ROUTES: Array<[RegExp, string]> = [
+  [/^projects\/[^/]+\/e3-(json|profile)$/, 'e3'],
   [/^projects\/[^/]+\/equipment/, 'equipment'], [/^projects\/[^/]+\/tag-board/, 'registry'], [/^projects\/[^/]+\/blanks/, 'blanks'],
   [/^(login|logout|auth|owner|test-profiles|me)(\/|$)/, 'login'],
   [/^(db|backup|admin\/sync-schema|entity-id)(\/|-|$)/, 'database'],
   [/^(releases|local\/update)(\/|$)/, 'update'],
   [/^(equipment|monoblocks|components|classes|import-profiles)/, 'equipment'], [/^(tags|tag-|registry)/, 'registry'],
-  [/^(catalog|products)/, 'catalog'], [/^(e3)/, 'e3flux'], [/^blank/, 'blanks'],
+  [/^(catalog|products)/, 'catalog'], [/^(e3)/, 'e3'], [/^blank/, 'blanks'],
   [/^(office|word|sheet)/, 'office'], [/^(explorer|files|file-|folders|disk|uploads?|archives?)/, 'explorer'],
   [/^(dictionaries|dictionary)/, 'directory'], [/^(chat)/, 'chat'], [/^(mail)/, 'mail'], [/^(calendar)/, 'calendar'],
   [/^(notes)/, 'notes'], [/^(translate)/, 'translate'], [/^(guide|assistant|insight)/, 'guide'],
@@ -58,7 +59,7 @@ const TAGS: Array<[RegExp, string]> = [
   [/^(база|db|startup db|schema|sqlite|mysql|prisma|миграц|живые события)/i, 'database'],
   [/^(owner|setup|права|security|тестовые профили|вход|session)/i, 'login'], [/^(обновлен|release|верси)/i, 'update'],
   [/^(проводник|диск|корзина)/i, 'explorer'], [/^(почта|mail)/i, 'mail'], [/^(чат|chat)/i, 'chat'], [/^(офис|office)/i, 'office'],
-  [/^(каталог|catalog)/i, 'catalog'], [/^(e3)/i, 'e3flux'], [/^(бланк)/i, 'blanks'], [/^(перевод)/i, 'translate'],
+  [/^(каталог|catalog)/i, 'catalog'], [/^(e3)/i, 'e3'], [/^(бланк)/i, 'blanks'], [/^(перевод)/i, 'translate'],
   [/^(тег|tag)/i, 'registry'], [/^(оборудован)/i, 'equipment'],
 ];
 export function sectionOfLine(line: string): string {

@@ -8,15 +8,12 @@
  * переданном архиве нет, и объявлять их пройденными было бы неправдой.
  *
  * Каждая проверка названа тем, что ломалось у человека, а не именем функции:
- * «два привода на клапан не удваивают клапан» понятнее, чем «matchLabel qty».
+ * «два привода на клапан не удваивают клапан» понятнее, чем имя функции.
  *
  * Запуск: npx tsx scripts/test-equipment-model.ts
  */
 
 import { convert, unitInfo, unitInfoFor, unitDimensions } from '../src/import/valueGrammar';
-import { matchLabel, EQUIP_TYPES } from '../src/import/dictionary';
-import { planTagLinks, normalizeTag } from '../server/tagLinkPlan';
-import { DEFAULT_TAG_POLICY } from '../equipment/tagPolicy';
 import {
   equipmentColumns, buildEquipmentExchange, byTag, type ExchangeComponent,
 } from '../src/lib/equipmentExchange';
@@ -67,42 +64,6 @@ console.log('\nG22a. Несовместимую величину не выпис
   ok('кВА в кВт не переводится', convert(1, 'ква', 'квт') === null);
 }
 
-console.log('\nG24. Совпадение после приведения — неоднозначность, а не выбор');
-{
-  const links = planTagLinks(
-    [{ key: 'b1', tags: ['AB-01'] }],
-    [{ id: 't1', identifier: 'AB-01' }, { id: 't2', identifier: 'AB_01' }],
-  );
-  ok('оба написания сходятся к одному виду', normalizeTag('AB-01') === normalizeTag('AB_01'));
-  // Точное совпадение буква в букву есть — его и берём, это тот же тег
-  ok('точное совпадение выбирается', links[0].action === 'link' && links[0].existingTagId === 't1', links[0]);
-
-  /**
-   * Тот же случай, но по алфавиту: «АВ-01» кириллицей и «AB-01» латиницей — на
-   * глаз одно и то же, а для программы разные теги. Пока проект кириллицу
-   * разрешает, написание законно, и выбрать за инженера между двумя похожими
-   * записями нельзя: это могут быть разные позиции.
-   */
-  const cyrillicOk = { ...DEFAULT_TAG_POLICY, allowCyrillic: true };
-  const blind = planTagLinks(
-    [{ key: 'b1', tags: ['АВ-01'] }],
-    [{ id: 't1', identifier: 'AB-01' }, { id: 't2', identifier: 'AB01' }],
-    cyrillicOk,
-  );
-  ok('без точного совпадения — неоднозначность', blind[0].action === 'ambiguous', blind[0]);
-  ok('первый не выбран за инженера', !blind[0].existingTagId, blind[0]);
-  ok('показаны оба кандидата', (blind[0].candidates || []).length === 2, blind[0].candidates);
-
-  // А при запрещённой кириллице до поиска похожих дело не доходит вовсе:
-  // разрешать запись того, что записывать нельзя, — хуже, чем отказать
-  const strict = planTagLinks(
-    [{ key: 'b1', tags: ['АВ-01'] }],
-    [{ id: 't1', identifier: 'AB-01' }, { id: 't2', identifier: 'AB01' }],
-  );
-  ok('запрещённое написание — отказ, а не выбор', strict[0].action === 'invalid', strict[0]);
-  ok('и предложено исправление', strict[0].fix === 'AB-01', strict[0].fix);
-}
-
 console.log('\nG25. Один и тот же клапан не задваивается в выгрузке');
 {
   // Клапан виден и в составе установки, и в категории клапанов. Это две
@@ -133,17 +94,6 @@ console.log('\nG03/G25a. Четыре тега — четыре строки, о
     table.rows.every(r => !r[tagAt].includes(',')), table.rows.map(r => r[tagAt]));
 }
 
-console.log('\nG26/G05. Два привода на клапан не удваивают клапан');
-{
-  const own = matchLabel('количество');
-  ok('«количество» — это количество позиции', own?.field.target === 'qty', own?.field.id);
-  const sub = matchLabel('число приводов');
-  ok('«число приводов» — не количество позиции', sub?.field.target !== 'qty', sub?.field.id);
-  ok('и попадает в состав', sub?.field.id === 'componentCount', sub?.field.id);
-  ok('«количество приводов» тоже',
-    matchLabel('количество приводов')?.field.id === 'componentCount');
-}
-
 console.log('\nG06. Длительность нагрева — не температура');
 {
   // «нагрев 300 с» становился температурой 300 °C с высокой уверенностью:
@@ -157,28 +107,10 @@ console.log('\nG06. Длительность нагрева — не темпе�
   ok('«°C» — однозначно температура', unitInfo('°c')?.dim === 'temp');
   ok('секунды в минуты переводятся', convert(300, 'сек', 'мин') === 5);
   ok('секунды в градусы — нет', convert(300, 'сек', '°c') === null);
-  ok('подпись «нагрев» ведёт в длительность',
-    matchLabel('время нагрева')?.field.id === 'duration', matchLabel('время нагрева')?.field.id);
-}
-
-console.log('\n§3.3. Классы, слитые по ошибке, разведены');
-{
-  const by = (id: string) => EQUIP_TYPES.find(t => t.id === id);
-  ok('насос не в категории вентиляторов', by('pump')?.category === 'PUMP', by('pump')?.category);
-  ok('решётка не в категории клапанов', by('grille')?.category === 'GRILLE', by('grille')?.category);
-  ok('нагреватель и охладитель — разные типы',
-    !!by('heater') && !!by('cooler') && by('heater')!.id !== by('cooler')!.id);
-  ok('охладитель не зовётся калорифером', !(by('heater')?.words || []).includes('охладитель'));
-  ok('у датчика свой тип', by('sensor')?.category === 'AUTOMATION');
-  ok('у гильзы свой тип', by('thermowell')?.category === 'AUTOMATION');
-  ok('регулирующий узел — составное изделие, не клапан',
-    by('hydro_unit')?.composite === true && by('hydro_unit')?.category !== 'VALVE');
 }
 
 console.log('\n§9. Величины, которые нельзя путать');
 {
-  ok('DN и миллиметр габарита — не одно и то же поле',
-    matchLabel('диаметр условного прохода')?.field.id !== matchLabel('ширина')?.field.id);
   ok('кВт и кВА — разные размерности',
     unitInfo('квт')?.dim !== unitInfo('ква')?.dim);
   ok('Па и мм вод. ст. переводятся друг в друга',

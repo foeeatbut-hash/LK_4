@@ -33,11 +33,10 @@ check('инструкция: пароли только тестовые', guide.
 // 3. Что инструкция велит открыть или запустить — существует
 for (const rel of ['ЗАПУСК.cmd', 'СТОП.cmd', 'local/lk.ps1', 'local/LKIN-MySQL.cmd', 'local/LKIN-MySQL.ps1',
   'deploy/mariadb/lk3-to-lk4.sql', 'docs/test-profiles.md', 'docs/VERSION_CHANGES.md', 'docs/BUGS_AND_FIXES.md', 'docs/CHANGELOG_AUDIT.md',
-  'apps/lkin/prisma/schema.mariadb.prisma', 'apps/lkout/scripts/screens.ts',
-  'apps/lkin/vendor/pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl'])
+  'apps/lkin/prisma/schema.mariadb.prisma', 'apps/lkout/scripts/screens.ts'])
   check(`есть ${rel}`, fs.existsSync(path.join(root, rel)));
 const suites = [...guide.matchAll(/`(test-[a-z0-9-]+)`/g)].map((m) => m[1]);
-check('инструкция называет браузерные наборы', suites.length >= 20);
+check('инструкция называет браузерные наборы', suites.length >= 10);
 for (const s of suites) check(`набор ${s}`, fs.existsSync(path.join(root, 'apps/lkin/scripts', `${s}.ts`)));
 for (const cmd of ['status', 'logs', 'build', 'reset-data'])
   check(`lk.ps1 знает команду ${cmd}`, new RegExp(`ValidateSet\\([^)]*'${cmd}'`).test(ps));

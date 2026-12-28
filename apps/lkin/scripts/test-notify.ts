@@ -24,7 +24,7 @@ const check = (name: string, cond: boolean, got?: unknown) => {
 // Четверг, 27 августа 2026, 14:00
 const NOW = new Date(2026, 7, 27, 14, 0, 0, 0).getTime();
 const n = (id: string, over: Partial<any> = {}) => ({
-  id, category: 'ЧАТ', title: `Сообщение ${id}`, body: '', targetRoute: '/chat?from=u1',
+  id, category: 'СИСТЕМА', title: `Сообщение ${id}`, body: '', targetRoute: '/projects?focus=p1',
   isRead: false, createdAt: new Date(NOW).toISOString(), ...over,
 });
 
@@ -90,8 +90,8 @@ console.log('Группы');
     days.map((g) => g.title).join('|').startsWith('Сегодня|Вчера|'), days.map((g) => g.title));
   check('«Ранее» — для записей без даты', days.some((g) => g.title === 'Ранее'));
 
-  const groups = personalGroups([n('a'), n('b', { category: 'ДОКУМЕНТЫ' }), n('c', { category: 'НЕЧТО' })]);
-  check('порядок подразделов задан списком', groups[0].key === 'ДОКУМЕНТЫ', groups.map((g) => g.key));
+  const groups = personalGroups([n('a'), n('b', { category: 'ПРОЕКТЫ' }), n('c', { category: 'НЕЧТО' })]);
+  check('порядок подразделов задан списком', groups[0].key === 'ПРОЕКТЫ', groups.map((g) => g.key));
   check('незнакомая категория уходит в «Прочее»', groups.some((g) => g.key === 'ПРОЧЕЕ'));
   check('пустых подразделов нет', groups.every((g) => g.items.length > 0));
 }
@@ -132,9 +132,8 @@ console.log('Одна лента вместо двух вкладок');
 
 console.log('Чья это программа');
 {
-  check('по адресу перехода', appOf(n('a')) === '/chat');
-  check('без адреса — по категории', appOf(n('b', { targetRoute: '', category: 'ЧАТ' })) === '/chat');
-  check('документы ведут в Документооборот', appOf(n('c', { targetRoute: '', category: 'ДОКУМЕНТЫ' })) === '/docflow');
+  check('по адресу перехода', appOf(n('a')) === '/projects');
+  check('без адреса — общее, а не чужая программа', appOf(n('b', { targetRoute: '', category: 'ПРОЕКТЫ' })) === '/');
   check('решётка адресом не считается', appOf(n('d', { targetRoute: '#', category: 'СИСТЕМА' })) === '/');
 }
 
@@ -142,16 +141,16 @@ console.log('Лента по программам и «Удалить все»')
 {
   const at = (min: number) => new Date(NOW - min * 60000).toISOString();
   const f = (id: string, over: Partial<FeedItem> = {}): FeedItem => ({
-    id, kind: 'personal', title: id, body: '', targetRoute: '/chat?from=u1', category: 'ЧАТ', isRead: false, createdAt: at(1), ...over,
+    id, kind: 'personal', title: id, body: '', targetRoute: '/projects?focus=p1', category: 'ПРОЕКТЫ', isRead: false, createdAt: at(1), ...over,
   });
   const titleOf = (r: string) => r;
   const feed = [
-    f('a', { createdAt: at(30) }), f('b', { targetRoute: '/mail', category: 'ДОКУМЕНТЫ', createdAt: at(5) }),
+    f('a', { createdAt: at(30) }), f('b', { targetRoute: '/equipment', category: 'ОБОРУДОВАНИЕ', createdAt: at(5) }),
     f('c', { createdAt: at(10), isRead: true }), f('w', { kind: 'windows', who: 'Outlook', targetRoute: '', category: 'WINDOWS', createdAt: at(2) }),
   ];
   const g = groupByApp(feed, titleOf);
   check('четыре уведомления — три группы', g.length === 3, g.map((x) => x.key));
-  check('свежая группа первой', g[0].key === 'win:Outlook' && g[1].key === '/mail', g.map((x) => x.key));
+  check('свежая группа первой', g[0].key === 'win:Outlook' && g[1].key === '/equipment', g.map((x) => x.key));
   check('внутри группы свежие сверху', g[2].items.map((i) => i.id).join() === 'c,a', g[2].items.map((i) => i.id));
   check('счётчик считает непрочитанное', g[2].unread === 1 && g[1].unread === 1, g.map((x) => x.unread));
   check('уведомления Windows — под именем отправителя', g[0].title === 'Outlook' && g[0].route === '');
@@ -159,8 +158,8 @@ console.log('Лента по программам и «Удалить все»')
   const cleared = { '*': NOW - 20 * 60000 };
   check('«Удалить все» скрывает всё, что было раньше', withoutCleared(feed, cleared).map((i) => i.id).join() === 'b,c,w', withoutCleared(feed, cleared).map((i) => i.id));
   check('позднее пришедшее покажется', withoutCleared([...feed, f('new', { createdAt: at(0) })], cleared).some((i) => i.id === 'new'));
-  check('«Очистить» у программы скрывает только её', withoutCleared(feed, { '/chat': NOW }).map((i) => i.id).join() === 'b,w');
-  check('битая дата не прячется', !isCleared({ createdAt: 'вчера' }, '/chat', { '*': NOW }));
+  check('«Очистить» у программы скрывает только её', withoutCleared(feed, { '/projects': NOW }).map((i) => i.id).join() === 'b,w');
+  check('битая дата не прячется', !isCleared({ createdAt: 'вчера' }, '/projects', { '*': NOW }));
   check('очистка не раньше самого свежего (часы расходятся)', clearMoment([{ createdAt: new Date(NOW + 90_000).toISOString() }], NOW) === NOW + 90_000);
   check('без свежее «сейчас» — это сейчас', clearMoment([{ createdAt: at(5) }], NOW) === NOW);
 }

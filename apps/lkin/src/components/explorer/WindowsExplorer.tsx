@@ -53,8 +53,6 @@ import { FONT_STACK, SIZE, X as T } from '../files/explorerTheme';
 import ProjectFolderBindingDialog from './ProjectFolderBindingDialog';
 import { resolveBoundProject } from '../../lib/projectFolderBindings';
 import { useBindingLedger, useLocationChains } from './useProjectFolderBindings';
-import { useExplorerDocflow } from './useExplorerDocflow';
-import { DOC_FILTERS } from '../files/docEntryInfo';
 
 /** Надпись о чтении — только если папка и правда открывается долго: на обычной она мелькала бы */
 function Later({ children }: { children: React.ReactNode }) {
@@ -123,9 +121,7 @@ export default function WindowsExplorer() {
     if (!inherited) return entry;
     return { ...entry, projectNames: [projectNames[inherited] || 'Недоступный проект'] };
   }), view), [shownRows, view, projectNames, projectBindings, chainOf, chainVersion, rootId]);
-  // Документооборот: сведения о файлах проекта, фильтры, меню и слежение (docs/docflow-program.md, 3.2–3.5)
-  const docflow = useExplorerDocflow({ entries: allEntries, rootId, bindings: projectBindings, chainOf, chainVersion, complete: !search.results.active && folder.complete && !folder.loading, reload: folder.reload });
-  const entries = docflow.visible;
+  const entries = allEntries;
   const selection = useSelection(entries, `${placeKey(place)}:${search.results.active}`);
   const single = selection.selected.length === 1 ? selection.selected[0] : null;
   /** Что выделить, когда появится в списке; `rename` — сразу дать поправить имя нового объекта */
@@ -445,16 +441,15 @@ export default function WindowsExplorer() {
   };
   // Программы, архивы и меню самой Windows работают с файлами этого компьютера; у файлов программы пути в Windows нет
   const allOnDisk = menuEntries.length > 0 && menuEntries.every((entry) => isDiskRoot(entry.rootId || rootId));
-  const lockedWhy = docflow.lockReason(menuEntries);
   const contextItems: ContextMenuItem[] = shellMenu ? nativeMenu(shellMenu.items, shellMenu) : targetEntry ? [
     { label: 'Действия', row: [
-      { label: 'Вырезать', hint: 'Ctrl+X', icon: <Scissors />, disabled: !!lockedWhy || busy, ...(lockedWhy ? { title: lockedWhy } : {}), onClick: () => void ops.cut(menuEntries) },
+      { label: 'Вырезать', hint: 'Ctrl+X', icon: <Scissors />, disabled: busy, onClick: () => void ops.cut(menuEntries) },
       { label: 'Копировать', hint: 'Ctrl+C', icon: <Copy />, disabled: busy, onClick: () => void ops.copy(menuEntries) },
       ...(targetEntry.kind === 'directory' ? [{ label: 'Вставить', hint: 'Ctrl+V', icon: <Clipboard />, disabled: !ops.clip || busy || menuEntries.length !== 1, onClick: () => void ops.paste(entryRef(targetEntry, rootId)) }] : []),
-      { label: 'Переименовать', hint: 'F2', icon: <TextCursorInput />, disabled: menuEntries.length !== 1 || !!lockedWhy || busy, ...(lockedWhy ? { title: lockedWhy } : {}), onClick: () => setRename({ entry: targetEntry, rootId, name: targetEntry.name }) },
-      { label: 'Удалить', hint: 'Del', icon: <Trash2 />, disabled: !!lockedWhy || busy, ...(lockedWhy ? { title: lockedWhy } : {}), onClick: () => void ops.trash(menuEntries) },
+      { label: 'Переименовать', hint: 'F2', icon: <TextCursorInput />, disabled: menuEntries.length !== 1 || busy, onClick: () => setRename({ entry: targetEntry, rootId, name: targetEntry.name }) },
+      { label: 'Удалить', hint: 'Del', icon: <Trash2 />, disabled: busy, onClick: () => void ops.trash(menuEntries) },
     ] },
-    { label: 'Открыть', hint: 'Enter', icon: <FolderOpen />, disabled: !!lockedWhy && targetEntry.kind === 'file', ...(lockedWhy && targetEntry.kind === 'file' ? { title: `${lockedWhy} Открыть на правку нельзя.` } : {}), onClick: () => openMany(menuEntries) },
+    { label: 'Открыть', hint: 'Enter', icon: <FolderOpen />, onClick: () => openMany(menuEntries) },
     { label: 'Открыть с помощью…', icon: <AppWindow />, disabled: !allOnDisk || menuEntries.length !== 1 || targetEntry.kind !== 'file', onClick: () => { void windowsFilesRequest<WindowsOpenWithHandler[]>({ action: 'openWithList', ref: entryRef(targetEntry, rootId) }).then((answer) => { if (answer.ok) setHandlers(answer.data); else if ('error' in answer) toast(answer.error.message, 'error'); }); } },
     { label: 'Копировать как путь', hint: 'Ctrl+Shift+C', icon: <Route />, onClick: () => void copyPaths(menuEntries) },
     ...(allOnDisk && menuEntries.length === 1 ? [{ label: 'Показать в Проводнике Windows', onClick: () => void command({ action: 'reveal', ref: entryRef(targetEntry, rootId) }) }] : []),
@@ -463,8 +458,7 @@ export default function WindowsExplorer() {
     ...(allOnDisk && menuEntries.length === 1 && isArchive(targetEntry.name) ? [{ label: 'Извлечь все…', icon: <FolderInput />, disabled: !canWrite, onClick: () => void extract(targetEntry) }] : []),
     { label: 'Сжать в ZIP-файл', icon: <FileArchive />, disabled: !allOnDisk || !canWrite, onClick: () => { if (ref) setArchive({ refs: menuEntries.map((e) => entryRef(e, rootId)), parent: { ...ref }, name: targetEntry.name.replace(/\.[^.]+$/u, '') + '.zip' }); } },
     { label: 'Свойства', hint: 'Alt+Enter', icon: <Info />, disabled: menuEntries.length !== 1, onClick: () => showProperties(targetEntry) },
-    ...docflow.menuItems(menuEntries, targetEntry),
-    { label: 'Показать дополнительные параметры', separated: true, disabled: !allOnDisk || !!lockedWhy, ...(lockedWhy ? { title: lockedWhy } : {}), onClick: () => { const fake = { clientX: context!.x, clientY: context!.y } as React.MouseEvent; void showShellMenu(fake); } },
+    { label: 'Показать дополнительные параметры', separated: true, disabled: !allOnDisk, onClick: () => { const fake = { clientX: context!.x, clientY: context!.y } as React.MouseEvent; void showShellMenu(fake); } },
   ] : [
     { label: 'Вид', icon: <LayoutList />, items: layoutItems(view, setView) },
     { label: 'Сортировка', icon: <ArrowDownUp />, items: sortItems(view, setView) },
@@ -473,7 +467,6 @@ export default function WindowsExplorer() {
     { label: 'Вставить', hint: 'Ctrl+V', icon: <Clipboard />, separated: true, disabled: !ops.clip || !canWrite, onClick: () => void ops.paste() },
     ...(operations.undo.undo ? [{ label: `Отменить: ${operations.undo.undo.label}`, hint: 'Ctrl+Z', icon: <Undo2 />, disabled: busy, onClick: operations.undoLast }] : []),
     { ...panel.menuItem(), separated: true, disabled: !canWrite },
-    ...docflow.folderMenuItems(ref),
     ...(ref && onDisk ? [{ label: 'Показать в Проводнике Windows', separated: true, onClick: () => void command({ action: 'reveal', ref }) }] : []),
     { label: 'Открыть Корзину', separated: !onDisk, onClick: () => go(RECYCLE) },
     ...(ref ? [{ label: 'Свойства', icon: <Info />, separated: true, onClick: () => void folderProperties(ref) }] : []),
@@ -498,18 +491,17 @@ export default function WindowsExplorer() {
       {net.path?<NetworkList net={net}/>:<>
       <main ref={main} className="flex min-w-0 flex-1 flex-col" onDragOver={(e) => { if (canWrite) { e.preventDefault(); e.dataTransfer.dropEffect = e.ctrlKey || e.dataTransfer.types.includes('Files') ? 'copy' : 'move'; } }} onDrop={(e) => { if (ref) operations.drop(e); }} onContextMenu={(e) => { if (!e.defaultPrevented) { e.preventDefault(); if(ref)openContext({ x:e.clientX,y:e.clientY });else setHomeMenu({x:e.clientX,y:e.clientY,items:[{label:"Обновить",onClick:refresh},{label:"Открыть Корзину",onClick:()=>go(RECYCLE)}]}); } }}>
         {recycle && !search.results.active ? <RecyclePane onChanged={refresh} /> : search.results.active || ref ? <>
-          {docflow.active && <div data-doc-filter className={`flex items-center gap-2 px-4 py-1 text-xs ${T.muted}`}><label className="flex items-center gap-2">Документы проекта<select aria-label="Фильтр документооборота" className="fx-input h-6 py-0 text-xs" value={docflow.filter} onChange={(e) => docflow.setFilter(e.target.value as typeof docflow.filter)}>{DOC_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label></div>}
           {ref && !search.results.active && (knownRoot?.available === false || (folder.error && !folder.listing)) ? <div role="alert" className="p-4 text-xs"><p>{folder.error || 'Сейчас эта папка недоступна. Проверьте, подключён ли диск или сеть.'}</p><Btn className="mt-3" onClick={refresh}>Повторить</Btn></div>
             : !search.results.active && (!folder.listing || !viewReady) ? <Later><p className={`p-4 text-xs ${T.muted}`}>Открываю папку…</p></Later>
               : !entries.length ? <p className={`p-6 text-center text-xs ${T.muted}`}>{search.results.active ? search.results.status === 'running' ? 'Ищу…' : search.results.error || 'Ничего не найдено.' : folder.listing?.unreadableCount ? 'Нет доступных для показа объектов.' : 'Эта папка пуста.'}</p>
-                : <ContentsPane key={search.results.active ? 'search' : folderKey(ref)} doc={docflow.active ? docflow.doc : undefined} entries={entries} rootId={rootId} selection={selection} view={view} onViewChange={setView} faded={faded}
+                : <ContentsPane key={search.results.active ? 'search' : folderKey(ref)} entries={entries} rootId={rootId} selection={selection} view={view} onViewChange={setView} faded={faded}
                   editing={rename ? { fileId: rename.entry.fileId, value: rename.name, onChange: (name) => setRename({ ...rename, name }), onCommit: (left, next) => void commitRename(left, next), onCancel: cancelRename } : undefined}
                   onOpen={openEntry} onOpenAside={openAside} onPress={(entry) => readAhead(entryRef(entry, rootId))} onRename={canWrite || !isDiskRoot(rootId) ? (entry) => { if (!busy) setRename({ entry, rootId, name: entry.name }); } : undefined}
                   onContext={(e, entry) => { e.preventDefault(); e.stopPropagation(); selection.context(entry); openContext({ x: e.clientX, y: e.clientY, entry }); }} onDragStart={beginDrag} onDrop={(event, entry) => operations.drop(event, entryRef(entry, rootId))}
                   scrollRef={folder.scrollRef} {...(search.results.active ? {} : { initialScroll: folder.initialScroll, onScrolled: folder.noteScroll })} />}
         </> : <PlacesPane place={place} catalog={catalog} quick={quick} loaded={loaded} error={placesError} shared={sharedSources.length} recent={recent} onOpenRecent={(file, inFolder) => void openRecent(file, inFolder)} onForgetRecent={(file) => forgetOpened(file.ref)} onOpen={go} onOpenInNewTab={(next) => tabs.open(next, false)} onMenu={(x, y, items) => setHomeMenu({ x, y, items })} onRecycle={() => go(RECYCLE)} onShared={() => navigate('/explorer?view=shared')} onRetry={refresh} />}
       </main>
-      {pane !== 'none' && !recycle && <SelectionPane entries={selection.selected} rootId={single?.rootId || rootId} mode={pane} onProperties={showProperties} docDetails={docflow.details} />}
+      {pane !== 'none' && !recycle && <SelectionPane entries={selection.selected} rootId={single?.rootId || rootId} mode={pane} onProperties={showProperties} />}
       </>}
     </div>
     {net.path?<footer className="flex h-6 shrink-0 items-center border-t border-slate-400/20 bg-[#f6f7f9] px-3 text-xs dark:bg-[#1c1c1c]">Элементов: {net.entries.length}</footer>:<ExplorerStatus count={`${ref || search.results.active ? entries.length : placesCount(place, catalog, quick)}`} hidden={recycle} selected={selection.selected}
@@ -522,7 +514,7 @@ export default function WindowsExplorer() {
 
     {handlers && single && <Dialog title="Открыть с помощью" onClose={() => setHandlers(null)}>{handlers.length ? handlers.map((handler) => <button className={`block w-full rounded p-3 text-left text-xs ${T.paneHover}`} key={handler.id} onClick={() => { void command({ action: 'openWith', ref: entryRef(single, rootId), handlerId: handler.id }); setHandlers(null); }}>{handler.name}</button>) : <p className="text-xs">Windows не сообщила подходящие приложения.</p>}</Dialog>}
     {archive && <Dialog title="Сжать в ZIP-файл" onClose={() => { if (!busy) setArchive(null); }} footer={<><Btn disabled={busy} onClick={() => setArchive(null)}>Отмена</Btn><Btn tone="primary" disabled={busy || !archive.name.trim()} onClick={() => { void command({ action: 'archive', ...archive, name: archive.name.trim(), group: `archive-${Date.now()}` }).then((answer) => { if (answer.ok) { wanted.current = { names: [archive.name.trim()] }; setArchive(null); void folder.reload(); } }); }}>Сжать</Btn></>}><Field label="Имя архива"><Input autoFocus value={archive.name} onChange={(e) => setArchive({ ...archive, name: e.target.value })} /></Field></Dialog>}
-    {panel.element}{operations.element}{docflow.element}
+    {panel.element}{operations.element}
     {isServerExplorer() && <UploadPanel />}
   </div></NetworkContext.Provider>;
 }

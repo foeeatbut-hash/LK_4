@@ -56,7 +56,6 @@ console.log('Один значок во всех местах');
   const places = [
     'src/components/desktop/DeskIcon.tsx',
     'src/components/StartMenu.tsx', 'src/screens/OfficeHome.tsx',
-    'src/components/insight/parts.tsx',
   ];
   for (const p of places) check(`${p} берёт FileBadge`, /import FileBadge from/.test(readFileSync(p, 'utf8')));
   const sections = readFileSync('src/workspace/sections.tsx', 'utf8');

@@ -10,10 +10,10 @@ import React from 'react';
 export { FileIcon, type FileIconKind } from './SystemIcons';
 export {
   AppIcon, APP_ICON_BY_PATH, type FluxAppIconProps,
-  HomeAppIcon, ProjectsAppIcon, RegistryAppIcon, EquipmentAppIcon, DirectoryAppIcon,
-  ManagementAppIcon, DocflowAppIcon, BuilderAppIcon, CatalogAppIcon, E3AppIcon, ArchivesAppIcon,
-  ExplorerAppIcon, GuideAppIcon, TranslateAppIcon, BrowserAppIcon, CalendarAppIcon,
-  ChatAppIcon, MailAppIcon, SettingsAppIcon, ErrorsAppIcon, UsersAppIcon,
+  HomeAppIcon, ProjectsAppIcon, RegistryAppIcon, EquipmentAppIcon,
+  CatalogAppIcon, E3AppIcon, ArchivesAppIcon,
+  ExplorerAppIcon, TranslateAppIcon, BrowserAppIcon,
+  SettingsAppIcon, ErrorsAppIcon, UsersAppIcon,
   RequestsAppIcon, SelectionAppIcon,
 } from './AppIcons';
 

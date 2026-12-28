@@ -3,24 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import LinkLockSync from './components/explorer/LinkLockSync';
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from './store/store';
 import Layout from './components/Layout';
 import Login from './screens/Login';
-
-// Стикер открывается отдельным окном Electron — вне рабочего стола
-const StickerWindow = lazy(() => import('./screens/StickerWindow'));
 
 import { SocketProvider } from './components/SocketProvider';
 import { ServerGate } from './components/BootSplash';
 import ReportDialog, { openReport } from './components/errors/ReportDialog';
 import DeveloperContact from './components/DeveloperContact';
 import FloatingFrame from './components/window/FloatingFrame';
-import TagNavigationPanel from './components/TagNavigationPanel';
-import GuideSpotlight from './components/guide/GuideSpotlight';
-import { useGuideStore } from './guide/store';
 import { setSessionNotice } from './lib/sessionNotice';
 import { Bug } from 'lucide-react';
 import OwnedFileShareSync from './components/explorer/OwnedFileShareSync';
@@ -48,11 +41,9 @@ function ScreenLoader() {
 /** Верхняя панелька окна (components/window/FloatingFrame): кнопка сообщения о проблеме и связь с разработчиком. */
 function AppTitleBar() {
   const getLane = () => ({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
-  const location = useLocation();
   return (
     <FloatingFrame
       label="Flux" ariaLabel="Управление окном Flux" closeTitle="Закрыть Flux" getLane={getLane}
-      hidden={location.pathname === '/sticker'}
       extra={({ btn, btnBox, noDrag }) => (
         <>
           {/* Единственная дверь к сообщению о сбое: слова человека уходят администратору в «Ошибки» */}
@@ -80,17 +71,6 @@ function AnimatedRoutes() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Flux Guide получает навигатор, профиль и активный проект от оболочки.
-  React.useLayoutEffect(() => {
-    const g = useGuideStore.getState();
-    g.setNavigator((path: string) => navigate(path));
-    g.setUserGetter(() => useStore.getState().user ? { id: useStore.getState().user!.id, name: useStore.getState().user!.name } : null);
-    g.setActiveProjectGetter(() => {
-      const p = useStore.getState().activeProject;
-      return p ? { id: p.id, name: p.name } : null;
-    });
-  }, [navigate, user?.id]);
-
   // Сессия API истекла или профиль отключён (401 от сервера) → на экран входа
   React.useEffect(() => {
     const onExpired = (event: Event) => {
@@ -105,7 +85,7 @@ function AnimatedRoutes() {
 
   // Save the user's active route path when they interact
   React.useEffect(() => {
-    if (user && location.pathname !== '/sticker') {
+    if (user) {
       localStorage.setItem(`pdm_last_path_${user.id}`, location.pathname + location.search);
     }
   }, [location, user]);
@@ -116,17 +96,6 @@ function AnimatedRoutes() {
     if (!user && location.pathname !== '/') navigate('/', { replace: true });
   }, [user?.id]);
 
-  // Окно-стикер открывается отдельным окном Electron: не требуем повторного входа
-  if (location.pathname === '/sticker') {
-    return (
-      <Suspense fallback={<ScreenLoader />}>
-        <StickerWindow />
-      </Suspense>
-    );
-  }
-
-  // Пульт захвата — тоже отдельное окно. Данных проекта он не трогает,
-  // только следит за буфером, поэтому входа не требует
   if (!user) {
     return <Login />;
   }
@@ -137,8 +106,6 @@ function AnimatedRoutes() {
     <div className="w-full h-full flex flex-col overflow-hidden">
       <Suspense fallback={<ScreenLoader />}>
         <Routes location={location}>
-          {/* Standing standalone route outside the layout to prevent Sidebar/Header replication */}
-          <Route path="/sticker" element={<StickerWindow />} />
           <Route path="*" element={<Layout />} />
         </Routes>
       </Suspense>
@@ -156,15 +123,12 @@ export default function App() {
             {/* Пока встроенный сервер поднимается — анимированная заставка вместо пустого экрана */}
             <ServerGate>
               <EntityIdMigrationSync />
-              <LinkLockSync />
               <AnimatedRoutes />
-              <TagNavigationPanel />
               <OwnedFileShareSync />
             </ServerGate>
           </div>
         </div>
         <ReportDialog />
-        <GuideSpotlight />
       </SocketProvider>
     </Router>
   );

@@ -16,7 +16,6 @@ import { useDesktopStore } from '../../src/store/desktopStore';
 import { usePolicyStore } from '../../src/store/policyStore';
 import { useWindowStore } from '../../src/store/windowStore';
 import { useNotificationStore } from '../../src/store/notificationStore';
-import { useAssistantDockStore } from '../../src/store/assistantDockStore';
 
 import { BAR_H } from '../../src/lib/metrics';
 document.documentElement.style.setProperty('--flux-taskbar-h', `${BAR_H}px`);
@@ -31,7 +30,7 @@ useDisplayStore.setState({ workspace: single
 useStore.setState({ user: { id: 'shot', name: 'Анна Смирнова', symbol: 'АС', role: 'ADMIN' }, theme: 'light' } as any);
 usePolicyStore.setState({ platform: { enabled: true, supported: true, maintenance: false, version: 1, note: '' }, permissions: null, rolePermissions: null, loaded: true } as any);
 useDesktopStore.setState({ apps: ['/registry', '/notes'], bar: ['/notes', '/registry'], groups: [] } as any);
-(window as any).__fx = { windows: useWindowStore, closePanels: () => { useNotificationStore.getState().setPanelOpen(false); useAssistantDockStore.getState().setOpen(false); } };
+(window as any).__fx = { windows: useWindowStore, closePanels: () => { useNotificationStore.getState().setPanelOpen(false); } };
 
 /** Как в Layout: правые панели занимают рабочую область активного монитора */
 function Dock() {

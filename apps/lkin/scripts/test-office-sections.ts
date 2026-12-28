@@ -36,20 +36,13 @@ console.log('1. Файловые редакторы доступны по сво
     filePaths.map((p) => sectionForPath(p).title));
   check('офисные адреса сохранены для совместимости',
     OFFICE_PATHS.join(',') === '/sheet,/doc,/notes,/pdf', OFFICE_PATHS);
-  check('Блокнот остаётся обычным разделом',
-    isKnownSection('/notes') && !sectionForPath('/notes').fileOnly && sectionForPath('/notes').title === 'Блокнот');
-  check('Блокнот входит в Общее',
-    groupSections(SECTIONS as any, true).some((g) => g.id === 'global' && g.items.some((s) => s.path === '/notes')));
+  check('текстовый файл открывается своим окном, а не программой',
+    isKnownSection('/notes') && !!sectionForPath('/notes').fileOnly);
 
   // Старого редактора «Конструктор» больше нет: если он остался, значит
   // переименование сделано наполовину и в Пуске будет два входа в одно и то же.
-  // Имя «Конструктор» с тех пор носит другая программа — подбор оборудования
-  // (/builder), — поэтому проверяется не слово, а старый путь и то, что под
-  // этим именем не спрятан редактор книг
   check('старого пути /constructor не осталось', !SECTIONS.some((s) => s.path === '/constructor'), SECTIONS.map((s) => s.path));
-  check('«Конструктор» — не редактор книг семьи Office',
-    !SECTIONS.some((s) => s.title === 'Конструктор' && OFFICE_PATHS.includes(s.path)),
-    SECTIONS.filter((s) => s.title === 'Конструктор').map((s) => s.path));
+  check('раздела «Конструктор» нет', !SECTIONS.some((s) => s.title === 'Конструктор'));
 }
 
 console.log('2. Старый путь переводится, а не выбрасывается');
@@ -79,7 +72,7 @@ console.log('3. Файл и старые адреса открываются п�
   check('документ Word — Документом', openHref({ id: '1', name: 'Записка.docx' }).startsWith('/office-doc?file='));
   check('PDF — редактор PDF', openHref({ id: '1', name: 'Чертёж.pdf' }).startsWith('/pdf?file='));
   check('архив — архивное окно', openHref({ id: '1', name: 'Данные.zip' }).startsWith('/archives?file='));
-  check('заметка Markdown — Блокнотом', openHref({ id: '1', name: 'Заметка.md' }).startsWith('/notes?file='));
+  check('файл Markdown — окном текста', openHref({ id: '1', name: 'Заметка.md' }).startsWith('/notes?file='));
   check('ссылки на старые записи Конструктора (?doc=) не рождаются',
     !['Смета.xlsx', 'Записка.docx', 'Старая.xls'].some((n) => /[?&]doc=/.test(openHref({ id: '1', name: n, refId: 'x' }))));
 }
@@ -96,8 +89,7 @@ console.log('4. Пуск не показывает fileOnly как самост�
   check('четыре файловых раздела отсутствуют в группах', filePaths.every((p) => !allPaths.includes(p)), allPaths);
   check('поиск не находит самостоятельные файловые программы',
     filePaths.every((p) => !groupSections(src as any, true, sectionForPath(p).title).flatMap((g) => g.items).some((s) => s.path === p)));
-  check('Блокнот показывается среди общих разделов',
-    groups.some((g) => g.id === 'global' && g.items.some((s) => s.path === '/notes')));
+  check('окно текста в Пуске не показывается', !allPaths.includes('/notes'));
 }
 
 console.log(failed === 0 ? '\nВсе проверки семьи Flux Office пройдены' : `\nПровалено: ${failed}`);

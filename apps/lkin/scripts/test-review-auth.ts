@@ -31,10 +31,6 @@ check('/api/filesystem/… не принимается за /api/files', permRul
 check('/api/files и /api/files/x — загрузка файлов', permRuleFor('POST', '/api/files')?.perm === 'files.upload' && permRuleFor('POST', '/api/files/x')?.perm === 'files.upload');
 check('/api/projects/p1/tag-boardx не принимается за теги проекта', permRuleFor('POST', '/api/projects/p1/tag-boardx') === null);
 check('сброс якоря времени доступен только владельцу', requiresOwner('/api/admin/time-anchor/reset', 'POST'));
-// Закупки пишут под своим правом, а не под правом правки тегов
-check('PATCH закупки тега требует procurement.manage, а не tags.manage', permRuleFor('PATCH', '/api/tags/t1/procurement')?.perm === 'procurement.manage' && permRuleFor('PATCH', '/api/tags/t1/procurement/')?.perm === 'procurement.manage');
-check('массовая запись с источником «Закупки» требует procurement.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Закупки', updates: [] })?.perm === 'procurement.manage');
-check('массовая запись без источника и с другим источником — tags.manage', permRuleFor('PUT', '/api/tags/bulk-metadata', { updates: [] })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata', { source: 'Теги' })?.perm === 'tags.manage' && permRuleFor('PUT', '/api/tags/bulk-metadata')?.perm === 'tags.manage');
 
 // ── 67: второй ответ после начала первого ──
 {
@@ -242,9 +238,7 @@ const sleepTick = () => new Promise((r) => setTimeout(r, 5));
       const st = fs.statSync(f);
       if (st.isDirectory()) { for (const n of fs.readdirSync(f)) if (n !== 'node_modules') walk(path.join(f, n)); return; }
       if (!/\.(ts|tsx|js|cjs|mjs|md)$/.test(f)) return;
-      // Список почтовых доменов и адрес справки Google — не запросы времени
       const text = fs.readFileSync(f, 'utf-8');
-      if (f.replace(/\\/g, '/').endsWith('server/routes/mail.ts') || f.replace(/\\/g, '/').endsWith('src/lib/browserUrl.ts')) return;
       if (banned.test(text)) hits.push(f);
     };
     roots.forEach(walk);

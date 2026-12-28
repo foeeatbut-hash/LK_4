@@ -264,30 +264,4 @@ export function registerCatalogRoutes(app: Express, can: (user: any, feature: st
       res.json({ ok: true });
     } catch (err: any) { sendError(res, err); }
   });
-
-  // ── Профили форматов таблиц ──────────────────────────────────────────────
-
-  app.get('/api/import-profiles', async (_req: Request, res: Response) => {
-    try {
-      const prisma = getPrisma();
-      await ensureCatalog(prisma);
-      const rows = await prisma.importProfile.findMany({ orderBy: { updatedAt: 'desc' }, take: 200 });
-      res.json({ profiles: rows.map((r: any) => ({ id: r.id, name: r.name, signature: r.signature, mapping: parse(r.mappingJson, {}), updatedAt: r.updatedAt })) });
-    } catch (err: any) { sendError(res, err); }
-  });
-
-  app.post('/api/import-profiles', async (req: Request, res: Response) => {
-    try {
-      const prisma = getPrisma();
-      await ensureCatalog(prisma);
-      const b = (req.body || {}) as any;
-      const signature = String(b.signature || '');
-      if (!signature) return res.status(400).json({ error: 'Нет подписи формата' });
-      const row = await prisma.importProfile.findFirst({ where: { signature } });
-      const data = { name: String(b.name || 'Формат таблицы').slice(0, 200), signature, mappingJson: JSON.stringify(b.mapping || {}) };
-      if (row) await prisma.importProfile.update({ where: { id: row.id }, data });
-      else await prisma.importProfile.create({ data: { ...data, createdById: me(req)?.id || null } });
-      res.json({ ok: true });
-    } catch (err: any) { sendError(res, err); }
-  });
 }

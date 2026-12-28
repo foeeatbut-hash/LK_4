@@ -1,4 +1,3 @@
-import { setSecretDataDir } from './server/mail/secret.js';
 import { buildDatabaseClient } from './server/databaseClient.js';
 import { classifyDbError } from './server/dbError.js';
 import { withDbLock } from './server/dbLock.js';
@@ -37,16 +36,13 @@ import { resolvePortalPermissions } from './server/portal/permissions.js';
 import { createPortalEventDispatcher } from './server/portal/events.js';
 import { createPortalProjectHandler } from './server/portalProjects.js';
 import { createCatalogSnapshotManager, registerCatalogSnapshotRoutes } from './server/catalogSnapshot.js';
-import { cleanOrphanChatFiles } from './server/services/chatFiles.js';
 import { registerFileChunkRoutes } from './server/routes/fileChunks.js';
 import { registerArchiveRoutes } from './server/routes/archives.js';
 import { registerOfficeFileRoutes } from './server/routes/officeFiles.js';
 import { registerOfficeConvertRoutes } from './server/routes/officeConvert.js';
 import { registerOfficeVersionRoutes } from './server/routes/officeVersions.js';
-import { registerOfficeRevisionRoutes } from './server/routes/officeRevisions.js';
 import { ensureOfficeRevisionTable, isIssuedOfficeFile, immutableOfficeFileError, reportOfficeRevisionDuplicates } from './server/officeRevisions.js';
 import { registerOfficeEnglishRoutes } from './server/routes/officeEnglish.js';
-import { registerProjectDataRoutes } from './server/routes/projectData.js';
 import { ensureDiskProject } from './server/systemFolders.js';
 import { canWriteFile, FILE_NOT_FOUND } from './server/fileAccess.js';
 import { projectWriteRefusal } from './server/fileWriteGuard.js';
@@ -66,12 +62,7 @@ import { startDiskOffice } from './server/diskOffice/store.js';
 import { ensureRemoteSchema } from './server/schema-sync.js';
 import { preparePostgresSchema } from './server/postgresSchema.js';
 import { ensureSchemaColumns as ensureLocalSchema } from './server/localSchema.js';
-import { registerNoteRoutes } from './server/routes/notes.js';
-import { registerChatRoutes } from './server/routes/chat.js';
-import { registerDictionaryRoutes } from './server/routes/dictionaries.js';
 import { registerTagRoutes } from './server/routes/tags.js';
-import { registerTagPassportRoutes } from './server/routes/tagPassport.js';
-import { registerTagProcurementRoutes } from './server/routes/tagProcurement.js';
 import { registerProjectRoutes } from './server/routes/projects.js';
 import { registerNotificationRoutes } from './server/routes/notifications.js';
 import { registerCatalogRoutes } from './server/routes/catalog.js';
@@ -81,16 +72,8 @@ import { registerE3SolutionRoutes } from './server/routes/e3Solutions.js';
 import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUpload.js';
 import { registerE3JsonRoutes } from './server/routes/e3Json.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
-import { registerBuilderRoutes } from './server/routes/builder.js';
 import { registerOpenRecordRoutes } from './server/routes/openRecords.js';
 import { registerRecordOriginRoutes } from './server/routes/recordOrigin.js';
-import { registerVdrRoutes } from './server/routes/vdr.js';
-import { registerDocflowRoutes } from './server/routes/docflow.js';
-import { registerEquipmentClassRoutes } from './server/routes/equipmentClasses.js';
-import { registerDocflowKitRoutes } from './server/routes/docflowKits.js';
-import { registerDocflowCreateFileRoutes } from './server/routes/docflowCreateFiles.js';
-import { registerDocflowLinkRoutes } from './server/routes/docflowLinks.js';
-import { registerDocflowIssueRoutes } from './server/routes/docflowIssue.js';
 import { registerLogRoutes } from './server/routes/logs.js';
 import { registerSettingsRoutes } from './server/routes/settings.js';
 import { registerEntityIdMigrationRoutes } from './server/routes/entityIdMigration.js';
@@ -104,21 +87,13 @@ import { registerExplorerUploadRoutes } from './server/routes/explorerUpload.js'
 import { registerExplorerDownloadRoutes } from './server/routes/explorerDownload.js';
 import { registerExplorerSettingsRoutes } from './server/routes/explorerSettings.js';
 import { ensureAllProjectFolders, purgeExpiredTrash } from './server/projectFolders.js';
-import { registerModuleAttachRoutes } from './server/routes/moduleAttach.js';
 import { registerProjectFolderBindingRoutes } from './server/routes/projectFolderBindings.js';
 import { registerFileSharingRoutes } from './server/routes/fileSharing.js';
 import { registerDesktopRoutes } from './server/routes/desktop.js';
 import { registerShellStateRoutes } from './server/routes/shellState.js';
-import { registerMailRoutes } from './server/routes/mail.js';
-import { registerMailSharedRoutes } from './server/routes/mailShared.js';
-import { registerMailComposeRoutes, signatureFile } from './server/routes/mailCompose.js';
-import { registerMailLinkRoutes } from './server/routes/mailLink.js';
-import { stopAll as stopMailWatch, watchAll as watchAllMail } from './server/mail/idle.js';
 import { resetUndo } from './server/explorerUndo.js';
-import { registerInsightRoutes } from './server/routes/insight.js';
-import { registerGuideRoutes } from './server/routes/guide.js';
+import { registerProjectSearchRoutes } from './server/routes/projectSearch.js';
 import { registerTranslateRoutes } from './server/routes/translate.js';
-import { registerCalendarRoutes } from './server/routes/calendar.js';
 import { registerMemberRoutes } from './server/routes/members.js';
 import { registerDepartmentRoutes } from './server/routes/departments.js';
 import { registerUserRoutes, seedRoles, backfillNameParts } from './server/routes/users.js';
@@ -144,7 +119,7 @@ import { authTokenFromRequest, createCookieAuth } from './server/authCookies.js'
 import { gateVerdict, DENY_BY_DEFAULT_ERROR } from './server/permRoutes.js';
 import { describeApiError, isClientAbort } from './server/apiErrors.js';
 import { createTrustedTime, registerTimeAnchorRoutes } from './server/trustedTime.js';
-import { corsMiddleware, socketAllowRequest, blockPrivateBuildFiles, earlyBodyGate, staticUploadOptions, pwaStaticOptions, PWA_APP_CSP, chatFileGate, setLinkSecret, hashLegacyPasswords, listenHost, dropRevokedSockets, distDirectory, spaFallbackAllowed } from './server/security.js';
+import { corsMiddleware, socketAllowRequest, blockPrivateBuildFiles, earlyBodyGate, pwaStaticOptions, PWA_APP_CSP, hashLegacyPasswords, listenHost, dropRevokedSockets, distDirectory, spaFallbackAllowed } from './server/security.js';
 
 // ── Пароли: хеширование (scrypt) с обратной совместимостью ────────────────────
 // Разбор даты и ФИО переехал в server/routes/users.ts вместе с профилями
@@ -152,7 +127,6 @@ import { corsMiddleware, socketAllowRequest, blockPrivateBuildFiles, earlyBodyGa
 // Папка данных сервера — переменная LKIN_DATA_DIR, по умолчанию apps/lkin/data (server/dataDir.ts)
 const ventAppDataPath = appDataDir();
 try { fs.mkdirSync(ventAppDataPath, { recursive: true }); } catch (_) { /* ошибка видна ниже, в журнале запуска */ }
-setSecretDataDir(ventAppDataPath);
 const logFilePath = path.join(ventAppDataPath, 'backend-init.log');
 runErrorLog(ventAppDataPath, readAppVersion(__dirname));
 
@@ -194,7 +168,6 @@ try {
   logInit(`[Error] «Ошибка при проверке/создании директории ${ventAppDataPath}: ${err.message}»`);
 }
 
-// Keep userDataPath referencing ventAppDataPath for general safety and log/chat_files locations
 let userDataPath = ventAppDataPath;
 
 
@@ -395,7 +368,7 @@ const databaseRuntime = mysqlMode ? createMysqlRuntime({
     useSessionDatabase(url);
     setPrisma(client);
     // Вошедшие остались в прежней базе: их окна вернутся на экран входа
-    io.local.disconnectSockets(true); stopMailWatch(); resetUndo();
+    io.local.disconnectSockets(true); resetUndo();
   },
 }) : null;
 
@@ -540,9 +513,7 @@ rememberSecret(authSecret, 'ключ сеансов');
 function useSessionDatabase(url: string) {
   const target = new URL(url);
   sessionSecret = crypto.createHmac('sha256', authSecret).update(JSON.stringify([target.protocol, target.host, target.pathname])).digest('hex');
-  setLinkSecret(sessionSecret); // им же подписываются ссылки на вложения
 }
-setLinkSecret(sessionSecret);
 
 // Необработанные сбои вне запросов (таймеры, события сокетов, `void (async …)`):
 // без обработчиков процесс падал без единой строки в журнале. Отказ промиса
@@ -725,34 +696,6 @@ app.use(corsMiddleware, blockPrivateBuildFiles, (req, res, next) => {
 });
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
-app.use('/chat_files', chatFileGate(), express.static(path.join(userDataPath, 'chat_files'), staticUploadOptions));
-// Картинки подписей: показываются в разделе; в отправленном письме они
-// уходят вложением с Content-ID, потому что снаружи этот адрес недоступен
-const mailSigGate: express.RequestHandler = async (req, res, next) => {
-  const token = authTokenFromRequest(req);
-  if (!token || !verifyAuthToken(token)) {
-    return res.status(401).json({ error: 'Требуется вход в систему' });
-  }
-  try {
-    const user = await authSessions.validate(token);
-    if (!user || user.isActive === false) {
-      return res.status(401).json({ error: await authSessions.explain(token) });
-    }
-    if (user.role !== 'OWNER' && user.validUntil && new Date(user.validUntil).getTime() < trustedNowSync()) {
-      return res.status(401).json({ error: 'Срок действия профиля истек' });
-    }
-    return next();
-  } catch {
-    return res.status(401).json({ error: 'Требуется вход в систему' });
-  }
-};
-// Картинку могли загрузить на другом компьютере: берём её из базы, прежде чем отдавать с диска
-const mailSigFetch: express.RequestHandler = async (req, _res, next) => {
-  const id = req.path.split('/')[1] || '';
-  if (/^[0-9a-f-]{36}$/i.test(id)) await signatureFile(userDataPath, id).catch(() => '');
-  next();
-};
-app.use('/mail_sig', mailSigGate, mailSigFetch, express.static(path.join(userDataPath, 'mail_sig'), staticUploadOptions));
 
 // ── Проверка входа на каждом запросе к API ──────────────────────────────────
 // Открыты только вход и проверка готовности. Настройка БД (/api/db/*) целиком
@@ -1056,13 +999,13 @@ registerPortalRoutes(app, {
 // общий диск считается тем же способом, что и для остальных действий с файлами
 // Право записи файла — одно для кусков Проводника и для сохранения из Flux
 // Office: иначе два пути записи одного файла разошлись бы в правилах
-async function mayWriteFile(req: any, fileId: string, allowIssuedDraft = false): Promise<string> {
+async function mayWriteFile(req: any, fileId: string): Promise<string> {
   const user = (req as any).authUser;
   // Единое правило видимости (server/fileAccess.ts). Раньше любой ADMIN обходил проверку
   // и писал в чужие личные файлы, хотя видит их лишь Главный Администратор; отказ — как «нет файла»
   if (!(await canWriteFile(prisma, user, fileId))) return FILE_NOT_FOUND;
   await ensureOfficeRevisionTable();
-  if (!allowIssuedDraft && await isIssuedOfficeFile(prisma, fileId)) return immutableOfficeFileError().message;
+  if (await isIssuedOfficeFile(prisma, fileId)) return immutableOfficeFileError().message;
   const file = await prisma.fileNode.findUnique({ where: { id: fileId }, select: { folderId: true } });
   if (!file?.folderId) return '';
   const folder = await prisma.folder.findUnique({ where: { id: file.folderId }, select: { projectId: true } });
@@ -1081,9 +1024,7 @@ registerOfficeFileRoutes(app, {
   holderOf: (fileId) => officeHub.holderOf(fileId),
 });
 registerDiskOfficeRoutes(app); // файлы самого компьютера: открыть, записать, создать
-registerProjectDataRoutes(app, { mayWrite: mayWriteFile }); // поля, подписи и блоки файлов Офиса
 registerOfficeConvertRoutes(app, { chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile }); // .xls/.csv → копия .xlsx
-registerOfficeRevisionRoutes(app, { chunkBytes: limits.chunkBytes, holderOf: (fileId) => officeHub.holderOf(fileId), mayWrite: mayWriteFile, mayWriteDraftPermissions: (req, fileId) => mayWriteFile(req, fileId, true) });
 registerOfficeVersionRoutes(app, { holderOf: (fileId) => officeHub.holderOf(fileId) }); // откат файла
 registerOfficeEnglishRoutes(app, { chunkBytes: limits.chunkBytes, mayWrite: mayWriteFile, holderOf: (fileId) => officeHub.holderOf(fileId) }); // английская версия
 
@@ -1223,35 +1164,21 @@ registerExplorerUploadRoutes(app, explorerDeps); // загрузка частя�
 registerExplorerDownloadRoutes(app, explorerDeps); // скачивание файла, архив zip, показ в окне
 registerExplorerSettingsRoutes(app); // шаблон папки проекта и предел загрузки
 // Прикрепление результата программы к проекту (flux.attach): файл в папку проекта «Результаты программ»
-registerModuleAttachRoutes(app, { can: userCan });
 registerProjectFolderBindingRoutes(app, { mayManage: req => mayFeature(req, 'project.manage') });
 registerDesktopRoutes(app, { can: userCan }); // запись на стол — по праву «Загрузка файлов» (вторая защита после шлюза)
 registerShellStateRoutes(app); // окна, значки и личные настройки сотрудника в общей базе
-registerInsightRoutes(app);
-registerGuideRoutes(app, { io });
+registerProjectSearchRoutes(app);
 registerTranslateRoutes(app, { mayFeature });
-registerCalendarRoutes(app);
 registerMemberRoutes(app);
 
 
 // Правила тегов проекта: чтение, изменение и проверка на примере
 
-registerDictionaryRoutes(app);
 registerTagRoutes(app);
-registerTagPassportRoutes(app);
-registerTagProcurementRoutes(app);
 
 // --- USER NOTES & CHANGES LOGS API ---
 
-// 1. Get all notes
-// Заметки (/api/notes) и журнал (/api/logs) — вынесены в модули-роуты
-registerNoteRoutes(app);
 registerLogRoutes(app, { can: userCan });
-// Почта: ящики по IMAP/SMTP, синхронизация, чтение (server/routes/mail.ts)
-registerMailRoutes(app, { userDataPath, enforce, mayFeature });
-registerMailSharedRoutes(app);
-registerMailComposeRoutes(app, { userDataPath });
-registerMailLinkRoutes(app, { userDataPath, mayFeature });
 // До каталога: его общий PUT /api/catalog/:entity/:id перехватил бы
 // /api/catalog/e3-attributes/item как правку записи «e3-attributes»;
 // то же для /api/catalog/e3-solutions/*
@@ -1261,18 +1188,10 @@ registerE3AttributeUploadRoutes(app);
 registerE3JsonRoutes(app, userCan);
 registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
-registerBuilderRoutes(app);
 // Отметки «эти записи у меня открыты» — защита открытой записи от удаления (server/openRecords.ts)
 registerOpenRecordRoutes(app);
 // «Кто создал запись и когда» — из журнала изменений (server/changeFeedRead.ts)
 registerRecordOriginRoutes(app);
-registerVdrRoutes(app);
-registerDocflowRoutes(app);
-registerEquipmentClassRoutes(app);
-registerDocflowKitRoutes(app);
-registerDocflowCreateFileRoutes(app);
-registerDocflowLinkRoutes(app);
-registerDocflowIssueRoutes(app);
 
 // Резервные копии: суточный «Архив» (БД + файлы Проводника в родных форматах
 // + данные в Excel), страховочные копии базы при старте, API и расписание
@@ -1288,7 +1207,6 @@ initBackups({
 });
 
 
-registerChatRoutes(app, { io, chunkBytes: limits.chunkBytes });
 
 // ── Настройки (глобальные/админ и персональные) ──
 // Настройки приложения (/api/settings) — вынесены в server/routes/settings.ts;
@@ -1318,8 +1236,6 @@ async function prepareReadyDatabase(): Promise<void> {
   // Кто скрыл своё присутствие: дальше список держится в памяти и меняется переключателем
   void refreshHiddenOnline();
   tendExplorer();
-  // Подключённые ящики начинают ждать письма: раздел показывает новое сам
-  void watchAllMail().then((n) => { if (n) logInit(`[Почта] слежение за ящиками: ${n}`); }).catch(() => {});
 }
 /** Папки проектов: у проектов без папки по шаблону она заводится при старте; корзина — по сроку */
 function tendExplorer(): void {
@@ -1432,16 +1348,6 @@ async function startServer() {
     });
   }
 
-  // Файлы чата, загруженные и так и не отправленные (или оставшиеся без
-  // сообщения), — уборка раз в шесть часов, не больше 200 за проход и с записью в журнал
-  const sweepChatFiles = () => {
-    if (!prisma) return;
-    cleanOrphanChatFiles(prisma, { log: logInit })
-      .then((r) => { if (r.removed) logInit(`[Чат] уборка файлов-сирот: просмотрено ${r.scanned}, удалено ${r.removed}`); })
-      .catch((e) => logInit(`[Чат] уборка файлов-сирот не удалась: ${e?.message || e}`));
-  };
-  setTimeout(sweepChatFiles, 5 * 60 * 1000).unref();
-  setInterval(sweepChatFiles, 6 * 60 * 60 * 1000).unref();
   startOpReceiptCleanup(() => prisma, logInit);
   setInterval(tendExplorer, 6 * 60 * 60 * 1000).unref();
 

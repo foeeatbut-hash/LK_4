@@ -50,7 +50,7 @@ export function ensureSchemaColumns(dbPath: string, logInit: (message: string) =
       )`);
       db.exec('CREATE INDEX IF NOT EXISTS "ConstructorDocVersion_docId_version_idx" ON "ConstructorDocVersion"("docId", "version")');
 
-      // ВДР: реестр документации поставщика (docs/vdr-docflow-design.md §1)
+      // ВДР: реестр документации поставщика
       db.exec(`CREATE TABLE IF NOT EXISTS "DocRegister" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "projectId" TEXT NOT NULL,

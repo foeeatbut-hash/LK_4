@@ -12,7 +12,6 @@
  * внесённый сюда, теперь получает 403 у всех, кроме администратора, и это
  * видно сразу, а не через полгода.
  */
-import { VDR_PERM_RULES } from './vdrPermissions.js';
 import { involvesServer, isDiskRoot } from './disk/refs.js';
 
 export type PermRequirement = { perm: string; title: string };
@@ -52,14 +51,6 @@ export const PERM_ROUTES: PermRule[] = [
   // «Бланки»: шаблоны проекта меняет тот, кому дано право; заполнять их может каждый участник (исключения ниже)
   { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/projects\/[^/]+\/blanks(?:\/import|\/(?!links$|prompt$|script$|try$|made$)[^/]+(?:\/restore|\/revisions\/[^/]+)?)?\/?$/, perm: 'blanks.manage', title: 'Шаблоны бланков' },
   { method: /^PUT$/, path: /^\/api\/projects\/[^/]+\/blanks\/links\/?$/, ...TAGS },
-  // «Закупки» пишут в тег только свой ключ `procurement`, и право у них своё: правка тегов
-  // здесь не нужна, а одного права на закупки хватает. Правила стоят выше общего правила тегов.
-  { method: /^PATCH$/, path: /^\/api\/tags\/[^/]+\/procurement\/?$/, perm: 'procurement.manage', title: 'Этапы закупки' },
-  { method: /^PUT$/, path: /^\/api\/tags\/bulk-metadata\/?$/, perm: 'procurement.manage', title: 'Этапы закупки',
-    when: (body) => (body as { source?: unknown } | null | undefined)?.source === 'Закупки' },
-  { method: /^PUT$/, path: /^\/api\/tags\/bulk-metadata\/?$/, ...TAGS },
-  { method: /^(POST|PUT|DELETE|PATCH)$/, path: /^\/api\/dictionaries|^\/api\/projects\/[^/]+\/(dictionaries|tag-template)/,
-    perm: 'dictionaries.manage', title: 'Справочники и шаблоны' },
   // R2S-4: книга атрибутов E3 переписывает характеристики всех позиций проекта; план ничего не пишет
   { method: /^POST$/, path: /^\/api\/projects\/[^/]+\/e3-attribute-upload\/apply\/?$/, ...EQUIPMENT },
   // Создание и переименование файлов и папок; PATCH — переименование старым путём, как rename в RPC
@@ -73,28 +64,12 @@ export const PERM_ROUTES: PermRule[] = [
   { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(?!disk-)[^/]+\/(chunk|done)\/?$/, ...UPLOAD },
   // R2S-5: рабочий стол — папки и перенос; «положить на стол» перекладывает файлы и папки
   { method: /^POST$/, path: /^\/api\/desktop\/(folder|move)\/?$/, ...UPLOAD },
-  // M6: модуль кладёт файлы в проект так же, как загрузка
-  { method: /^POST$/, path: /^\/api\/modules\/attach\/?$/, ...UPLOAD },
   // R2S-1: «Очистить корзину» стирает файлы навсегда
   { method: /^DELETE$/, path: /^\/api\/projects\/[^/]+\/trash\/?$/, perm: 'files.delete', title: 'Удаление файлов и папок' },
   // Писать обращения и прикладывать к ним файлы — одно право: вложение без
   // обращения никому не нужно, а обращение без вложения бывает часто
   { method: /^DELETE$/, path: /^\/api\/(files|folders)(?:\/|$)/, perm: 'files.delete', title: 'Удаление файлов и папок' },
-  { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/settings\/(procurement_stages|procurement_templates|stage_templates)/,
-    perm: 'procurement.setup', title: 'Настройка этапов закупки' },
-  // R2S-9: правило «Подсказок» выключается сразу для всех проектов — это работа руководителя
-  { method: /^POST$/, path: /^\/api\/insight\/mute\/?$/, perm: 'project.manage', title: 'Управление проектами' },
-  // R2S-9: общий профиль разметки столбцов таблицы пишет мастер ввоза Конструктора — тем же правом
-  { method: /^POST$/, path: /^\/api\/import-profiles\/?$/, perm: 'builder.edit', title: 'Ведомости Конструктора' },
-  ...VDR_PERM_RULES, // ВДР: таблица в server/vdrPermissions.ts — её же читает проверка прав
-  // Каталог правят немногие, а учится он у всех: запомненный выбор подбора —
-  // побочный продукт работы в Конструкторе, а не правка справочника
   { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/blank-templates/, perm: 'blanks.manage', title: 'Шаблоны бланков' },
-  { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/issues(?:\/|$)/, perm: 'builder.issue', title: 'Выпуск бланков' },
-  // Применение связей меняет и теги проекта, и ведомость: нужны оба права.
-  { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/tag-apply(?:\/|$)/, ...TAGS, also: [{ perm: 'builder.edit', title: 'Ведомости Конструктора' }] },
-  // План тегов ничего не записывает, а выпуск проверен отдельным правом.
-  { method: /^(POST|PUT|DELETE)$/, path: /^\/api\/builder\/(?!lists\/[^/]+\/(?:issues|tag-plan)(?:\/|$))/, perm: 'builder.edit', title: 'Ведомости Конструктора' },
 ];
 
 /** Правило для запроса или null, если запись по этому маршруту не требует отдельного права. */
@@ -133,17 +108,12 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: ANY, path: /^\/api\/portal\//, kind: 'обработчик', why: 'Кабинет проектировщика (LKOUT) — посредник: права сотрудника проверяет сам LKOUT' },
   { method: ANY, path: /^\/api\/office\/disk\//, kind: 'обработчик', why: 'Файлы самого компьютера: только с этой же машины (diskOffice/routes.ts), права на файл проверяет Windows' },
   // ── своё ──
-  { method: ANY, path: /^\/api\/chat\//, kind: 'своё', why: 'Мессенджер: свои сообщения и беседы; автора и участника проверяет обработчик' },
-  { method: ANY, path: /^\/api\/notes(?:\/|$)/, kind: 'своё', why: 'Блокнот: свои заметки и выданный к ним доступ' },
   { method: /^POST$/, path: /^\/api\/errors\/report$/, kind: 'своё', why: 'Записи о сбоях своего окна; имя и раздел ставит и проверяет обработчик' },
   { method: /^(POST|PUT)$/, path: /^\/api\/errors\/(groups|settings)(?:\/|$)/, kind: 'обработчик', why: 'Разбор ошибок: только владелец и администратор' },
   { method: /^POST$/, path: /^\/api\/logs$/, kind: 'своё', why: 'Запись в журнал изменений от своего имени; описание и адрес перехода проверяет обработчик (S24)' },
   { method: /^POST$/, path: /^\/api\/notifications\/read$/, kind: 'своё', why: 'Отметить свои уведомления прочитанными' },
   { method: /^PUT$/, path: /^\/api\/(notif-prefs|presence\/visibility)$/, kind: 'своё', why: 'Свои настройки уведомлений и видимости «в сети»' },
   { method: /^(POST|PUT)$/, path: /^\/api\/open-records$/, kind: 'своё', why: 'Отметка «запись открыта у меня» для предупреждения о чужой правке' },
-  { method: ANY, path: /^\/api\/guide\/(chat-reply|chats(?:\/|$))/, kind: 'своё', why: 'Свои разговоры с Помощником' },
-  { method: ANY, path: /^\/api\/mail\/(accounts|flag|move|reindex|send|signatures|messages|shared)(?:\/|$)/, kind: 'своё',
-    why: 'Почта: свой ящик или общий ящик, в который допущен (mail.shared.manage для настройки). Убрать письмо общего ящика для всех — вопрос C27' },
   { method: ANY, path: /^\/api\/file-sharing\//, kind: 'своё', why: 'Свои публикации файлов: пишет только владелец публикации' },
   { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|disk-[^/]+\/(chunk|done))$/, kind: 'обработчик', why: 'Загрузка в папку этого компьютера: только с него самого, права на папку проверяет Windows' },
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
@@ -152,24 +122,17 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+\/signature$/, kind: 'обработчик', why: 'Своя подпись; чужая — с правом «Управление сотрудниками» (users.ts)' },
   { method: /^POST$/, path: re(`${P}\\/access-request$`), kind: 'обработчик', why: 'Запрос доступа к проекту: не чаще раза в 10 минут, только к существующему проекту' },
   { method: /^POST$/, path: re(`${P}\\/members$`), kind: 'обработчик', why: 'Состав проекта: участник только зовёт коллег, менять состав — с «Управлением проектами» (projectAccess.ts)' },
-  { method: /^POST$/, path: /^\/api\/calendar\/events$/, kind: 'своё', why: 'Своё событие календаря' },
-  { method: /^(PUT|DELETE)$/, path: /^\/api\/calendar\/events\/[^/]+$/, kind: 'обработчик', why: 'Событие меняет автор; проектное — только тот, кто видит проект (U5, calendar.ts)' },
-  { method: /^POST$/, path: /^\/api\/calendar\/events\/[^/]+\/answer$/, kind: 'своё', why: 'Свой ответ на приглашение' },
   { method: /^POST$/, path: /^\/api\/modules\/(crashes|journal)$/, kind: 'своё', why: 'Обезличенные счётчики сбоев и журнал своих программ' },
   { method: /^PUT$/, path: /^\/api\/modules\/connection-policy\/rules$/, kind: 'обработчик', why: 'Правила подключений программ: только администратор (moduleJournal.ts)' },
   // ── только чтение, хоть и POST ──
   { method: /^POST$/, path: /^\/api\/archives\/[^/]+\/(list|test|edit-preview|extract-preview)$/, kind: 'чтение', why: 'Содержимое архива и предпросмотр правки или распаковки' },
-  { method: /^POST$/, path: /^\/api\/builder\/lists\/[^/]+\/tag-plan$/, kind: 'чтение', why: 'План тегов ведомости' },
   { method: /^POST$/, path: re(`${P}\\/(tag-check|e3-attribute-upload\\/plan)$`), kind: 'чтение', why: 'Проверка тегов, предпросмотр плана книги E3' },
   { method: /^POST$/, path: /^\/api\/explorer\/zip-ticket$/, kind: 'чтение', why: 'Билет на скачивание архивом' },
-  { method: /^POST$/, path: /^\/api\/project-data\/(query|fn|resolve|office\/query|office-local\/(changes|state|preview|update-fields)|files\/[^/]+\/preview)$/, kind: 'чтение',
-    why: 'Данные проекта для документа Офиса: чтение и расчёт без записи' },
   { method: /^POST$/, path: re(`${P}\\/blanks\\/(prompt|script|try|script\\/file|made\\/check|[^/]+\\/(inspect|sample|plan))$`), kind: 'чтение', why: 'Бланки: задание для чата, проверка кода и шаблона, просмотр без записи, сверка сделанных документов' },
   // ── право проверяет обработчик ──
   { method: ANY, path: re(`${P}\\/blanks\\/(made\\/[^/]+(\\/(update|beside|issued))?|[^/]+\\/make)$`), kind: 'обработчик', why: 'Бланки: документы по шаблону делает любой участник проекта, файлы ложатся только на его компьютер (routes/blanks.ts)' },
   { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Общая база каталога», «Пополнение общей базы», «Каталог проекта», «Загрузка справочников E3» (rightsOf в routes/products.ts, catalogAllowed)' },
   { method: ANY, path: re(`${P}\\/(e3-profile$|e3-json$)`), kind: 'обработчик', why: 'Выгрузка в E3: право «Выгрузка в E3» и доступ к проекту' },
-  { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/catalog-classes(?:\/|$)/, kind: 'обработчик', why: 'Классы тегов: «Правка характеристик оборудования» в обработчике' },
   { method: /^POST$/, path: /^\/api\/explorer\/project-bindings$/, kind: 'обработчик', why: 'Привязка папок к проектам: администратор или «Управление проектами»' },
   { method: /^(PUT|POST)$/, path: /^\/api\/explorer\/(settings|network)$/, kind: 'обработчик', why: 'Настройки Проводника — администратор; сетевые папки — только на этой машине' },
   { method: /^POST$/, path: /^\/api\/users\/import\/(preview|apply|undo)$/, kind: 'обработчик', why: 'Импорт сотрудников: «Добавление» и «Управление сотрудниками»' },
@@ -177,15 +140,10 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^POST$/, path: /^\/api\/settings\/entity-id-migration\//, kind: 'обработчик', why: 'Перенос номеров записей: только владелец' },
   { method: /^(PUT|POST)$/, path: /^\/api\/office\/files\/[^/]+\/(content|as-xlsx|english|versions\/[^/]+\/restore)$/, kind: 'обработчик',
     why: 'Запись в документ Офиса: право записи в файл (видимость, Общий диск, выпущенный документ)' },
-  { method: /^POST$/, path: /^\/api\/office\/revisions\/[^/]+\/draft$/, kind: 'обработчик', why: 'Черновик новой ревизии: право записи в файл' },
-  { method: ANY, path: /^\/api\/project-data\/(aliases|signers|blocks|files|office\/templates|office-local\/(write-state|confirm))(?:\/|$)/, kind: 'обработчик',
-    why: 'Поля, подписи, блоки и шаблоны документов Офиса: право записи в файл' },
   { method: ANY, path: /^\/api\/translate\//, kind: 'обработчик', why: 'Переводчик: свои термины и записи памяти; чужие — по проверке в обработчике (C17)' },
   // ── вопросы к владельцу: поведение оставлено как было ──
   { method: /^POST$/, path: /^\/api\/archives\/(create|[^/]+\/(edit-apply|extract))$/, kind: 'вопрос', why: 'C6: архивы создают файлы без «Загрузки файлов» — ждёт решения владельца' },
   { method: /^POST$/, path: /^\/api\/office\/files\/(new|[^/]+\/copy)$/, kind: 'вопрос', why: 'C6: «Новый файл» и «Сохранить как» в Офисе без «Загрузки файлов» — ждёт решения владельца' },
-  { method: /^POST$/, path: /^\/api\/mail\/attachments\/[^/]+\/to-explorer$/, kind: 'вопрос', why: 'C6: «Вложение → в Проводник» без «Загрузки файлов» — ждёт решения владельца; доступ к папке проверяет обработчик (C4)' },
-  { method: /^POST$/, path: /^\/api\/office\/revisions\/[^/]+\/issue$/, kind: 'вопрос', why: 'R2S-8: выпуск ревизии документа Офиса по праву записи — ждёт решения владельца' },
   // RPC Проводника: пишущие действия забрали правила выше, здесь остаются чтение и поиск
   { method: /^POST$/, path: /^\/api\/explorer\/rpc$/, kind: 'чтение', why: 'Чтение, поиск и список в Проводнике' },
 ];

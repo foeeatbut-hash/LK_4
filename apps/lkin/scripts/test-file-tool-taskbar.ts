@@ -9,19 +9,19 @@ import { useDesktopStore } from '../src/store/desktopStore';
 let checks = 0;
 const check = (name: string, value: unknown) => { assert.ok(value, name); checks++; console.log('✓', name); };
 const ctx = { user: { role: 'OWNER', isActive: true }, platform: PLATFORM_OFF };
-const counts = { mail: 0, chat: 0 };
-const oldPins = ['/doc', '/sheet', '/pdf', '/archives', '/mail'];
+const counts = {};
+const oldPins = ['/doc', '/sheet', '/pdf', '/archives', '/projects'];
 const panel = (open: string[]) => buildTaskbar(
   visibleSections(SECTIONS, ctx, open).map(s => ({ ...s, pinned: !s.fileOnly && oldPins.includes(s.path) })),
   { open, activePath: open[0] || '/', counts, isAdmin: true },
 );
-check('старые закрепления не создают кнопки закрытых редакторов', panel([]).buttons.map(b => b.path).join(',') === '/mail');
+check('старые закрепления не создают кнопки закрытых редакторов', panel([]).buttons.map(b => b.path).join(',') === '/projects');
 check('открытый файл появляется на панели', panel(['/pdf']).buttons.some(b => b.path === '/pdf' && b.running));
 check('после закрытия файла кнопка исчезает', !panel([]).buttons.some(b => b.path === '/pdf'));
 check('несколько встроенных окон остаются доступными', ['/doc', '/sheet', '/pdf', '/archives'].every(p => panel(['/doc', '/sheet', '/pdf', '/archives']).buttons.some(b => b.path === p)));
 check('таблица встроенных маршрутов согласована с реестром', FILE_TOOL_PATHS.every(p => isKnownSection(p) && SECTIONS.find(s => s.path === p)?.fileOnly));
 check('старый адрес конструктора нельзя закрепить как редактор', isFileToolPath('/constructor?file=x'));
-check('обычные программы продолжают закрепляться', !isFileToolPath('/equipment') && !isFileToolPath('/notes'));
+check('обычные программы продолжают закрепляться', !isFileToolPath('/equipment') && !isFileToolPath('/translate'));
 const store = useDesktopStore.getState();
 check('у нового профиля редакторы не закреплены', !store.apps.some(isFileToolPath) && !store.bar.some(isFileToolPath));
 for (const path of oldPins.filter(isFileToolPath)) {

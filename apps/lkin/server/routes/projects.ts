@@ -3,7 +3,6 @@ import { isPrivilegedUser } from '../accessPolicy.js';
 import type { Express, Request, Response } from 'express';
 import { getPrisma } from '../context.js';
 import { canSeeProject } from './members.js';
-import { forgetProjectSelections } from './builder.js';
 import { nextProjectId } from '../entityIds.js';
 import { cleanupProjectFolderBindingLedger } from './projectFolderBindings.js';
 import { deleteProjectData } from '../projectDelete.js';
@@ -166,7 +165,6 @@ export function registerProjectRoutes(app: Express, deps: ProjectDeps): void {
         },
         transaction: { timeout: 120_000, maxWait: 30_000 },
       });
-      await forgetProjectSelections(id);
       if (!gone) return res.json({ success: true, alreadyGone: true, removed: {} });
       removed.project = 1;
       announceProject(id);

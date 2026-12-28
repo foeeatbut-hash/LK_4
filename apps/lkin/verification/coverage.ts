@@ -23,8 +23,7 @@ export function inventoryCoverage(root = process.cwd()) {
   const sections = readFileSync(join(root, 'src/workspace/sections.tsx'), 'utf8');
   const routes = registeredRoutes(sections);
   const duplicateRoutes = duplicateRoutePaths(sections);
-  const specialRoutes = ['/sticker'];
-  const expectedRoutes = [...new Set([...routes, ...specialRoutes])].sort();
+  const expectedRoutes = [...new Set(routes)].sort();
   const declaredRoutes = new Set(programs.flatMap(p => p.routes));
   const controls = programSourceInventory(root, programs);
   const actions = registry.manifests.flatMap(m => m.actions);

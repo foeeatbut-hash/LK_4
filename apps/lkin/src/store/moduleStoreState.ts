@@ -21,7 +21,6 @@ export interface LocalState {
   dev?: Array<{ moduleId: string; version: string; live?: boolean; manifest?: ModuleManifest; developer?: string; accepted?: boolean; sha256?: string; name?: string }>;
   at?: number; version?: string;
 }
-import { syncInstalledSections } from '../workspace/sections';
 
 interface ModuleStoreState {
   listings: StoreListing[];
@@ -46,15 +45,5 @@ export const useModuleStore = create<ModuleStoreState>((set) => ({
     if (text === null) delete busy[moduleId]; else busy[moduleId] = text;
     return { busy };
   }),
-  setLocal: (local) => {
-    set({ local });
-    // Запускается только проверенное главным процессом: его манифесты и попадают в «Пуск»
-    // Пакет разработки той же программы на время заменяет выпущенную: в «Пуске» одна запись, и это запись разработки
-    const dev = (local?.dev || []).filter((d) => d.live && d.manifest);
-    syncInstalledSections([
-      ...(local?.runnable || []).filter((r) => !dev.some((d) => d.moduleId === r.manifest.id))
-        .map((r) => ({ manifest: r.manifest, version: r.version, channel: r.channel, author: r.author })),
-      ...dev.map((d) => ({ manifest: d.manifest!, version: d.version, channel: 'test' as const, dev: { developer: d.developer, accepted: d.accepted, sha256: d.sha256 } })),
-    ]);
-  },
+  setLocal: (local) => set({ local }),
 }));

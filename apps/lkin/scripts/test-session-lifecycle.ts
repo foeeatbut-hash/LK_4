@@ -18,7 +18,7 @@ async function main() {
   const owner = { id: 'person-a', name: 'A', symbol: 'A', role: 'OWNER' };
   const colleague = { id: 'person-b', name: 'B', symbol: 'B', role: 'OWNER' };
   await useStore.getState().setUser(owner);
-  useWindowStore.getState().open('/notes');
+  useWindowStore.getState().open('/projects');
   const id = useWindowStore.getState().windows[0].id;
   useWindowStore.getState().minimize(id);
   await useStore.getState().setUser({ ...owner, name: 'Новое имя' });

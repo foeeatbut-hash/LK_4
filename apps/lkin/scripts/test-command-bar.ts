@@ -20,27 +20,26 @@ const check = (name: string, cond: boolean, got?: unknown) => {
 };
 
 const SECTIONS = [
-  { path: '/mail', title: 'Почта' },
+  { path: '/projects', title: 'Проекты' },
   { path: '/registry', title: 'Теги' },
   { path: '/sheet', title: 'Таблица', multi: true },
   { path: '/explorer', title: 'Проводник', multi: true },
 ];
-const ARTICLES = [{ id: 'windows', title: 'Окна, доли экрана и столы', hint: 'оболочка' }];
 const HITS = [{ kind: 'tag', id: 't1', title: '3700-K02', subtitle: 'тег', route: '/registry?focus=t1' }];
-const SRC = { sections: SECTIONS, articles: ARTICLES, hits: HITS };
+const SRC = { sections: SECTIONS, hits: HITS };
 
 // Среда, 27 августа 2026, 14:00
 const NOW = new Date(2026, 7, 27, 14, 0, 0, 0).getTime();
 
 console.log('Команды');
 {
-  check('команд не меньше семи', SLASH.length >= 7, SLASH.length);
+  check('команды есть', SLASH.length >= 5, SLASH.length);
   check('имена команд не повторяются', new Set(SLASH.map((c) => c.name)).size === SLASH.length);
   check('удалённые виртуальные рабочие столы не остаются командой', !SLASH.some((command) => command.name === 'стол') && parseSlash('/стол 2') === null);
   check('у каждой команды есть значок и объяснение',
     SLASH.every((c) => c.icon && c.about));
 
-  check('«/открой почта» разбирается', parseSlash('/открой почта')?.cmd.name === 'открой');
+  check('«/открой проекты» разбирается', parseSlash('/открой проекты')?.cmd.name === 'открой');
   check('остаток строки достаётся целиком',
     parseSlash('/напомни завтра в 9 позвонить')?.rest === 'завтра в 9 позвонить');
   check('обычный текст командой не считается', parseSlash('покажи дубли') === null);
@@ -95,20 +94,18 @@ console.log('Что предлагает строка');
   const empty = suggest('', SRC, NOW);
   check('пустая строка подсказывает слэш', empty.length === 1 && empty[0].run.kind === 'fill', empty);
 
-  const s = suggest('почт', SRC, NOW);
-  check('раздел находится по началу слова', s[0].run.kind === 'navigate' && (s[0].run as any).route === '/mail', s[0]);
-  check('помощник — последняя строка', s[s.length - 1].group === 'помощник', s.map((x) => x.group));
+  const s = suggest('проек', SRC, NOW);
+  check('раздел находится по началу слова', s[0].run.kind === 'navigate' && (s[0].run as any).route === '/projects', s[0]);
 
   const withHits = suggest('3700', SRC, NOW);
   check('найденное в проекте показывается', withHits.some((x) => x.group === 'проект'), withHits.map((x) => x.group));
-  check('статья руководства тоже', withHits.some((x) => x.group === 'справка'));
 
-  const cmd = suggest('/открой почт', SRC, NOW);
+  const cmd = suggest('/открой проек', SRC, NOW);
   check('команда «открой» ведёт в раздел',
-    cmd[0].run.kind === 'navigate' && (cmd[0].run as any).route === '/mail', cmd[0]);
+    cmd[0].run.kind === 'navigate' && (cmd[0].run as any).route === '/projects', cmd[0]);
   const win = suggest('/окно таблица', SRC, NOW);
   check('команда «окно» просит ещё одно окно', win[0].run.kind === 'newWindow', win[0]);
-  const single = suggest('/окно почта', SRC, NOW);
+  const single = suggest('/окно проекты', SRC, NOW);
   check('у единичной программы честно сказано про одно окно',
     /окно одно/.test(single[0].subtitle), single[0].subtitle);
 
@@ -121,15 +118,11 @@ console.log('Что предлагает строка');
   check('в подписи видно, когда придёт', /завтра в 09:00/.test(rem[0].title), rem[0].title);
   const remBad = suggest('/напомни позвонить', SRC, NOW);
   check('без времени напоминание не ставится', remBad[0].run.kind === 'fill', remBad[0]);
-
-  const ctx = suggest('сколько строк', { ...SRC, context: 'Ведомость В-2' }, NOW);
-  const ask = ctx[ctx.length - 1];
-  check('помощник говорит, что учтёт открытое', /Ведомость В-2/.test(ask.subtitle), ask.subtitle);
 }
 
 console.log('Раздел по слову');
 {
-  check('точное имя', sectionByWord('Почта', SECTIONS)?.path === '/mail');
+  check('точное имя', sectionByWord('Проекты', SECTIONS)?.path === '/projects');
   check('начало слова', sectionByWord('провод', SECTIONS)?.path === '/explorer');
   check('чужое слово — ничего', sectionByWord('вертолёт', SECTIONS) === null);
   check('пустое слово — ничего', sectionByWord('', SECTIONS) === null);

@@ -1,35 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { formatName } from '../lib/names';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
-import { Database, Folder, Home, LogOut, Settings, FileText, Plus, Book, ChevronDown, ChevronRight, ChevronLeft, Menu, Tag, Sun, Moon, Users, ClipboardList, Layers, MessageSquare, ChevronUp, X, User, Loader2, Check, Terminal, MessagesSquare, NotebookPen, FolderKanban, FolderOpen, Fan, BookOpen, Briefcase, Table2, PanelLeftClose, PanelLeftOpen, PenLine, Mail, LifeBuoy, Languages, Globe, CalendarDays } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import ToastProvider from './ToastProvider';
 import ModalProvider from './ModalProvider';
 import FluxSaveHost from './explorer/FluxSaveDialog';
 import { dataService } from '../services/dataService';
 import { useLogStore } from '../store/logStore';
-import { hydrateGuideUser } from '../guide/store';
 import RightDock from './RightDock';
-import ShareLayer from './ShareLayer';
+import PageMenu from './PageMenu';
 import CommandBar from './CommandBar';
 import { useReminderStore, onReminder } from '../store/reminderStore';
 import { useShellNotifyStore, toastOf } from '../store/shellNotifyStore';
-import { useCalendarStore } from '../store/calendarStore';
-import { occurrences, isDue, untilLabel, MINUTE, HOUR } from '../lib/calendar';
 import { isQuiet } from '../lib/notifCenter';
-import { useWindowStore } from '../store/windowStore';
 import { onFreshNotifications } from '../store/notificationStore';
 import { shouldPopup, shouldSound, playNotifSound } from '../lib/notifPrefs';
 import NotifyToasts from './shell/NotifyToasts';
-import InsightDrawer from './insight/InsightDrawer';
-import FluxLogo from './FluxLogo';
 import { useNotificationStore } from '../store/notificationStore';
 import Taskbar from './Taskbar';
 import WindowsLayer from './WindowsLayer';
 import { BAR_H } from '../lib/metrics';
-import ContextMenu, { MenuItem } from './ContextMenu';
-import { rememberSectionUse } from '../store/workspaceStore';
 import { useTranslateStore } from '../store/translateStore';
 import QuickTranslate from './translate/QuickTranslate';
 import { useModalStore } from '../store/modalStore';
@@ -57,70 +46,17 @@ async function notifySystem(
 ): Promise<void> { /* системных уведомлений нет */ }
 
 export default function Layout() {
-  const { user, setUser, activeProject, theme, toggleTheme, syncStatus } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, setUser: s.setUser, activeProject: s.activeProject, theme: s.theme, toggleTheme: s.toggleTheme, syncStatus: s.syncStatus })));
+  const { user, setUser, activeProject } = useStore(useShallow((s: ReturnType<typeof useStore.getState>) => ({ user: s.user, setUser: s.setUser, activeProject: s.activeProject })));
   const navigate = useNavigate();
-  const [eqOpen, setEqOpen] = useState(true);
-  // Робот-помощник: его можно выключить в настройках — тогда он не создаётся
-  // вовсе, а не прячется, чтобы не тратить ни таймеров, ни отрисовки.
-
   /**
    * Словарь и память переводов тянем один раз на проект, а не в каждом окне.
-   * Перевод нужен и в Почте, и в Конструкторе, и над выделенным текстом — если
-   * бы каждый грузил своё, письмо переводилось бы одними словами, а ведомость
-   * другими, и заказчик получил бы два разных названия одного узла.
+   * Перевод нужен и в «Переводчике», и над выделенным текстом в любой
+   * программе — если бы каждый грузил своё, заказчик получил бы два разных
+   * названия одного узла.
    */
   React.useEffect(() => {
     if (activeProject?.id) useTranslateStore.getState().load(activeProject.id);
   }, [activeProject?.id]);
-
-  /**
-   * Календарь читается оболочкой, а не только своим разделом: напоминания
-   * должны приходить, пока человек работает в ведомости, — то есть тогда,
-   * когда календарь закрыт. Раздел, открывшись, перечитает его сам.
-   */
-  React.useEffect(() => {
-    void useCalendarStore.getState().load(activeProject?.id || '');
-  }, [activeProject?.id]);
-
-  /**
-   * F1 — руководство по разделу, в котором человек сейчас находится.
-   *
-   * Открывать общее оглавление и предлагать искать себя в нём — значит
-   * заставлять человека объяснять программе то, что она и так знает: он
-   * стоит в Тегах, спрашивает про Теги. Путь уходит в адрес, раздел
-   * «Руководство» разбирает его сам.
-   */
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F1') return;
-      e.preventDefault();
-
-      /**
-       * Справка открывается окном и встаёт в правую половину стола — рядом с
-       * тем, про что она. Раньше F1 подменял содержимое панели: раздел, про
-       * который спрашивают, при этом закрывался собой же, и читать инструкцию
-       * приходилось по памяти о том, что было на экране.
-       */
-      const st = useWindowStore.getState();
-      const shown = st.windows.filter((w) => !w.minimized && w.desk === st.desk && w.path !== '/guide');
-      const top = shown.length ? shown.reduce((a, b) => (b.z > a.z ? b : a)) : null;
-      const path = top?.path || '/';
-      st.open(`/guide?for=${encodeURIComponent(path)}`);
-      // Ставим справку в правую половину, а раздел — в левую: половина на
-      // половину и есть «рядом». Уже стоявшее окно не двигаем второй раз
-      const win = useWindowStore.getState().windows
-        .filter((w) => w.path === '/guide' && w.desk === st.desk)
-        .reduce<any>((a, b) => (!a || b.z > a.z ? b : a), null);
-      if (win) useWindowStore.getState().putInShare(win.id, { x: 0.5, y: 0, w: 0.5, h: 1 });
-      if (top) useWindowStore.getState().putInShare(top.id, { x: 0, y: 0, w: 0.5, h: 1 });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  // Сообщаем Flux Guide, кто вошёл, — его списки хранятся по пользователю
-  React.useEffect(() => {
-    if (user) hydrateGuideUser(user.id);
-  }, [user?.id, user?.name]);
 
   /**
    * Ширина правого рельса — на корне документа, а не на этом узле.
@@ -133,9 +69,7 @@ export default function Layout() {
 
   /**
    * Напоминания, поставленные строкой «Спросить» («/напомни завтра в 9 …»).
-   * Часы заводятся здесь, потому что Layout открыт всегда: заведи их в панели
-   * помощника — и напоминание не пришло бы, пока панель закрыта, то есть
-   * почти никогда.
+   * Часы заводятся здесь, потому что Layout открыт всегда.
    */
   React.useEffect(() => {
     // Напоминает и звенит главный экран: второй повторил бы то же самое рядом
@@ -230,54 +164,6 @@ export default function Layout() {
   React.useEffect(() => {
     document.documentElement.style.setProperty('--flux-taskbar-h', `${BAR_H}px`);
   }, []);
-  const chatUnread = useNotificationStore((s) => s.chatUnread);
-  const notifUnread = useNotificationStore((s) => s.unread);
-
-  /**
-   * Напоминания календаря.
-   *
-   * Часы заводятся здесь, а не в самом календаре: раздел закрыт почти всегда, и
-   * напоминание из него не пришло бы никогда. Раз в полминуты — чаще незачем,
-   * самый короткий срок напоминания пять минут.
-   *
-   * Одно напоминание звонит один раз: ключ помнит и событие, и его появление,
-   * иначе еженедельная планёрка звонила бы каждые тридцать секунд.
-   */
-  React.useEffect(() => {
-    if (isSecondScreen) return;
-    const tick = async () => {
-      const cal = useCalendarStore.getState();
-      const now = Date.now();
-      const list = occurrences(cal.visible(), now - 10 * MINUTE, now + 2 * HOUR);
-      const win = await windowState();
-      for (const o of list) {
-        const remind = o.event.remindMin;
-        if (!isDue(o.startsAt, remind, now)) continue;
-        const key = `${o.event.id}@${o.startsAt}`;
-        if (cal.fired.includes(key)) continue;
-        cal.markFired(key);
-        useShellNotifyStore.getState().push({
-          id: key,
-          title: o.event.title,
-          body: `${untilLabel(o.startsAt, now)}${o.event.guests.length ? ` · ${o.event.guests.length} чел.` : ''}`,
-          route: '/calendar',
-          source: 'reminder',
-          category: 'СИСТЕМА',
-          action: o.event.joinUrl ? { label: 'Подключиться', url: o.event.joinUrl } : undefined,
-        });
-        // …и на рабочий стол Windows, если человек смотрит не сюда: встреча
-        // через пять минут — ровно тот случай, ради которого это и делалось
-        void notifySystem(
-          { title: o.event.title, body: untilLabel(o.startsAt, now), targetRoute: '/calendar', category: 'СИСТЕМА' },
-          win,
-        );
-      }
-    };
-    void tick();
-    const t = setInterval(() => void tick(), 30_000);
-    return () => clearInterval(t);
-  }, []);
-
   const addLog = useLogStore((state) => state.addLog);
 
   // Глобальный перехват событий для детального логирования действий пользователя.
@@ -492,8 +378,7 @@ export default function Layout() {
       <RightDock />
 
 
-      {/* Связи проекта и общий поиск — поверх всего: их зовут из любого места */}
-      <InsightDrawer />
+      {/* Общий поиск — поверх всего: его зовут из любого места */}
       <CommandBar />
 
       {!isSecondScreen && <NotifyToasts onOpen={(route) => navigate(route)} />}
@@ -505,7 +390,7 @@ export default function Layout() {
       <ToastProvider />
       <ModalProvider />
       <FluxSaveHost />
-      <ShareLayer />
+      <PageMenu />
     </div>
   );
 }

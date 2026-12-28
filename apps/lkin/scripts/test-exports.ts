@@ -64,35 +64,13 @@ async function realFiles() {
 
 console.log('Каждая выгрузка идёт общим путём');
 for (const [p, from] of [
-  ['src/components/vdr/VdrPanel.tsx', 'const exportXlsx'], ['src/screens/BuilderScreen.tsx', 'const exportList'],
-  ['src/components/builder/IssuePanel.tsx', 'const excel'], ['src/components/tags/Dialogs.tsx', 'const file = await saveNewFile'],
-  ['src/screens/ProcurementManagement.tsx', "'Закупки')"], ['src/screens/NotesManagement.tsx', 'const handleExportNote'],
+  ['src/components/tags/Dialogs.tsx', 'const file = await saveNewFile'],
 ] as const) {
   const text = src(p);
   const at = text.indexOf(from);
   const body = text.slice(at, at + 1400);
   check(`${p}: saveNewFile и место словами`, at >= 0 && /saveNewFile\(/.test(body) && /(made|file)\.said/.test(body));
 }
-{
-  const vdr = src('server/routes/vdr.ts');
-  check('книгу ВДР сервер отдаёт окну, а не кладёт в базу', !/createFileFromBytes|exportsHome/.test(vdr));
-}
-
-console.log('Помощник — «выгрузить в Excel/Word»');
-{
-  const table = src('src/guide/support/tableExport.ts');
-  check('Excel собирается книгой (xlsx), а не CSV под её именем', /XLSX\.write\(/.test(table) && !/toCsv|text\/csv/.test(table));
-  check('Word — настоящий .docx (buildDocx), а не HTML под .doc', /buildDocx\(/.test(table));
-  check('HTML под видом .doc не осталось', !/application\/msword/.test(table) && !table.includes(".doc'"));
-  check('модуль без DOM-скачивания — только байты и имя наружу', !/document\.createElement\('a'\)/.test(table));
-
-  // Скачивание ушло из хранилища помощника в ответ Flux Guide: оттуда файл кладётся и открывается
-  const view = src('src/components/guide/AnswerView.tsx');
-  const at = view.indexOf('exportTableToExcel(');
-  const body = view.slice(Math.max(0, at - 900), at + 900);
-  check('файл кладётся saveNewFile и открывается', /saveNewFile\(/.test(body) && /saved\.href/.test(body));
-}
-
 void realFiles().catch((e) => { failed++; console.error(e); }).then(() => {
   console.log(failed ? `\nПровалов: ${failed}` : '\nВсё верно');
   process.exit(failed ? 1 : 0);

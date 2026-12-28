@@ -3,16 +3,6 @@
   "group": "identity-owner",
   "programs": [
     {
-      "id": "home",
-      "label": "Главная",
-      "routes": [
-        "/"
-      ],
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ]
-    },
-    {
       "id": "projects",
       "label": "Проекты",
       "routes": [
@@ -137,17 +127,6 @@
       "timeoutMs": 90000
     },
     {
-      "id": "identity-mail-secret",
-      "path": "scripts/test-mail-secret.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [
-        "synthetic-temp-files"
-      ],
-      "prerequisites": [],
-      "timeoutMs": 90000
-    },
-    {
       "id": "identity-project-id-migration",
       "path": "scripts/test-entity-id-migration-sqlite.ts",
       "layer": "api-db",
@@ -262,159 +241,6 @@
     }
   ],
   "actions": [
-    {
-      "id": "identity.home.open-projects",
-      "program": "home",
-      "label": "Открыть управление проектами",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "карточка проектов",
-        "ссылка проектов"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Открывается /projects"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть проекты каждой ссылкой на Главной",
-          "expected": [
-            "Обе ссылки ведут к списку проектов"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "identity.home.search-and-clear",
-      "program": "home",
-      "label": "Поиск по Главной",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "ввод в поле поиска",
-        "Очистить поиск"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Результаты соответствуют запросу; очистка сбрасывает запрос и возвращает фокус"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Искать программу, проект и сотрудника; очистить запрос мышью и клавиатурой",
-          "expected": [
-            "Результаты обновлены, поиск очищен"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "identity.home.open-shortcut",
-      "program": "home",
-      "label": "Открыть результат быстрого поиска",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "кнопка результата",
-        "Enter по результату"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Открывается выбранная цель поиска"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть найденную программу и проект мышью и клавиатурой",
-          "expected": [
-            "Открыта выбранная цель"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "identity.home.open-activity-target",
-      "program": "home",
-      "label": "Перейти из активности к объекту",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "строка активности"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Переход выполняется только при наличии targetRoute"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть запись с маршрутом и запись без маршрута",
-          "expected": [
-            "Первая открывает объект; вторая не уводит на неверный адрес"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "identity.home.create-note",
-      "program": "home",
-      "label": "Создать заметку с Главной",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "Создать заметку"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Открывается форма создания заметки и успешная запись видна после повторного чтения"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Создать заметку, обновить страницу и открыть её",
-          "expected": [
-            "Заметка сохранена и доступна повторно"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "identity.home.select-project",
-      "program": "home",
-      "label": "Выбрать проект на Главной",
-      "sources": [
-        "src/screens/Dashboard.tsx"
-      ],
-      "triggers": [
-        "карточка проекта"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Активный проект переключается на выбранный; повторный выбор снимает его"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Выбрать и снять активный проект",
-          "expected": [
-            "Выбор отражён в оболочке и экранах проекта"
-          ]
-        }
-      ]
-    },
     {
       "id": "identity.projects.search",
       "program": "projects",

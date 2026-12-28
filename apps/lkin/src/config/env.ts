@@ -174,9 +174,9 @@ if (typeof window !== 'undefined') {
       }
       init = { ...(init || {}), headers, credentials: sameOrigin ? 'include' : 'omit' };
     }
-    // Фоновые поллинги (уведомления, чат) идут каждые несколько секунд —
+    // Фоновые поллинги (уведомления) идут постоянно —
     // их успешные запросы не пишем, чтобы не забивать журнал шумом (ошибки пишем)
-    const isBackgroundPoll = method === 'GET' && /\/api\/(notifications|chat\/(messages|group-messages|groups))/.test(shortUrl);
+    const isBackgroundPoll = method === 'GET' && /\/api\/notifications/.test(shortUrl);
     if (isApi && !isBackgroundPoll) logApi('INFO', 'Запрос', `${method} ${shortUrl}`);
 
     try {

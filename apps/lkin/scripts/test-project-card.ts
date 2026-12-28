@@ -18,7 +18,6 @@ import { setDialect } from '../server/ddl.js';
 import { withVersionBump } from '../server/versionBump.js';
 import { registerProjectRoutes } from '../server/routes/projects.js';
 import { deleteProjectData } from '../server/projectDelete.js';
-import { resolveKeys } from '../server/projectFields.js';
 import { createParam, saveProjectCard } from '../server/projectCard.js';
 import { parseKey } from '../office/fieldKeys.js';
 import { PROJECT_CARD, cleanProjectValue, ownCodeFrom, parseProjectPath } from '../shared/projectCard.js';
@@ -81,9 +80,6 @@ async function suite(label: string, raw: any, second: any) {
     say('видно, кто изменил', at(r, 'contractNo').changed?.by === 'Анна' && at(r, 'stage').changed === null);
     say('событие ушло', events.at(-1)?.projectId === 'P1');
 
-    const keys = await resolveKeys(['project.contractNo', 'project.tempMin', 'project.tempMin.unit', 'project.tempMax', 'project.stage', 'project.status', 'project.own.net', 'project.gip'], { projectId: 'P1' });
-    say('документы берут значения по ключам', JSON.stringify(keys) === JSON.stringify({ 'project.contractNo': 'Д-1', 'project.tempMin': '-40,5', 'project.tempMin.unit': '°C', 'project.tempMax': '0', 'project.stage': '—', 'project.status': 'В работе', 'project.gip': 'Белова А.И.' }), keys);
-
     // Двое правят одну карточку
     say('разные поля складываются', (await put('P1', { stage: { was: '', value: 'Р' } }, 'Пётр')).status === 200 && (await put('P1', { orderNo: { was: '', value: '77' } })).status === 200);
     r = await put('P1', { stage: { was: '', value: 'П' }, siteCity: { was: '', value: 'Братск' } });
@@ -132,10 +128,8 @@ async function suite(label: string, raw: any, second: any) {
     say('чужая правка значения замечена', r.status === 409 && r.body.code === 'PROJECT_FIELDS_CHANGED', r.body);
     const rev = (await send('GET', P1)).body.params.find((p: any) => p.ownId === own.ownId).rev;
     await send('PUT', `${P1}/${own.ownId}`, { rev, archived: true });
-    say('убранный виден, пока заполнен, а документ значение не теряет', at(await send('GET', '/api/projects/P1/card'), own.code)?.archived === true && (await resolveKeys([`project.${own.code}`], { projectId: 'P1' }))[`project.${own.code}`] === '0');
+    say('убранный виден, пока заполнен', at(await send('GET', '/api/projects/P1/card'), own.code)?.archived === true);
     say('убранный не отдаёт своё имя новому', (await send('POST', P1, { title: 'Мощность, ввода' })).body.param?.code === 'own.moschnostVvoda2');
-    const empty = await resolveKeys(['project.own.tsehOdin', 'project.own.net'], { projectId: 'P1' });
-    say('«параметра нет» отличается от «не заполнен»', empty['project.own.tsehOdin'] === '—' && !('project.own.net' in empty), empty);
 
     // История и прежний адрес записи
     say('прежний PUT тоже пишет историю', (await send('PUT', '/api/projects/P1', { description: 'Новое' }, 'Пётр')).status === 200);

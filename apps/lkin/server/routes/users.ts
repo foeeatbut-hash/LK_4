@@ -1,6 +1,4 @@
-import { migrateDocflowPermissions } from '../docflowPermissionMigration.js';
 import { deleteWithCascade } from '../cascadeDelete.js';
-import { backfillLegacyIssues } from '../docflowIssue.js';
 import type { Express, Request, Response } from 'express';
 import { administratorPermission } from '../accessPolicy.js';
 import { defaultPermissions } from '../../src/lib/permissions';
@@ -173,24 +171,21 @@ function nameParts(src: any): {
 const grant = (...ids: string[]) =>
   JSON.stringify(Object.fromEntries(ids.map(id => [id, { enabled: true, until: null }])));
 
-// Обычная инженерная работа: вести теги и оборудование, класть файлы,
-// отмечать этапы закупки и вести реестр. Опасное (удаление тегов и файлов,
-// настройка этапов и стандартов на всех, управление проектами)
+// Обычная инженерная работа: вести теги и оборудование, класть файлы.
+// Опасное (удаление файлов, управление проектами)
 // в набор по умолчанию не входит — это выдаёт администратор осознанно.
 const ENGINEER_GRANTS = grant(
-  'tags.manage', 'dictionaries.manage', 'equipment.import', 'equipment.manage',
-  'files.upload', 'procurement.manage', 'docflow.view', 'docflow.edit', 'docflow.issue',
+  'tags.manage', 'dictionaries.manage', 'equipment.import', 'equipment.manage', 'files.upload',
 );
 const MANAGER_GRANTS = grant(
   'project.manage', 'tags.manage', 'dictionaries.manage', 'equipment.import',
-  'equipment.manage', 'files.upload', 'files.delete', 'procurement.manage',
-  'procurement.setup', 'docflow.view', 'docflow.edit', 'docflow.issue', 'docflow.delete', 'docflow.settings',
+  'equipment.manage', 'files.upload', 'files.delete',
 );
 
 export const BUILTIN_ROLES = [
   { code: 'OWNER', name: 'Владелец Flux', color: 'slate', icon: 'key-round', level: 0, sortOrder: 0, description: 'Создаётся при первом запуске; база, резервные копии и права администраторов', permissions: '{}' },
   { code: 'ADMIN',          name: 'Администратор',     color: 'rose',    icon: 'shield-check', level: 1,  sortOrder: 10, description: 'Работа организации; административные полномочия выдает владелец', permissions: '{}' },
-  { code: 'MANAGER',        name: 'Менеджер проектов', color: 'amber',   icon: 'briefcase',    level: 20, sortOrder: 20, description: 'Проекты, закупки, документооборот', permissions: MANAGER_GRANTS },
+  { code: 'MANAGER',        name: 'Менеджер проектов', color: 'amber',   icon: 'briefcase',    level: 20, sortOrder: 20, description: 'Проекты и файлы проектов', permissions: MANAGER_GRANTS },
   { code: 'ENGINEER_VENT',  name: 'Инженер ОВиК',      color: 'sky',     icon: 'airplay',      level: 50, sortOrder: 30, description: 'Вентиляция и кондиционирование', permissions: ENGINEER_GRANTS },
   { code: 'ENGINEER_AUTO',  name: 'Инженер КИПиА',     color: 'emerald', icon: 'cpu',          level: 50, sortOrder: 40, description: 'Автоматика и приборы', permissions: ENGINEER_GRANTS },
 ];
@@ -226,27 +221,6 @@ export async function seedRoles(log: (message: string) => void = (m) => console.
       }
     }
   });
-  // Удаление в ВДР раньше давала сама должность MANAGER, теперь — право vdr.delete.
-    // Роль менеджера в базе уже настроена и набор по умолчанию её не касается, поэтому
-    // один раз выдаём ей это право, чтобы менеджеры не потеряли удаление молча.
-    // Отметка нужна, чтобы снятое администратором право не возвращалось при каждом запуске.
-  await step('право удаления ВДР для менеджера', async () => {
-    const marker = 'migration:vdr.delete-for-manager';
-    if (!(await prisma.appSetting.findFirst({ where: { key: marker } }).catch(() => ({ id: 'x' })))) {
-      const mgr = await prisma.role.findUnique({ where: { code: 'MANAGER' } }).catch(() => null);
-      if (mgr) {
-        let map: Record<string, any> = {};
-        try { map = JSON.parse(mgr.permissions || '{}') || {}; } catch (_) { map = {}; }
-        if (!map['vdr.delete']) {
-          map['vdr.delete'] = { enabled: true, until: null };
-          await prisma.role.update({ where: { id: mgr.id }, data: { permissions: JSON.stringify(map) } });
-        }
-        await prisma.appSetting.create({ data: { key: marker, value: '1' } });
-      }
-    }
-  });
-  await step('перенос имён прав документооборота', () => migrateDocflowPermissions(prisma, log));
-  await step('старые выпуски без ключа', () => backfillLegacyIssues(prisma)); // см. server/docflowIssue.ts
   invalidateRolePerms();
 }
 

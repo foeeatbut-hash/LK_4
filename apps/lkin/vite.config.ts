@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { readFileSync } from 'fs';
 import {defineConfig} from 'vite';
-import { buildModuleAssets } from './modules/build';
 
 const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
 const appVersion = String(pkg.version || '2.0.0').trim();
@@ -18,17 +17,7 @@ export default defineConfig(() => {
       __APP_VERSION__: JSON.stringify(appVersion),
       __APP_VERSION_LABEL__: JSON.stringify(appVersionLabel),
     },
-    plugins: [react(), tailwindcss(), {
-      name: 'flux-bundled-modules',
-      async generateBundle(_options, bundle) {
-        const css = Object.values(bundle).filter(item => item.type === 'asset' && item.fileName.endsWith('.css'))
-          .map(item => String((item as { source: string }).source)).join('\n');
-        const fonts = Object.fromEntries(Object.values(bundle).filter(item => item.type === 'asset' && item.fileName.endsWith('.woff2'))
-          .map(item => [item.fileName, (item as { source: string | Uint8Array }).source]));
-        const assets = await buildModuleAssets(css, fonts);
-        for (const [fileName, source] of Object.entries(assets)) this.emitFile({ type: 'asset', fileName, source });
-      },
-    }],
+    plugins: [react(), tailwindcss()],
     // Имена функций остаются в сборке: по ним «Ошибки» называют место сбоя и виновника фриза.
     // Сервер стоит на том же компьютере, лишние килобайты ничего не стоят
     esbuild: { minifyIdentifiers: false },
