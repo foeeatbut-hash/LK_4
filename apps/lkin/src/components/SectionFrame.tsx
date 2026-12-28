@@ -185,7 +185,7 @@ export default function SectionFrame({
               панели с ключом вида `win:<id>`, которого среди панелей не было
               никогда, и кнопка тихо не делала ничего */}
           <SectionErrorBoundary title={def.title} onClose={closeWindow}>
-            <Suspense fallback={<Opening onClose={closeWindow} />}>
+            <Suspense fallback={<Opening path={path} onClose={closeWindow} />}>
               <Comp />
             </Suspense>
           </SectionErrorBoundary>

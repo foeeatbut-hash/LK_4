@@ -39,7 +39,7 @@ const APP_PATHS = [
   '/', '/projects', '/registry', '/equipment', '/directory', '/management',
   '/builder', '/catalog', '/e3flux', '/archives', '/explorer', '/sheet',
   '/doc', '/pdf', '/guide', '/translate', '/browser', '/calendar',
-  '/notes', '/chat', '/mail', '/feedback', '/settings', '/logs', '/users',
+  '/notes', '/chat', '/mail', '/settings', '/errors', '/users',
 ] as const;
 for (const path of APP_PATHS) {
   for (const size of [16, 24, 32, 48]) {

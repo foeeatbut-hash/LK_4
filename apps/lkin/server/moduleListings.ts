@@ -1,4 +1,3 @@
-import { moduleSignals } from './feedback/moduleSignals.js';
 /**
  * Витрина Flux Store: из выпусков, решений администратора, отзывов и
  * установок человека собирается список карточек.
@@ -83,7 +82,6 @@ export async function buildListings(db: any, user: any, rootHex = MODULE_ROOT_KE
     if (!channels.includes(channel)) continue;
     (byModule.get(r.moduleId) || byModule.set(r.moduleId, []).get(r.moduleId)!).push({ ...r, channel });
   }
-  const signals = await moduleSignals(db, rootHex);
   const listings: StoreListing[] = [];
   for (const [moduleId, rows] of byModule) {
     rows.sort((a, b) => compareVersions(b.version, a.version));
@@ -123,8 +121,9 @@ export async function buildListings(db: any, user: any, rootHex = MODULE_ROOT_KE
       installs: installsOf.get(moduleId) || 0, pinned,
       required: required.length > 0 && entry.requiredVersion && positionsOf(user).some((p) => required.includes(p)) ? entry.requiredVersion : null,
       mine: mineRow ? { version: mineRow.version, auto: mineRow.autoUpdate || '', source: mineRow.source, installedAt: new Date(mineRow.installedAt).toISOString() } : null,
-      forMyRole: info.roles.length === 0 || appliesTo(info.roles, user), known: signals.known.filter((r: any) => r.moduleId === moduleId).map((r: any) => ({ id: r.id, number: r.number, title: r.title, workaround: r.moduleWorkaround })),
-      crashes: admin ? { version: top.r.version, count: signals.counts.filter((c) => c.moduleId === moduleId && c.version === top.r.version).reduce((n, c) => n + c.count, 0) } : null,
+      forMyRole: info.roles.length === 0 || appliesTo(info.roles, user), known: [],
+      // Сбои программ видны в «Ошибках»
+      crashes: null,
     });
   }
   // Строки «Обращается к программе «…»» называют программу по имени из этого же каталога; пока цикл шёл, имена остальных ещё не были известны

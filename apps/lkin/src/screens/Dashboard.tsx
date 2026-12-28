@@ -141,7 +141,7 @@ export default function Dashboard() {
 
   const sections = useMemo(() => {
     const uses = sectionUses();
-    const list = allowedSections.filter((s) => s.path !== '/' && s.path !== '/logs');
+    const list = allowedSections.filter((s) => s.path !== '/' && s.path !== '/errors');
     return [...list].sort((a, b) => (uses[b.path] || 0) - (uses[a.path] || 0));
   }, [allowedSections, loading, openWindows]);
 
@@ -469,7 +469,7 @@ export default function Dashboard() {
         if (unreadNotifications && !chatUnread) rows.push({
           key: 'notif', tone: 'info', icon: Bell,
           text: `Непрочитанные уведомления: ${unreadNotifications}`,
-          action: 'Показать', go: () => open('/logs'),
+          action: 'Показать', go: () => useNotificationStore.getState().setPanelOpen(true),
         });
         if (!rows.length) return null;
 
@@ -580,8 +580,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 @[900px]:grid-cols-3 gap-3.5 items-stretch pb-1">
         {/* Последние изменения */}
         <section className="rounded-lg flux-surface overflow-hidden flex flex-col min-h-[240px]">
-          <CardHead icon={History} title="Последние изменения"
-            action={<CardLink onClick={() => open('/logs')}>Все</CardLink>} />
+          <CardHead icon={History} title="Последние изменения" />
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin divide-y divide-black/[0.05] dark:divide-white/[0.06]">
             {loading && <p className="px-4 py-5 text-[13px] text-slate-400">Загружаю…</p>}
             {!loading && logs.length === 0 && <CardEmpty>Пока ничего не менялось.</CardEmpty>}

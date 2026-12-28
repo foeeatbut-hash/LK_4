@@ -200,7 +200,7 @@ export function registerTimeAnchorRoutes(app: Express, time: ReturnType<typeof c
       // Сначала журнал: сброс снимает защиту от перевода часов, и без следа в
       // журнале его делать нельзя. Не записалось — отвечаем 500 и ничего не сбрасываем
       try {
-        await getPrisma().actionLog.create({ data: { userId: String(user?.id || ''), userName: String(user?.name || 'Владелец'), what: 'Сброс якоря времени', target: 'Защита от перевода часов', route: '/api/admin/time-anchor/reset' } });
+        await getPrisma().systemChangeLog.create({ data: { userName: String(user?.name || 'Владелец'), userSymbol: String(user?.symbol || ''), description: 'Сброшен якорь времени: защита от перевода часов', targetRoute: '' } });
       } catch (error: any) {
         return res.status(500).json({ error: 'Сброс не выполнен: не удалось записать его в журнал действий. ' + String(error?.message || error) });
       }

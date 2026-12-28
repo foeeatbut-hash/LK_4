@@ -37,7 +37,7 @@ const binding = (id: string, extra: Record<string, unknown> = {}) => ({ elementI
 async function main() {
   // Журнал действий — то, что маршрут пишет после выгрузки (8.3)
   const logged: any[] = [];
-  setPrisma({ actionLog: { create: async ({ data }: any) => { logged.push(data); } } } as any);
+  setPrisma({ systemChangeLog: { create: async ({ data }: any) => { logged.push(data); } } } as any);
   let skew = 0; // часы сервера уходят вперёд, не заставляя тест ждать
   const store = memoryStore();
   const app = express();
@@ -113,7 +113,7 @@ async function main() {
   await status('продолжить выполненную — 409', call('POST', X('/resume'), {}, 'kip', id1), 409);
 
   console.log('После выгрузки: журнал, сводка, копия проекта');
-  check('журнал действий: одна запись на выгрузку', logged.filter((l) => l.what === 'Выгрузка в E3').length === 2 && logged[0].userId === 'u-kip2' && logged[0].target.includes('Корпус 3 — ВК (копия)'));
+  check('журнал действий: одна запись на выгрузку', logged.filter((l) => l.description.startsWith('Выгрузка в E3')).length === 2 && logged[0].description.includes('Корпус 3 — ВК (копия)'));
   const sum = await status('сводка «в схеме E3» для Оборудования', call('GET', `${P}/summary`, undefined, 'reader', { projectId: 'p1' }), 200);
   check('в сводке узлы с версией, листом и обозначением', sum.length === 3 && sum.find((s: any) => s.elementId === 'a').sentVersion === 'v1' && sum.find((s: any) => s.elementId === 'a').project.startsWith('Корпус 3'));
   await status('сводка чужого проекта — 403', call('GET', `${P}/summary`, undefined, 'reader', { projectId: 'p2' }), 403);
@@ -162,7 +162,7 @@ async function main() {
   {
     const own = posId('p1', '10AAA10AA001');
     setPrisma({
-      actionLog: { create: async () => undefined }, tag: { findMany: async () => [] }, equipmentRecord: recordTable([soloRow('p1', '10AAA10AA001', 'K')]),
+      systemChangeLog: { create: async () => undefined }, tag: { findMany: async () => [] }, equipmentRecord: recordTable([soloRow('p1', '10AAA10AA001', 'K')]),
     } as any);
     const lk = (await call('PUT', `${P}/link`, { key: '8d0c6f04-cccc-4ddd-8eee-0123456789ab', name: 'Чужие' }, 'kip', { projectId: 'p1' })).body;
     const ep3 = { projectId: 'p1', e3ProjectId: lk.id };
@@ -170,7 +170,7 @@ async function main() {
     check('позиция чужого проекта в плане — 400', alien.status === 400 && /не из этого проекта/.test(alien.body?.error || ''));
     const fine = await call('POST', `${P}/projects/:e3ProjectId/exports`, { plan: plan(own), sheet: 'Л' }, 'kip', ep3);
     check('свои позиции — выгрузка создаётся', fine.status === 200);
-    setPrisma({ actionLog: { create: async ({ data }: any) => { logged.push(data); } } } as any);
+    setPrisma({ systemChangeLog: { create: async ({ data }: any) => { logged.push(data); } } } as any);
   }
 
   console.log('Prisma-хранилище на тех же вызовах');

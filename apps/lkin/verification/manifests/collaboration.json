@@ -63,50 +63,6 @@
       ]
     },
     {
-      "id": "feedback",
-      "label": "Замечания и предложения",
-      "routes": [
-        "/feedback"
-      ],
-      "sources": [
-        "src/screens/FeedbackScreen.tsx",
-        "src/components/feedback/FeedbackComposer.tsx",
-        "src/components/feedback/FeedbackList.tsx",
-        "src/components/feedback/FeedbackCard.tsx",
-        "src/components/feedback/FeedbackDiscussion.tsx",
-        "src/components/feedback/ActionForm.tsx",
-        "src/components/feedback/FeedbackDiagnostics.tsx",
-        "src/components/feedback/FeedbackPreview.tsx",
-        "src/components/feedback/ScreenshotEditor.tsx",
-        "src/components/feedback/RegionPicker.tsx",
-        "src/components/feedback/AutomaticIncidentsCard.tsx",
-        "src/components/feedback/AutomaticIncidentWatcher.tsx",
-        "src/feedback/useComposer.ts",
-        "src/feedback/submissionQueue.ts",
-        "src/feedback/capture.ts",
-        "src/feedback/collectBundle.ts",
-        "src/feedback/feedbackApi.ts",
-        "src/feedback/draftDb.ts",
-        "feedback/contracts.ts",
-        "feedback/transitions.ts",
-        "diagnostics/automatic.ts"
-      ]
-    },
-    {
-      "id": "logs",
-      "label": "Журнал",
-      "routes": [
-        "/logs"
-      ],
-      "sources": [
-        "src/screens/LogsManagement.tsx",
-        "server/actionWords.ts",
-        "server/actionLog.ts",
-        "server/routes/logs.ts",
-        "src/lib/logNoise.ts"
-      ]
-    },
-    {
       "id": "translate",
       "label": "Переводчик",
       "routes": [
@@ -163,6 +119,30 @@
         "src/handbook/builderArticles.ts",
         "src/handbook/nativeArticles.ts",
         "src/handbook/topicArticles.ts"
+      ]
+    },
+    {
+      "id": "errors",
+      "label": "Ошибки",
+      "routes": [
+        "/errors"
+      ],
+      "sources": [
+        "src/screens/ErrorsScreen.tsx",
+        "src/components/errors/ProblemCard.tsx",
+        "src/components/errors/EntryView.tsx",
+        "src/components/errors/SettingsDialog.tsx",
+        "src/components/errors/ReportDialog.tsx",
+        "src/errorLog/start.ts",
+        "src/errorLog/record.ts",
+        "src/errorLog/outbox.ts",
+        "src/errorLog/watch.ts",
+        "server/errorLog/routes.ts",
+        "server/errorLog/recorder.ts",
+        "server/errorLog/store.ts",
+        "server/errorLog/request.ts",
+        "server/actionWords.ts",
+        "src/lib/logNoise.ts"
       ]
     }
   ],
@@ -467,141 +447,6 @@
       "external": true
     },
     {
-      "id": "collab-feedback-contract",
-      "path": "scripts/test-feedback-contracts.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "collab-feedback-transitions",
-      "path": "scripts/test-feedback-transitions.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "collab-feedback-queue",
-      "path": "scripts/test-feedback-queue.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "collab-feedback-summary",
-      "path": "scripts/test-feedback-summary.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "collab-feedback-privacy-api",
-      "path": "scripts/test-feedback-privacy.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
-      "id": "collab-feedback-read-api",
-      "path": "scripts/test-feedback-read.ts",
-      "layer": "api-db",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
-      "id": "collab-feedback-live-browser",
-      "path": "scripts/test-feedback-live.ts",
-      "layer": "browser-live",
-      "platform": "any",
-      "resources": [
-        "flux-test-api",
-        "api:fixture",
-        "browser:chromium",
-        "browser:exclusive"
-      ],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_TEST_FIXTURE",
-          "value": "1"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_API"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_USER"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_PASS"
-        },
-        {
-          "kind": "file",
-          "path": "scripts/testCredentials.ts"
-        }
-      ],
-      "timeoutMs": 900000,
-      "external": true
-    },
-    {
       "id": "collab-diagnostics-live-browser",
       "path": "scripts/test-diagnostics-live.ts",
       "layer": "browser-live",
@@ -637,15 +482,6 @@
       ],
       "timeoutMs": 900000,
       "external": true
-    },
-    {
-      "id": "collab-logs-action-meaning",
-      "path": "scripts/test-action-log.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
     },
     {
       "id": "collab-logs-noise",
@@ -840,6 +676,15 @@
         }
       ],
       "timeoutMs": 180000
+    },
+    {
+      "id": "collab-errors-rules",
+      "path": "scripts/test-errors.ts",
+      "layer": "unit",
+      "platform": "any",
+      "resources": [],
+      "prerequisites": [],
+      "timeoutMs": 300000
     }
   ],
   "actions": [
@@ -1685,450 +1530,6 @@
       ]
     },
     {
-      "id": "feedback.compose-draft",
-      "program": "feedback",
-      "label": "Создать обращение и сохранить черновик",
-      "sources": [
-        "src/screens/FeedbackScreen.tsx",
-        "src/components/feedback/FeedbackComposer.tsx",
-        "src/feedback/useComposer.ts",
-        "src/feedback/draftDb.ts"
-      ],
-      "triggers": [
-        "button",
-        "form",
-        "background"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Тип, заголовок, описание, шаги и контекст сохраняются в черновике без неподтверждённых полей"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-contract",
-          "layer": "unit",
-          "claims": [
-            "Контракт приёма проверяет обязательные поля, лимиты, consent и отбрасывает неподдерживаемые поля"
-          ]
-        },
-        {
-          "suite": "collab-feedback-queue",
-          "layer": "unit",
-          "claims": [
-            "Очередь переживает ошибки передачи и сохраняет синтетическое отправление для повтора"
-          ]
-        },
-        {
-          "suite": "collab-feedback-live-browser",
-          "layer": "browser-live",
-          "claims": [
-            "Браузерная форма создаёт обращение, которое читается обратно через живой API/БД"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Заполнить обращение, закрыть форму и снова открыть как тот же автор",
-          "expected": [
-            "Содержимое черновика восстановлено; отменённый черновик не отправлен"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.attachments-screenshot",
-      "program": "feedback",
-      "label": "Добавить файл, снимок окна или выбранной области и разметить снимок",
-      "sources": [
-        "src/components/feedback/FeedbackComposer.tsx",
-        "src/components/feedback/ScreenshotEditor.tsx",
-        "src/components/feedback/RegionPicker.tsx",
-        "src/feedback/capture.ts"
-      ],
-      "triggers": [
-        "button",
-        "file-picker",
-        "paste",
-        "window-capture",
-        "drag"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Только разрешённые типы файлов добавляются; отметки и обрезка совпадают с выбранной областью"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-contract",
-          "layer": "unit",
-          "claims": [
-            "Список разрешённых и запрещённых расширений проверяется на синтетических именах"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Снять окно и область, закрасить синтетический секрет, отменить кадрирование",
-          "expected": [
-            "Форма скрыта во время снимка; секрет не остаётся на сохранённом изображении"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.consent-preview-submit",
-      "program": "feedback",
-      "label": "Выбрать согласия, просмотреть и отправить обращение",
-      "sources": [
-        "src/components/feedback/FeedbackComposer.tsx",
-        "src/components/feedback/FeedbackPreview.tsx",
-        "src/feedback/submissionQueue.ts"
-      ],
-      "triggers": [
-        "button",
-        "checkbox",
-        "preview",
-        "background"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Предпросмотр соответствует отправляемым данным; очередь показывает сбой и повторяет без дублирования"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-contract",
-          "layer": "unit",
-          "claims": [
-            "Значения согласия и валидность запроса входят в проверенный договор"
-          ]
-        },
-        {
-          "suite": "collab-feedback-queue",
-          "layer": "unit",
-          "claims": [
-            "Ответ сервера обрабатывается без потери ожидающего обращения"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Переключать оба согласия, проверить preview, отправить один раз и смоделировать временный отказ",
-          "expected": [
-            "Отправляется только выбранный контекст; после восстановления создаётся одна карточка"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.scope-read-open",
-      "program": "feedback",
-      "label": "Открыть список своих обращений или очереди и прочитать карточку",
-      "sources": [
-        "src/screens/FeedbackScreen.tsx",
-        "src/components/feedback/FeedbackList.tsx",
-        "src/components/feedback/FeedbackCard.tsx",
-        "src/feedback/feedbackApi.ts"
-      ],
-      "triggers": [
-        "tab",
-        "button",
-        "list-row",
-        "background"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Список соответствует области и роли; прочитанная карточка отмечается прочитанной"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-read-api",
-          "layer": "api-db",
-          "claims": [
-            "Прочитанное публичное обновление гасит авторский счётчик; внутренний ответ его не увеличивает"
-          ]
-        },
-        {
-          "suite": "collab-feedback-privacy-api",
-          "layer": "api-db",
-          "claims": [
-            "Автор не получает чужие обращения и внутренние диагностические данные через API"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Автор и обработчик читают свою/очередную синтетическую карточку; проверить пустой список и много записей",
-          "expected": [
-            "Набор строк и непрочитанные счётчики соответствуют роли"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.priority-transition",
-      "program": "feedback",
-      "label": "Изменить приоритет и статус обращения",
-      "sources": [
-        "src/screens/FeedbackScreen.tsx",
-        "src/components/feedback/ActionForm.tsx",
-        "src/components/feedback/FeedbackCard.tsx",
-        "feedback/transitions.ts"
-      ],
-      "triggers": [
-        "button",
-        "select",
-        "dialog"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Статус меняется только разрешённым переходом и с обязательными условиями; причина и ответ сохраняются"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-transitions",
-          "layer": "unit",
-          "claims": [
-            "Разрешённые переходы, обязательные причины и акторы проверяются чистой функцией"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Провести тестовое обращение через допустимые переходы и попробовать пропустить обязательное условие",
-          "expected": [
-            "Невалидное изменение отклонено; разрешённое сохраняется после повторного чтения"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.comment-public-internal",
-      "program": "feedback",
-      "label": "Ответить автору или добавить внутренний комментарий",
-      "sources": [
-        "src/components/feedback/FeedbackDiscussion.tsx",
-        "src/components/feedback/FeedbackCard.tsx",
-        "src/screens/FeedbackScreen.tsx"
-      ],
-      "triggers": [
-        "form",
-        "button",
-        "visibility-toggle"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Видимость комментария соблюдается списком, историей, счётчиком и прямым чтением"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-privacy-api",
-          "layer": "api-db",
-          "claims": [
-            "Внутренние комментарии и диагностический пакет не доступны автору через API"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Обработчик добавляет внутреннее и публичное сообщение; автор перечитывает карточку",
-          "expected": [
-            "Автор видит публичный ответ и не видит внутреннюю заметку"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.diagnostic-export",
-      "program": "feedback",
-      "label": "Собрать, скачать или скопировать диагностический пакет",
-      "sources": [
-        "src/screens/FeedbackScreen.tsx",
-        "src/components/feedback/FeedbackDiagnostics.tsx",
-        "src/feedback/collectBundle.ts"
-      ],
-      "triggers": [
-        "button",
-        "clipboard",
-        "download"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Пакет доступен только роли с отдельным правом и не содержит секретов или содержимого документов"
-      ],
-      "checks": [
-        {
-          "suite": "collab-feedback-privacy-api",
-          "layer": "api-db",
-          "claims": [
-            "Автор не получает диагностический пакет даже для собственной карточки"
-          ]
-        },
-        {
-          "suite": "collab-diagnostics-live-browser",
-          "layer": "browser-live",
-          "claims": [
-            "В живом окне события попадают в экспорт, отсутствие native bridge не считается потерей, логин и пароль в выгрузку не попадают"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Проверить пакет синтетической карточки как автор и обработчик; искать в выгрузке тестовый маркер секрета",
-          "expected": [
-            "Автору отказано; пакет обработчика обезличен и секретный маркер отсутствует"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "feedback.background-automatic-incidents",
-      "program": "feedback",
-      "label": "Собирать автоматические инциденты и обновлять список",
-      "sources": [
-        "src/components/feedback/AutomaticIncidentWatcher.tsx",
-        "src/components/feedback/AutomaticIncidentsCard.tsx",
-        "diagnostics/automatic.ts"
-      ],
-      "triggers": [
-        "background",
-        "polling",
-        "socket-event"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Повторная доставка не удваивает инцидент; известные секретные поля удаляются до сохранения"
-      ],
-      "checks": [],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Подать безопасное синтетическое событие с полем secret через тестовую очередь, повторить событие и закрыть раздел",
-          "expected": [
-            "В сводке одно событие без содержимого secret; закрытие прекращает наблюдение"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "logs.refresh-search-filter",
-      "program": "logs",
-      "label": "Обновить, искать, фильтровать по сотруднику и разделу, сбросить фильтры",
-      "sources": [
-        "src/screens/LogsManagement.tsx"
-      ],
-      "triggers": [
-        "button",
-        "input",
-        "select"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Видимые строки соответствуют каждому фильтру и сброс возвращает весь список"
-      ],
-      "checks": [
-        {
-          "suite": "collab-logs-action-meaning",
-          "layer": "unit",
-          "claims": [
-            "Известные действия API получают человекочитаемое описание; GET и фоновые опросы не записываются"
-          ]
-        },
-        {
-          "suite": "collab-logs-noise",
-          "layer": "unit",
-          "claims": [
-            "Фильтр распознаёт известные сообщения шума и не поглощает обычные ошибки"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Искать, менять оба фильтра, сбросить и обновить на безопасных тестовых событиях",
-          "expected": [
-            "Счётчик и строки обновляются согласованно"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "logs.open-object",
-      "program": "logs",
-      "label": "Перейти к объекту из записи журнала",
-      "sources": [
-        "src/screens/LogsManagement.tsx"
-      ],
-      "triggers": [
-        "row-click",
-        "keyboard"
-      ],
-      "risk": "normal",
-      "expected": [
-        "Открывается маршрут записи только когда у неё есть цель"
-      ],
-      "checks": [
-        {
-          "suite": "collab-logs-action-meaning",
-          "layer": "unit",
-          "claims": [
-            "Описание действия маршрутизируется к разделу и включает цель при наличии"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть запись с маршрутом и запись без маршрута клавиатурой и мышью",
-          "expected": [
-            "Связанная запись ведёт к объекту; запись без ссылки не обещает переход"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "logs.background-redaction",
-      "program": "logs",
-      "label": "Записывать действия и ограничивать шум без сохранения секретов",
-      "sources": [
-        "server/actionWords.ts",
-        "server/actionLog.ts",
-        "server/routes/logs.ts",
-        "src/lib/logNoise.ts"
-      ],
-      "triggers": [
-        "background",
-        "api-middleware"
-      ],
-      "risk": "critical",
-      "expected": [
-        "Журнал содержит действие и цель без пароля, токена, адреса запроса и содержимого документов"
-      ],
-      "checks": [
-        {
-          "suite": "collab-logs-action-meaning",
-          "layer": "unit",
-          "claims": [
-            "Классификатор различает известное действие, чтение и фоновый шум"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "api-db",
-          "scenario": "Вызвать тестовый API с уникальными синтетическими маркерами в пароле и токене; прочитать запись журнала",
-          "expected": [
-            "Ни один маркер секрета или тела запроса не попал в журнал"
-          ]
-        }
-      ]
-    },
-    {
       "id": "guide.ask-project-data",
       "program": "guide",
       "label": "Задать вопрос о работе, открытом документе или проекте",
@@ -2667,6 +2068,70 @@
           ]
         }
       ]
+    },
+    {
+      "id": "errors.record-and-deliver",
+      "program": "errors",
+      "label": "Записать сбой, лаг и фриз с шагами и доставить в базу",
+      "sources": [
+        "src/errorLog/record.ts",
+        "src/errorLog/outbox.ts",
+        "server/errorLog/recorder.ts",
+        "server/errorLog/store.ts"
+      ],
+      "triggers": [
+        "background"
+      ],
+      "risk": "critical",
+      "expected": [
+        "Запись не теряется без связи и не удваивается; паролей и адреса базы в ней нет"
+      ],
+      "checks": [
+        {
+          "suite": "collab-errors-rules",
+          "layer": "unit",
+          "claims": [
+            "Очередь на диске переживает отказ базы и перезапуск; секреты вырезаны; одинаковые сбои складываются"
+          ]
+        }
+      ],
+      "manual": []
+    },
+    {
+      "id": "errors.browse-resolve",
+      "program": "errors",
+      "label": "Выбрать раздел и ошибку, прочитать путь, сменить состояние",
+      "sources": [
+        "src/screens/ErrorsScreen.tsx",
+        "src/components/errors/ProblemCard.tsx"
+      ],
+      "triggers": [
+        "button",
+        "input",
+        "select"
+      ],
+      "risk": "normal",
+      "expected": [
+        "Видны только записи выбранного раздела и вида; исправленная ошибка при повторе снова новая"
+      ],
+      "checks": [
+        {
+          "suite": "collab-errors-rules",
+          "layer": "unit",
+          "claims": [
+            "Причина названа по коду ошибки; раздел определяется по окну и адресу"
+          ]
+        }
+      ],
+      "manual": [
+        {
+          "layer": "browser-live",
+          "scenario": "Открыть ошибку из уведомления, сменить состояние, написать заметку",
+          "expected": [
+            "Открывается та же ошибка; состояние видно за другим компьютером"
+          ]
+        }
+      ]
     }
   ],
   "connections": [
@@ -2849,37 +2314,6 @@
           "scenario": "Попросить Guide открыть Каталог и выбрать предложенный переход",
           "expected": [
             "Открывается раздел Каталог; содержание и поиск принадлежат его экрану"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "logs.to-recorded-program",
-      "from": "logs",
-      "to": "explorer",
-      "status": "implemented",
-      "sources": [
-        "src/screens/LogsManagement.tsx",
-        "server/actionWords.ts"
-      ],
-      "expected": [
-        "Целевой маршрут записи открывает записанный объект; конкретный раздел определяется событием"
-      ],
-      "checks": [
-        {
-          "suite": "collab-logs-action-meaning",
-          "layer": "unit",
-          "claims": [
-            "Известные операции файлов получают маршрут Проводника; цель сохраняется отдельно"
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Открыть запись о тестовом объекте и проверить её целевой маршрут",
-          "expected": [
-            "Переход совпадает с объектом из записи"
           ]
         }
       ]

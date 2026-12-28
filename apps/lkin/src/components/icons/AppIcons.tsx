@@ -326,19 +326,6 @@ export function MailAppIcon(props: FluxAppIconProps) {
   );
 }
 
-/** 18. Замечания и предложения (`/feedback`) */
-export function FeedbackAppIcon(props: FluxAppIconProps) {
-  return (
-    <SvgBox {...props}>
-      <path d="M6.2 6h19.6A2.2 2.2 0 0 1 28 8.2v12.6a2.2 2.2 0 0 1-2.2 2.2H13.2l-4.4 4v-4H6.2A2.2 2.2 0 0 1 4 20.8V8.2A2.2 2.2 0 0 1 6.2 6z" fill="#f8fafc" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-      <path d="M15 23h10.8a2.2 2.2 0 0 0 2.2-2.2V8.2L13 23z" fill="#dce5ef" />
-      <path d="M6.2 6h19.6A2.2 2.2 0 0 1 28 8.2v12.6a2.2 2.2 0 0 1-2.2 2.2H13.2l-4.4 4v-4H6.2A2.2 2.2 0 0 1 4 20.8V8.2A2.2 2.2 0 0 1 6.2 6z" stroke="#475569" strokeWidth="1.25" strokeLinejoin="round" />
-      <path d="M10.5 11.4v6.2M7.4 14.5h6.2" stroke="#059669" strokeWidth="1.85" strokeLinecap="round" />
-      <path d="M16.5 12.6h7M16.5 16.2h4.6" stroke="#64748b" strokeWidth="1.35" strokeLinecap="round" />
-    </SvgBox>
-  );
-}
-
 /** 19. Настройки (`/settings`) */
 export function SettingsAppIcon(props: FluxAppIconProps) {
   return (
@@ -350,20 +337,14 @@ export function SettingsAppIcon(props: FluxAppIconProps) {
   );
 }
 
-/** 20. Журнал (`/logs`) */
-export function LogsAppIcon(props: FluxAppIconProps) {
+/** 20. Ошибки (`/errors`) */
+export function ErrorsAppIcon(props: FluxAppIconProps) {
   return (
     <SvgBox {...props}>
-      <rect x="5.5" y="6.2" width="21" height="21.6" rx="2.2" fill="#94a3b8" stroke="#475569" strokeWidth="1.25" />
-      <rect x="7.6" y="8.4" width="16.8" height="17.2" rx="1" fill="#f8fafc" stroke="#475569" strokeWidth="1.05" />
-      <path d="M11.5 5.2h2.8a1.7 1.7 0 0 1 3.4 0h2.8a1 1 0 0 1 1 1v2.6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V6.2a1 1 0 0 1 1-1z" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.15" strokeLinejoin="round" />
-      <circle cx="16" cy="5.8" r="0.65" fill="#78530d" />
-      <circle cx="10.8" cy="13.5" r="1.15" fill="#10b981" />
-      <path d="M13.5 13.5h8.2" stroke="#64748b" strokeWidth="1.25" strokeLinecap="round" />
-      <circle cx="10.8" cy="17.2" r="1.15" fill="#f59e0b" />
-      <path d="M13.5 17.2h8.2" stroke="#64748b" strokeWidth="1.25" strokeLinecap="round" />
-      <circle cx="10.8" cy="20.9" r="1.15" fill="#e11d48" />
-      <path d="M13.5 20.9h8.2" stroke="#64748b" strokeWidth="1.25" strokeLinecap="round" />
+      <path d="M14.3 5.9 3.9 24a2 2 0 0 0 1.7 3h20.8a2 2 0 0 0 1.7-3L17.7 5.9a2 2 0 0 0-3.4 0z" fill="#f5d06f" stroke="#a6761b" strokeWidth="1.25" strokeLinejoin="round" />
+      <path d="M17.7 5.9 28.1 24a2 2 0 0 1-1.7 3H16V5a2 2 0 0 1 1.7.9z" fill="#e9b949" fillOpacity="0.55" />
+      <path d="M16 12.2v7.2" stroke="#475569" strokeWidth="2.3" strokeLinecap="round" />
+      <circle cx="16" cy="23.1" r="1.4" fill="#475569" />
     </SvgBox>
   );
 }
@@ -457,9 +438,8 @@ export const APP_ICON_BY_PATH: Record<string, React.ComponentType<FluxAppIconPro
   '/notes': NotesAppIcon,
   '/chat': ChatAppIcon,
   '/mail': MailAppIcon,
-  '/feedback': FeedbackAppIcon,
   '/settings': SettingsAppIcon,
-  '/logs': LogsAppIcon,
+  '/errors': ErrorsAppIcon,
   '/users': UsersAppIcon,
 };
 

@@ -30,23 +30,11 @@
         "src/services/moduleRefresh.ts",
         "src/services/moduleCrashQueue.ts",
         "src/services/moduleReleaseService.ts",
-        "src/components/feedback/ModuleFeedbackActions.tsx",
-        "src/components/feedback/ProblemPanel.tsx",
-        "src/components/feedback/FeedbackCard.tsx",
-        "src/feedback/problemPanel.ts",
-        "src/feedback/useComposer.ts",
-        "feedback/moduleContext.ts",
-        "feedback/moduleCrashes.ts",
         "modules/trust/promotion.ts",
         "modules/trust/owner.ts",
         "modules/trust/verify.ts",
         "server/moduleChannels.ts",
         "server/moduleListings.ts",
-        "server/feedback/modules.ts",
-        "server/feedback/moduleRoutes.ts",
-        "server/feedback/moduleSignals.ts",
-        "server/feedback/reports.ts",
-        "server/feedback/actions.ts",
         "modules/engine/types.ts",
         "modules/engine/json.ts",
         "modules/engine/controls.ts",
@@ -189,24 +177,6 @@
     {
       "id": "modules-restart-ui",
       "path": "scripts/test-modules-restart-ui.ts",
-      "layer": "component",
-      "platform": "linux",
-      "resources": [],
-      "prerequisites": [
-        {
-          "kind": "env",
-          "name": "FLUX_UI_URL"
-        },
-        {
-          "kind": "env",
-          "name": "FLUX_CHROME"
-        }
-      ],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "feedback-module-ui",
-      "path": "scripts/test-feedback-module-ui.ts",
       "layer": "component",
       "platform": "linux",
       "resources": [],
@@ -538,20 +508,17 @@
     {
       "id": "modules.feedback",
       "program": "modules",
-      "label": "Сообщить о проблеме программы",
+      "label": "Записать сбой программы в «Ошибки»",
       "risk": "critical",
       "sources": [
         "src/components/modules/ModuleFrame.tsx",
-        "src/services/moduleCrashQueue.ts",
-        "server/feedback/modules.ts",
-        "server/feedback/moduleRoutes.ts"
+        "src/services/moduleCrashQueue.ts"
       ],
       "triggers": [
-        "button",
         "background"
       ],
       "expected": [
-        "Сбой учитывается обезличенно, а обращение разработчику открывается только по решению пользователя"
+        "Сбой программы виден администратору в «Ошибках» с именем и версией программы"
       ],
       "checks": [
         {
@@ -559,13 +526,6 @@
           "layer": "unit",
           "claims": [
             "Мост принимает ограниченный сигнал только от доверенного окна и не считает отсутствие проекта сбоем"
-          ]
-        },
-        {
-          "suite": "feedback-module-ui",
-          "layer": "component",
-          "claims": [
-            "В стенде проверяются действия с обращением и геометрия в двух темах"
           ]
         }
       ],

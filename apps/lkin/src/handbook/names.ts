@@ -95,6 +95,8 @@ export const THING_RU: Record<string, string> = {
   Notification: 'уведомление',
   Project: 'проект',
   Role: 'роль сотрудника',
+  ProgramError: 'ошибка программы: одинаковые сбои вместе',
+  ProgramLog: 'запись о сбое или действии',
   SystemChangeLog: 'запись журнала изменений',
   Tag: 'тег',
   TagBook: 'правила тегов проекта',

@@ -19,7 +19,7 @@ const TITLES: Record<string, string> = {
   '/management': 'Менеджмент', '/builder': 'Конструктор', '/catalog': 'Каталог', '/e3flux': 'E3Flux', '/archives': 'Архив',
   '/explorer': 'Проводник', '/sheet': 'Таблица', '/doc': 'Документ', '/pdf': 'PDF', '/guide': 'Flux Guide', '/translate': 'Переводчик',
   '/browser': 'Браузер', '/calendar': 'Календарь', '/notes': 'Блокнот', '/chat': 'Мессенджер', '/mail': 'Почта',
-  '/feedback': 'Замечания', '/settings': 'Настройки', '/logs': 'Журнал', '/users': 'Сотрудники',
+  '/settings': 'Настройки', '/errors': 'Ошибки', '/users': 'Сотрудники',
 };
 const APPS = Object.keys(TITLES).filter((path) => APP_ICON_BY_PATH[path]);
 const FORMATS = ['Договор.docx', 'Старый.doc', 'Текст.rtf', 'Смета.xlsx', 'Макрос.xlsm', 'Выгрузка.csv', 'Таблица.ods', 'План.pdf', 'Заметки.md', 'Журнал.txt',

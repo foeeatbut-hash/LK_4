@@ -34,12 +34,18 @@ const FLUSH_MS = 700;
 let flushLogs = () => {};
 let scheduleFlush = () => {};
 
+type Listener = (type: LogItem['type'], context: string, message: string, stack?: string) => void;
+let listener: Listener | null = null;
+/** Запись в программу «Ошибки» слушает этот же вход (errorLog/start) */
+export const listenWindowLog = (next: Listener): void => { listener = next; };
+
 export const useLogStore = create<LogState>((set, get) => ({
   logs: [],
   hasUnreadError: false,
   widgetOpen: false,
 
   addLog: (type, context, message, stack) => {
+    listener?.(type, context, message, stack);
     // В подробную запись уходит место и кадры стека, но НЕ текст сообщения:
     // в нём бывает имя документа, строка поиска и ответ сервера целиком
     if (type !== 'INFO') {
