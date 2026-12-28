@@ -31,8 +31,6 @@ import { registerFeedbackRoutes } from './server/routes/feedback.js';
 import { registerPolicyRoutes } from './server/routes/policy.js';
 import { registerServiceRoutes } from './server/service/routes.js';
 import { registerServiceStorageRoutes } from './server/routes/serviceStorage.js';
-import { attachE3BridgeHub } from './server/e3bridge/hub.js';
-import { registerE3BridgeRoutes } from './server/e3bridge/routes.js';
 import { createPortalClient } from './server/portal/client.js';
 import { registerPortalRoutes } from './server/portal/routes.js';
 import { resolvePortalPermissions } from './server/portal/permissions.js';
@@ -78,7 +76,7 @@ import { registerProductRoutes } from './server/routes/products.js';
 import { registerE3AttributeRoutes } from './server/routes/e3Attributes.js';
 import { registerE3SolutionRoutes } from './server/routes/e3Solutions.js';
 import { registerE3AttributeUploadRoutes } from './server/routes/e3AttributeUpload.js';
-import { registerE3ExportRoutes } from './server/routes/e3Exports.js';
+import { registerE3JsonRoutes } from './server/routes/e3Json.js';
 import { permAllowsAt, userMayAt } from './server/featurePermissions.js';
 import { registerBuilderRoutes } from './server/routes/builder.js';
 import { registerOpenRecordRoutes } from './server/routes/openRecords.js';
@@ -824,7 +822,7 @@ function effectivePermsSync(user: any): Record<string, any> {
 
 /** Маршруты, закрытые по умолчанию, уже записанные в журнал запуска */
 const deniedByDefaultLogged = new Set<string>();
-const AUTH_EXEMPT = new Set(['/api/health', '/api/login/database', '/api/login', '/api/owner/setup', '/api/test-profiles', '/api/service/health', '/api/service/events', '/api/service/catalog/snapshot', '/api/service/ping', '/api/service/storage', '/api/e3/pair']);
+const AUTH_EXEMPT = new Set(['/api/health', '/api/login/database', '/api/login', '/api/owner/setup', '/api/test-profiles', '/api/service/health', '/api/service/events', '/api/service/catalog/snapshot', '/api/service/ping', '/api/service/storage']);
 const isAuthExempt = (route: string): boolean => AUTH_EXEMPT.has(route) || route.startsWith('/api/service/storage/');
 app.use('/api', databaseGate(databaseRuntime));
 app.use('/api', (req: Request, res: Response, next) => {
@@ -1254,9 +1252,7 @@ registerMailLinkRoutes(app, { userDataPath, mayFeature });
 registerE3AttributeRoutes(app, userCan);
 registerE3SolutionRoutes(app, userCan);
 registerE3AttributeUploadRoutes(app);
-registerE3ExportRoutes(app, userCan);
-const e3BridgeHub = attachE3BridgeHub(httpServer);
-registerE3BridgeRoutes(app, e3BridgeHub);
+registerE3JsonRoutes(app, userCan);
 registerProductRoutes(app); // до общего POST /api/catalog/*
 registerCatalogRoutes(app, userCan);
 registerBuilderRoutes(app);

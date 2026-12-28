@@ -1,5 +1,5 @@
 /**
- * «Нет данных»: места, где E3Flux не хватает данных (docs/e3-integration.md,
+ * «Нет данных»: места, где E3 не хватает данных (docs/e3-integration.md,
  * этап B; слова владельца: классификатор и атрибуты обновляются постоянно, а
  * разделу с ошибками надо указывать места и вести сразу на них).
  *
@@ -73,6 +73,8 @@ export interface GapInput {
   solutionBook?: E3SolutionBook | null;
   positions?: GapPosition[];
   profile?: E3Profile;
+  /** Позиции, у которых решение вообще спрашивают; не задано — у всех */
+  ask?: ReadonlySet<string>;
 }
 
 /** Класс файла, у которого типа Flux нет по решению владельца: показывается справкой */
@@ -88,7 +90,7 @@ export function collectGaps(input: GapInput): Gap[] {
   if (input.attributes) attributeGaps(input.attributes, out);
   const book = input.solutionBook;
   if (book) catalogGaps(book, out);
-  if (input.positions?.length) projectGaps(input.positions, book || null, input.profile || {}, out);
+  if (input.positions?.length) projectGaps(input.positions, book || null, input.profile || {}, out, input.ask);
   // Стабильный порядок: сперва тяжёлое, дальше как нашли (книги и позиции уже упорядочены)
   return out.map((g, i) => ({ g, i })).sort((a, b) => SEVERITY_ORDER[a.g.severity] - SEVERITY_ORDER[b.g.severity] || a.i - b.i).map((x) => x.g);
 }
@@ -137,7 +139,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
   if ((book.ioRules || []).length && !table.length) {
     out.push({
       kind: 'rule-dangling', severity: 'error', key: 'io-table-empty', where: { tab: 'solutions', section: 'io' },
-      title: 'Таблица IO', place: 'Типовые решения · Таблица IO',
+      title: 'Таблица IO', place: 'Решения · Таблица IO',
       detail: `Таблица IO не загружена, а правил состава ${book.ioRules.length}: сигналов блока не посчитать. Загрузите лист «Таблица IO»`,
     });
   } else {
@@ -145,13 +147,13 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
       const found = findIoRow(table, r.row);
       if (!found.row) out.push({
         kind: 'rule-dangling', severity: 'error', key: `io-rule-row:${r.id}`, where: { tab: 'solutions', section: 'io-rules', id: r.id },
-        title: r.title, place: 'Типовые решения · Таблица IO · Правила состава', detail: found.issue || 'Строка таблицы IO не найдена',
+        title: r.title, place: 'Решения · Таблица IO · Правила состава', detail: found.issue || 'Строка таблицы IO не найдена',
       });
       const missing = [...r.when.map((c) => c.feature), ...(r.count.kind === 'feature' ? [r.count.feature] : [])].filter((f) => !hasFeature(r.mainClass, f));
       for (const f of [...new Set(missing)]) {
         out.push({
           kind: 'rule-dangling', severity: 'error', key: `io-rule-feature:${r.id}:${f}`, where: { tab: 'solutions', section: 'io-rules', id: r.id },
-          title: r.title, place: 'Типовые решения · Таблица IO · Правила состава',
+          title: r.title, place: 'Решения · Таблица IO · Правила состава',
           detail: `Правило ссылается на признак «${f}», которого нет у класса «${r.mainClass}»: условие никогда не выполнится`,
         });
       }
@@ -162,7 +164,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
       const found = findIoRow(table, l.row);
       if (!found.row) out.push({
         kind: 'rule-dangling', severity: 'error', key: `override:${s.id}:${l.role}`, where: { tab: 'solutions', section: 'solutions', id: s.id },
-        title: `${s.id} · ${s.name}`, place: 'Типовые решения · Решения · Состав блока вручную', detail: `${l.role}: ${found.issue || 'строка таблицы IO не найдена'}`,
+        title: `${s.id} · ${s.name}`, place: 'Решения · Список · Состав блока вручную', detail: `${l.role}: ${found.issue || 'строка таблицы IO не найдена'}`,
       });
     }
   }
@@ -170,7 +172,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
     if (r.featureId !== '@class' && !hasFeature(r.mainClass, r.featureId)) {
       out.push({
         kind: 'rule-dangling', severity: 'error', key: `rule:${r.mainClass}|${r.featureId}`, where: { tab: 'solutions', section: 'rules', id: `${r.mainClass}|${r.featureId}` },
-        title: `${r.mainClass} · ${r.featureId}`, place: 'Типовые решения · Правила',
+        title: `${r.mainClass} · ${r.featureId}`, place: 'Решения · Правила',
         detail: `Правило подбора ОВ даёт ответ на признак «${r.featureId}», которого нет у класса «${r.mainClass}»`,
       });
     }
@@ -181,7 +183,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
     if (!s.name?.trim()) {
       out.push({
         kind: 'solution-no-name', severity: 'error', key: `sol-name:${s.id}`, where: { tab: 'solutions', section: 'solutions', id: s.id },
-        title: s.id, place: `Типовые решения · Решения · ${s.mainClass}`,
+        title: s.id, place: `Решения · Список · ${s.mainClass}`,
         detail: 'Не задано название схемы: оно служит именем блока в базе E3, вставлять нечего',
       });
     }
@@ -191,7 +193,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
     if (!s.featuresConfirmed) {
       out.push({
         kind: 'solution-unconfirmed', severity: 'warn', key: `sol:${s.id}`, where: { tab: 'solutions', section: 'solutions', id: s.id },
-        title: `${s.id} · ${s.name}`, place: `Типовые решения · Решения · ${s.mainClass}`,
+        title: `${s.id} · ${s.name}`, place: `Решения · Список · ${s.mainClass}`,
         detail: 'Признаки решения разобраны по названию и не подтверждены: проверьте разбор и подтвердите его в карточке',
       });
     }
@@ -201,7 +203,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
     if (f.kind === 'ov' && !(book.rules || []).some((r) => r.mainClass === f.mainClass && r.featureId === f.id)) {
       out.push({
         kind: 'feature-no-rule', severity: 'warn', key: `feat:${f.mainClass}|${f.id}`, where: { tab: 'solutions', section: 'features', id: f.id },
-        title: `${f.title || f.id}`, place: `Типовые решения · Признаки · ${f.mainClass}`,
+        title: `${f.title || f.id}`, place: `Решения · Признаки · ${f.mainClass}`,
         detail: `Признак «${featureTitle(f.id)}» берётся из подбора ОВ, но правила для него нет: ответ придётся давать вручную у каждой позиции`,
       });
     }
@@ -214,7 +216,7 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
     const byDesign = NO_TYPE_BY_DESIGN.has(normText(c));
     out.push({
       kind: byDesign ? 'class-info' : 'class-no-type', severity: byDesign ? 'info' : 'warn', key: `class:${c}`, where: { tab: 'solutions', section: 'classmap' },
-      title: c, place: 'Типовые решения · Типы и классы',
+      title: c, place: 'Решения · Типы и классы',
       detail: byDesign ? 'У этого класса нет типа Flux — так решено: решения класса позициям проекта не подбираются' : 'Ни один тип Flux не связан с этим классом файла: его решения не подбираются ни одной позиции',
     });
   }
@@ -222,23 +224,23 @@ function catalogGaps(book: E3SolutionBook, out: Gap[]): void {
 
 // ── Проект ──────────────────────────────────────────────────────────────────
 
-function projectGaps(positions: GapPosition[], book: E3SolutionBook | null, profile: E3Profile, out: Gap[]): void {
+function projectGaps(positions: GapPosition[], book: E3SolutionBook | null, profile: E3Profile, out: Gap[], ask?: ReadonlySet<string>): void {
   for (const gp of positions) {
     const label = gp.label || '—';
     const type = classTitle(gp.position.cls);
-    const sel = book && ((book.classMap || {})[gp.position.cls] || []).length ? selectSolution(gp.position, gp.siblings, book, profile) : null;
+    const sel = book && (!ask || ask.has(gp.id)) && ((book.classMap || {})[gp.position.cls] || []).length ? selectSolution(gp.position, gp.siblings, book, profile) : null;
     if (book && sel) {
       if (sel.status === 'none') {
         out.push({
           kind: 'position-no-solution', severity: 'error', key: `pos-none:${gp.id}`, where: { positionId: gp.id, view: 'selection' },
-          title: label, place: `Подбор по проекту · ${type}`,
+          title: label, place: `Выгрузка · ${type}`,
           detail: sel.nearest.length ? `Типового решения нет; ближайшее — ${sel.nearest[0].solution.id} (${diffs(sel.nearest[0].diff.length)})` : 'Типового решения нет: в каталоге нет решений для этих ответов',
         });
       } else if (sel.status === 'many') {
         const f = (book.features || []).find((x) => x.id === sel.missingFeature);
         out.push({
           kind: 'position-unanswered', severity: 'warn', key: `pos-many:${gp.id}`, where: { positionId: gp.id, view: 'selection' },
-          title: label, place: `Подбор по проекту · ${type}`,
+          title: label, place: `Выгрузка · ${type}`,
           detail: `Подходит ${sel.candidates.length} решений, не хватает ответа на признак «${sel.missingFeature === '@class' ? 'класс' : f?.title || sel.missingFeature || '?'}»`,
         });
       } else if (sel.solution) {
@@ -246,7 +248,7 @@ function projectGaps(positions: GapPosition[], book: E3SolutionBook | null, prof
         if (recipe.issues.length) {
           out.push({
             kind: 'position-recipe', severity: 'warn', key: `pos-recipe:${gp.id}`, where: { positionId: gp.id, view: 'selection' },
-            title: label, place: `Подбор по проекту · ${type} · ${sel.solution.id}`, detail: recipe.issues.join('; '),
+            title: label, place: `Выгрузка · ${type} · ${sel.solution.id}`, detail: recipe.issues.join('; '),
           });
         }
       }

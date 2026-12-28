@@ -20,7 +20,7 @@ const JSON_COLUMNS = new Set([
   'EquipmentXmlApplication.oldSpecs', 'EquipmentXmlApplication.newSpecs', 'EquipmentXmlApplication.oldOverrides', 'EquipmentXmlApplication.newOverrides', 'EquipmentXmlApplication.targetSnapshots', 'EquipmentXmlApplication.beforeDecisions', 'EquipmentXmlApplication.afterDecisions',
   'CatalogRevision.snapshotJson', 'ConstructorDoc.bindings', 'DocRegisterItem.equipmentTags', 'SelectionItem.dataJson',
 ]);
-const KNOWN_SETTING_KEYS = /^(e3_profile:|e3_layout:|equipment_catalog_binding:|equipment_catalog_history:|browser_bookmarks_|browser_project_key:|project_placed_elements:|project_off_elements:)/i;
+const KNOWN_SETTING_KEYS = /^(e3_profile:|e3_layout:|e3_json:|equipment_catalog_binding:|equipment_catalog_history:|browser_bookmarks_|browser_project_key:|project_placed_elements:|project_off_elements:)/i;
 
 export interface IdMigrationPlan {
   planToken: string; migrationId: string;
@@ -150,7 +150,7 @@ function rewriteKnownJson(table:string,col:string,row:Row,map:Map<string,string>
       const out:any={};
       for(const [k,v] of Object.entries(value)) {
         const dynamicFieldKey=table==='Tag'&&col==='metadata'&&path.join('.')==='dynamicFields';
-        const e3LayoutElementKey=table==='AppSetting'&&col==='value'&&['placed','off'].includes(path[0]||'');
+        const e3LayoutElementKey=table==='AppSetting'&&col==='value'&&['placed','off','pick','done'].includes(path[0]||'');
         const xmlVersionElementKey=table==='EquipmentXmlCandidate'&&col==='expectedVersions';
         const idKey=(dynamicFieldKey||e3LayoutElementKey||xmlVersionElementKey)&&map.has(k);
         if(map.has(k)&&!idKey)unsupported.push([...path,k].join('.')||'<root-key>');

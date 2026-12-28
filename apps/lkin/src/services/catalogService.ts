@@ -84,7 +84,7 @@ export interface TagLinkPlan {
 }
 
 export const catalogService = {
-  /** Кому можно менять общий справочник: им пользуется и E3Flux */
+  /** Кому можно менять общий справочник: им пользуется и E3 */
   rights: () => call<{ edit: boolean; import: boolean }>('GET', '/catalog/rights'),
   catalog: () => call<Catalog & { meta: CatalogMeta; stamp: string }>('GET', '/catalog'),
   stamp: () => call<{ stamp: string }>('GET', '/catalog/stamp'),

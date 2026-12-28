@@ -88,7 +88,7 @@
 | POST /api/equipment/source-import/apply | equipmentSourceImport.ts:203 | как выше | как выше | нет | да (:255) | не проверено |
 | POST /api/equipment/import-draft | equipmentDraft.ts:316 | как выше | как выше | нет | да (:361) | EquipmentImportPreview.tsx:261 |
 | POST /api/import-jobs (фон) | routes/importJobs.ts:47 → importJobs.ts:260 | как выше | как выше | нет | нет | EquipmentImportPreview.tsx:308 |
-| POST /api/equipment/import-undo | server/routes/equipmentUndo.ts:97 | update :176 (name), delete :222 | equipmentUndo.ts:176, :222 | нет | нет (prisma, .catch) | src/screens/Equipment.tsx:440; src/components/e3flux/E3AttributeUpload.tsx:66 |
+| POST /api/equipment/import-undo | server/routes/equipmentUndo.ts:97 | update :176 (name), delete :222 | equipmentUndo.ts:176, :222 | нет | нет (prisma, .catch) | src/screens/Equipment.tsx:440; src/components/e3/E3AttributeUpload.tsx:66 |
 | DELETE /api/systems/:id | server/routes/tags.ts:636 | delete | tags.ts:673 | нет | да (prisma.$transaction, tags.ts:652) | src/screens/Equipment.tsx:658 |
 | DELETE /api/projects/:id (каскад) | projectDelete.ts:164 | deleteMany | projectDelete.ts:164 | нет | да | см. DELETE /api/projects/:id |
 | POST /api/settings/entity-id-migration/apply (undo) | entityIdMigration.ts:385 / :431 | PK-миграция (raw) | entityIdMigration.ts:370, 381 | из сохранённого плана | да | EntityIdMigrationPanel.tsx:36 |

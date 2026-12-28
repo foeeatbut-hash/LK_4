@@ -228,7 +228,7 @@ function openSectionAnswer(question: string): GuideMessage | null {
     [/тег|реестр/, '/registry', 'Теги'],
     [/оборудован|вентилятор|установк/, '/equipment', 'Оборудование'],
     [/каталог/, '/catalog', 'Каталог'],
-    [/e3|схем/, '/e3flux', 'E3Flux'],
+    [/e3|схем/, '/e3', 'E3'],
     [/проводник|файл/, '/explorer', 'Проводник'],
     [/закуп|менеджмент/, '/management', 'Менеджмент'],
     [/проект/, '/projects', 'Проекты'],

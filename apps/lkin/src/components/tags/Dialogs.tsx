@@ -18,8 +18,8 @@ const Table = ({ heads, children }: { heads: string[]; children: React.ReactNode
 const useClose = () => { const { set } = useTags(); return () => set({ panel: '', retag: [] }); };
 const byCode = (a: TagRow, b: TagRow) => (a.code < b.code ? -1 : 1);
 
-type Kind = 'xlsx' | 'copy' | 'kit' | 'json';
-const KINDS: Record<Kind, [string, string]> = { xlsx: ['Файл Excel', 'Сохранить'], copy: ['Скопировать таблицей', 'Скопировать'], kit: ['Выдать проектировщику', 'Выдать и сохранить'], json: ['JSON для Екуба', 'Сохранить'] };
+type Kind = 'xlsx' | 'copy' | 'kit';
+const KINDS: Record<Kind, [string, string]> = { xlsx: ['Файл Excel', 'Сохранить'], copy: ['Скопировать таблицей', 'Скопировать'], kit: ['Выдать проектировщику', 'Выдать и сохранить'] };
 export function ExportDialog() {
   const t = useTags(), { m, s, set, prefs, setPrefs, board, partial } = t, close = useClose(), [kind, setKind] = React.useState<Kind>('xlsx'), [busy, setBusy] = React.useState(false), [bad, setBad] = React.useState('');
   const all = columnsOf(m), cols = all.filter((c) => prefs.exportCols.includes(c[0])), use = cols.length ? cols : all.slice(0, 1);
@@ -40,22 +40,22 @@ export function ExportDialog() {
       if (kind === 'copy') { if (!await copyAsTable(table, heads)) throw new Error('Не удалось скопировать. Нажмите ещё раз.'); note = `Скопировано: ${tagsWord(out.length)}`; } else {
         // Файл пишется до выдачи: если место недоступно, номера не закрепятся зря
         const name = `Теги${m.prefix ? ` ${m.prefix.slice(0, -1)}` : ''}${kit ? ' выдача' : ''}`;
-        const bytes = kind === 'json' ? new TextEncoder().encode(JSON.stringify(out.map((r) => ({ tag: m.main(r), companyTag: m.solo ? null : m.own(r.code), parent: m.value(r, 'parent') || null, name: m.name(r), type: m.value(r, 'type'), brand: r.brand, spec: r.spec, draft: r.state === 'draft' })), null, 2)) : await sheet(table, heads);
-        const file = await saveNewFile(bytes, `${name}.${kind === 'json' ? 'json' : 'xlsx'}`);
-        note = `${file.said}. Внутри ${tagsWord(out.length)}`; if (kind !== 'json') href = file.href ?? '';
+        const bytes = await sheet(table, heads);
+        const file = await saveNewFile(bytes, `${name}.xlsx`);
+        note = `${file.said}. Внутри ${tagsWord(out.length)}`; href = file.href ?? '';
       }
       if (kit && !await t.run({ kind: 'issue', ids, drafts: approve })) return;
       set({ panel: '', hand: [], note: kit ? `Выдано проектировщику. ${note}` : note });
       if (href) useWindowStore.getState().open(href);
     } catch (e) { setBad((e as Error).message); } finally { setBusy(false); }
   };
-  const warn = drafts.length > 0 && kind !== 'json' && !(kit && asks);
+  const warn = drafts.length > 0 && !(kit && asks);
   return <Dialog title={`${s.hand.length ? 'Выгрузить взятые теги' : partial ? 'Выгрузить только то, что показано' : 'Выгрузить все теги'}: ${rows.length}`} width="max-w-4xl" busy={busy} onClose={close}
     footer={<>{warn && board.canEdit && ready.length > 0 && <Btn disabled={stop} onClick={() => void go(true)}>{kit ? 'Утвердить черновики и выдать' : 'Утвердить и продолжить'}</Btn>}<Btn tone="primary" disabled={stop || kit && !rows.some((r) => r.state === 'ok')} onClick={() => void go(false)}>{kit && drafts.length ? 'Выдать только утверждённые' : KINDS[kind][1]}</Btn></>}>
     <div className="tg tg-dlg">
       <div className="row">{(Object.keys(KINDS) as Kind[]).filter((k) => k !== 'kit' || board.canEdit).map((k) => <button key={k} type="button" className="c" aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k][0]}</button>)}</div>
-      {kind !== 'json' && <div className="row"><span className="cap">Столбцы</span>{all.map((c) => <button key={c[0]} type="button" className="c" aria-pressed={use.includes(c)} onClick={() => flip(c[0])}>{c[1]}</button>)}</div>}
-      <div className={warn || bad || kit && asks ? 'ask' : 'mut'} role="status" style={{ minHeight: 20 }}>{bad || (kit && asks ? `Сначала ответьте на вопросы: ${asks}. Они перечислены в «Проверке».` : warn ? `Среди них ${count(drafts.length, 'черновик', 'черновика', 'черновиков')}, номера ещё могут измениться.${kit ? ' Выданные номера закрепятся навсегда.' : ''}` : kit ? 'Выданные номера закрепятся навсегда.' : kind === 'json' && drafts.length ? `Черновиков ${drafts.length}, в файле они помечены.` : rows.length > 9 ? 'Показаны первые 9 строк.' : '')}</div>
+      <div className="row"><span className="cap">Столбцы</span>{all.map((c) => <button key={c[0]} type="button" className="c" aria-pressed={use.includes(c)} onClick={() => flip(c[0])}>{c[1]}</button>)}</div>
+      <div className={warn || bad || kit && asks ? 'ask' : 'mut'} role="status" style={{ minHeight: 20 }}>{bad || (kit && asks ? `Сначала ответьте на вопросы: ${asks}. Они перечислены в «Проверке».` : warn ? `Среди них ${count(drafts.length, 'черновик', 'черновика', 'черновиков')}, номера ещё могут измениться.${kit ? ' Выданные номера закрепятся навсегда.' : ''}` : kit ? 'Выданные номера закрепятся навсегда.' : rows.length > 9 ? 'Показаны первые 9 строк.' : '')}</div>
       <Table heads={use.map((c) => c[1])}>{rows.slice(0, 9).map((r) => <tr key={r.id}>{use.map((c) => <td key={c[0]} className={['main', 'code', 'old', 'parent'].includes(c[0]) ? 'mono' : ''}>{m.value(r, c[0])}</td>)}</tr>)}</Table>
     </div>
   </Dialog>;

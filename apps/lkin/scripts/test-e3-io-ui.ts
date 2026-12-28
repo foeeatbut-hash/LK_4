@@ -102,7 +102,7 @@ const ok = (name: string, value: boolean, detail?: unknown) => { if (value) { pa
       ok(`${t} итог: DI 6 · DO 2 · AI 0 · AO 0`, totals === 'Итого|6|2|0|0', totals);
       ok(`${t} сверху «Блок E3: <название схемы>», серого «имя не задано» нет`, ((await sel.textContent()) || '').includes('Блок E3:') && !((await sel.textContent()) || '').includes('имя не задано'));
       ok(`${t} замечаний об имени изделия в составе нет`, !((await section.textContent()) || '').includes('имя изделия'));
-      const dim = await page.evaluate(() => { const d = document.querySelector<HTMLElement>('[role=dialog] .fx-dialog')!.getBoundingClientRect(); return { right: d.right, w: window.innerWidth, hs: document.documentElement.scrollWidth > window.innerWidth }; });
+      const dim = await page.evaluate(() => { const d = document.querySelector<HTMLElement>('[role=dialog].fx-dialog, [role=dialog] .fx-dialog')!.getBoundingClientRect(); return { right: d.right, w: window.innerWidth, hs: document.documentElement.scrollWidth > window.innerWidth }; });
       ok(`${t} окно подбора помещается по ширине`, dim.right <= dim.w && !dim.hs, dim);
       if (SHOTS) await page.screenshot({ path: `/tmp/e3-io/${theme}-composition.png` });
       ok(`${t} окно подбора без ошибок в консоли`, errors.length === 0, errors);

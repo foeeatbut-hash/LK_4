@@ -525,7 +525,7 @@ model DocGenerationBatch {
 
 | Событие | Есть | Кто шлёт | Кто слушает |
 |---|---|---|---|
-| `vdr:changed` | да | любой маршрут записи ВДР (`announceVdrChange`) | открытая ВДР, Главная, E3Flux, панель Flux Office |
+| `vdr:changed` | да | любой маршрут записи ВДР (`announceVdrChange`) | открытая ВДР, Главная, E3, панель Flux Office |
 | `tag:updated`, `tag:linked` | да | запись тега | ВДР (обновить копию `tagIdentifier`) |
 | `milestone:changed` | нет | запись вехи | ВДР, Календарь |
 | `vdr:inbox` | нет | проверка папки | ВДР, Проводник (счётчик) |

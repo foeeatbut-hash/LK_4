@@ -33,9 +33,15 @@ export interface EquipmentPosition {
   systemId: string;
   /** Блок установки: «1.2 Фильтр карманный»; пусто — не в блоке */
   block: string;
+  /** Линия воздуха из расчёта ВЕРОСА; пусто — расчёта нет или место в нём не названо */
+  line: '' | 'supply' | 'exhaust';
   groups: Array<[string, Array<[string, string, string, string?]>]>;
   productId: string;
 }
+
+/** Место блока → линия. Направление написано в самом расчёте, порядок линий в файле ничего не значит */
+const linesOf = (m: any): Map<string, 'supply' | 'exhaust'> => new Map((m.lines || []).filter((l: any) => l.dir)
+  .flatMap((l: any) => l.mono.flatMap((o: any) => o.blocks.filter((b: any) => b.pos).map((b: any) => [b.pos, /вытяж/i.test(l.dir) ? 'exhaust' : 'supply'] as const))));
 
 export function positionsOf(projectId: string, S: ProjectState): EquipmentPosition[] {
   const X = buildIndex(S), ids = new Map<string, string>(), out: EquipmentPosition[] = [];
@@ -45,7 +51,7 @@ export function positionsOf(projectId: string, S: ProjectState): EquipmentPositi
     const G = groupsWith(e, S.edits) as any[];
     return (X.keys[e.l] || []).map((k: any) => { const p = (G.find((g) => g[0] === k[1]) || [0, []])[1].find((q: any) => q[0] === k[2]); return p && p[1] ? `${show1(p)} ${p[2] || ''}`.trim() : ''; }).filter(Boolean).slice(0, 2).join(', ');
   };
-  const put = (e: any, more: Pick<EquipmentPosition, 'parentId' | 'unitId' | 'insideId' | 'systemId' | 'from' | 'file' | 'nick'>) => {
+  const put = (e: any, more: Pick<EquipmentPosition, 'line' | 'parentId' | 'unitId' | 'insideId' | 'systemId' | 'from' | 'file' | 'nick'>) => {
     out.push({
       id: id(e.id), key: e.id, letter: (e.l === 'U' ? e.own || 'U' : letterOf(e)) || '?', kind: e.l, name: e.name, brand: e.brand || '', spec: spec(e), order: out.length,
       kks: e.kks || '', hold: !!S.hold[e.id] || (e.l !== 'U' && !AUTO(e.l) && S.hold[e.id] !== 0), groups: groupsWith(e, S.edits) as any, productId: String(e.productId || e.cat?.id || ''),
@@ -53,16 +59,16 @@ export function positionsOf(projectId: string, S: ProjectState): EquipmentPositi
     });
   };
   const unit = (U: any) => {
-    const me = id(U.id), nick = U.m.name, file = U.m.file || '';
-    put(U, { parentId: null, unitId: me, insideId: null, systemId: me, from: U.m.sp && !U.m.calc ? 'spec' : 'xml', file, nick });
+    const me = id(U.id), nick = U.m.name, file = U.m.file || '', lines = linesOf(U.m);
+    put(U, { line: '', parentId: null, unitId: me, insideId: null, systemId: me, from: U.m.sp && !U.m.calc ? 'spec' : 'xml', file, nick });
     for (const e of U.els) {
       const up = e.up && X.all.has(e.up) ? id(e.up) : me;
-      put(e, { parentId: e.own ? null : up, unitId: e.own ? id(e.id) : me, insideId: up, systemId: me, from: e.added ? 'cat' : e.cg || e.calc || !U.m.sp ? 'xml' : 'spec', file: e.added ? '' : e.cg || e.calc ? U.m.calc : file, nick });
+      put(e, { line: lines.get(e.bpos) || '', parentId: e.own ? null : up, unitId: e.own ? id(e.id) : me, insideId: up, systemId: me, from: e.added ? 'cat' : e.cg || e.calc || !U.m.sp ? 'xml' : 'spec', file: e.added ? '' : e.cg || e.calc ? U.m.calc : file, nick });
     }
   };
   const solo = (q: any) => {
     const e = X.all.get(q.id), top = q.upEq ? id(q.upEq) : null, up = q.up ? id(q.up) : null;
-    put(e, { parentId: up || top, unitId: top || id(q.id), insideId: up || top, systemId: top || id(q.id), from: q.o ? 'spec' : 'cat', file: e.file || '', nick: e.kks || '' });
+    put(e, { line: '', parentId: up || top, unitId: top || id(q.id), insideId: up || top, systemId: top || id(q.id), from: q.o ? 'spec' : 'cat', file: e.file || '', nick: e.kks || '' });
   };
   // Номера тегов идут в порядке строк файла: установки и отдельные изделия вперемешку, как в спецификации
   [...X.units.map((U: any) => [U.u.ord, () => unit(U)] as const), ...S.eq.map((q) => [q.ord, () => solo(q)] as const)].sort((a, b) => a[0] - b[0]).forEach((x) => x[1]());

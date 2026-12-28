@@ -41,7 +41,7 @@ const SECTIONS: [string, string][] = [
   ['Конструктор', '/builder'],
   ['Каталог', '/catalog'],
   ['Бланки', '/blanks'],
-  ['E3Flux', '/e3flux'],
+  ['E3', '/e3'],
   ['Проводник', '/explorer'],
   ['Общий доступ', '/explorer?view=shared'],
   ['Архиватор', '/archives'],

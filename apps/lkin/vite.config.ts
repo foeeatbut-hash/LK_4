@@ -17,8 +17,6 @@ export default defineConfig(() => {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __APP_VERSION_LABEL__: JSON.stringify(appVersionLabel),
-      // Подставной мост к E3 (dev): выгрузка в «Схеме» идёт в «проект E3» в памяти, чтобы её можно было увидеть без E3.series
-      __FLUX_E3_FAKE__: JSON.stringify(process.env.FLUX_E3_FAKE === '1'),
     },
     plugins: [react(), tailwindcss(), {
       name: 'flux-bundled-modules',

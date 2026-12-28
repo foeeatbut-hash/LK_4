@@ -528,8 +528,6 @@ console.log('\n10. Запись в версионные модели не обх
     'server/mysqlSchema.ts': { n: 1, why: 'AppSetting: номер схемы базы, пишется под замком до выдачи клиента программе' },
     'server/fileSharing.ts': { n: 1, why: 'FileShare — не версионная модель' },
     'server/routes/fileSharing.ts': { n: 2, why: 'FileShare — не версионная модель' },
-    'server/e3bridge/journal.ts': { n: 4, why: 'E3BridgeJournal — служебная таблица моста E3 вне Prisma, без версии записи' },
-    'server/e3bridge/pairing.ts': { n: 2, why: 'E3BridgeToken — служебная таблица моста E3 вне Prisma, без версии записи' },
   });
 
   // 2. Вложенные записи: расширение видит только корневую операцию. Одиночный `update: {` без `create:`
