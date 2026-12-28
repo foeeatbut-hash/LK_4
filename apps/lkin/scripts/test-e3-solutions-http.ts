@@ -284,27 +284,6 @@ async function main() {
   check('другой участник видит тот же профиль', pr.answers['valve.limit'] === 'КП2');
   await status('профиль: повторная запись по старой версии — 409', call('PUT', PROFILE, { answers, expectedVersion: 0 }, 'kip', { projectId: 'p1' }), 409);
 
-  // Раскладка схемы за проектом
-  const LAYOUT = '/api/projects/:projectId/e3-layout';
-  const l0 = await status('раскладка: пустая', call('GET', LAYOUT, undefined, 'reader', { projectId: 'p1' }), 200);
-  check('пустая раскладка: версия 0', l0.version === 0 && Object.keys(l0.placed).length === 0);
-  const layout = { format: 'А3', placed: { a: { rect: { x: 60, y: 30, w: 40, h: 30 }, manual: true } }, off: { b: true } };
-  await status('раскладка без входа — 401', call('GET', LAYOUT, undefined, undefined, { projectId: 'p1' }), 401);
-  await status('раскладка чужого проекта — 403', call('GET', LAYOUT, undefined, 'stranger', { projectId: 'p1' }), 403);
-  await status('запись раскладки без права e3.export — 403', call('PUT', LAYOUT, { ...layout, expectedVersion: 0 }, 'reader', { projectId: 'p1' }), 403);
-  await status('негодное положение блока — 400', call('PUT', LAYOUT, { ...layout, placed: { a: { rect: { x: 'x' }, manual: true } }, expectedVersion: 0 }, 'kip', { projectId: 'p1' }), 400);
-  await status('раскладка по чужой версии — 409', call('PUT', LAYOUT, { ...layout, expectedVersion: 5 }, 'kip', { projectId: 'p1' }), 409);
-  const lw = await status('раскладка: запись инженером КИП', call('PUT', LAYOUT, { ...layout, expectedVersion: 0 }, 'kip', { projectId: 'p1' }), 200);
-  check('раскладка рассылается с ID проекта', events.some((e) => e.event === 'e3:changed' && e.payload.entity === 'layout' && e.payload.projectId === 'p1'));
-  check('раскладка записана: версия 1, положение и флажки на месте', lw.version === 1 && lw.placed.a.rect.x === 60 && lw.off.b === true && lw.format === 'А3');
-  const lr = await status('раскладку видит любой участник', call('GET', LAYOUT, undefined, 'editor', { projectId: 'p1' }), 200);
-  check('участник читает ту же раскладку', lr.placed.a.manual === true);
-  await status('повторная запись по старой версии — 409', call('PUT', LAYOUT, { ...layout, expectedVersion: 0 }, 'kip', { projectId: 'p1' }), 409);
-  // E25: лишние поля и значения из тела в раскладку не попадают
-  const dirty = { format: 'А3', placed: { a: { rect: { x: 1, y: 2, w: 3, h: 4, junk: 'x'.repeat(100) }, manual: false, extra: { big: 1 } } }, off: { b: true, c: { nested: 1 }, d: false } };
-  const lc = await status('раскладка с лишними полями записывается', call('PUT', LAYOUT, { ...dirty, expectedVersion: 1 }, 'kip', { projectId: 'p1' }), 200);
-  check('сохранены только положение и признак «вручную»', JSON.stringify(lc.placed) === JSON.stringify({ a: { rect: { x: 1, y: 2, w: 3, h: 4 }, manual: false } }));
-  check('снятые флажки — только «да»', JSON.stringify(lc.off) === JSON.stringify({ b: true, c: true }));
   check('профиль не записывается в снимки каталога', mock.state().revisions.every((r: any) => r.entity === 'e3solutions'));
 
   const server = readFileSync('server.ts', 'utf8');

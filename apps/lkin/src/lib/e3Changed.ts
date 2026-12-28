@@ -5,7 +5,7 @@
  */
 const EVENT = 'flux:e3-changed';
 
-export interface E3ChangedDetail { entity?: 'attributes' | 'solutions' | 'profile' | 'layout' | 'json'; projectId?: string }
+export interface E3ChangedDetail { entity?: 'attributes' | 'solutions' | 'profile' | 'json'; projectId?: string }
 
 export const notifyE3Changed = (detail?: E3ChangedDetail): void => {
   try { window.dispatchEvent(new CustomEvent(EVENT, { detail })); } catch (_) { /* вне окна (тесты) сообщать некому */ }

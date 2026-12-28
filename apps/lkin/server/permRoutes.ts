@@ -127,7 +127,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: /^(POST|PUT)$/, path: /^\/api\/users\/[^/]+\/(reset-password|status|projects)$/, kind: 'обработчик', why: 'Сброс пароля, отключение и проекты сотрудника: «Управление сотрудниками» (routes/employeeAccess.ts)' },
   { method: /^PUT$/, path: /^\/api\/users\/[^/]+$/, kind: 'своё', why: 'Свой профиль: шлюз пускает только к себе и оставляет в теле имя, пароль и личные данные' },
   // ── вход и служебные адреса ──
-  { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup|e3\/pair)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },
+  { method: /^POST$/, path: /^\/api\/(login|logout|auth\/password|owner\/setup)$/, kind: 'вход', why: 'Вход, выход, свой пароль и первый запуск: проверка — пароль, сессия или одноразовый код' },
   { method: /^POST$/, path: /^\/api\/login\/database$/, kind: 'вход', why: 'Смена базы на рабочем месте: только с этой же машины и с секретом оболочки (connection.ts)' },
   { method: /^POST$/, path: /^\/api\/local\/update$/, kind: 'обработчик', why: 'Обновление рабочего места: только с этой же машины, из окна оболочки (connection.ts)' },
   { method: /^POST$/, path: /^\/api\/releases\/[a-z-]+$/, kind: 'обработчик', why: 'Версии программы: только с этой же машины; выкладку и ключ проверяет обработчик (releases.ts)' },
@@ -145,7 +145,6 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   { method: ANY, path: /^\/api\/mail\/(accounts|flag|move|reindex|send|signatures|messages|shared)(?:\/|$)/, kind: 'своё',
     why: 'Почта: свой ящик или общий ящик, в который допущен (mail.shared.manage для настройки). Убрать письмо общего ящика для всех — вопрос C27' },
   { method: ANY, path: /^\/api\/file-sharing\//, kind: 'своё', why: 'Свои публикации файлов: пишет только владелец публикации' },
-  { method: ANY, path: /^\/api\/e3\/(pair-code|bridges|cmd)(?:\/|$)/, kind: 'своё', why: 'Свои мосты E3 и команды им' },
   { method: /^(POST|PUT)$/, path: /^\/api\/explorer\/upload\/(start|disk-[^/]+\/(chunk|done))$/, kind: 'обработчик', why: 'Загрузка в папку этого компьютера: только с него самого, права на папку проверяет Windows' },
   { method: /^DELETE$/, path: /^\/api\/explorer\/upload\/[^/]+$/, kind: 'своё', why: 'Отменить свою начатую загрузку' },
   { method: /^PUT$/, path: /^\/api\/shell\/[^/]+$/, kind: 'своё', why: 'Свой рабочий стол: окна, значки и личные настройки; чей — решает сессия (shellState.ts)' },
@@ -170,7 +169,7 @@ export const WRITE_EXEMPTIONS: WriteExemption[] = [
   // ── право проверяет обработчик ──
   { method: ANY, path: re(`${P}\\/blanks\\/(made\\/[^/]+(\\/(update|beside|issued))?|[^/]+\\/make)$`), kind: 'обработчик', why: 'Бланки: документы по шаблону делает любой участник проекта, файлы ложатся только на его компьютер (routes/blanks.ts)' },
   { method: ANY, path: /^\/api\/catalog\//, kind: 'обработчик', why: 'Каталог, книги E3: права «Общая база каталога», «Пополнение общей базы», «Каталог проекта», «Загрузка справочников E3» (rightsOf в routes/products.ts, catalogAllowed)' },
-  { method: ANY, path: re(`^\\/api\\/e3-exports\\/|${P}\\/(e3\\/|e3-profile$|e3-layout$|e3-json$)`), kind: 'обработчик', why: 'Выгрузка в E3: право «Выгрузка в E3» и доступ к проекту' },
+  { method: ANY, path: re(`${P}\\/(e3-profile$|e3-json$)`), kind: 'обработчик', why: 'Выгрузка в E3: право «Выгрузка в E3» и доступ к проекту' },
   { method: ANY, path: /^\/api\/equipment\/projects\/[^/]+\/catalog-classes(?:\/|$)/, kind: 'обработчик', why: 'Классы тегов: «Правка характеристик оборудования» в обработчике' },
   { method: /^POST$/, path: /^\/api\/explorer\/project-bindings$/, kind: 'обработчик', why: 'Привязка папок к проектам: администратор или «Управление проектами»' },
   { method: /^(PUT|POST)$/, path: /^\/api\/explorer\/(settings|network)$/, kind: 'обработчик', why: 'Настройки Проводника — администратор; сетевые папки — только на этой машине' },

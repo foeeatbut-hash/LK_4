@@ -85,30 +85,7 @@
         "src/components/e3/E3ProfileForm.tsx",
         "src/components/e3/useSolutionBook.ts",
         "src/components/e3/e3SolutionText.ts",
-        "src/components/e3/E3SchemeTab.tsx",
-        "src/components/e3/E3SchemeList.tsx",
-        "src/components/e3/E3SchemeCanvas.tsx",
-        "src/components/e3/E3SchemeCard.tsx",
         "src/components/e3/E3ClassMapPanel.tsx",
-        "src/components/e3/useSchemeData.ts",
-        "src/components/e3/useSchemeState.ts",
-        "src/components/e3/E3PlanQuestions.tsx",
-        "server/e3Impact.ts",
-        "src/components/e3/E3ExportDialog.tsx",
-        "src/components/e3/E3ExportBar.tsx",
-        "src/components/e3/useE3Export.ts",
-        "e3/exportPlan.ts",
-        "e3/exportCompare.ts",
-        "e3/exportRun.ts",
-        "e3/exportTypes.ts",
-        "e3/fakeBridge.ts",
-        "src/services/e3ExportService.ts",
-        "server/routes/e3Exports.ts",
-        "server/e3ExportStore.ts",
-        "e3/layout.ts",
-        "e3/nodeState.ts",
-        "e3/bridgeTypes.ts",
-        "e3/sheetFormats.ts",
         "src/components/e3/E3AttributesPanel.tsx",
         "src/components/e3/E3AttributeDialog.tsx",
         "src/components/e3/E3AttributesImport.tsx",
@@ -291,51 +268,6 @@
     {
       "id": "eng-e3-solutions-http",
       "path": "scripts/test-e3-solutions-http.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-e3-layout",
-      "path": "scripts/test-e3-layout.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-e3-export",
-      "path": "scripts/test-e3-export.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-e3-export-http",
-      "path": "scripts/test-e3-export-http.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-e3-export-cases",
-      "path": "scripts/test-e3-export-cases.ts",
-      "layer": "unit",
-      "platform": "any",
-      "resources": [],
-      "prerequisites": [],
-      "timeoutMs": 900000
-    },
-    {
-      "id": "eng-e3-impact",
-      "path": "scripts/test-e3-impact.ts",
       "layer": "unit",
       "platform": "any",
       "resources": [],
@@ -1292,41 +1224,7 @@
       "manual": [
         {
           "layer": "browser-live",
-          "scenario": "Открыть тип «Вентилятор», снять класс, сохранить и открыть «Подбор по проекту».",
-          "expected": [
-            "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
-          ]
-        }
-      ]
-    },
-    {
-      "id": "equipment.import-in-scheme-warning",
-      "program": "e3",
-      "label": "Уведомление о позициях, уже стоящих в схеме КИП",
-      "sources": [
-        "server/e3Impact.ts",
-        "server/equipment/store.ts"
-      ],
-      "triggers": [
-        "file picker"
-      ],
-      "risk": "critical",
-      "expected": [
-        "После загрузки файлов тому, кто выгружал, уходит одно уведомление на загрузку."
-      ],
-      "checks": [
-        {
-          "suite": "eng-e3-impact",
-          "layer": "unit",
-          "claims": [
-            "Одно уведомление на загрузку автору выгрузки."
-          ]
-        }
-      ],
-      "manual": [
-        {
-          "layer": "browser-live",
-          "scenario": "Загрузить расчёт, меняющий выгруженную позицию.",
+          "scenario": "Открыть тип «Вентилятор», снять класс, сохранить и открыть «Выгрузка».",
           "expected": [
             "Результат соответствует указанным ожидаемым значениям; соседние записи не меняются."
           ]

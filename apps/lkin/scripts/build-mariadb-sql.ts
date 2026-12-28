@@ -14,8 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createIndexSql, createTableSql, type TableSpec } from '../server/ddl';
 import { SHARING_TABLES } from '../server/fileSharing';
-import { E3_BRIDGE_TOKEN_TABLE } from '../server/e3bridge/pairing';
-import { E3_BRIDGE_JOURNAL_TABLE } from '../server/e3bridge/journal';
+import { E3_BRIDGE_TABLES } from '../server/e3BridgeTables';
 import { TABLES as BUILDER_TABLES } from '../server/routes/builder';
 import { TABLES as TAG_POLICY_TABLES } from '../server/routes/tagPolicy';
 
@@ -40,7 +39,7 @@ function guardedIndex(table: string, name: string, cols: string[], unique: boole
 
 /** Всё, что программа на общей базе создала бы сама, будь у неё права. Повторный запуск безопасен. */
 export function codeOnlySql(): string {
-  const own: TableSpec[] = [...SHARING_TABLES, E3_BRIDGE_TOKEN_TABLE, E3_BRIDGE_JOURNAL_TABLE];
+  const own: TableSpec[] = [...SHARING_TABLES, ...E3_BRIDGE_TABLES];
   const parts = own.flatMap((t) => [`${createTableSql('mysql', t.table, t.cols)};`, ...(t.indexes || []).map((i) => guardedIndex(t.table, i.name, i.cols, !!i.unique))]);
   // В схеме Prisma эти таблицы есть, а уникального ключа, который держит правило данных, нет
   for (const t of [...BUILDER_TABLES, ...TAG_POLICY_TABLES]) for (const i of t.indexes || []) if (i.unique) parts.push(guardedIndex(t.table, i.name, i.cols, true));

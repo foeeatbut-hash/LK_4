@@ -33,33 +33,3 @@ export function toPositions(items: ExchangeComponent[]): E3Position[] {
       : s.kind === 'param' ? paramForSelection(it, s) : ''),
   }));
 }
-
-/**
- * Порядок позиций по ходу воздуха: моноблок, блок, подпозиции блока.
- *
- * Строки установки приходят по алфавиту тега (byTagOrder), а у подпозиций
- * sourceOrder считается внутри своего блока — ни то ни другое не ход воздуха.
- * Ход воздуха — номер моноблока, затем позиция блока («2.3»), затем порядок
- * подпозиции в блоке. Возвращает номер позиции по её id.
- */
-export function flowOrder(items: ExchangeComponent[]): Map<string, number> {
-  const nat = (a: string, b: string) => a.localeCompare(b, 'ru', { numeric: true, sensitivity: 'base' });
-  const blockOf = (it: ExchangeComponent) => String(it.itemCode || '').split('/')[0];
-  const sorted = items.map((it, i) => ({ it, i })).sort((a, b) =>
-    nat(String(a.it.monoblockName || ''), String(b.it.monoblockName || ''))
-    || nat(blockOf(a.it), blockOf(b.it))
-    || (a.it.sourceOrder || 0) - (b.it.sourceOrder || 0)
-    || a.i - b.i);
-  return new Map(sorted.map((x, n) => [String(x.it.id), n + 1]));
-}
-
-/**
- * Линия позиции из расчёта: часть установки ВЕРОСА с назначением «приток» или
- * «вытяжка» (server/vezaXml.ts, раздел «Линия установки»). Пусто — расчёт не
- * сказал, и линию решает раскладка по типу и названию, как раньше.
- */
-export function flowLineOf(it: ExchangeComponent): 'supply' | 'exhaust' | undefined {
-  const g = (it.groups || []).find((x) => x.title === 'Линия установки');
-  const v = String(g?.params?.find((p: any) => p.key === 'Назначение')?.value || '').toLowerCase();
-  return v.startsWith('прит') ? 'supply' : v.startsWith('вытяж') ? 'exhaust' : undefined;
-}

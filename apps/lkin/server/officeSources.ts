@@ -104,7 +104,7 @@ const json = (raw: unknown): any => {
 };
 // Битая настройка (items не массив, null и т.п.) читается как пустая, а не роняет весь источник.
 const list = (value: unknown): any[] => Array.isArray(value) ? value : [];
-// Таблицы ВДР и E3 создаются лениво (vdr.ts, e3ExportStore): если их ещё нет, источник пуст, а не отвечает 500.
+// Таблицы ВДР создаются лениво (vdr.ts), а таблицы прежней выгрузки в E3 никто не наполняет: если их ещё нет, источник пуст, а не отвечает 500.
 const soft = <T>(promise: Promise<T>, fallback: T): Promise<T> => promise.catch(() => fallback);
 const scalar = (value: unknown): string | number | null => {
   if (value == null) return null;

@@ -16,12 +16,20 @@
  *   «Краткое обозначение» классификатора (КР, ФВД); EquipmentName — из словаря
  *   плагина EquipNames.txt, с его написанием.
  *
- * Модуль чистый: на входе узлы установки с подобранными решениями (как их видит
- * вкладка «Схема») и каталог, на выходе объект для JSON.stringify и замечания.
+ * Модуль чистый: на входе узлы установки с подобранными решениями и каталог, на выходе объект для JSON.stringify и замечания.
  */
 import { canonicalMainClass, normText } from './solutionDefaults';
-import { lineOf, type E3Line } from './layout';
 import type { E3Solution, E3SolutionBook } from './solutionTypes';
+
+/** Линия установки: приток, вытяжка или обе сразу (рекуператор, двухуровневые решения) */
+export type E3Line = 'supply' | 'exhaust' | 'common';
+
+/** Линия узла: сказал расчёт — она; иначе рекуператор и двухуровневые общие, «вытяжка» в названии — вытяжная */
+function lineOf(n: { cls: string; name: string; twoLevel: boolean; line?: E3Line }): E3Line {
+  if (n.line) return n.line;
+  if (n.cls === 'РЕКУПЕРАТОР' || n.twoLevel) return 'common';
+  return /вытяж|удален|exhaust/i.test(n.name) ? 'exhaust' : 'supply';
+}
 
 export interface UnitrElement {
   MainClass: string;
